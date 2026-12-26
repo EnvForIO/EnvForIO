@@ -24,7 +24,7 @@ Commands are plain objects registered once and run from the command palette (Ctr
   descriptionKey: 'commands.showLeftSidebar.description',
   icon: Sidebar,
   group: 'navigation',
-  shortcut: '⌘+1',
+  shortcut: 'CmdOrCtrl+1',
   keywords: ['sidebar', 'left', 'panel', 'show'],
   execute: () => {
     useUIStore.getState().setLeftSidebarVisible(true)
@@ -33,7 +33,7 @@ Commands are plain objects registered once and run from the command palette (Ctr
 },
 ```
 
-`shortcut` is display text only. The key itself is handled elsewhere; see [keyboard-shortcuts.md](./keyboard-shortcuts.md).
+`shortcut` is display text only. Write it with `CmdOrCtrl`; `formatShortcutForDisplay` (`src/lib/shortcut.ts`) shows it as Ctrl or ⌘ for the platform. The key itself is handled elsewhere; see [keyboard-shortcuts.md](./keyboard-shortcuts.md).
 
 ## Adding a Command
 

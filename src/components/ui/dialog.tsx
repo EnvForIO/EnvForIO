@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { ReturnFocus } from '@/components/ui/return-focus'
 
 function Dialog({
   ...props
@@ -61,6 +62,7 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
+      <ReturnFocus />
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close

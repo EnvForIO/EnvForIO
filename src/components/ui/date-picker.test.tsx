@@ -26,4 +26,10 @@ describe('DatePicker', () => {
     const years = screen.getByRole('combobox', { name: /year/i })
     expect(years.lastElementChild).toHaveTextContent('2036')
   })
+
+  it('opens on the month of the chosen date', () => {
+    render(<DatePicker value={new Date(2027, 5, 10)} />)
+    fireEvent.click(screen.getByRole('button', { name: /Jun 10, 2027/ }))
+    expect(screen.getByRole('grid')).toHaveAccessibleName('June 2027')
+  })
 })
