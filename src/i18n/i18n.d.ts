@@ -9,3 +9,9 @@ declare module 'react-i18next' {
     }
   }
 }
+
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    strictInterpolationChecks: false // keys built from variables cannot be checked
+  }
+}
