@@ -11,6 +11,7 @@ export interface AppCommand {
   keywords?: string[]
   execute: (context: CommandContext) => void | Promise<void>
   isAvailable?: (context: CommandContext) => boolean
+  /** Display text only, e.g. 'CmdOrCtrl+1'; written for the platform when shown. */
   shortcut?: string
 }
 

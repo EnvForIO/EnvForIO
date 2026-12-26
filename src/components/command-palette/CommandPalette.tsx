@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useUIStore } from '@/store/ui-store'
 import { useCommandContext } from '@/hooks/use-command-context'
 import { getAllCommands, executeCommand } from '@/lib/commands'
+import { formatShortcutForDisplay } from '@/lib/shortcut'
 import {
   CommandDialog,
   CommandInput,
@@ -109,7 +110,9 @@ export function CommandPalette() {
                   </span>
                 )}
                 {command.shortcut && (
-                  <CommandShortcut>{command.shortcut}</CommandShortcut>
+                  <CommandShortcut>
+                    {formatShortcutForDisplay(command.shortcut)}
+                  </CommandShortcut>
                 )}
               </CommandItem>
             ))}
