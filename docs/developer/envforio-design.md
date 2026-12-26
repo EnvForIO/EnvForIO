@@ -155,7 +155,7 @@ Example: ticking a task as done.
 
 - **No Rust, gcc, MSVC or any other compiler toolchain on Windows.** Everything lives in WSL (Ubuntu 24.04).
 - **Code lives in the WSL filesystem**: `~/EnvForIO`, reachable from Windows at `\\wsl.localhost\Ubuntu-24.04\home\<you>\EnvForIO`. Not on a Windows drive, because WSL access to Windows drives is slow and hurts builds, installs and hot reload.
-- In WSL: Node with npm, Rust through rustup (Tauri needs rustc 1.90 or later), build-essential, curl, wget, file, libssl-dev, llvm, pkg-config, git. WSLg and running Windows programs from WSL must both work.
+- In WSL: Node with npm, Rust through rustup (the version is pinned in `rust-toolchain.toml`), build-essential, curl, wget, file, libssl-dev, llvm, pkg-config, git. WSLg and running Windows programs from WSL must both work.
 - Also needed in WSL:
   - Tauri Linux dependencies: `libwebkit2gtk-4.1-dev` (2.52.6), `libxdo-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`
   - Cross-compiling for Windows: `nsis`, `lld`, `clang`, Rust target `x86_64-pc-windows-msvc`, `cargo-xwin` 0.23.1

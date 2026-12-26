@@ -21,9 +21,15 @@
 
 The check runs in `npm run check:all`, before compilation, so the Linux CI job also catches dependency updates that exceed the declared minimum. `npm run test:scripts` runs the checker's regression tests using Node's built-in test runner and is also part of `check:all`.
 
-When a dependency needs a newer Rust version, either raise `rust-version` in [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml) or select compatible dependencies. This field is the single source of truth for the minimum version; README and contributing instructions link to it instead of repeating the number. Development and CI continue to use stable Rust via `rust-toolchain.toml` and the workflows.
+When a dependency needs a newer Rust version, either raise `rust-version` in [src-tauri/Cargo.toml](../../src-tauri/Cargo.toml) or select compatible dependencies. This field is the single source of truth for the minimum version; README and contributing instructions link to it instead of repeating the number.
 
 This is a metadata consistency check, not proof that the app compiles with the minimum toolchain: dependencies may omit their Rust requirements, and application code can use newer language features. Verify compilation with that toolchain when changing the minimum.
+
+## Rust Version
+
+`rust-toolchain.toml` pins the exact Rust version, and rustup reads it for local builds, CI and releases. A new stable Rust can add or tighten Clippy lints, and with `-D warnings` that would fail CI on code nobody changed.
+
+To move to a newer Rust, change `channel` in that file, run `npm run check:all`, fix what Clippy reports, and commit both together.
 
 ## ast-grep Rules
 
