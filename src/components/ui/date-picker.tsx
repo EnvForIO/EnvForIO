@@ -42,6 +42,7 @@ function DatePicker({
         <Calendar
           mode="single"
           selected={value}
+          defaultMonth={value}
           captionLayout="dropdown"
           // Without it the year dropdown ends the calendar at this December.
           endMonth={new Date(new Date().getFullYear() + YEARS_AHEAD, 11)}
