@@ -46,7 +46,7 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 serde_yaml_ng = "0.10"
 rrule = "0.14"
 chrono-tz = "0.10"
-feed-rs = "3"
+feed-rs = "3.1"
 html-escape = "0.3"
 url = "2"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
