@@ -6,7 +6,7 @@
  * shadow, items with an icon, and a red delete. Only the parts the app
  * uses are exported.
  */
-import * as React from 'react'
+import type * as React from 'react'
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 
 import { cn } from '@/lib/utils'
