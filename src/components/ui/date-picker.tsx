@@ -10,6 +10,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 
+const YEARS_AHEAD = 10 // enough for a grant or a thesis
+
 interface DatePickerProps {
   value?: Date
   onChange?: (date: Date | undefined) => void
@@ -41,6 +43,8 @@ function DatePicker({
           mode="single"
           selected={value}
           captionLayout="dropdown"
+          // Without it the year dropdown ends the calendar at this December.
+          endMonth={new Date(new Date().getFullYear() + YEARS_AHEAD, 11)}
           onSelect={date => {
             onChange?.(date)
             setOpen(false)
