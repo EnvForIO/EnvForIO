@@ -149,7 +149,7 @@ pub fn project_health(conn: &Connection, today: &str) -> AppResult<Vec<ProjectHe
         .fold((0, 0, 0), |(a, e, c), (pa, pe, pc)| {
             (a + pa, e + pe, c + pc)
         });
-    let overall = (all_count >= MIN_SAMPLES).then(|| all_actual as f64 / all_estimate as f64);
+    let overall = (all_count >= MIN_SAMPLES).then_some(all_actual as f64 / all_estimate as f64);
 
     Ok(projects(conn)?
         .iter()

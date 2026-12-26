@@ -42,7 +42,8 @@ jobs:
           node-version: 'lts/*'
           cache: 'npm'
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the Rust version from rust-toolchain.toml
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
         with:
