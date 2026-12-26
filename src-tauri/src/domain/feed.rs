@@ -185,7 +185,11 @@ pub fn parse(bytes: &[u8]) -> Option<ParsedFeed> {
                     .unwrap_or_default(),
                 summary: html_to_text(&summary_html),
                 image: image_of(e, &html).map(|src| absolute(&src, &link)),
-                published_ms: e.published.or(e.updated).map(|d| d.timestamp_millis()),
+                published_ms: e
+                    .published
+                    .as_ref()
+                    .or(e.updated.as_ref())
+                    .map(|d| d.timestamp().as_millisecond()),
                 link,
             }
         })
@@ -253,7 +257,7 @@ mod tests {
             Some("https://www.quantamagazine.org/escher.webp")
         );
         assert_eq!(item.guid, "https://www.quantamagazine.org/?p=168911");
-        assert!(item.published_ms.is_some());
+        assert_eq!(item.published_ms, Some(1_795_017_100_000));
     }
 
     #[test]
@@ -266,6 +270,7 @@ mod tests {
             Some("https://lab.example.org/img/fig1.png")
         );
         assert_eq!(item.summary, "We show that…");
+        assert_eq!(item.published_ms, Some(1_795_082_400_000)); // from <updated>
         assert!(parse(b"<html><body>not a feed</body></html>").is_none());
     }
 
