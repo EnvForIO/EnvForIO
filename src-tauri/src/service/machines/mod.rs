@@ -2,6 +2,8 @@
 //! added, added and removed by hand. A machine is a `MonitorTarget`,
 //! stored as its kind and name.
 
+pub mod me;
+
 use rusqlite::{params, Connection};
 
 use crate::entity::monitor::MonitorTarget;

@@ -107,6 +107,10 @@
   --m-line: var(--border);
   --m-muted: var(--muted-foreground);
   --m-track: var(--muted);
+  /* The Jobs view: a card in someone else's use, and a free one. */
+  --m-taken: color-mix(in oklab, var(--foreground) 14%, var(--card));
+  --m-free: color-mix(in oklab, #34c759 16%, var(--card));
+  --m-free-line: color-mix(in oklab, #34c759 55%, var(--card));
 }
 
 /* Rendered Markdown (idea notes). Tailwind resets headings and lists, so put them back. */

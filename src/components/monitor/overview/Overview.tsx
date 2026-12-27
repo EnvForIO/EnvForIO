@@ -17,9 +17,11 @@ const BUSY = 50
 export function Overview({
   machines,
   onOpen,
+  viewSwitch,
 }: {
   machines: MonitorTarget[]
   onOpen: (target: MonitorTarget) => void
+  viewSwitch: React.ReactNode
 }) {
   const { t } = useTranslation()
   const history = useMonitorStore(state => state.history)
@@ -65,6 +67,7 @@ export function Overview({
             }
           />
           <AddMachine added={machines} />
+          {viewSwitch}
         </div>
       </header>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">

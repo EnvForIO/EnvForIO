@@ -77,6 +77,8 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         monitor::list_machines,
         monitor::add_machine,
         monitor::remove_machine,
+        monitor::list_my_names,
+        monitor::set_my_name,
         calendars::list_calendars,
         calendars::add_calendar,
         calendars::update_calendar,

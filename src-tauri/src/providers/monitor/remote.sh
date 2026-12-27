@@ -11,6 +11,7 @@ uname -sr
 grep -m1 'model name' /proc/cpuinfo | cut -d: -f2
 grep -c '^processor' /proc/cpuinfo
 GPU=$(command -v nvidia-smi)
+ME=$(id -u)
 OWNERS=/var/lib/lab-gpustat-cache
 
 while :; do
@@ -33,6 +34,15 @@ while :; do
     if [ -n "$PIDS" ]; then
       echo @ps
       ps -o pid=,user:32=,etimes= -p "$PIDS" 2>/dev/null
+      # This account's own programs, with what started them, so that the
+      # workers of one run can be told to belong together.
+      MINE=$(ps -ww -o pid=,ppid=,uid=,args= -p "$PIDS" 2>/dev/null | awk -v me="$ME" '$3 == me')
+      if [ -n "$MINE" ]; then
+        echo @mine
+        echo "$MINE"
+        echo @parents
+        ps -o pid=,comm= -p "$(echo "$MINE" | awk '{ print $2 }' | paste -sd, -)" 2>/dev/null
+      fi
     fi
     # Lab servers that hide other users' processes (/proc hidepid) often
     # keep root's gpustat output for the login banner; it names the owners.

@@ -73,3 +73,16 @@ pub fn remove_machine(
     monitor.set_machines(list.clone());
     Ok(list)
 }
+
+/// User names that are also the user, besides the account signed in with.
+#[tauri::command]
+#[specta::specta]
+pub fn list_my_names(state: State<'_, AppState>) -> AppResult<Vec<String>> {
+    machines::me::list(&state.db())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_my_name(state: State<'_, AppState>, name: String, on: bool) -> AppResult<Vec<String>> {
+    machines::me::set(&state.db(), &name, on)
+}

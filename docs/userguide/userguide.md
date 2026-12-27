@@ -138,11 +138,19 @@ Paste the address of an RSS or Atom feed, or just a site (for example `quantamag
 
 ## Monitor
 
-- **Overview**: one tile per machine. Start with This PC and add machines by hand with **Add machine**: a running WSL distribution, or a host from your SSH config (`%USERPROFILE%\.ssh\config`).
+The switch at the top right picks one of two views; EnvForIO remembers the last one.
+
+- **Jobs**: whose each GPU is.
+  - **My jobs**: your programs, with their machine, GPUs, running time and memory. A run on several GPUs is one row. Your programs are those of the account you sign in to the server with; only the script's name is shown, never its arguments.
+  - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds.
+  - **Who is using them**: GPUs and memory per person. Click one to outline their GPUs below. If a name is you as well (root in a container, a shared account), click it and choose **… is also me**.
+  - **Every GPU**, coloured by whose it is: blue is yours, grey someone else's, green free. A dashed one has its memory taken but has not computed for 10 seconds.
+  - This PC's programs are not listed, because Windows counts every desktop program that draws with the GPU. WSL does not tell which programs use the GPU, so those are not listed either.
+- **Machines**: one tile per machine, coloured by load. Start with This PC and add machines by hand with **Add machine**: a running WSL distribution, or a host from your SSH config (`%USERPROFILE%\.ssh\config`).
   - Each tile shows the machine's status, its GPUs as coloured blocks, CPU, memory and the hottest GPU.
   - A machine that can't be reached is greyed out, with when it was last seen.
   - Right-click a tile to open it or remove it.
-- **Detail** (click a tile):
+- **Detail** (click a machine in either view):
   - one tile per GPU: use, temperature, a minute's curve, VRAM and power, and the programs running on it (user, PID, VRAM, running time)
   - a GPU heatmap of the last minute
   - CPU threads, memory and drives

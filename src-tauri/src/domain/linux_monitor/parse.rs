@@ -2,6 +2,9 @@
 //! parse are skipped: a busybox `df` or a kernel with extra columns should
 //! cost a reading, not the whole sample.
 
+use std::collections::HashMap;
+
+use super::own;
 use crate::entity::monitor::{GpuProcess, GpuSample};
 
 /// Jiffies a CPU spent busy, out of all it counted.
@@ -114,13 +117,13 @@ fn df(fields: &[&str]) -> Option<DfRow> {
 /// nvidia-smi csv: index, name, util, mem used, mem total (MiB), temp,
 /// power draw, power limit, fan, graphics clock, uuid. "[N/A]" reads as
 /// None. The uuid ties the card to its programs in `@apps`.
-fn gpu(line: &str) -> Option<(GpuSample, String)> {
+fn gpu(line: &str) -> Option<GpuSample> {
     let f: Vec<&str> = line.split(',').map(str::trim).collect();
     let num = |i: usize| f.get(i).and_then(|v| v.parse::<f64>().ok());
     let mib = |i: usize| num(i).map(|v| (v * 1024.0 * 1024.0) as u64);
-    let uuid = f.get(10).map(|v| v.to_string()).unwrap_or_default();
-    let sample = GpuSample {
+    Some(GpuSample {
         index: f.first()?.parse().ok()?,
+        uuid: f.get(10).map(|v| v.to_string()).unwrap_or_default(),
         name: f.get(1)?.to_string(),
         usage: num(2).map(|v| v as f32),
         memory_used: mib(3),
@@ -131,8 +134,7 @@ fn gpu(line: &str) -> Option<(GpuSample, String)> {
         fan_percent: num(8).map(|v| v as u32),
         clock_mhz: num(9).map(|v| v as u32),
         processes: Vec::new(),
-    };
-    Some((sample, uuid))
+    })
 }
 
 /// "gpu_uuid, pid, used_memory (MiB)"
@@ -177,9 +179,10 @@ fn owners(line: &str) -> Vec<(u32, String)> {
 /// The text of one round, section markers included.
 pub fn parse_round(text: &str) -> Round {
     let mut round = Round::default();
-    let mut uuids = Vec::new();
     let mut apps = Vec::new();
     let mut procs = Vec::new();
+    let mut mine = Vec::new();
+    let mut parents = HashMap::new();
     let mut owned = Vec::new();
     let mut section = "";
     for line in text.lines() {
@@ -199,20 +202,17 @@ pub fn parse_round(text: &str) -> Round {
             "mem" => meminfo(&mut round, line),
             "disk" => round.disks.extend(disk(&fields)),
             "df" => round.df.extend(df(&fields)),
-            "gpu" => {
-                if let Some((sample, uuid)) = gpu(line) {
-                    round.gpus.push(sample);
-                    uuids.push(uuid);
-                }
-            }
+            "gpu" => round.gpus.extend(gpu(line)),
             "apps" => apps.extend(app(line)),
             "ps" => procs.extend(ps(line)),
+            "mine" => mine.extend(own::parse_own(line)),
+            "parents" => parents.extend(own::parse_parent(line)),
             "owners" => owned.extend(owners(line)),
             _ => {}
         }
     }
     for (uuid, mut process) in apps {
-        let Some(i) = uuids.iter().position(|u| *u == uuid) else {
+        let Some(gpu) = round.gpus.iter_mut().find(|g| g.uuid == uuid) else {
             continue;
         };
         if let Some((_, user, secs)) = procs.iter().find(|p| p.0 == process.pid) {
@@ -221,7 +221,8 @@ pub fn parse_round(text: &str) -> Round {
         } else if let Some((_, user)) = owned.iter().find(|o| o.0 == process.pid) {
             process.user = user.clone();
         }
-        round.gpus[i].processes.push(process);
+        own::claim(&mut process, &mine, &parents);
+        gpu.processes.push(process);
     }
     round
 }
@@ -255,6 +256,10 @@ GPU-aaa, 4242, 1000
 GPU-aaa, 777, [N/A]
 @ps
  4242 alice     3600
+@mine
+ 4242  4200  1000 python -u /home/alice/train.py --lr 1e-4
+@parents
+ 4200 torchrun
 @owners
 [0] NVIDIA A100-SXM4-80GB | 55°C,  45 % | 1.0 / 80.0 GB | alice/4242(1.0G) bob:python/777(2.0G)
 ";
@@ -295,10 +300,14 @@ GPU-aaa, 777, [N/A]
                 user: "alice".into(),
                 gpu_memory: Some(1000 * 1024 * 1024),
                 running_secs: Some(3600),
+                mine: true,
+                name: "train.py".into(),
+                job: 4200,
             }
         );
         // Hidden from ps (hidepid): the user comes from root's gpustat cache.
         assert_eq!((procs[1].pid, procs[1].user.as_str()), (777, "bob"));
+        assert!(!procs[1].mine);
         assert_eq!((procs[1].gpu_memory, procs[1].running_secs), (None, None));
     }
 
