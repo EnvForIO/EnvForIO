@@ -4,8 +4,11 @@
 //! the binary. `PRAGMA user_version` records how many have run, so each one
 //! runs exactly once. Never edit a migration that has shipped; add a new one.
 
+pub mod backup;
+
 use std::path::Path;
 
+use chrono::Local;
 use rusqlite::Connection;
 
 use crate::errors::AppResult;
@@ -36,12 +39,28 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0022_jobs.sql"),
 ];
 
-/// Open (or create) the database file and migrate it.
+/// Open (or create) the database file and migrate it, after saving a copy
+/// of one that has data.
 pub fn open(path: &Path) -> AppResult<Connection> {
     let mut conn = Connection::open(path)?;
     configure(&conn)?;
+    if (1..MIGRATIONS.len()).contains(&version(&conn)?) {
+        let folder = backup::folder(path);
+        let saved = backup::save(&conn, &folder, backup::BackupKind::Update, Local::now());
+        if let Err(e) = saved {
+            // Each migration is all or nothing: better than not starting.
+            log::error!("no backup before the database update: {e}");
+        }
+    }
     migrate(&mut conn)?;
     Ok(conn)
+}
+
+/// How many migrations have run.
+fn version(conn: &Connection) -> AppResult<usize> {
+    // SQLite integers are i64; rusqlite no longer converts them to usize.
+    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    Ok(usize::try_from(version).unwrap_or(0))
 }
 
 /// An in-memory database with the full schema, for tests.
@@ -61,9 +80,7 @@ fn configure(conn: &Connection) -> AppResult<()> {
 }
 
 fn migrate(conn: &mut Connection) -> AppResult<()> {
-    // SQLite integers are i64; rusqlite no longer converts them to usize.
-    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    let done = usize::try_from(current).unwrap_or(0);
+    let done = version(conn)?;
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(done) {
         let version = i64::try_from(index + 1).expect("migration count fits in i64");
         log::info!("running database migration {version}");
@@ -83,10 +100,7 @@ mod tests {
     #[test]
     fn migrations_run_once_and_set_the_version() {
         let mut conn = open_in_memory();
-        let version: i64 = conn
-            .pragma_query_value(None, "user_version", |row| row.get(0))
-            .unwrap();
-        assert_eq!(usize::try_from(version).unwrap(), MIGRATIONS.len());
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
         // Running again is a no-op rather than a "table already exists" error.
         migrate(&mut conn).unwrap();
     }

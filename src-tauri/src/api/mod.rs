@@ -4,6 +4,7 @@
 //! The template's own commands (preferences, quick pane, recovery, notifications)
 //! still live in `commands/` until they are moved here.
 
+pub mod backups;
 pub mod calendar;
 pub mod calendars;
 pub mod conferences;

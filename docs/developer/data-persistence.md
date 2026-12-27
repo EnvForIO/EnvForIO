@@ -27,6 +27,10 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - `PRAGMA user_version` records how many have run; each pending one runs once, in its own transaction.
 - To change the schema, add the next numbered file and append it to `MIGRATIONS`. Never edit a migration that has shipped.
 
+### Backups
+
+`db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window.
+
 ### Tests
 
 `db::open_in_memory()` (test-only) gives an in-memory database with the full schema, for service tests.

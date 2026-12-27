@@ -2,8 +2,8 @@ use tauri_specta::{collect_commands, Builder};
 
 pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
-        calendar, calendars, conferences, export, feedback, feeds, ideas, monitor, papers, plans,
-        projects, research, stats, tasks, timer, windows,
+        backups, calendar, calendars, conferences, export, feedback, feeds, ideas, monitor, papers,
+        plans, projects, research, stats, tasks, timer, windows,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
@@ -25,6 +25,9 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         tasks::list_items,
         tasks::undo,
         tasks::peek_undo,
+        backups::list_backups,
+        backups::restore_backup,
+        backups::open_backup_folder,
         tasks::create_task,
         tasks::update_task,
         tasks::set_task_done,

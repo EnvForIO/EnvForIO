@@ -4,6 +4,7 @@
 //! `Sync`, so it sits behind a mutex; EnvForIO is single-user and its queries
 //! are small, so one connection is enough. Lock order: database, then undo.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
@@ -19,6 +20,7 @@ use crate::service::undo::{removed, UndoStack};
 const DATABASE_FILE: &str = "envio.db";
 
 pub struct AppState {
+    pub database: PathBuf, // the file; its backups are next to it
     db: Mutex<Connection>,
     undo: Mutex<UndoStack>,
 }
@@ -44,6 +46,7 @@ impl AppState {
         // The saved day start decides what "today" is, so apply it before any command runs.
         settings::apply(&conn)?;
         Ok(Self {
+            database: path,
             db: Mutex::new(conn),
             undo: Mutex::new(UndoStack::default()),
         })

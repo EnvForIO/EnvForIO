@@ -173,3 +173,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - All three are also in the command palette (Ctrl+K).
 - **Appearance**: language; Light, Dark or System theme; Todo Duo style.
 - **Planning**: available time per weekday, day start, levelling, earliest deadline first.
+- **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
+  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Your current data is saved first, so a restore can be taken back.
+  - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
+  - Theme, language, shortcuts and Todo Duo style are kept in another file and are not part of it.

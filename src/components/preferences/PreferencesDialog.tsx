@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Settings, Palette, CalendarClock } from 'lucide-react'
+import { ArchiveRestore, Settings, Palette, CalendarClock } from 'lucide-react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -27,6 +27,7 @@ import {
 import { useUIStore, type PreferencePane } from '@/store/ui-store'
 import { GeneralPane } from './panes/GeneralPane'
 import { AppearancePane } from './panes/AppearancePane'
+import { BackupsPane } from './panes/BackupsPane'
 import { PlanningPane } from './panes/PlanningPane'
 
 const navigationItems = [
@@ -44,6 +45,11 @@ const navigationItems = [
     id: 'appearance' as const,
     labelKey: 'preferences.appearance',
     icon: Palette,
+  },
+  {
+    id: 'backups' as const,
+    labelKey: 'preferences.backups',
+    icon: ArchiveRestore,
   },
 ] as const
 
@@ -120,6 +126,7 @@ export function PreferencesDialog() {
               {activePane === 'general' && <GeneralPane />}
               {activePane === 'planning' && <PlanningPane />}
               {activePane === 'appearance' && <AppearancePane />}
+              {activePane === 'backups' && <BackupsPane />}
             </div>
           </main>
         </SidebarProvider>
