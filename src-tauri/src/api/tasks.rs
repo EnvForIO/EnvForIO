@@ -134,13 +134,13 @@ pub fn list_items(
     items::list(&state.db(), status, project)
 }
 
-/// Undo the most recent task change; returns what was undone (e.g. "Delete task").
+/// Undo the most recent change; returns what was undone (e.g. "Delete task"),
+/// or None if there is nothing to undo.
 #[tauri::command]
 #[specta::specta]
-pub fn undo(state: State<'_, AppState>) -> AppResult<String> {
+pub fn undo(state: State<'_, AppState>) -> AppResult<Option<String>> {
     let mut db = state.db();
-    let label = state.undo_stack().undo(&mut db)?;
-    Ok(label)
+    state.undo_stack().undo(&mut db)
 }
 
 /// What `undo` would undo next, if anything.

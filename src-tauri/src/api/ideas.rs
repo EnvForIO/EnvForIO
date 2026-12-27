@@ -44,7 +44,7 @@ pub fn update_idea(state: State<'_, AppState>, id: i64, update: IdeaUpdate) -> A
 #[tauri::command]
 #[specta::specta]
 pub fn delete_idea(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    mutation::delete(&state.db(), id)
+    state.removing("Delete idea", "ideas", id, |db| mutation::delete(db, id))
 }
 
 #[tauri::command]

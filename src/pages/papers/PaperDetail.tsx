@@ -16,12 +16,13 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import {
   copyBibtex,
-  errorText,
   useDeletePaper,
   usePaper,
   usePaperIdeas,
   useUpdatePaper,
+  errorText,
 } from '@/api/papers'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { MarkdownNotes } from '@/components/MarkdownNotes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,6 +63,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
   const { t } = useTranslation()
   const updatePaper = useUpdatePaper()
   const deletePaper = useDeletePaper()
+  const offerUndo = useDeleteAndOfferUndo()
   const [title, setTitle] = useState(paper.title)
   const [authors, setAuthors] = useState(paper.authors.join('; '))
   const [year, setYear] = useState(paper.year?.toString() ?? '')
@@ -138,10 +140,10 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
           className="ml-auto"
           aria-label={t('papers.delete')}
           onClick={() =>
-            deletePaper.mutate(paper.id, {
-              onSuccess: onDeleted,
-              onError: fail,
-            })
+            offerUndo(
+              paper.title,
+              deletePaper.mutateAsync(paper.id).then(onDeleted)
+            )
           }
         >
           <Trash2Icon className="size-4" />

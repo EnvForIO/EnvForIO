@@ -82,7 +82,9 @@ pub fn set_module_phase(
 #[tauri::command]
 #[specta::specta]
 pub fn delete_module(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    mutation::delete_module(&state.db(), id)
+    state.removing("Delete module", "modules", id, |db| {
+        mutation::delete_module(db, id)
+    })
 }
 
 #[tauri::command]

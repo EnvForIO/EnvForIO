@@ -171,9 +171,10 @@ async listItems(status: ItemStatus, project: number | null) : Promise<Result<Tas
 }
 },
 /**
- * Undo the most recent task change; returns what was undone (e.g. "Delete task").
+ * Undo the most recent change; returns what was undone (e.g. "Delete task"),
+ * or None if there is nothing to undo.
  */
-async undo() : Promise<Result<string, AppError>> {
+async undo() : Promise<Result<string | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("undo") };
 } catch (e) {

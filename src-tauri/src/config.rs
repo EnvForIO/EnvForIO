@@ -13,7 +13,7 @@ use crate::db;
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
 use crate::service::settings;
-use crate::service::undo::UndoStack;
+use crate::service::undo::{removed, UndoStack};
 
 // Kept from before the rename to EnvForIO, so existing data opens.
 const DATABASE_FILE: &str = "envio.db";
@@ -76,6 +76,22 @@ impl AppState {
             self.undo_stack().discard_last(); // nothing changed
         }
         result
+    }
+
+    /// Delete the row `id` of `table` so it can be undone, with all that goes
+    /// with it.
+    pub fn removing(
+        &self,
+        label: &str,
+        table: &str,
+        id: i64,
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<()> {
+        let db = self.db();
+        let removed = removed::collect(&db, table, id)?;
+        remove(&db)?;
+        self.undo_stack().record_removed(label, removed);
+        Ok(())
     }
 
     /// Create a task so the creation can be undone (undo deletes it).

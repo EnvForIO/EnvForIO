@@ -19,6 +19,7 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - `AppState::open` (`src-tauri/src/config.rs`) runs in `setup()` before any window can call a command. It calls `db::open` (`src-tauri/src/db/mod.rs`), which turns on WAL and foreign keys and runs pending migrations, and keeps the one connection behind a `Mutex`.
 - Commands reach it with `state.db()`. SQL lives only in `src-tauri/src/service/`; row types and their readers are in `src-tauri/src/entity/`.
 - Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`, which record a snapshot on the undo stack first.
+- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered.
 
 ### Migrations
 
