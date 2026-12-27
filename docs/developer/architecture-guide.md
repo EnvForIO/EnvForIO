@@ -62,12 +62,13 @@ The tray icon (`src-tauri/src/desktop/tray.rs`) keeps the app running when the m
 
 Windows talk through Tauri events:
 
-| Event                                | Sent by                            | Effect                                  |
-| ------------------------------------ | ---------------------------------- | --------------------------------------- |
-| `tasks-changed`                      | `src/api/tasks.ts`, quick pane     | Other windows refetch tasks             |
-| `theme-changed`                      | `src/components/ThemeProvider.tsx` | Quick pane re-reads the theme           |
-| `open-calendar-day`                  | `src-tauri/src/desktop/duo.rs`     | Main window opens that day              |
-| `calendars-changed`, `feeds-changed` | `src-tauri/src/desktop/refresh.rs` | `useInvalidateOn` refetches the queries |
+| Event                                | Sent by                            | Effect                                         |
+| ------------------------------------ | ---------------------------------- | ---------------------------------------------- |
+| `tasks-changed`                      | `src/api/tasks.ts`, quick pane     | Other windows refetch tasks                    |
+| `theme-changed`                      | `src/components/ThemeProvider.tsx` | Quick pane re-reads the theme                  |
+| `open-calendar-day`                  | `src-tauri/src/desktop/duo.rs`     | Main window opens that day                     |
+| `jobs-ended`                         | `src-tauri/src/desktop/monitor.rs` | Main window notifies, refetches the ended jobs |
+| `calendars-changed`, `feeds-changed` | `src-tauri/src/desktop/refresh.rs` | `useInvalidateOn` refetches the queries        |
 
 ## Security
 

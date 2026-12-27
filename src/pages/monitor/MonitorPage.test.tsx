@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { commands, type GpuSample, type Sample } from '@/lib/tauri-bindings'
 import type * as Bindings from '@/lib/tauri-bindings'
@@ -15,6 +16,20 @@ vi.mock('@/lib/tauri-bindings', async original => {
       listMachines: ok([{ kind: 'ssh', host: 'lab' }]),
       listMyNames: ok([]),
       setMyName: ok(['root']),
+      listAlertMachines: ok([]),
+      setMachineAlerts: ok([{ kind: 'ssh', host: 'lab' }]),
+      listEndedJobs: ok([
+        {
+          id: 4,
+          target: { kind: 'ssh', host: 'lab' },
+          name: 'old.py',
+          gpus: [3],
+          startedAt: 0,
+          lastSeenAt: 3_600_000,
+          endedAt: 3_660_000,
+        },
+      ]),
+      dismissEndedJobs: ok([]),
       monitorWatch: vi.fn().mockResolvedValue(null),
       monitorLatest: vi.fn().mockResolvedValue([]),
       monitorInfo: vi.fn().mockResolvedValue(null),
@@ -108,5 +123,27 @@ describe('MonitorPage', () => {
       expect(commands.setMyName).toHaveBeenCalledWith('root', true)
     )
     expect(await screen.findByText('root, PID 2')).toBeInTheDocument()
+  })
+
+  it('switches alerts on for a machine', async () => {
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    await user.click(await screen.findByRole('button', { name: 'Alerts off' }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'lab' }))
+    expect(commands.setMachineAlerts).toHaveBeenCalledWith(
+      { kind: 'ssh', host: 'lab' },
+      true
+    )
+    expect(await screen.findByText('Alerts on for 1 machine')).toBeVisible()
+  })
+
+  it('keeps an ended job until it is cleared', async () => {
+    render(<MonitorPage />)
+    expect(await screen.findByText('Ran 1h 01m')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear old.py' }))
+    await waitFor(() =>
+      expect(screen.queryByText('old.py')).not.toBeInTheDocument()
+    )
+    expect(commands.dismissEndedJobs).toHaveBeenCalledWith([4])
   })
 })

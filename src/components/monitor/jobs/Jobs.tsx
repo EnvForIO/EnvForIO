@@ -5,6 +5,7 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useEndedJobs } from '@/api/jobs'
 import { useMyNames } from '@/api/monitor'
 import { useNow } from '@/hooks/useNow'
 import type { MonitorTarget } from '@/lib/tauri-bindings'
@@ -34,6 +35,7 @@ export function Jobs({
   const history = useMonitorStore(state => state.history)
   const errors = useMonitorStore(state => state.errors)
   const { data: myNames = [] } = useMyNames()
+  const { data: ended = [] } = useEndedJobs()
   const [picked, setPicked] = useState<string | null>(null)
   const now = useNow(5000)
 
@@ -73,7 +75,12 @@ export function Jobs({
           {viewSwitch}
         </div>
       </header>
-      <MyJobs jobs={myJobs(cards)} onOpen={onOpen} />
+      <MyJobs
+        jobs={myJobs(cards)}
+        ended={ended}
+        machines={machines}
+        onOpen={onOpen}
+      />
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         <FreeNow free={freeCards(cards)} onOpen={onOpen} />
         <People people={people(cards)} picked={picked} onPick={setPicked} />

@@ -2,6 +2,8 @@
 //! added, added and removed by hand. A machine is a `MonitorTarget`,
 //! stored as its kind and name.
 
+pub mod alerts;
+pub mod jobs;
 pub mod me;
 
 use rusqlite::{params, Connection};
@@ -27,7 +29,13 @@ fn target(kind: &str, name: String) -> Option<MonitorTarget> {
 }
 
 pub fn list(conn: &Connection) -> AppResult<Vec<MonitorTarget>> {
-    let mut stmt = conn.prepare("SELECT kind, name FROM machines ORDER BY sort_order, id")?;
+    machines_where(conn, "true")
+}
+
+fn machines_where(conn: &Connection, condition: &str) -> AppResult<Vec<MonitorTarget>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT kind, name FROM machines WHERE {condition} ORDER BY sort_order, id"
+    ))?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
     let mut machines = Vec::new();
     for row in rows {
@@ -55,6 +63,7 @@ pub fn remove(conn: &Connection, machine: &MonitorTarget) -> AppResult<Vec<Monit
         "DELETE FROM machines WHERE kind = ?1 AND name = ?2",
         params![kind, name],
     )?;
+    jobs::forget(conn, machine)?;
     list(conn)
 }
 

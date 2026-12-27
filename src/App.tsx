@@ -11,10 +11,12 @@ import { MainWindow } from './components/layout/MainWindow'
 import { ThemeProvider } from './components/ThemeProvider'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useSquareCornersEffect } from './hooks/useSquareCornersEffect'
+import { useJobAlerts } from './api/jobs'
 import { useTaskSync } from './api/tasks'
 
 function App() {
   useSquareCornersEffect()
+  useJobAlerts()
   useTaskSync() // refetch when the Todo Duo widgets change tasks
 
   // Initialize command system and cleanup on app startup

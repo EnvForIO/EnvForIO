@@ -42,6 +42,7 @@ export type {
   Calendar,
   CalendarEvent,
   Conference,
+  EndedJob,
   Feed,
   FeedItem,
   DayItem,

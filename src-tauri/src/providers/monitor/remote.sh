@@ -1,6 +1,6 @@
 # EnvForIO's monitor loop, run by `sh -s` on an SSH host or in a WSL
-# distribution: prints the machine's counters once a second until the
-# connection closes. Reads /proc and runs df and nvidia-smi; writes nothing.
+# distribution: prints the machine's counters every $EVERY seconds (1 unless
+# set before it) until the connection closes. Reads /proc and runs df and nvidia-smi; writes nothing.
 # The format is described in src-tauri/src/domain/linux_monitor/mod.rs.
 export LC_ALL=C
 PATH="$PATH:/usr/local/bin:/usr/bin:/bin:/usr/lib/wsl/lib"
@@ -52,5 +52,5 @@ while :; do
     fi
   fi
   echo @end
-  sleep 1
+  sleep "${EVERY:-1}"
 done

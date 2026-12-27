@@ -39,6 +39,8 @@ pub fn set(conn: &Connection, name: &str, on: bool) -> AppResult<Vec<String>> {
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         params![KEY, names.join("\n")],
     )?;
+    // A name taken back would otherwise look like its jobs had ended.
+    super::jobs::forget_all(conn)?;
     Ok(names)
 }
 

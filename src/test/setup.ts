@@ -55,3 +55,10 @@ vi.mock('@/lib/tauri-bindings', () => ({
     throw result
   }),
 }))
+
+// jsdom has no ResizeObserver; Radix's open menus use one.
+globalThis.ResizeObserver ??= class {
+  observe = vi.fn()
+  unobserve = vi.fn()
+  disconnect = vi.fn()
+}

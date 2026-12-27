@@ -142,6 +142,11 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 
 - **Jobs**: whose each GPU is.
   - **My jobs**: your programs, with their machine, GPUs, running time and memory. A run on several GPUs is one row. Your programs are those of the account you sign in to the server with; only the script's name is shown, never its arguments.
+  - **Alerts** (top right of My jobs) sends a Windows notification when one of your jobs ends. It is off until you tick a server there.
+    - Only jobs EnvForIO has seen are followed, so open Monitor once after starting one. EnvForIO then checks the server once a minute while it is in the tray, over one SSH connection, and stops when none of your jobs is left there.
+    - The notification comes one to two minutes after the end. It cannot tell a finished job from a crashed one, and runs under a minute are not reported.
+    - If the connection was lost or EnvForIO was closed when a job ended, you are told at the next reading, with the times it ended between.
+    - Ended jobs stay under **Ended** until you clear them.
   - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds.
   - **Who is using them**: GPUs and memory per person. Click one to outline their GPUs below. If a name is you as well (root in a container, a shared account), click it and choose **… is also me**.
   - **Every GPU**, coloured by whose it is: blue is yours, grey someone else's, green free. A dashed one has its memory taken but has not computed for 10 seconds.
