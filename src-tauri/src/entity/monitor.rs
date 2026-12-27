@@ -58,9 +58,9 @@ pub struct MemorySample {
     pub swap_total: u64,
 }
 
-/// A compute program on a GPU: PID, user, VRAM and run time (the command
-/// is not shown). The user is empty when no
-/// source on the machine tells it.
+/// A compute program on a GPU: PID, user, VRAM and run time. The user is
+/// empty when no source on the machine tells it. Only the user's own
+/// programs are named, and never with their arguments.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GpuProcess {
@@ -68,12 +68,19 @@ pub struct GpuProcess {
     pub user: String,
     pub gpu_memory: Option<u64>,
     pub running_secs: Option<u64>,
+    /// Run by the account EnvForIO signs in with. Never set on this PC,
+    /// where Windows also counts the desktop's programs.
+    pub mine: bool,
+    pub name: String, // "train.py"; "" unless `mine`
+    pub job: u32,     // the same for the programs of one run; 0 unless `mine`
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GpuSample {
     pub index: u32,
+    /// Names the card itself: this PC and its WSL see the same one. "" if unknown.
+    pub uuid: String,
     pub name: String,
     pub usage: Option<f32>,
     pub memory_used: Option<u64>,

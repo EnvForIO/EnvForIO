@@ -44,6 +44,7 @@ impl Nvidia {
                 let watts = |mw: u32| mw as f32 / 1000.0;
                 Some(GpuSample {
                     index,
+                    uuid: device.uuid().unwrap_or_default(),
                     name: device.name().unwrap_or_default(),
                     usage: device.utilization_rates().ok().map(|u| u.gpu as f32),
                     memory_used: memory.as_ref().map(|m| m.used),

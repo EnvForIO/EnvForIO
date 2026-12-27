@@ -21,6 +21,7 @@ const SAMPLES_EVENT = 'monitor-samples'
 const keys = {
   machines: ['monitor', 'machines'] as const,
   targets: ['monitor', 'targets'] as const,
+  myNames: ['monitor', 'my-names'] as const,
   info: (t: MonitorTarget) => ['monitor', 'info', targetId(t)] as const,
 }
 
@@ -53,6 +54,22 @@ function useMachineChange(
 
 export const useAddMachine = () => useMachineChange(commands.addMachine)
 export const useRemoveMachine = () => useMachineChange(commands.removeMachine)
+
+/** User names that are also the user, besides the account signed in with. */
+export const useMyNames = () =>
+  useQuery({
+    queryKey: keys.myNames,
+    queryFn: async () => unwrapResult(await commands.listMyNames()),
+  })
+
+export function useSetMyName() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ name, on }: { name: string; on: boolean }) =>
+      unwrapResult(await commands.setMyName(name, on)),
+    onSuccess: names => queryClient.setQueryData(keys.myNames, names),
+  })
+}
 
 /** What a machine is. A remote one is known only once it answers. */
 export const useMachineInfo = (target: MonitorTarget) =>

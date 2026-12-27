@@ -629,6 +629,25 @@ async removeMachine(target: MonitorTarget) : Promise<Result<MonitorTarget[], App
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * User names that are also the user, besides the account signed in with.
+ */
+async listMyNames() : Promise<Result<string[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_my_names") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setMyName(name: string, on: boolean) : Promise<Result<string[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_my_name", { name, on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCalendars() : Promise<Result<Calendar[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_calendars") };
@@ -1378,12 +1397,21 @@ export type FeedItem = { id: number; feedId: number; feedTitle: string; title: s
 export type ForecastDay = { date: string; minutes: number; capacity: number | null }
 export type GpuInfo = { index: number; name: string; memoryTotal: number | null }
 /**
- * A compute program on a GPU: PID, user, VRAM and run time (the command
- * is not shown). The user is empty when no
- * source on the machine tells it.
+ * A compute program on a GPU: PID, user, VRAM and run time. The user is
+ * empty when no source on the machine tells it. Only the user's own
+ * programs are named, and never with their arguments.
  */
-export type GpuProcess = { pid: number; user: string; gpuMemory: number | null; runningSecs: number | null }
-export type GpuSample = { index: number; name: string; usage: number | null; memoryUsed: number | null; memoryTotal: number | null; temperature: number | null; powerWatts: number | null; powerLimitWatts: number | null; fanPercent: number | null; clockMhz: number | null; 
+export type GpuProcess = { pid: number; user: string; gpuMemory: number | null; runningSecs: number | null; 
+/**
+ * Run by the account EnvForIO signs in with. Never set on this PC,
+ * where Windows also counts the desktop's programs.
+ */
+mine: boolean; name: string; job: number }
+export type GpuSample = { index: number; 
+/**
+ * Names the card itself: this PC and its WSL see the same one. "" if unknown.
+ */
+uuid: string; name: string; usage: number | null; memoryUsed: number | null; memoryTotal: number | null; temperature: number | null; powerWatts: number | null; powerLimitWatts: number | null; fanPercent: number | null; clockMhz: number | null; 
 /**
  * Compute programs only: graphics programs (the desktop, browsers)
  * are not what a researcher looks for here.

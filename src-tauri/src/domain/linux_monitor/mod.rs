@@ -14,6 +14,8 @@
 //! @gpu       nvidia-smi --query-gpu=... csv, if there is nvidia-smi
 //! @apps      nvidia-smi --query-compute-apps=gpu_uuid,pid,used_memory csv
 //! @ps        ps pid, user, seconds running of those PIDs
+//! @mine      ps pid, parent, uid, command of those run by this account
+//! @parents   ps pid, name of the programs that started them
 //! @owners    gpustat output cached by root, if the server keeps one
 //! @end
 //! ```
@@ -22,4 +24,5 @@
 //! and thread count, one per line.
 
 pub mod compute;
+mod own;
 pub mod parse;

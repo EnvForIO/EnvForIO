@@ -5,6 +5,7 @@ import { gpuSummary, hottest, status, targetId } from './machine'
 
 const gpu = (name: string, usage: number, temperature: number): GpuSample => ({
   index: 0,
+  uuid: '',
   name,
   usage,
   memoryUsed: 1,
