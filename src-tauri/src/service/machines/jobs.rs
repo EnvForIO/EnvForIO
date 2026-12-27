@@ -1,0 +1,294 @@
+//! The user's jobs on the machines with alerts on, followed from reading
+//! to reading until they end. The rules are in `domain::job_end`.
+
+use rusqlite::{params, Connection, Row};
+
+use super::{row, target};
+use crate::domain::job_end::{self, Fate, FollowedJob, RunningJob};
+use crate::entity::job::EndedJob;
+use crate::entity::monitor::{MonitorTarget, Sample};
+use crate::errors::AppResult;
+
+/// Shorter runs are tries, not worth an alert.
+const SHORTEST_MS: i64 = 60_000;
+/// Readings come every second: write "still there" only this often.
+const TOUCH_MS: i64 = 30_000;
+
+const ENDED: &str =
+    "SELECT id, machine_kind, machine_name, name, gpus, started_at, last_seen_at, ended_at
+       FROM jobs WHERE ended_at IS NOT NULL";
+
+fn to_text(gpus: &[u32]) -> String {
+    gpus.iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn from_text(gpus: &str) -> Vec<u32> {
+    gpus.split(',').filter_map(|g| g.parse().ok()).collect()
+}
+
+fn ended_job(r: &Row) -> rusqlite::Result<EndedJob> {
+    let kind: String = r.get(1)?;
+    Ok(EndedJob {
+        id: r.get(0)?,
+        target: target(&kind, r.get(2)?).unwrap_or_default(),
+        name: r.get(3)?,
+        gpus: from_text(&r.get::<_, String>(4)?),
+        started_at: r.get(5)?,
+        last_seen_at: r.get(6)?,
+        ended_at: r.get(7)?,
+    })
+}
+
+fn followed(conn: &Connection, machine: &MonitorTarget) -> AppResult<Vec<FollowedJob>> {
+    let (kind, name) = row(machine);
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, pid, gpus, started_at, last_seen_at, missed_at FROM jobs
+          WHERE machine_kind = ?1 AND machine_name = ?2 AND ended_at IS NULL",
+    )?;
+    let rows = stmt.query_map(params![kind, name], |r| {
+        Ok(FollowedJob {
+            id: r.get(0)?,
+            pid: r.get(1)?,
+            gpus: from_text(&r.get::<_, String>(2)?),
+            started_at: r.get(3)?,
+            last_seen_at: r.get(4)?,
+            missed_at: r.get(5)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Takes in a reading of `machine`; gives the jobs it shows to have ended.
+pub fn follow(
+    conn: &Connection,
+    machine: &MonitorTarget,
+    sample: &Sample,
+    my_names: &[String],
+) -> AppResult<Vec<EndedJob>> {
+    let Some(seen) = job_end::running(sample, my_names) else {
+        return Ok(Vec::new());
+    };
+    let at = job_end::read_at(sample);
+    let known = followed(conn, machine)?;
+    let mut ended = Vec::new();
+    for job in &known {
+        match job_end::fate(job, &seen, at) {
+            Fate::Running => touch(conn, job, &seen, at)?,
+            Fate::Missing if job.missed_at.is_none() => {
+                conn.execute(
+                    "UPDATE jobs SET missed_at = ?2 WHERE id = ?1",
+                    params![job.id, at],
+                )?;
+            }
+            Fate::Missing => {}
+            Fate::Ended => ended.extend(end(conn, job)?),
+        }
+    }
+    for job in &seen {
+        if !known.iter().any(|k| job_end::is_same(k, job)) {
+            start(conn, machine, job, at)?;
+        }
+    }
+    Ok(ended)
+}
+
+fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) -> AppResult<()> {
+    let (kind, name) = row(machine);
+    conn.execute(
+        "INSERT INTO jobs (machine_kind, machine_name, pid, name, gpus, started_at, last_seen_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            kind,
+            name,
+            job.pid,
+            job.name,
+            to_text(&job.gpus),
+            job.started_at,
+            at
+        ],
+    )?;
+    Ok(())
+}
+
+/// Still there. Its cards add up: workers start and stop one by one.
+fn touch(conn: &Connection, job: &FollowedJob, seen: &[RunningJob], at: i64) -> AppResult<()> {
+    if job.missed_at.is_none() && at - job.last_seen_at < TOUCH_MS {
+        return Ok(());
+    }
+    let mut gpus = job.gpus.clone();
+    for running in seen.iter().filter(|s| job_end::is_same(job, s)) {
+        gpus.extend(&running.gpus);
+    }
+    gpus.sort_unstable();
+    gpus.dedup();
+    conn.execute(
+        "UPDATE jobs SET last_seen_at = ?2, gpus = ?3, missed_at = NULL WHERE id = ?1",
+        params![job.id, at, to_text(&gpus)],
+    )?;
+    Ok(())
+}
+
+/// It ended by the first reading that missed it.
+fn end(conn: &Connection, job: &FollowedJob) -> AppResult<Option<EndedJob>> {
+    let ended_at = job.missed_at.unwrap_or(job.last_seen_at);
+    if ended_at - job.started_at < SHORTEST_MS {
+        conn.execute("DELETE FROM jobs WHERE id = ?1", params![job.id])?;
+        return Ok(None);
+    }
+    conn.execute(
+        "UPDATE jobs SET ended_at = ?2 WHERE id = ?1",
+        params![job.id, ended_at],
+    )?;
+    let sql = format!("{ENDED} AND id = ?1");
+    Ok(Some(conn.query_row(&sql, params![job.id], ended_job)?))
+}
+
+/// Ended jobs the user has not cleared, newest first.
+pub fn ended(conn: &Connection) -> AppResult<Vec<EndedJob>> {
+    let mut stmt = conn.prepare(&format!(
+        "{ENDED} AND dismissed = 0 ORDER BY ended_at DESC, id DESC"
+    ))?;
+    let rows = stmt.query_map([], ended_job)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn dismiss(conn: &Connection, ids: &[i64]) -> AppResult<Vec<EndedJob>> {
+    for id in ids {
+        conn.execute("UPDATE jobs SET dismissed = 1 WHERE id = ?1", params![id])?;
+    }
+    ended(conn)
+}
+
+/// Stop following a machine's running jobs, without calling them ended.
+pub fn forget(conn: &Connection, machine: &MonitorTarget) -> AppResult<()> {
+    let (kind, name) = row(machine);
+    conn.execute(
+        "DELETE FROM jobs WHERE machine_kind = ?1 AND machine_name = ?2 AND ended_at IS NULL",
+        params![kind, name],
+    )?;
+    Ok(())
+}
+
+/// The same for every machine. Jobs still running are found again by the
+/// next reading.
+pub fn forget_all(conn: &Connection) -> AppResult<()> {
+    conn.execute("DELETE FROM jobs WHERE ended_at IS NULL", [])?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{add, alerts, remove};
+    use super::*;
+    use crate::db::open_in_memory;
+    use crate::entity::monitor::{GpuProcess, GpuSample};
+
+    const MIN: u64 = 60_000;
+
+    fn lab() -> MonitorTarget {
+        MonitorTarget::Ssh { host: "lab".into() }
+    }
+
+    /// A reading `at` ms with my job (pid, running seconds) on these cards.
+    fn reading(at_ms: u64, job: Option<(u32, u64)>, cards: &[u32]) -> Sample {
+        let gpus = (0..4)
+            .map(|index| GpuSample {
+                index,
+                processes: job
+                    .filter(|_| cards.contains(&index))
+                    .map(|(pid, secs)| GpuProcess {
+                        pid,
+                        job: pid,
+                        mine: true,
+                        name: "train.py".into(),
+                        running_secs: Some(secs),
+                        ..GpuProcess::default()
+                    })
+                    .into_iter()
+                    .collect(),
+                ..GpuSample::default()
+            })
+            .collect();
+        Sample {
+            at_ms,
+            gpus,
+            ..Sample::default()
+        }
+    }
+
+    fn watched() -> Connection {
+        let conn = open_in_memory();
+        add(&conn, &lab()).unwrap();
+        alerts::set(&conn, &lab(), true).unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_job_is_followed_until_it_ends_then_kept_until_cleared() {
+        let conn = watched();
+        let read = |sample: &Sample| follow(&conn, &lab(), sample, &[]).unwrap();
+        assert!(alerts::busy(&conn).unwrap().is_empty());
+
+        assert!(read(&reading(10 * MIN, Some((7, 300)), &[0])).is_empty());
+        assert!(read(&reading(11 * MIN, Some((7, 360)), &[0, 1])).is_empty());
+        assert_eq!(alerts::busy(&conn).unwrap(), vec![lab()]);
+
+        let lost = Sample {
+            at_ms: 12 * MIN,
+            error: Some("closed".into()),
+            ..Sample::default()
+        };
+        assert!(read(&lost).is_empty());
+        assert!(read(&reading(13 * MIN, None, &[])).is_empty());
+        let done = read(&reading(14 * MIN, None, &[]));
+        assert_eq!(done.len(), 1);
+        assert_eq!(
+            (done[0].name.as_str(), &done[0].gpus),
+            ("train.py", &vec![0, 1])
+        );
+        assert_eq!(
+            (done[0].started_at, done[0].last_seen_at, done[0].ended_at),
+            (300_000, 660_000, 780_000)
+        );
+
+        assert!(read(&reading(15 * MIN, None, &[])).is_empty()); // told once
+        assert!(alerts::busy(&conn).unwrap().is_empty());
+        assert_eq!(ended(&conn).unwrap(), done);
+        assert!(dismiss(&conn, &[done[0].id]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_try_under_a_minute_is_not_reported() {
+        let conn = watched();
+        for sample in [
+            reading(MIN, Some((7, 5)), &[0]),
+            reading(MIN + 20_000, None, &[]),
+            reading(MIN + 40_000, None, &[]),
+        ] {
+            assert!(follow(&conn, &lab(), &sample, &[]).unwrap().is_empty());
+        }
+        assert!(ended(&conn).unwrap().is_empty());
+        assert!(alerts::busy(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_job_no_longer_followed_is_not_called_ended() {
+        for stop in [
+            |c: &Connection| alerts::set(c, &lab(), false).map(drop),
+            |c: &Connection| remove(c, &lab()).map(drop),
+            |c: &Connection| super::super::me::set(c, "root", true).map(drop),
+        ] {
+            let conn = watched();
+            follow(&conn, &lab(), &reading(10 * MIN, Some((7, 300)), &[0]), &[]).unwrap();
+            stop(&conn).unwrap();
+            assert!(alerts::busy(&conn).unwrap().is_empty());
+            for at in [11, 12] {
+                let gone = follow(&conn, &lab(), &reading(at * MIN, None, &[]), &[]).unwrap();
+                assert!(gone.is_empty());
+            }
+        }
+    }
+}

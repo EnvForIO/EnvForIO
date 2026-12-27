@@ -648,6 +648,44 @@ async setMyName(name: string, on: boolean) : Promise<Result<string[], AppError>>
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The machines that tell the user when a job of theirs ends.
+ */
+async listAlertMachines() : Promise<Result<MonitorTarget[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_alert_machines") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setMachineAlerts(target: MonitorTarget, on: boolean) : Promise<Result<MonitorTarget[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_machine_alerts", { target, on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Ended jobs the user has not cleared, newest first.
+ */
+async listEndedJobs() : Promise<Result<EndedJob[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_ended_jobs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dismissEndedJobs(ids: number[]) : Promise<Result<EndedJob[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dismiss_ended_jobs", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCalendars() : Promise<Result<Calendar[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_calendars") };
@@ -1389,6 +1427,12 @@ export type Edition = { id: string; year: number; link: string; date: string; pl
  * The project planned for this edition, if the user made one.
  */
 projectId?: number | null }
+export type EndedJob = { id: number; target: MonitorTarget; name: string; gpus: number[]; startedAt: number; 
+/**
+ * It ended after this and before `ended_at`: far apart when nothing
+ * could read the machine in between (EnvForIO closed, no network).
+ */
+lastSeenAt: number; endedAt: number }
 export type Export = { title: string; rows: ExportRow[] }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Project"; id: number }

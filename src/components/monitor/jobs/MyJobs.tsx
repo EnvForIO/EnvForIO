@@ -1,19 +1,26 @@
 /**
  * The user's own jobs: script, machine and cards, how long it has run and
- * the memory it holds. A row opens the machine.
+ * the memory it holds; below them those that ended, on machines with
+ * alerts on. A row opens the machine.
  */
 import { useTranslation } from 'react-i18next'
-import type { MonitorTarget } from '@/lib/tauri-bindings'
+import type { EndedJob, MonitorTarget } from '@/lib/tauri-bindings'
 import { bytes, duration } from '../format'
-import { Panel, Row } from './Panel'
+import { Alerts } from './Alerts'
+import { EndedJobs } from './EndedJobs'
 import type { Job } from './facts'
+import { Panel, Row } from './Panel'
 import { useMachineLabel } from '../useMachineLabel'
 
 export function MyJobs({
   jobs,
+  ended,
+  machines,
   onOpen,
 }: {
   jobs: Job[]
+  ended: EndedJob[]
+  machines: MonitorTarget[]
   onOpen: (target: MonitorTarget) => void
 }) {
   const { t } = useTranslation()
@@ -21,7 +28,8 @@ export function MyJobs({
   return (
     <Panel
       title={t('monitor.jobs.mine')}
-      empty={jobs.length === 0 && t('monitor.jobs.noneMine')}
+      action={<Alerts machines={machines} />}
+      empty={jobs.length + ended.length === 0 && t('monitor.jobs.noneMine')}
     >
       {jobs.map(job => (
         <Row key={job.id} onClick={() => onOpen(job.target)}>
@@ -42,6 +50,7 @@ export function MyJobs({
           </span>
         </Row>
       ))}
+      <EndedJobs jobs={ended} onOpen={onOpen} />
     </Panel>
   )
 }

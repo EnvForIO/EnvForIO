@@ -1,9 +1,9 @@
 //! A Linux machine read through a long-lived session: `ssh host sh -s` or
 //! `wsl.exe -d distro -- sh -s`, fed `remote.sh` on stdin. The script loops
-//! once a second; a reader thread parses each round and keeps the latest
+//! once a second, or as `every` says; a reader thread parses each round and keeps the latest
 //! `Sample`. The session starts on the first `sample` call, ends on
 //! `pause` (nothing watching) or drop, and is retried every 10 s after it
-//! fails. ssh runs in batch mode: it never asks for a password.
+//! fails (less often when it reads less often). ssh runs in batch mode: it never asks for a password.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -42,6 +42,7 @@ pub struct RemoteSource {
     child: Option<Child>,
     shared: Arc<Mutex<Shared>>,
     started: Option<Instant>,
+    every: u64, // seconds between readings
 }
 
 pub fn ssh(host: &str) -> Command {
@@ -78,6 +79,7 @@ impl RemoteSource {
             child: None,
             shared: Arc::new(Mutex::new(Shared::default())),
             started: None,
+            every: 1,
         }
     }
 
@@ -100,7 +102,8 @@ impl RemoteSource {
         };
         if let Some(mut stdin) = child.stdin.take() {
             // The script is read whole, then the loop runs; closing stdin is fine.
-            let _ = stdin.write_all(unix_lines(SCRIPT).as_bytes());
+            let script = format!("EVERY={}\n{}", self.every, unix_lines(SCRIPT));
+            let _ = stdin.write_all(script.as_bytes());
         }
         let last_error = Arc::new(Mutex::new(String::new()));
         if let Some(stderr) = child.stderr.take() {
@@ -212,7 +215,9 @@ impl MonitorSource for RemoteSource {
     }
 
     fn sample(&mut self) -> Option<Sample> {
-        let retry_due = self.started.is_none_or(|at| at.elapsed() >= RETRY);
+        // Slow readings run all day: do not knock every 10 s on a server that is away.
+        let retry = RETRY.max(Duration::from_secs(self.every * 5));
+        let retry_due = self.started.is_none_or(|at| at.elapsed() >= retry);
         if !self.running() && retry_due {
             self.connect();
         }
@@ -225,6 +230,13 @@ impl MonitorSource for RemoteSource {
             }),
             (Some(latest), None) => Some(latest.clone()),
             (None, None) => None, // still connecting
+        }
+    }
+
+    fn every(&mut self, seconds: u64) {
+        if self.every != seconds {
+            self.pause();
+            self.every = seconds;
         }
     }
 

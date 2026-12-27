@@ -4,16 +4,21 @@ import { Tile } from '../parts'
 
 export function Panel({
   title,
+  action,
   empty,
   children,
 }: {
   title: string
+  action?: React.ReactNode // at the end of the title's line
   empty: string | false // said instead of the rows when there are none
   children: React.ReactNode
 }) {
   return (
     <Tile>
-      <h2 className="mb-1 text-sm font-semibold">{title}</h2>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {action}
+      </div>
       {empty ? (
         <p className="py-1.5 text-sm text-[var(--m-muted)]">{empty}</p>
       ) : (

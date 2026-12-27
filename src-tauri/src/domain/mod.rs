@@ -14,6 +14,7 @@ pub mod duration;
 pub mod feed;
 pub mod feedback;
 pub mod ics;
+pub mod job_end;
 pub mod linux_monitor;
 pub mod menu_position;
 pub mod monitor;
