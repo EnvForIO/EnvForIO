@@ -200,6 +200,15 @@ export const useAddSubtask = () =>
     }) => unwrapResult(await commands.addSubtask(parentId, title, estimate))
   )
 
-/** Undo the last task change; resolves to what was undone (e.g. "Delete task"). */
-export const useUndo = () =>
-  useTaskMutation(async () => unwrapResult(await commands.undo()))
+/**
+ * Undo the last task change or deletion; resolves to what was undone (e.g.
+ * "Delete task"), or null if there was nothing.
+ */
+export function useUndo() {
+  const queryClient = useQueryClient()
+  return useTaskMutation(async () => {
+    const what = unwrapResult(await commands.undo())
+    await queryClient.invalidateQueries({ queryKey: ['papers'] })
+    return what
+  })
+}

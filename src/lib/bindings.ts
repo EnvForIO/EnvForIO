@@ -171,9 +171,10 @@ async listItems(status: ItemStatus, project: number | null) : Promise<Result<Tas
 }
 },
 /**
- * Undo the most recent task change; returns what was undone (e.g. "Delete task").
+ * Undo the most recent change; returns what was undone (e.g. "Delete task"),
+ * or None if there is nothing to undo.
  */
-async undo() : Promise<Result<string, AppError>> {
+async undo() : Promise<Result<string | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("undo") };
 } catch (e) {
@@ -186,6 +187,32 @@ async undo() : Promise<Result<string, AppError>> {
  */
 async peekUndo() : Promise<string | null> {
     return await TAURI_INVOKE("peek_undo");
+},
+/**
+ * Newest first.
+ */
+async listBackups() : Promise<Backup[]> {
+    return await TAURI_INVOKE("list_backups");
+},
+/**
+ * Puts a backup in place of all current data (which is saved first), then
+ * reloads every window: nothing they show or have selected holds any more.
+ */
+async restoreBackup(name: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_backup", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openBackupFolder() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_backup_folder") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 async createTask(title: string, view: TaskView) : Promise<Result<Task, AppError>> {
     try {
@@ -1374,6 +1401,8 @@ duo_style?: DuoStyle;
  * EnvForIO makes no network request on its own account by default.
  */
 check_for_updates?: boolean }
+export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
+export type BackupKind = "daily" | "update" | "restore"
 export type Bucket = { key: string; done: number; minutes: number }
 export type Calendar = { id: number; name: string; url: string; color: string; isVisible: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
 export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean }

@@ -1,14 +1,18 @@
-//! Undo for task changes.
+//! Undo for task changes and for deleting ideas, papers and modules.
 //!
 //! Before a command changes tasks, the API layer snapshots each affected
 //! task (its row, its subtasks and their timer sessions). Undo puts the snapshots back:
 //! a task that did not exist before is deleted again, any other is restored
-//! exactly. The stack lives in memory and holds the last 50 changes.
+//! exactly. A deleted idea, paper or module comes back with all it held
+//! (see `removed`). The stack lives in memory and holds the last 50 changes.
+
+pub mod removed;
 
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Connection};
 
-use crate::errors::{AppError, AppResult};
+use self::removed::Removed;
+use crate::errors::AppResult;
 
 const LIMIT: usize = 50;
 
@@ -25,8 +29,14 @@ pub struct Snapshot {
 #[derive(Debug, Clone)]
 pub struct Change {
     pub label: String,
+    before: Before,
+}
+
+#[derive(Debug, Clone)]
+enum Before {
     /// Each affected task and how it was before (None = it did not exist).
-    tasks: Vec<(i64, Option<Snapshot>)>,
+    Tasks(Vec<(i64, Option<Snapshot>)>),
+    Removed(Removed),
 }
 
 #[derive(Debug, Default)]
@@ -83,7 +93,7 @@ impl UndoStack {
             .collect::<AppResult<Vec<_>>>()?;
         self.push(Change {
             label: label.into(),
-            tasks,
+            before: Before::Tasks(tasks),
         });
         Ok(())
     }
@@ -92,20 +102,37 @@ impl UndoStack {
     pub fn record_created(&mut self, label: &str, id: i64) {
         self.push(Change {
             label: label.into(),
-            tasks: vec![(id, None)],
+            before: Before::Tasks(vec![(id, None)]),
+        });
+    }
+
+    /// Remember what `label` just deleted.
+    pub fn record_removed(&mut self, label: &str, removed: Removed) {
+        self.push(Change {
+            label: label.into(),
+            before: Before::Removed(removed),
         });
     }
 
     /// Add a created task to the most recent change (one action, several tasks).
     pub fn also_created(&mut self, id: i64) {
-        if let Some(last) = self.0.last_mut() {
-            last.tasks.push((id, None));
+        if let Some(Change {
+            before: Before::Tasks(tasks),
+            ..
+        }) = self.0.last_mut()
+        {
+            tasks.push((id, None));
         }
     }
 
     /// Forget the most recent change (it failed before changing anything).
     pub fn discard_last(&mut self) {
         self.0.pop();
+    }
+
+    /// Forget everything: the rows it knows are not these any more.
+    pub fn clear(&mut self) {
+        self.0.clear();
     }
 
     fn push(&mut self, change: Change) {
@@ -120,14 +147,24 @@ impl UndoStack {
         self.0.last().map(|c| c.label.clone())
     }
 
-    /// Undo the most recent change; returns its label.
-    pub fn undo(&mut self, conn: &mut Connection) -> AppResult<String> {
-        let change = self
-            .0
-            .pop()
-            .ok_or_else(|| AppError::invalid("nothing to undo"))?;
+    /// Undo the most recent change; returns its label, None if there is none.
+    pub fn undo(&mut self, conn: &mut Connection) -> AppResult<Option<String>> {
+        let Some(change) = self.0.pop() else {
+            return Ok(None);
+        };
         let tx = conn.transaction()?;
-        for (id, before) in change.tasks.iter().rev() {
+        let tasks = match &change.before {
+            Before::Tasks(tasks) => tasks,
+            Before::Removed(removed) => {
+                let renumbered = removed.restore(&tx)?;
+                tx.commit()?;
+                if renumbered {
+                    self.clear(); // older changes know the rows by their old ids
+                }
+                return Ok(Some(change.label));
+            }
+        };
+        for (id, before) in tasks.iter().rev() {
             // Subtasks and timer sessions go with the row (ON DELETE CASCADE).
             tx.execute("DELETE FROM tasks WHERE id = ?1", params![id])?;
             if let Some(s) = before {
@@ -137,53 +174,9 @@ impl UndoStack {
             }
         }
         tx.commit()?;
-        Ok(change.label)
+        Ok(Some(change.label))
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db::open_in_memory;
-    use crate::service::tasks::mutation::{add_subtask, create, delete, set_done};
-    use crate::service::tasks::query::{self, TaskView};
-
-    #[test]
-    fn undo_restores_deleted_tasks_with_subtasks_and_removes_created_ones() {
-        let mut conn = open_in_memory();
-        let mut stack = UndoStack::default();
-        let t = create(&conn, "draft", TaskView::Tasks, "2026-11-20").unwrap();
-        stack.record_created("add", t.id);
-        let sub = add_subtask(&conn, t.id, "outline", &None).unwrap();
-        crate::service::timer::start(&conn, sub.id).unwrap();
-
-        stack.record(&conn, "done", &[t.id]).unwrap();
-        set_done(&conn, t.id, true).unwrap(); // finishes the subtask, stops its timer
-        stack.record(&conn, "delete", &[t.id]).unwrap();
-        delete(&conn, t.id).unwrap();
-        assert!(query::get(&conn, sub.id).is_err());
-
-        assert_eq!(stack.undo(&mut conn).unwrap(), "delete");
-        let back = query::get(&conn, t.id).unwrap();
-        assert_eq!(
-            (back.title.as_str(), back.subtask_count, back.subtasks_done),
-            ("draft", 1, 1)
-        );
-        assert!(back.done_at.is_some());
-        let sessions: i64 = conn
-            .query_row(
-                "SELECT count(*) FROM time_entries WHERE task_id = ?1",
-                params![sub.id],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!(sessions, 1);
-
-        stack.undo(&mut conn).unwrap(); // un-done: the subtask is open again
-        assert!(query::get(&conn, t.id).unwrap().done_at.is_none());
-        assert!(query::get(&conn, sub.id).unwrap().done_at.is_none());
-        stack.undo(&mut conn).unwrap(); // un-created
-        assert!(query::get(&conn, t.id).is_err());
-        assert!(stack.undo(&mut conn).is_err());
-    }
-}
+mod tests;

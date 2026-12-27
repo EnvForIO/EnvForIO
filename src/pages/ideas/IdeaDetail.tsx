@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PinIcon, Trash2Icon } from 'lucide-react'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { useDeleteIdea, useIdea, useTags, useUpdateIdea } from '@/api/ideas'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -53,6 +54,7 @@ function Form({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) {
   const { data: tags = [] } = useTags()
   const updateIdea = useUpdateIdea()
   const deleteIdea = useDeleteIdea()
+  const offerUndo = useDeleteAndOfferUndo()
   const [title, setTitle] = useState(idea.title)
   const [description, setDescription] = useState(idea.description)
   const [venue, setVenue] = useState(idea.venue)
@@ -114,7 +116,12 @@ function Form({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) {
           variant="ghost"
           className="ml-auto"
           aria-label={t('ideas.delete')}
-          onClick={() => deleteIdea.mutate(idea.id, { onSuccess: onDeleted })}
+          onClick={() =>
+            offerUndo(
+              idea.title,
+              deleteIdea.mutateAsync(idea.id).then(onDeleted)
+            )
+          }
         >
           <Trash2Icon className="size-4" />
         </Button>

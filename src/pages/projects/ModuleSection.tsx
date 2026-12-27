@@ -14,6 +14,7 @@ import {
   useRenameModule,
   useSetModulePhase,
 } from '@/api/projects'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { DatePicker } from '@/components/ui/date-picker'
 import { formatMinutes } from '@/lib/duration'
 import type { Module, Task } from '@/lib/tauri-bindings'
@@ -70,6 +71,7 @@ export function ModuleSection({ projectId, module, tasks }: Props) {
   const addTask = useAddProjectTask()
   const renameModule = useRenameModule()
   const deleteModule = useDeleteModule()
+  const offerUndo = useDeleteAndOfferUndo()
   const [title, setTitle] = useState('')
   const [estimate, setEstimate] = useState('')
   const [renaming, setRenaming] = useState(false)
@@ -127,7 +129,9 @@ export function ModuleSection({ projectId, module, tasks }: Props) {
             type="button"
             className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             aria-label={t('projects.deleteModule')}
-            onClick={() => deleteModule.mutate(module.id)}
+            onClick={() =>
+              offerUndo(module.name, deleteModule.mutateAsync(module.id))
+            }
           >
             <Trash2Icon className="size-3.5 text-muted-foreground" />
           </button>

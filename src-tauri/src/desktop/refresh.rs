@@ -1,4 +1,4 @@
-//! Background downloads: subscribed calendars
+//! Background work: the daily database backup, and downloads: subscribed calendars
 //! on start and every hour, RSS feeds on start and every three hours. Each
 //! runs on a thread of its own and tells the windows with an event when it
 //! had anything to refresh.
@@ -6,21 +6,32 @@
 use std::thread;
 use std::time::Duration;
 
+use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::api::{calendars, feeds};
 use crate::config::AppState;
+use crate::db::backup;
 use crate::errors::AppResult;
 
 pub const CALENDARS_CHANGED: &str = "calendars-changed";
 pub const FEEDS_CHANGED: &str = "feeds-changed";
+pub const BACKUPS_CHANGED: &str = "backups-changed";
 
 pub fn start(app: &AppHandle) {
+    // Looks every hour: EnvForIO can stay in the tray for days.
+    every(
+        app,
+        Duration::from_secs(3600),
+        BACKUPS_CHANGED,
+        "backup",
+        |state| backup::daily(&state.database, Local::now()),
+    );
     every(
         app,
         Duration::from_secs(3600),
         CALENDARS_CHANGED,
-        "calendar",
+        "calendar refresh",
         |state| {
             tauri::async_runtime::block_on(calendars::refresh(state, None)).map(|l| !l.is_empty())
         },
@@ -29,7 +40,7 @@ pub fn start(app: &AppHandle) {
         app,
         Duration::from_secs(3 * 3600),
         FEEDS_CHANGED,
-        "feed",
+        "feed refresh",
         |state| tauri::async_runtime::block_on(feeds::refresh(state)).map(|l| !l.is_empty()),
     );
 }
@@ -47,7 +58,7 @@ where
                 let _ = app.emit(event, ());
             }
             Ok(false) => {}
-            Err(e) => log::warn!("{what} refresh failed: {e}"),
+            Err(e) => log::warn!("{what} failed: {e}"),
         }
         thread::sleep(interval);
     });

@@ -19,12 +19,17 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - `AppState::open` (`src-tauri/src/config.rs`) runs in `setup()` before any window can call a command. It calls `db::open` (`src-tauri/src/db/mod.rs`), which turns on WAL and foreign keys and runs pending migrations, and keeps the one connection behind a `Mutex`.
 - Commands reach it with `state.db()`. SQL lives only in `src-tauri/src/service/`; row types and their readers are in `src-tauri/src/entity/`.
 - Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`, which record a snapshot on the undo stack first.
+- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered.
 
 ### Migrations
 
 - Numbered files in `src-tauri/migrations/` (`0001_initial_schema.sql`, ...), compiled in with `include_str!` and listed in order in `MIGRATIONS` in `db/mod.rs`.
 - `PRAGMA user_version` records how many have run; each pending one runs once, in its own transaction.
 - To change the schema, add the next numbered file and append it to `MIGRATIONS`. Never edit a migration that has shipped.
+
+### Backups
+
+`db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window.
 
 ### Tests
 

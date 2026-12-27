@@ -4,6 +4,7 @@
 //! `Sync`, so it sits behind a mutex; EnvForIO is single-user and its queries
 //! are small, so one connection is enough. Lock order: database, then undo.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
@@ -13,12 +14,13 @@ use crate::db;
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
 use crate::service::settings;
-use crate::service::undo::UndoStack;
+use crate::service::undo::{removed, UndoStack};
 
 // Kept from before the rename to EnvForIO, so existing data opens.
 const DATABASE_FILE: &str = "envio.db";
 
 pub struct AppState {
+    pub database: PathBuf, // the file; its backups are next to it
     db: Mutex<Connection>,
     undo: Mutex<UndoStack>,
 }
@@ -44,6 +46,7 @@ impl AppState {
         // The saved day start decides what "today" is, so apply it before any command runs.
         settings::apply(&conn)?;
         Ok(Self {
+            database: path,
             db: Mutex::new(conn),
             undo: Mutex::new(UndoStack::default()),
         })
@@ -76,6 +79,22 @@ impl AppState {
             self.undo_stack().discard_last(); // nothing changed
         }
         result
+    }
+
+    /// Delete the row `id` of `table` so it can be undone, with all that goes
+    /// with it.
+    pub fn removing(
+        &self,
+        label: &str,
+        table: &str,
+        id: i64,
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<()> {
+        let db = self.db();
+        let removed = removed::collect(&db, table, id)?;
+        remove(&db)?;
+        self.undo_stack().record_removed(label, removed);
+        Ok(())
     }
 
     /// Create a task so the creation can be undone (undo deletes it).

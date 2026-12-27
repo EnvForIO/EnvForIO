@@ -1,0 +1,57 @@
+//! Backup commands; the work is in `db::backup`.
+
+use std::sync::Arc;
+
+use chrono::Local;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::config::AppState;
+use crate::db::backup::{self, Backup};
+use crate::desktop::monitor::Monitor;
+use crate::errors::{AppError, AppResult};
+use crate::service::{machines, settings};
+
+/// Newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn list_backups(state: State<'_, AppState>) -> Vec<Backup> {
+    backup::list(&backup::folder(&state.database))
+}
+
+/// Puts a backup in place of all current data (which is saved first), then
+/// reloads every window: nothing they show or have selected holds any more.
+#[tauri::command]
+#[specta::specta]
+pub fn restore_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    monitor: State<'_, Arc<Monitor>>,
+    name: String,
+) -> AppResult<()> {
+    let mut db = state.db();
+    let folder = backup::folder(&state.database);
+    backup::restore(&mut db, &folder, &name, Local::now())?;
+    state.undo_stack().clear();
+    settings::apply(&db)?;
+    // Jobs running back then would now be reported as just ended.
+    machines::jobs::forget_all(&db)?;
+    let machines = machines::list(&db)?;
+    drop(db);
+    monitor.set_machines(machines);
+    for window in app.webview_windows().values() {
+        if let Err(e) = window.eval("window.location.reload()") {
+            log::warn!("could not reload {}: {e}", window.label());
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn open_backup_folder(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    let folder = backup::folder(&state.database);
+    app.opener()
+        .open_path(folder.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::invalid(format!("could not open the backups folder: {e}")))
+}
