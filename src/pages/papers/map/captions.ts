@@ -26,16 +26,10 @@ export const noCaptions = (): Captions => ({
   always: 0,
 })
 
+const SIZE = 12 // px
 const FADE = 0.09 // s
 const SLIDE = 0.07 // s
 const NEARBY = 22 // px, a change of place that may be seen
-
-/** Larger and darker for what matters more. */
-const STYLES = {
-  centre: { size: 14, weight: 650, strength: 1 },
-  first: { size: 12, weight: 500, strength: 0.95 },
-  other: { size: 11, weight: 400, strength: 0.72 },
-}
 
 export function setCaptions(
   captions: Captions,
@@ -51,16 +45,17 @@ export function setCaptions(
   ids.forEach((id, i) => {
     const paper = papers.get(id)
     if (!paper) return
-    const style = STYLES[i === 0 ? 'centre' : i < always ? 'first' : 'other']
     const text = labelOf(paper)
     const old = captions.all.get(id)
     all.set(id, {
       id,
       text,
-      ...style,
+      size: SIZE,
+      weight: i === 0 ? 600 : 400,
+      strength: 0.9,
       room: {
-        width: widthOf(text, style.size, 600), // as wide as when it is lit
-        height: style.size * 1.25,
+        width: widthOf(text, SIZE, 600), // as wide as when it is lit
+        height: SIZE * 1.25,
       },
       shown: old?.shown ?? 0,
       x: old?.x ?? 0,

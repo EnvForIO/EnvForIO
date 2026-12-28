@@ -46,8 +46,6 @@ export interface Colours {
   text: Rgb
   muted: Rgb
   accent: Rgb
-  own: Rgb
-  isDark: boolean
 }
 
 /** The theme's colours. NOTE: not to be read as written: the release build
@@ -62,15 +60,12 @@ export function readColours(
     const n = Number.parseInt(String(ctx.fillStyle).slice(1), 16)
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
   }
-  const background = read('--background')
   return {
     steps: STEPS.map(read),
-    background,
+    background: read('--background'),
     text: read('--foreground'),
     muted: read('--muted-foreground'),
     accent: read('--map-centre'),
-    own: read('--map-own'),
-    isDark: background[0] < 128,
   }
 }
 

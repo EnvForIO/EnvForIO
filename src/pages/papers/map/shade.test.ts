@@ -44,5 +44,5 @@ it('reads the theme through the canvas, however the colours are written', () => 
   }
   document.documentElement.style.setProperty('--background', '#fff')
   const read = readColours(document.documentElement, ctx)
-  expect([read.background, read.isDark]).toEqual([[255, 255, 255], false])
+  expect(read.background).toEqual([255, 255, 255])
 })

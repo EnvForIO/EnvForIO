@@ -7,7 +7,7 @@ export function OwnMark({ ownership }: { ownership: Ownership }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 14 14"
-      className="size-3.5 shrink-0 text-(--map-own)"
+      className="size-3.5 shrink-0 text-foreground"
     >
       <circle
         cx={6.5}

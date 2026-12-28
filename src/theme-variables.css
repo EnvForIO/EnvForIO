@@ -120,12 +120,11 @@
 
   /* A paper map: its shades from the oldest paper to the newest, the ring
      of its centre, and the mark of the user's own papers. */
-  --map-1: #a5d8cf;
-  --map-2: #4fb0c6;
-  --map-3: #2474b5;
-  --map-4: #1b3a7a;
+  --map-1: #9dc8f7;
+  --map-2: #6c98ce;
+  --map-3: #3d6aa6;
+  --map-4: #0e3d7e;
   --map-centre: #0f6cbd;
-  --map-own: #e59a1c;
 }
 
 .dark {
@@ -161,12 +160,11 @@
   --hue-monitor: #78cb95;
   --hue-stats: #9db1f0;
 
-  --map-1: #2c5d93;
-  --map-2: #3b95c9;
-  --map-3: #67cbd0;
-  --map-4: #dcf5cf;
+  --map-1: #1757ac;
+  --map-2: #5686c8;
+  --map-3: #90b4e3;
+  --map-4: #cce3fd;
   --map-centre: #479ef5;
-  --map-own: #ffb93b;
 }
 
 /* Scrollbars without arrows; they are quiet until used. */

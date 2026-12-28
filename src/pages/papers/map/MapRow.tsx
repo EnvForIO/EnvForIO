@@ -60,7 +60,7 @@ export function MapRow({
             className={cn(
               'rounded-full',
               ownership !== 'none' &&
-                'outline-[1.5px] outline-offset-[1.5px] outline-(--map-own)'
+                'outline-[1.5px] outline-offset-[1.5px] outline-foreground'
             )}
             style={{ background: shade, width: dot, height: dot }}
           />

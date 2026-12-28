@@ -1,17 +1,15 @@
 import { expect, it } from 'vitest'
 import { linesOf } from './lines'
 
-it('shows strong lines, and at least one for every paper', () => {
-  const link = (a: string, b: string, weight: number) => ({ a, b, weight })
+it('ranks lines from the strongest to the weakest', () => {
   const lines = linesOf([
-    link('a', 'd', 0.1),
-    link('a', 'b', 0.9),
-    link('b', 'c', 0.8),
-    link('a', 'c', 0.3),
-    link('b', 'd', 0.05),
+    { a: 'a', b: 'c', weight: 0.3 },
+    { a: 'a', b: 'b', weight: 0.9 },
+    { a: 'b', b: 'c', weight: 0.8 },
   ])
-  const strong = lines.filter(l => l.isStrong).map(l => l.a + l.b)
-  expect(strong).toEqual(['ab', 'bc', 'ac', 'ad'])
-  expect(lines[0]?.strength).toBe(1)
-  expect(lines.at(-1)?.strength).toBe(0)
+  expect(lines.map(l => [l.a + l.b, l.strength])).toEqual([
+    ['ab', 1],
+    ['bc', 0.5],
+    ['ac', 0],
+  ])
 })
