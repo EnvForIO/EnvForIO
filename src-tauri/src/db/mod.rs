@@ -16,6 +16,7 @@ use rusqlite::config::DbConfig;
 use rusqlite::Connection;
 
 use self::trouble::{Kind, Trouble};
+use crate::errors::AppResult;
 
 /// Every migration in order. The version of a migration is its index + 1.
 const MIGRATIONS: &[&str] = &[
@@ -45,6 +46,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0024_job_results.sql"),
     include_str!("../../migrations/0025_paper_graph.sql"),
     include_str!("../../migrations/0026_zotero_groups.sql"),
+    include_str!("../../migrations/0027_library_map.sql"),
+    include_str!("../../migrations/0028_paper_status.sql"),
+    include_str!("../../migrations/0029_run_ideas.sql"),
+    include_str!("../../migrations/0030_day_start.sql"),
+    include_str!("../../migrations/0031_calendar_files.sql"),
+    include_str!("../../migrations/0032_paper_read_at.sql"),
 ];
 
 /// Open the database file and migrate it, after saving a copy of it. Makes
@@ -98,6 +105,18 @@ fn create(path: &Path) -> Result<Connection, Trouble> {
     configure(&conn)?;
     migrate(&mut conn)?;
     Ok(conn)
+}
+
+/// Runs `work` as one change: after a power cut all of its writes are there or
+/// none. Inside a transaction it is a part of that one.
+pub fn together<T>(conn: &Connection, work: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
+    if !conn.is_autocommit() {
+        return work();
+    }
+    let tx = conn.unchecked_transaction()?;
+    let result = work()?; // an error drops `tx`, which takes everything back
+    tx.commit()?;
+    Ok(result)
 }
 
 /// Is what `conn` has open whole, and not from a newer EnvForIO?

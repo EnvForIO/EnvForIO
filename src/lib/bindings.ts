@@ -177,11 +177,11 @@ async listItems(status: ItemStatus, project: number | null) : Promise<Result<Tas
 }
 },
 /**
- * Undo one change (deleting something returns its id), or the most recent
- * (None). Returns what was undone (e.g. "Delete task"), or None if there is
- * nothing to undo.
+ * Undo one change (deleting something returns its id, and so does undoing,
+ * for Redo), or the most recent (None). Returns what was undone, or None if
+ * there is nothing to undo.
  */
-async undo(change: number | null) : Promise<Result<string | null, AppError>> {
+async undo(change: number | null) : Promise<Result<Undone | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("undo", { change }) };
 } catch (e) {
@@ -234,9 +234,13 @@ async openBackupFolder() : Promise<Result<null, AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async createTask(title: string, view: TaskView) : Promise<Result<Task, AppError>> {
+/**
+ * A new task from an add field, in a list or a project, with the day and
+ * the estimate read off its title.
+ */
+async addTask(task: NewTask) : Promise<Result<Task, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("create_task", { title, view }) };
+    return { status: "ok", data: await TAURI_INVOKE("add_task", { task }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -250,7 +254,21 @@ async updateTask(id: number, update: TaskUpdate) : Promise<Result<Task, AppError
     else return { status: "error", error: e  as any };
 }
 },
-async setTaskDone(id: number, done: boolean) : Promise<Result<Task, AppError>> {
+/**
+ * Moves a task to a project, or out of any with None.
+ */
+async setTaskProject(id: number, projectId: number | null) : Promise<Result<Task, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_task_project", { id, projectId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the change's id, for the Undo button of its toast.
+ */
+async setTaskDone(id: number, done: boolean) : Promise<Result<number | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_task_done", { id, done }) };
 } catch (e) {
@@ -283,6 +301,29 @@ async reorderTasks(ids: number[]) : Promise<Result<null, AppError>> {
 async deleteTask(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_task", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One change to several tasks, or to none when one fails. Returns the
+ * change's id, for Undo; None when nothing changed.
+ */
+async changeTasks(ids: number[], change: TaskChange) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_tasks", { ids, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes several tasks; one undo brings all of them back.
+ */
+async deleteTasks(ids: number[]) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_tasks", { ids }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -358,9 +399,13 @@ async createProject(input: ProjectInput, template: string, phases: PhaseInput[])
     else return { status: "error", error: e  as any };
 }
 },
-async updateProject(id: number, input: ProjectInput) : Promise<Result<Project, AppError>> {
+/**
+ * Saves a project, and new ends for the `phases` that move with its
+ * deadline. Returns the change's id, for Undo; None when nothing changed.
+ */
+async updateProject(id: number, input: ProjectInput, phases: PhaseEnd[]) : Promise<Result<number | null, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("update_project", { id, input }) };
+    return { status: "ok", data: await TAURI_INVOKE("update_project", { id, input, phases }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -420,14 +465,6 @@ async deleteModule(id: number) : Promise<Result<number, AppError>> {
 async listProjectTasks(projectId: number) : Promise<Result<Task[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_project_tasks", { projectId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async addProjectTask(projectId: number, moduleId: number | null, title: string, estimate: string | null) : Promise<Result<Task, AppError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("add_project_task", { projectId, moduleId, title, estimate }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -546,6 +583,29 @@ async scheduleTask(id: number, date: string | null) : Promise<Result<Task, AppEr
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Plans several tasks for one day. Returns the change's id, for Undo.
+ */
+async scheduleTasks(ids: number[], date: string) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("schedule_tasks", { ids, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Puts a task at a time of a day in the week view, or among the day's tasks
+ * without a time.
+ */
+async placeTask(id: number, date: string, start: string | null) : Promise<Result<Task, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("place_task", { id, date, start }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listDayNotes(from: string, to: string) : Promise<Result<DayNote[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_day_notes", { from, to }) };
@@ -640,6 +700,12 @@ async monitorLatest() : Promise<MachineSample[]> {
     return await TAURI_INVOKE("monitor_latest");
 },
 /**
+ * Try the machines that do not answer again now.
+ */
+async monitorRetry() : Promise<void> {
+    await TAURI_INVOKE("monitor_retry");
+},
+/**
  * What a machine on the overview is; None if it is not on the overview.
  */
 async monitorInfo(target: MonitorTarget) : Promise<MachineInfo | null> {
@@ -715,7 +781,8 @@ async setMachineAlerts(target: MonitorTarget, on: boolean) : Promise<Result<Moni
 }
 },
 /**
- * Running jobs on the machines with alerts on.
+ * Running jobs that are followed: on the machines with alerts on, and those
+ * the user wrote on.
  */
 async listRunningJobs() : Promise<Result<JobRecord[], AppError>> {
     try {
@@ -745,11 +812,41 @@ async dismissEndedJobs(ids: number[]) : Promise<Result<JobRecord[], AppError>> {
 }
 },
 /**
- * Newest first, at most `limit`; an empty search finds all.
+ * Newest first, at most `limit`.
  */
-async listPastJobs(search: string, limit: number) : Promise<Result<JobRecord[], AppError>> {
+async listPastJobs(filter: RunFilter, limit: number) : Promise<Result<JobRecord[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_past_jobs", { search, limit }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_past_jobs", { filter, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getJob(id: number) : Promise<Result<JobRecord, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_job", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A link to a run, to paste into a note: `[[run:...|its title]]`.
+ */
+async getJobLink(id: number) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_job_link", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The notes on ideas, papers and tasks that link to a run.
+ */
+async listJobMentions(id: number) : Promise<Result<Mention[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_job_mentions", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -767,11 +864,12 @@ async listIdeaJobs(ideaId: number) : Promise<Result<JobRecord[], AppError>> {
 }
 },
 /**
- * The ideas a run can be connected to, recent ones first.
+ * The ideas a run can be connected to, recent ones first; or only those
+ * that have runs.
  */
-async listJobIdeas() : Promise<Result<JobIdea[], AppError>> {
+async listJobIdeas(withRuns: boolean) : Promise<Result<JobIdea[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_job_ideas") };
+    return { status: "ok", data: await TAURI_INVOKE("list_job_ideas", { withRuns }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -786,11 +884,68 @@ async changeJob(id: number, change: JobChange) : Promise<Result<null, AppError>>
 }
 },
 /**
+ * Keeps what a job seen running is to test, whether or not it is followed
+ * already.
+ */
+async noteJob(job: SeenJob, aim: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_job", { job, aim }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Says in the system's own way that a job has ended.
  */
 async notifyJobEnded(id: number, title: string, body: string) : Promise<Result<null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("notify_job_ended", { id, title, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The request, or how it ended within the last day.
+ */
+async getCardRequest() : Promise<Result<CardRequest | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_card_request") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Waits for these cards, in the place of any request before. `already`:
+ * those the window shows as free; then there is nothing to wait for.
+ */
+async askForCards(wish: CardWish, already: FoundCards | null) : Promise<Result<CardRequest, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ask_for_cards", { wish, already }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Cancels the request, or puts away how it ended.
+ */
+async endCardRequest() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("end_card_request") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Says in the system's own way that the cards are free.
+ */
+async notifyCardsFree(title: string, body: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notify_cards_free", { title, body }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -816,15 +971,18 @@ async addCalendar(name: string, url: string, color: string) : Promise<Result<Cal
     else return { status: "error", error: e  as any };
 }
 },
-async updateCalendar(id: number, name: string, color: string, visible: boolean) : Promise<Result<Calendar, AppError>> {
+async updateCalendar(id: number, name: string, color: string, visible: boolean, busy: boolean) : Promise<Result<Calendar, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("update_calendar", { id, name, color, visible }) };
+    return { status: "ok", data: await TAURI_INVOKE("update_calendar", { id, name, color, visible, busy }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async removeCalendar(id: number) : Promise<Result<null, AppError>> {
+/**
+ * Returns the change's id, for Undo: the file of an imported one may be gone.
+ */
+async removeCalendar(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("remove_calendar", { id }) };
 } catch (e) {
@@ -846,6 +1004,51 @@ async refreshCalendars() : Promise<Result<Calendar[], AppError>> {
 async listCalendarEvents(fromMs: number, toMs: number) : Promise<Result<CalendarEvent[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_calendar_events", { fromMs, toMs }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The rest of an event, for its card.
+ */
+async getEventDetails(id: number) : Promise<Result<EventDetails, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_event_details", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What is in an .ics file. Nothing of it is kept yet.
+ */
+async previewIcs(source: IcsSource) : Promise<Result<IcsPreview, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_ics", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keeps a file's events as a calendar.
+ */
+async importCalendar(calendar: CalendarImport) : Promise<Result<Calendar, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("import_calendar", { calendar }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds events as tasks, or updates the tasks they are already. Returns the
+ * change's id, for Undo; None when nothing changed.
+ */
+async putEventTasks(tasks: EventTask[]) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("put_event_tasks", { tasks }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1048,6 +1251,14 @@ async listIdeaSteps(ideaId: number) : Promise<Result<IdeaStep[], AppError>> {
 async addIdeaStep(ideaId: number, title: string) : Promise<Result<IdeaStep[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("add_idea_step", { ideaId, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addUsualIdeaSteps(ideaId: number) : Promise<Result<IdeaStep[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_usual_idea_steps", { ideaId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1297,34 +1508,44 @@ async unlinkPaper(ideaId: number, paperId: number) : Promise<Result<null, AppErr
 }
 },
 /**
- * The map of a paper: the one kept here, else (or with `refresh`) a new one.
- * None when OpenAlex does not know the paper by its ids: search by title.
+ * Plans to read Zotero items and papers today; says how many were not yet.
  */
-async getPaperMap(target: PaperMapTarget, refresh: boolean) : Promise<Result<PaperMap | null, AppError>> {
+async readPapersToday(keys: string[], paperIds: number[]) : Promise<Result<number, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_paper_map", { target, refresh }) };
+    return { status: "ok", data: await TAURI_INVOKE("read_papers_today", { keys, paperIds }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * Papers with a title like this one, for the user to say which it is.
+ * Gives several Zotero items and papers a reading status, or takes it away.
  */
-async findPaperMatches(title: string) : Promise<Result<MapPaper[], AppError>> {
+async setPapersStatus(keys: string[], paperIds: number[], status: ReadingStatus | null) : Promise<Result<null, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("find_paper_matches", { title }) };
+    return { status: "ok", data: await TAURI_INVOKE("set_papers_status", { keys, paperIds, status }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * Remembers that the target is the paper `work_id`.
+ * These papers and how they are tied to each other.
  */
-async confirmPaperMatch(target: PaperMapTarget, workId: string) : Promise<Result<null, AppError>> {
+async getLibraryMap(request: LibraryMapRequest) : Promise<Result<LibraryMap, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("confirm_paper_match", { target, workId }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_library_map", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One paper and those of the library closest to it. None if it is gone.
+ */
+async getPaperMap(target: MapTarget) : Promise<Result<LibraryMap | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_paper_map", { target }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1440,6 +1661,30 @@ async openInZotero(key: string, target: ZoteroTarget) : Promise<Result<null, App
 }
 },
 /**
+ * The sentences with all the words typed, the `most` best of each group.
+ * Waits for the notes, so on a thread made for waiting.
+ */
+async findSentences(search: string, most: number) : Promise<Result<FoundSentences, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_sentences", { search, most }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens a PDF in Zotero at a page (of the file, from 1) or a highlight.
+ * Starts Zotero if it is closed.
+ */
+async openPdfAt(pdfKey: string, page: number | null, annotation: string | null) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_pdf_at", { pdfKey, page, annotation }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Which folder is in use and whether it can be read.
  */
 async getNotesState() : Promise<NotesState> {
@@ -1521,7 +1766,8 @@ async createNoteFolder(parent: string) : Promise<Result<string, AppError>> {
 }
 },
 /**
- * Today's note, made if there is none. Returns its path.
+ * Today's note, made if there is none, with the line My Day has for today
+ * as its first. Returns its path.
  */
 async openDailyNote() : Promise<Result<string, AppError>> {
     try {
@@ -1592,8 +1838,16 @@ async revealNote(path: string) : Promise<Result<null, AppError>> {
 async searchNotes(search: string) : Promise<NoteHits> {
     return await TAURI_INVOKE("search_notes", { search });
 },
-async listLinkingNotes(path: string) : Promise<LinkingNote[]> {
-    return await TAURI_INVOKE("list_linking_notes", { path });
+/**
+ * The notes that link to a note, idea, project or paper.
+ */
+async listLinkingNotes(to: LinkTarget) : Promise<Result<LinkingNote[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_linking_notes", { to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 /**
  * What to offer after `[[` in the note `from`.
@@ -1607,12 +1861,48 @@ async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSugges
 }
 },
 /**
+ * The note of the week `offset` weeks after this one, written if there is
+ * none. One that is there is never changed by this.
+ */
+async openWeekNote(offset: number) : Promise<Result<WeekNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_week_note", { offset }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds below the note of the week of `week` what is new since. Returns its
+ * path.
+ */
+async addToWeekNote(week: string) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_to_week_note", { week }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Where a link in the note `from` leads, given what is between its
  * brackets.
  */
 async followNoteLink(from: string, target: string) : Promise<Result<LinkTarget, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("follow_note_link", { from, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The beginning of a note, or of the part under a heading, for the card on a
+ * link. Opens nothing to edit.
+ */
+async peekNote(path: string, heading: string | null) : Promise<Result<NotePeek, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("peek_note", { path, heading }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1770,6 +2060,61 @@ async monthMarks(from: string, to: string) : Promise<Result<DayMarks[], AppError
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * The user clicked, typed or scrolled in the main window.
+ */
+async noteUse() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_use") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What happened since the last work.
+ */
+async getDayNews() : Promise<Result<DayNews, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_day_news") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Takes runs and moved deadlines (by their project) off My Day.
+ */
+async clearDayNews(runIds: number[], projectIds: number[]) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_day_news", { runIds, projectIds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The paper whose reading notes were left last before today's work.
+ */
+async getLastPaper() : Promise<Result<LastPaper | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_last_paper") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The note that was left last before today's work.
+ */
+async getLastNote() : Promise<Result<LastNote | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_last_note") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1797,11 +2142,7 @@ export type AppError =
  */
 { type: "Network"; message: string } | 
 /**
- * A web service wants no more requests until `retry_at` (Unix ms).
- */
-{ type: "Limited"; retry_at: number } | 
-/**
- * SQLite failed. The message is for logs; the UI shows a generic error.
+ * SQLite failed. Its own words are in the log, not in the message.
  */
 { type: "Database"; message: string }
 /**
@@ -1843,8 +2184,23 @@ export type BackupKind = "daily" | "update" | "restore"
  */
 export type BackupProblem = { reason: string | null; newest: number | null }
 export type Bucket = { key: string; done: number; minutes: number }
-export type Calendar = { id: number; name: string; url: string; color: string; isVisible: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
-export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean }
+export type Calendar = { id: number; name: string; url: string; fileName: string | null; color: string; isVisible: boolean; isBusy: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
+export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean; taskId: number | null }
+export type CalendarImport = { name: string; fileName: string; color: string; isBusy: boolean; ics: string; 
+/**
+ * The calendar whose events these replace; None = a new one.
+ */
+replaces: number | null }
+export type CardRequest = { wish: CardWish; until: number; 
+/**
+ * The request is over with it.
+ */
+found: FoundCards | null; 
+/**
+ * Over without: `until` has passed.
+ */
+expired: boolean }
+export type CardWish = { count: number; memoryGb: number | null; servers: MonitorTarget[] }
 export type CheckIns = { 
 /**
  * Days in a row (up to today) that met their line; days without a line don't break it.
@@ -1861,7 +2217,7 @@ export type CpuSample = { usage: number; cores: number[]; frequencyMhz: number }
  * How much of one day's tasks are done: one heatmap cell.
  */
 export type DayCompletion = { date: string; total: number; done: number }
-export type DayItem = { kind: DayItemKind; title: string; color: string; done: boolean }
+export type DayItem = { kind: DayItemKind; title: string; color: string; done: boolean; due: string | null }
 export type DayItemKind = "ProjectDeadline" | "TaskDue" | "Scheduled"
 export type DayMarks = { date: string; 
 /**
@@ -1876,6 +2232,18 @@ availableMinutes: number | null;
  * Deadlines first, then scheduled tasks.
  */
 items: DayItem[] }
+/**
+ * Times are Unix milliseconds.
+ */
+export type DayNews = { 
+/**
+ * The last use before today's work; None: there was none.
+ */
+since: number | null; began: number; 
+/**
+ * The runs to answer, the last one first.
+ */
+runIds: number[]; deadlines: MovedDeadline[] }
 export type DayNote = { date: string; text: string }
 export type DayOverride = { date: string; minutes: number }
 export type DayResult = { date: string; line: number; done: number; met: boolean }
@@ -1895,9 +2263,17 @@ export type Edition = { id: string; year: number; link: string; date: string; pl
  * The project planned for this edition, if the user made one.
  */
 projectId?: number | null }
+/**
+ * What an event's card shows besides the event.
+ */
+export type EventDetails = { calendar: string; description: string; organizer: string; meeting: string | null; page: string | null; zone: string | null; key: string }
+/**
+ * An event or a to-do as a task to be.
+ */
+export type EventTask = { key: string; title: string; note: string; date: string | null; start: string | null; end: string | null; minutes: number | null; due: string | null }
 export type Export = { title: string; rows: ExportRow[] }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
-export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Project"; id: number }
+export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Range"; from: string; to: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: string | null; unread: number }
 export type FeedItem = { id: number; feedId: number; feedTitle: string; title: string; link: string; author: string; summary: string; image: string | null; dateMs: number; isRead: boolean; taskId: number | null }
 /**
@@ -1908,7 +2284,40 @@ export type FileType = "Pdf" | "Epub" | "Snapshot"
  * What deleting a folder takes along.
  */
 export type FolderCount = { notes: number; others: number }
-export type ForecastDay = { date: string; minutes: number; capacity: number | null }
+export type ForecastDay = { date: string; minutes: number; capacity: number | null; meetings: number }
+export type FoundCards = { server: MonitorTarget; cards: FreeCard[]; at: number }
+export type FoundGroup = { total: number; best: FoundSentence[] }
+export type FoundSentence = { id: string; kind: SentenceKind; sentence: TextPart[]; 
+/**
+ * What stands around it in the same text; "" where nothing does.
+ */
+before: string; after: string; 
+/**
+ * Of the paper, note or idea, or what the run was called.
+ */
+title: string; authors: string[]; year: number | null; 
+/**
+ * As printed on the page, which only a highlight knows.
+ */
+pageLabel: string | null; 
+/**
+ * The highlight's, the log entry's or the run's: RFC 3339 or a day.
+ */
+at: string | null; comment: string; library: string; 
+/**
+ * In the list of what the paper cites: not what it says itself.
+ */
+isReference: boolean; ideas: JobIdea[]; place: SentencePlace }
+export type FoundSentences = { highlighted: FoundGroup; wrote: FoundGroup; papers: FoundGroup; 
+/**
+ * No sentence has all the words: these have all but one.
+ */
+butOne: boolean; 
+/**
+ * When the texts of the papers were last read; None: not yet.
+ */
+papersReadAt: string | null }
+export type FreeCard = { index: number; name: string; memoryFree: number }
 export type GpuInfo = { index: number; name: string; memoryTotal: number | null }
 /**
  * A compute program on a GPU: PID, user, VRAM and run time. The user is
@@ -1935,11 +2344,52 @@ processes: GpuProcess[] }
  * Ordered from best to worst, so the worst phase is the max.
  */
 export type Health = "Done" | "Unestimated" | "NoDailyTime" | "OnTrack" | "Tight" | "Behind" | "Overdue"
-export type Idea = { id: number; title: string; description: string; status: IdeaStatus; priority: number; isPinned: boolean; venue: string; deadline: string | null; stepCount: number; stepsDone: number; currentStep: string | null; openTodos: number; openProblems: number; logCount: number; tags: Tag[]; createdAt: string; 
+export type HoursTask = { id: number; title: string; minutes: number; startTime: string | null; projectId: number | null; done: boolean }
+/**
+ * A date or a to-do of a file, before it is imported.
+ */
+export type IcsItem = { key: string; title: string; location: string; description: string; meeting: string | null; startMs: number | null; endMs: number | null; dueMs: number | null; allDay: boolean; isTodo: boolean; taskId: number | null }
+/**
+ * What is in a file, before anything of it is kept.
+ */
+export type IcsPreview = { name: string; fileName: string; events: number; repeating: number; firstMs: number | null; lastMs: number | null; items: IcsItem[]; leftOut: number; problems: IcsProblem[]; 
+/**
+ * Are these meetings and lessons rather than holidays or a programme?
+ */
+isBusy: boolean; 
+/**
+ * The calendar an earlier version of this file is in.
+ */
+replaces: number | null; ics: string }
+/**
+ * Something that could not be read as it was meant.
+ */
+export type IcsProblem = { kind: IcsProblemKind; title: string; detail: string }
+export type IcsProblemKind = "NoDate" | "BadDate" | "CutOff" | "BadRepeat" | "TooOften" | "OutOfTime" | "UnknownZone" | "TooManyEvents" | "TooManyDates"
+/**
+ * Where a calendar file comes from.
+ */
+export type IcsSource = { type: "Path"; path: string } | 
+/**
+ * A dropped file: the page gets its bytes, not its path.
+ */
+{ type: "Bytes"; name: string; bytes: number[] } | { type: "Text"; text: string }
+export type Idea = { id: number; title: string; description: string; status: IdeaStatus; priority: number; isPinned: boolean; venue: string; deadline: string | null; stepCount: number; stepsDone: number; 
+/**
+ * The first open step after the last ticked one, so steps that were
+ * passed over do not hold it back. None before any is ticked: then
+ * nobody has said where the idea is.
+ */
+currentStep: string | null; stepAt: number | null; openTodos: number; openProblems: number; tags: Tag[]; createdAt: string; 
 /**
  * The project this idea is worked on in; its todos are that project's tasks.
  */
-projectId: number | null }
+projectId: number | null; 
+/**
+ * When its own text, a todo, a question or an entry last changed. Its
+ * runs are apart, below.
+ */
+touchedAt: string; isRunning: boolean; lastRunAt: number | null }
 /**
  * Counts for the filter chips.
  */
@@ -1954,13 +2404,14 @@ export type IdeaLog = { id: number; ideaId: number; date: string; text: string }
  * A paper as attached to one idea.
  */
 export type IdeaPaper = { paper: Paper; relation: PaperRelation; note: string }
+export type IdeaPart = "description" | "notes" | "problems" | "log" | "papers"
 export type IdeaProblem = { id: number; ideaId: number; problem: string; solution: string; isSolved: boolean }
 /**
  * Where an idea is, from first spark to submission.
  */
 export type IdeaStatus = "Spark" | "Researching" | "InProgress" | "Writing" | "Submitted" | "Done" | "OnHold" | "Dropped"
 export type IdeaStep = { id: number; ideaId: number; title: string; doneOn: string | null }
-export type IdeaTodo = { id: number; ideaId: number; title: string; dueDate: string | null; done: boolean }
+export type IdeaTodo = { id: number; ideaId: number; title: string; scheduledDate: string | null; dueDate: string | null; estimateMinutes: number | null; done: boolean }
 /**
  * Everything the idea detail can edit, sent whole on every save.
  */
@@ -1980,8 +2431,23 @@ export type JobRecord = { id: number; target: MonitorTarget; pid: number; name: 
  * It ended after this and before `ended_at`: far apart when nothing
  * could read the machine in between (EnvForIO closed, no network).
  */
-lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null }
+lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null; 
+/**
+ * The idea of the script's last run, while this one has none and the
+ * user has not said so. Only ever offered.
+ */
+suggestedIdea: JobIdea | null; short: ShortRun | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
+/**
+ * The note the user was writing in last.
+ */
+export type LastNote = { path: string; at: number; words: string; mark: string }
+export type LastPaper = { id: number; zoteroKey: string | null; title: string; at: number; words: string; mark: string }
+/**
+ * The tasks to do another day so that the rest of today fits, or, when it
+ * cannot, comes closer to it.
+ */
+export type Leftover = { ids: number[]; tops: number[]; titles: string[]; minutes: number; still: number; date: string }
 export type LibraryBibtex = { text: string; leftOut: number }
 /**
  * What a sync changed in the copy of the library.
@@ -2000,21 +2466,43 @@ collection: string | null;
  * Also what is in the collections below it.
  */
 includeBelow: boolean }
+export type LibraryMap = { centre: string | null; 
+/**
+ * The centre first, then the closest; without a centre those with the
+ * most ties first.
+ */
+papers: MapPaper[]; 
+/**
+ * All that were asked for and are there; `papers` has at most 600.
+ */
+total: number; links: MapLink[]; 
+/**
+ * Citations were looked for. If not, one sync does it.
+ */
+hasCitations: boolean }
+/**
+ * The papers wanted on a map, named as the Library's list does.
+ */
+export type LibraryMapRequest = { keys: string[]; paperIds: number[] }
 export type Limit = { kind: LimitKind; name: string; date: string }
 /**
  * What a piece of planned work has to be finished by, so the UI can say
  * why a day is full ("for phase Method, ending Sun, Nov 22").
  */
 export type LimitKind = "Deadline" | "Phase" | "Due" | "DoOn"
-export type LinkKind = "note" | "paper" | "idea" | "project"
+export type LinkKind = "note" | "paper" | "idea" | "project" | "run"
 /**
  * Offered after `[[`; `insert` goes between the brackets.
  */
-export type LinkSuggestion = { label: string; insert: string; kind: LinkKind }
+export type LinkSuggestion = { label: string; 
+/**
+ * What tells it from others with the same label; often empty.
+ */
+about: string; insert: string; kind: LinkKind }
 /**
  * Where a link in a note leads.
  */
-export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: string } | { type: "Idea"; id: number } | { type: "Project"; id: number } | { type: "Paper"; id: number } | 
+export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: string } | { type: "Idea"; id: number } | { type: "Project"; id: number } | { type: "Paper"; id: number } | { type: "Run"; id: number } | 
 /**
  * In Zotero, not kept in EnvForIO yet.
  */
@@ -2024,7 +2512,7 @@ export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: 
  */
 { type: "Missing"; path: string } | 
 /**
- * An idea, paper or project that is gone.
+ * An idea, paper, project or run that is gone.
  */
 { type: "Gone" }
 /**
@@ -2037,15 +2525,29 @@ export type MachineInfo = { hostName: string; os: string; cpuBrand: string; logi
  */
 export type MachineSample = { target: MonitorTarget; sample: Sample }
 /**
- * What is kept in the database.
+ * Two papers on a map, by id. `cites`: `a` cites `b`; else they only are
+ * about the same thing.
  */
-export type MapContent = { centre: MapPaper; near: NearPaper[]; links: MapLink[]; earlier: SharedPaper[]; later: SharedPaper[] }
+export type MapLink = { a: string; b: string; weight: number; cites: boolean }
+export type MapPaper = { 
 /**
- * Two papers on the map, by work id, and how alike they are (0..=1).
+ * As in the Library's list: a Zotero key, or "paper-12".
  */
-export type MapLink = { a: string; b: string; weight: number }
-export type MapPaper = { workId: string; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; summary: string; cited: number }
+id: string; title: string; authors: string[]; year: number | null; venue: string; citedHere: number; hasNotes: boolean; 
+/**
+ * To the centre, 0..=1; 0 on a map without one.
+ */
+closeness: number }
+/**
+ * One paper of the library.
+ */
+export type MapTarget = { item: string } | { paper: number }
 export type MemorySample = { used: number; total: number; swapUsed: number; swapTotal: number }
+/**
+ * The notes on an idea, paper or task that link to something.
+ */
+export type Mention = { place: MentionIn; id: number; projectId: number | null; title: string; sentences: TextPart[][] }
+export type MentionIn = "Idea" | "Paper" | "Task"
 /**
  * A group of a project's tasks. With an end date it is a phase: the safety
  * line plans its tasks between the previous phase's end and its own.
@@ -2056,6 +2558,7 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
  * named in the user's SSH config.
  */
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
+export type MovedDeadline = { projectId: number; conference: string; from: string | null; to: string }
 /**
  * After a rename or move.
  */
@@ -2069,16 +2572,21 @@ relinked: number;
  * read or written, or it is not certain that it is a link.
  */
 notRelinked: string[] }
-/**
- * A paper on the map; closeness to the centre is 0..=1, the nearest has 1.
- */
-export type NearPaper = { paper: MapPaper; closeness: number }
+export type NewTask = { title: string; view: TaskView; projectId: number | null; moduleId: number | null; ideaId?: number | null; scheduledDate: string | null; dueDate: string | null; estimate: string | null }
 export type NoteHit = { path: string; name: TextPart[]; 
 /**
  * The line that matches best; empty when only the name does.
  */
 line: TextPart[] }
 export type NoteHits = { hits: NoteHit[]; total: number }
+/**
+ * The beginning of a note, for the card on a link to it.
+ */
+export type NotePeek = { text: string; 
+/**
+ * The day it was last changed, 'YYYY-MM-DD'.
+ */
+changedOn: string | null }
 export type NoteSaving = "Saved" | "Waiting" | 
 /**
  * Tried again every few seconds; the text is kept meanwhile.
@@ -2149,11 +2657,7 @@ export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: s
  * How the user judges a run. EnvForIO cannot tell a success from a crash.
  */
 export type Outcome = "Worked" | "Failed" | "Unclear"
-/**
- * A paper of the map that the user has. Looked up each time a map is shown.
- */
-export type OwnedPaper = { workId: string; paperId: number | null; zoteroKey: string | null; hasNotes: boolean }
-export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string; 
+export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus | null; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.
  */
@@ -2168,17 +2672,16 @@ search: string | null }
  * An idea a paper is attached to (shown on the paper).
  */
 export type PaperIdea = { ideaId: number; title: string; relation: PaperRelation }
-export type PaperMap = { content: MapContent; owned: OwnedPaper[]; readAt: string }
-/**
- * The paper whose map is wanted. The first of these that is known is used.
- */
-export type PaperMapTarget = { workId: string | null; doi: string | null; arxivId: string | null; title: string }
 export type PaperRelation = "Inspiration" | "Baseline" | "Competing" | "Reference"
 /**
  * Everything the paper page edits.
  */
-export type PaperUpdate = { title: string; authors: string[]; year: number | null; venue: string; status: ReadingStatus; notes: string }
+export type PaperUpdate = { title: string; authors: string[]; year: number | null; venue: string; status: ReadingStatus | null; notes: string }
 export type Period = "Week" | "Month" | "Year"
+/**
+ * A phase that moves with the project's deadline.
+ */
+export type PhaseEnd = { id: number; endDate: string }
 /**
  * One module of a new project as the dialog sends it. With an end date it
  * is a phase; the budget is typed like an estimate ("40h").
@@ -2237,6 +2740,16 @@ export type ResearchOverview = { byStatus: ([IdeaStatus, number])[]; unfinished:
  * Which round of which conference a new project is for.
  */
 export type RoundRef = { key: string; editionId: string; stage: number }
+/**
+ * Which past runs to list. Empty: all of them.
+ */
+export type RunFilter = { search: string; idea: number | null; outcome: Outcome | null; unanswered: boolean; 
+/**
+ * The run open for editing: in the list whatever is picked, or it would
+ * go away from under the hands with the first word of its answer. The
+ * list goes at least as far as this one.
+ */
+keep: number | null }
 export type RunningTimer = { taskId: number; title: string; startedAt: string }
 /**
  * One second's readings. Network traffic and the machine's whole process
@@ -2248,9 +2761,38 @@ export type Sample = { atMs: number; cpu: CpuSample; memory: MemorySample; gpus:
  */
 error: string | null }
 /**
- * A paper beside the map, with how many papers on it it is tied to.
+ * A running job as the Monitor page shows it, to write on it also where
+ * nothing follows it (alerts off).
  */
-export type SharedPaper = { paper: MapPaper; count: number }
+export type SeenJob = { target: MonitorTarget; pids: number[]; name: string; gpus: number[]; startedAt: number | null; seenAt: number }
+export type SentenceKind = "Highlight" | 
+/**
+ * What the user wrote on a highlight, or beside the text of a PDF.
+ */
+"Comment" | "ReadingNotes" | "Note" | "Idea" | "Run" | 
+/**
+ * A paper's own text.
+ */
+"Paper"
+/**
+ * Where a sentence stands, to open it there. Fields of one word: the
+ * bindings do not rename those of variants.
+ */
+export type SentencePlace = 
+/**
+ * In Zotero's reader. Without a page it opens where it was left.
+ */
+{ type: "pdf"; pdf: string; page: number | null; annotation: string | null } | 
+/**
+ * Reading notes; `after` is the text up to the sentence's end, to find
+ * the place again.
+ */
+{ type: "paper"; id: number; after: string } | { type: "note"; path: string; after: string } | { type: "idea"; id: number; part: IdeaPart } | { type: "run"; id: number; ended: boolean }
+/**
+ * How long the last runs of the same script took, beside one that was much
+ * shorter. The rule is in `domain::usual_run`.
+ */
+export type ShortRun = { runs: number; usualMs: number }
 /**
  * Why the quick pane's shortcut does not work.
  */
@@ -2264,6 +2806,10 @@ export type Stage = { abstractAt: number | null; deadlineAt: number | null; comm
  */
 export type StartPage = "myDay" | "important" | "tasks" | "calendar" | "research" | "notes" | "reader" | "monitor" | "stats"
 export type Stats = { from: string; to: string; done: number; minutes: number; planned: number; plannedDone: number; activeDays: number; days: number; trend: Bucket[]; projects: ProjectTime[]; weekdays: Bucket[] }
+/**
+ * Why what is too much cannot go to another day.
+ */
+export type Stays = "Needed" | "Timed" | "Projects"
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
 /**
@@ -2282,6 +2828,15 @@ ideaId: number | null;
  * RFC 3339 UTC; set while the task is in progress ("Doing" on a board).
  */
 startedAt: string | null }
+export type TaskChange = 
+/**
+ * The day to do them on; None takes them off the calendar.
+ */
+{ type: "Plan"; date: string | null } | 
+/**
+ * None = out of any project.
+ */
+{ type: "Project"; project: number | null } | { type: "Done"; done: boolean } | { type: "Important"; important: boolean }
 /**
  * Where a task stands on a project's board.
  */
@@ -2300,7 +2855,24 @@ export type TemplatePhase = { name: string; daysBefore: number | null }
  */
 export type TextPart = { text: string; hit: boolean }
 export type TextSize = "small" | "default" | "large"
-export type TodayLine = { date: string; minutes: number; doneMinutes: number; capacity: number | null; projects: ProjectLine[] }
+export type TodayHours = { 
+/**
+ * The one number: the projects' shares and `tasks`.
+ */
+minutes: number; doneMinutes: number; tasks: HoursTask[]; unestimated: HoursTask[]; 
+/**
+ * What is over the daily time, or over 24 hours when none is set.
+ */
+tooMuch: number; leftover: Leftover | null; stays: Stays; nextDay: string }
+export type TodayLine = { date: string; minutes: number; doneMinutes: number; hours: TodayHours; capacity: number | null; meetings: number; projects: ProjectLine[] }
+/**
+ * What became of what the change was about.
+ */
+export type UndoOutcome = "Changed" | "Gone" | "Back"
+/**
+ * What an undo did, for its message.
+ */
+export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; back: number }
 export type UpdateCheck = { 
 /**
  * The running version, e.g. "0.1.0".
@@ -2322,6 +2894,15 @@ url: string }
  * Minutes per weekday, Monday first; None = no limit.
  */
 export type WeekCapacity = [(number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null)]
+export type WeekNote = { 
+/**
+ * None: there is nothing to say of the week, so no note was made.
+ */
+path: string | null; week: string; 
+/**
+ * How much there is that the note does not have; 0 when it was just made.
+ */
+news: number }
 export type ZoteroCollection = { key: string; library: number; name: string; parent: string | null; itemCount: number }
 export type ZoteroItem = { 
 /**

@@ -18,23 +18,23 @@ use crate::config::{database_path, AppState};
 use crate::db::backup::{self, Backup};
 use crate::db::rescue::{self, Rescued, Usable};
 use crate::db::trouble::{Kind, Trouble};
+use crate::domain::day;
 
 const QUIT: &str = "Quit";
 const TRY_AGAIN: &str = "Try again";
 const OPEN_FOLDER: &str = "Open the data folder";
 const START_EMPTY: &str = "Start with an empty database";
 const BACK: &str = "Back";
+const RESTORE: &str = "Restore the backup of";
 
-/// The backup, as a button and in the text: "27 December 2026, 09:15".
+/// The backup, as a button and in the text: "yesterday, 09:15".
 fn date(backup: &Backup) -> String {
     let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
-    made.with_timezone(&Local)
-        .format("%-d %B %Y, %H:%M")
-        .to_string()
+    day::written(made.with_timezone(&Local), Local::now())
 }
 
 fn restore_button(backup: &Backup) -> String {
-    format!("Restore the backup of {}", date(backup))
+    format!("{RESTORE} {}", date(backup))
 }
 
 /// What the dialog says, and its buttons; the last one is Quit.
@@ -157,7 +157,8 @@ pub fn run(app: &AppHandle, mut trouble: Trouble) -> Option<AppState> {
                 Some(done) => Some(done),
                 None => continue,
             },
-            (button, Usable::Newest(backup)) if button == restore_button(backup) => {
+            // Not the whole text: its "today" may have become "yesterday".
+            (button, Usable::Newest(backup)) if button.starts_with(RESTORE) => {
                 Some(rescue::restore(&path, backup, Local::now()).map_err(|e| Trouble::from(e).why))
             }
             _ => return None,

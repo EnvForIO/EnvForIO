@@ -10,13 +10,17 @@ import './App.css'
 import { MainWindow } from './components/layout/MainWindow'
 import { ThemeProvider } from './components/ThemeProvider'
 import { useSquareCornersEffect } from './hooks/useSquareCornersEffect'
+import { useReportUse } from './api/day-start'
+import { useCardAlert } from './api/card-request'
 import { useJobAlerts } from './api/jobs'
 import { useNotesSync } from './api/notes'
 import { useTaskSync } from './api/tasks'
 
 function App() {
   useSquareCornersEffect()
+  useReportUse()
   useJobAlerts()
+  useCardAlert()
   useNotesSync() // refetch when notes are saved or changed by another program
   useTaskSync() // refetch when the Todo Duo widgets change tasks
 

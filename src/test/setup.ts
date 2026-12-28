@@ -51,10 +51,12 @@ vi.mock('@/lib/tauri-bindings', () => ({
     listSubtasks: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
     undo: vi.fn().mockResolvedValue({ status: 'ok', data: 'Edit task' }),
   },
-  unwrapResult: vi.fn((result: { status: string; data?: unknown }) => {
-    if (result.status === 'ok') return result.data
-    throw result
-  }),
+  unwrapResult: vi.fn(
+    (result: { status: string; data?: unknown; error?: unknown }) => {
+      if (result.status === 'ok') return result.data
+      throw result.error // as the real one does
+    }
+  ),
 }))
 
 // jsdom has no ResizeObserver; Radix's open menus use one.
@@ -63,3 +65,7 @@ globalThis.ResizeObserver ??= class {
   unobserve = vi.fn()
   disconnect = vi.fn()
 }
+
+// jsdom cannot measure text; CodeMirror asks for it.
+if (typeof Range !== 'undefined')
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList

@@ -260,7 +260,7 @@ pub(super) fn prepare(folder: &Path, backup: &Backup) -> Result<Prepared, Troubl
 pub(super) mod tests {
     use super::super::{open, MIGRATIONS};
     use super::*;
-    use crate::entity::job::JobChange;
+    use crate::entity::job::{JobChange, RunFilter};
     use crate::service::machines::records;
     use chrono::Days;
 
@@ -467,7 +467,7 @@ pub(super) mod tests {
 
         restore(&mut conn, &copies, "daily_2026-12-01_090000.db", at(1, 0)).unwrap();
         let runs = |conn: &Connection| -> Vec<String> {
-            let runs = records::past(conn, "", 10).unwrap();
+            let runs = records::past(conn, &RunFilter::default(), 10).unwrap();
             runs.into_iter().map(|r| r.name + &r.result).collect()
         };
         assert_eq!(runs(&conn), ["b.py", "a.py"]);

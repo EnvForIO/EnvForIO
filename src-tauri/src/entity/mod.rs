@@ -1,14 +1,16 @@
 //! One file per table: the row types and how to read them.
 
 pub mod calendar;
+pub mod card_request;
 pub mod conference;
 pub mod feed;
+pub mod found;
 pub mod idea;
 pub mod job;
+pub mod library_map;
 pub mod monitor;
 pub mod note;
 pub mod paper;
-pub mod paper_map;
 pub mod project;
 pub mod task;
 pub mod zotero;

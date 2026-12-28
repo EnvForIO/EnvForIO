@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import i18n from '@/i18n/config'
 import { saveCrashState } from '@/lib/recovery'
 import { logger } from '@/lib/logger'
 
@@ -98,11 +99,10 @@ export class ErrorBoundary extends Component<Props, State> {
                 </svg>
               </div>
               <h1 className="text-2xl font-bold text-foreground mb-2">
-                Something went wrong
+                {i18n.t('crash.title')}
               </h1>
               <p className="text-muted-foreground mb-6">
-                The application encountered an unexpected error. Your data has
-                been saved automatically.
+                {i18n.t('crash.text')}
               </p>
             </div>
 
@@ -111,14 +111,14 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReload}
                 className="w-full px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
               >
-                Reload Application
+                {i18n.t('crash.reload')}
               </button>
 
               <button
                 onClick={this.handleReset}
                 className="w-full px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/90 transition-colors"
               >
-                Try Again
+                {i18n.t('crash.tryAgain')}
               </button>
             </div>
 

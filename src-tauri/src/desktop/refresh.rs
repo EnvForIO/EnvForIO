@@ -33,6 +33,7 @@ pub fn start(app: &AppHandle) {
         CALENDARS_CHANGED,
         "calendar refresh",
         |state| {
+            calendars::go_on(state)?;
             tauri::async_runtime::block_on(calendars::refresh(state, None)).map(|l| !l.is_empty())
         },
     );

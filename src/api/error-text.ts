@@ -1,5 +1,6 @@
 /**
- * What to show for a failed command.
+ * What to show for a failed command. Rust's messages start with a small
+ * letter; here they become a sentence, alone or after "Not saved: ".
  */
 import i18n from '@/i18n/config'
 
@@ -10,10 +11,12 @@ export const isNotFound = (error: unknown): boolean =>
   'type' in error &&
   error.type === 'NotFound'
 
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 export function errorText(error: unknown): string {
   if (isNotFound(error)) return i18n.t('save.gone')
   if (error && typeof error === 'object' && 'message' in error) {
-    return String(error.message)
+    return sentence(String(error.message))
   }
-  return String(error)
+  return sentence(String(error))
 }

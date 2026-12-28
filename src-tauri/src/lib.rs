@@ -29,7 +29,7 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     app.manage(state);
     // The overview's machines are read only once a window watches them.
     desktop::monitor::start(app, machines);
-    desktop::job_notice::listen(app);
+    desktop::notices::listen(app);
     desktop::refresh::start(app);
     desktop::notes::start(app)?;
     // Its commands need all that is managed above.

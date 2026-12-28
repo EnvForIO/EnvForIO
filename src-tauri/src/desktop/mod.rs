@@ -5,9 +5,9 @@
 //! when the database will not open.
 
 pub mod duo;
-pub mod job_notice;
 pub mod monitor;
 pub mod notes;
+pub mod notices;
 pub mod refresh;
 pub mod rescue;
 pub mod tray;

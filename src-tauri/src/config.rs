@@ -17,6 +17,7 @@ use crate::db::rescue::Rescued;
 use crate::db::trouble::{Kind, Trouble};
 use crate::entity::task::Task;
 use crate::errors::AppResult;
+use crate::service::find::index::{self, Index};
 use crate::service::settings;
 use crate::service::undo::UndoStack;
 
@@ -27,6 +28,8 @@ pub struct AppState {
     pub database: PathBuf, // the file; its backups are next to it
     /// Goes up at each disconnect, so a reading under way knows not to connect again.
     pub zotero_disconnects: AtomicU64,
+    /// The sentences of the user's papers, in a file of its own.
+    pub sentences: Index,
     db: Mutex<Connection>,
     undo: Mutex<UndoStack>,
     pub started: DateTime<Local>,
@@ -60,6 +63,7 @@ impl AppState {
         // The saved day start decides what "today" is, so apply it before any command runs.
         settings::apply(&conn)?;
         Ok(Self {
+            sentences: Index::open(&index::beside(&path)),
             database: path,
             zotero_disconnects: AtomicU64::new(0),
             db: Mutex::new(conn),
@@ -94,6 +98,35 @@ impl AppState {
         self.undo_stack().change(&mut db, label, ids, change)
     }
 
+    /// `changing`, for a change that is announced with an Undo button: returns
+    /// the change's id, None when it changed nothing.
+    pub fn changing_with_undo<T>(
+        &self,
+        label: &str,
+        ids: &[i64],
+        change: impl FnOnce(&mut Connection) -> AppResult<T>,
+    ) -> AppResult<Option<i64>> {
+        let mut db = self.db();
+        let mut undo = self.undo_stack();
+        let before = undo.latest();
+        undo.change(&mut db, label, ids, change)?;
+        Ok(undo.latest().filter(|id| Some(*id) != before))
+    }
+
+    /// `changing_with_undo`, for rows of other tables than tasks: (table, id).
+    pub fn editing<T>(
+        &self,
+        label: &str,
+        rows: &[(&str, i64)],
+        change: impl FnOnce(&mut Connection) -> AppResult<T>,
+    ) -> AppResult<Option<i64>> {
+        let mut db = self.db();
+        let mut undo = self.undo_stack();
+        let before = undo.latest();
+        undo.change_rows(&mut db, label, &[], rows, change)?;
+        Ok(undo.latest().filter(|id| Some(*id) != before))
+    }
+
     /// Delete the row `id` of `table` so it can be undone, with all that goes
     /// with it. Returns the change's id, for the Undo button of its toast.
     pub fn removing(
@@ -105,6 +138,18 @@ impl AppState {
     ) -> AppResult<i64> {
         let mut db = self.db();
         self.undo_stack().remove(&mut db, label, table, id, remove)
+    }
+
+    /// `removing`, for several tasks: one undo brings all of them back.
+    pub fn removing_tasks(
+        &self,
+        label: &str,
+        ids: &[i64],
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<i64> {
+        let mut db = self.db();
+        self.undo_stack()
+            .remove_all(&mut db, label, "tasks", ids, remove)
     }
 
     /// Create a task so the creation can be undone (undo deletes it).
