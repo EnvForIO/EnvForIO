@@ -27,13 +27,13 @@ Each window's CSS imports `theme-variables.css`, so new color tokens go there: a
 
 ## Components
 
-| Folder                        | Contents                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/components/ui/`          | shadcn/ui primitives plus app ones (`ledger`, `segmented`, `tag-input`, `edit-menu`, ...) |
-| `src/components/layout/`      | `MainWindow`, sidebar, top bar, `Resizer`                                                 |
-| `src/components/titlebar/`    | The window's own buttons (see [cross-platform.md](./cross-platform.md))                   |
-| `src/components/preferences/` | Preferences dialog and panes                                                              |
-| `src/pages/<feature>/`        | Page components for each feature                                                          |
+| Folder                        | Contents                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/components/ui/`          | shadcn/ui primitives plus app ones (`ledger`, `segmented`, `tabs`, `banner`, `empty`, `progress-bar`, `edit-menu`, ...) |
+| `src/components/layout/`      | `MainWindow`, sidebar, top bar, `Resizer`                                                                               |
+| `src/components/titlebar/`    | The window's own buttons (see [cross-platform.md](./cross-platform.md))                                                 |
+| `src/components/preferences/` | Preferences dialog and panes                                                                                            |
+| `src/pages/<feature>/`        | Page components for each feature                                                                                        |
 
 Add shadcn components with `npx shadcn@latest add <name>`; they land in `src/components/ui/` and can be edited.
 
@@ -41,6 +41,7 @@ Merge classes with `cn()` from `@/lib/utils` and accept a `className` prop on re
 
 ## Rules
 
+- A list that grows with the years (finished tasks, articles) puts only a part of its rows in the page: `hooks/use-growing.ts`. The Library's, where every row must be found by key, works out which are in sight (`LibraryList`).
 - Use semantic tokens (`bg-background`, `text-muted-foreground`), not raw colors (`bg-white`, `text-gray-900`).
 - Don't hardcode separate light and dark values in components; put them in `theme-variables.css`.
 - Context menus are app-drawn; see [tauri-plugins.md](./tauri-plugins.md#built-in-no-plugin).

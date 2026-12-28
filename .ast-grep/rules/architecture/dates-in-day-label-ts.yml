@@ -1,0 +1,23 @@
+id: dates-in-day-label-ts
+message: |
+  Days and times are written by lib/day-label.ts only, so they read the same everywhere.
+
+  BAD: new Date(ms).toLocaleDateString('en', { month: 'short' })
+  GOOD: <DayText date={date} />, shortDate(date, today), moment(ms), dayRange(from, to, today)
+severity: error
+# A rule sees only files of its own language: this one checks .ts, and
+# dates-in-day-label the .tsx files.
+language: TypeScript
+files:
+  - 'src/**/*.ts'
+ignores:
+  - 'src/lib/day-label.ts'
+rule:
+  any:
+    - pattern: $DATE.toLocaleDateString($$$HOW)
+    - pattern: $DATE.toLocaleTimeString($$$HOW)
+    - pattern: $DATE.toLocaleString($$$HOW)
+    - pattern: Intl.DateTimeFormat
+    - pattern: Intl.RelativeTimeFormat
+note: |
+  See "Dates" in docs/developer/envforio-design.md

@@ -26,7 +26,7 @@ Requests flow `api` → `service` → `entity`/`db`, with `domain` called for ru
 
 ## Adding a Command
 
-1. **Logic in `service/<resource>/`.** Take a `&Connection` (or `&mut Connection` for transactions), validate with `service::validate`, return `AppResult<T>`. Real example: `service::ideas::mutation::create`.
+1. **Logic in `service/<resource>/`.** Take a `&Connection` (or `&mut Connection` for transactions), validate with `service::validate`, return `AppResult<T>`. Real example: `service::ideas::mutation::create`. Several writes that belong together go through `db::together`, so a power cut leaves all of them or none.
 2. **Thin command in `api/<resource>.rs`:**
 
    ```rust

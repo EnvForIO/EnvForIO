@@ -6,7 +6,7 @@ Everything stays on your computer: one local database, no account, no telemetry.
 
 ## What it does
 
-- **Tasks and My Day**: tasks with a day to work on them and a deadline, subtasks, estimates, a timer, quick capture from anywhere (Ctrl+Shift+.), and a small sticky (Todo Duo) the window can shrink into.
+- **Tasks and My Day**: tasks with a day to work on them and a deadline, subtasks, estimates, a timer, Quick add from anywhere (Ctrl+Shift+.), and a mini mode that shrinks the window to a small list.
 - **Projects and the safety line**: projects for conference and journal papers, proposals, grants and theses, split into phases with budgets. Each morning the safety line spreads the remaining work over your available hours, shows whether every phase is on track, and turns red when a deadline is out of reach.
 - **Conference deadlines**: pick a conference and round from [ccfddl](https://github.com/ccfddl/ccf-deadlines)'s list; the paper and abstract deadlines arrive in your local time, and you are told if they move.
 - **Research**: ideas from spark to submission, with checklists, todos, Markdown and LaTeX notes, problems and a log; a paper library that looks up DOIs and arXiv ids and copies BibTeX.
@@ -24,7 +24,7 @@ EnvForIO is built and tested on Windows 11; Windows 10 should work but is not te
 - `EnvForIO_<version>_x64-setup.exe` installs for your account, without administrator rights.
 - `EnvForIO_<version>_x64_en-US.msi` installs for every user on the machine.
 
-The installers are not code-signed yet, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**. EnvForIO does not update itself: **Check for updates** (Preferences → General) tells you when a newer release is out and links to it, and you install it over the old one. Your data (in `%APPDATA%\io.github.envforio`) is kept.
+The installers are not code-signed yet, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**. EnvForIO does not update itself: **Check for updates** (Settings → General) tells you when a newer release is out and links to it, and you install it over the old one. Your data (in `%APPDATA%\io.github.envforio`) is kept.
 
 ## Build from source
 
