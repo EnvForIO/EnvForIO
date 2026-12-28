@@ -5,8 +5,10 @@
  */
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import i18n from '@/i18n/config'
 import { logger } from '@/lib/logger'
+import { notice } from '@/lib/notice'
 import { commands } from '@/lib/tauri-bindings'
 
 export async function checkForUpdates({ quiet = false } = {}): Promise<void> {
@@ -16,7 +18,7 @@ export async function checkForUpdates({ quiet = false } = {}): Promise<void> {
     if (!quiet) {
       const error = result.error
       toast.error(i18n.t('updates.failed'), {
-        description: 'message' in error ? error.message : undefined,
+        description: errorText(error),
       })
     }
     return
@@ -24,7 +26,8 @@ export async function checkForUpdates({ quiet = false } = {}): Promise<void> {
 
   const check = result.data
   if (check.newer && check.latest) {
-    toast.info(i18n.t('updates.available', { version: check.latest }), {
+    notice(i18n.t('updates.available', { version: check.latest }), {
+      type: 'info',
       description: i18n.t('updates.availableDescription', {
         current: check.current,
       }),

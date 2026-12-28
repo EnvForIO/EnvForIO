@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { emit, listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
+import i18n from '@/i18n/config'
 import { logger } from '@/lib/logger'
 import { rememberStartPage } from '@/lib/sidebar-pages'
 import { rememberTextSize } from '@/lib/text-size'
@@ -81,7 +83,7 @@ export function useSavePreferences() {
           error: result.error,
           preferences,
         })
-        toast.error('Failed to save preferences', { description: result.error })
+        toast.error(i18n.t('save.failed', { why: errorText(result.error) }))
         throw new Error(result.error)
       }
 
@@ -95,7 +97,6 @@ export function useSavePreferences() {
       // Other windows (the Todo Duo widgets) have their own cache.
       void emit(PREFERENCES_CHANGED)
       logger.info('Preferences cache updated')
-      toast.success('Preferences saved')
     },
   })
 }

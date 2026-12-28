@@ -19,11 +19,11 @@ import {
   PictureInPicture2Icon,
   PlusIcon,
   PowerIcon,
-  SquareIcon,
   SunIcon,
 } from 'lucide-react'
 import { taskKeys, useTaskSync, useTasks } from '@/api/tasks'
 import { useRunningTimer, useStopTimer } from '@/api/timer'
+import { StopIcon } from '@/components/StopIcon'
 import {
   menuItemClass,
   menuSeparatorClass,
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/menu-styles'
 import { commands } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
+import { countOpen } from '@/pages/tasks/nest'
 import { Elapsed } from '@/pages/timer/Elapsed'
 import { usePreferencesSync } from '@/services/preferences'
 
@@ -91,9 +92,9 @@ function RunningTimer() {
           onClick={() => stop.mutate()}
           aria-label={t('timer.stop')}
           title={t('timer.stop')}
-          className="flex size-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+          className="flex size-8 items-center justify-center rounded-md hover:bg-accent"
         >
-          <SquareIcon className="size-3.5 fill-current" />
+          <StopIcon />
         </button>
       </div>
       <div className={menuSeparatorClass} />
@@ -108,7 +109,7 @@ export function TrayMenu() {
   usePreferencesSync() // the theme
   const panel = useRef<HTMLDivElement>(null)
   const { data: myDay = [] } = useTasks('MyDay')
-  const open = myDay.filter(task => task.doneAt === null).length
+  const open = countOpen(myDay)
 
   // Fit the window to the panel, plus the margin around it.
   useEffect(() => {

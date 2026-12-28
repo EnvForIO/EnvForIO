@@ -9,7 +9,7 @@ pub mod range;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Duration, NaiveDate};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use specta::Type;
@@ -44,10 +44,10 @@ pub struct Stats {
     pub to: String,
     pub done: i64,
     pub minutes: i64,
-    pub planned: i64, // tasks with a day (My Day, scheduled or due) in the period
+    pub planned: i64, // tasks with a day (My Day, scheduled or due) in the period that is over
     pub planned_done: i64, // ... of which done: completion rate = planned_done / planned
     pub active_days: i64, // days with a finished task or timer time
-    pub days: i64,    // days in the period
+    pub days: i64,    // days in the period so far
     pub trend: Vec<Bucket>,
     pub projects: Vec<ProjectTime>, // most time first
     pub weekdays: Vec<Bucket>,      // Monday first; key = 'mon'..'sun'
@@ -117,12 +117,14 @@ pub fn stats(conn: &Connection, period: Period, today: &str, offset: i32) -> App
         }
     }
 
-    // Completion rate over tasks that had a day in the period.
+    // Completion rate over tasks that had a day in the period. Only days that
+    // are over: before that, not done yet is not a failure.
+    let over = to.min(today - Duration::days(1));
     let (planned, planned_done): (i64, i64) = conn.query_row(
         &format!(
             "SELECT count(*), coalesce(sum(t.done_at IS NOT NULL), 0) FROM tasks t WHERE {IN_DAYS}"
         ),
-        params![from.to_string(), to.to_string()],
+        params![from.to_string(), over.to_string()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
 
@@ -150,7 +152,7 @@ pub fn stats(conn: &Connection, period: Period, today: &str, offset: i32) -> App
         planned,
         planned_done,
         active_days: active.len() as i64,
-        days: (to - from).num_days() + 1,
+        days: (to.min(today) - from).num_days() + 1,
         trend: trend
             .into_iter()
             .map(|(key, (done, minutes))| Bucket { key, done, minutes })
@@ -211,11 +213,14 @@ mod tests {
         let s = stats(&conn, Period::Week, "2026-11-19", 0).unwrap();
         assert_eq!(
             (s.from.as_str(), s.to.as_str(), s.days),
-            ("2026-11-16", "2026-11-22", 7)
+            ("2026-11-16", "2026-11-22", 4)
         );
         assert_eq!((s.done, s.minutes, s.active_days), (1, 90, 1));
         assert_eq!((s.planned, s.planned_done), (2, 1));
         assert_eq!(s.trend.len(), 7);
+        // On the day itself there is nothing to judge yet.
+        let same = stats(&conn, Period::Week, "2026-11-18", 0).unwrap();
+        assert_eq!((same.planned, same.days), (0, 3));
         assert_eq!(s.weekdays[2].key, "wed");
         assert_eq!(s.projects[0].project_id, None);
 

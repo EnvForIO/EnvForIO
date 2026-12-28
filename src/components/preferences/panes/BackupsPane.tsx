@@ -25,14 +25,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/api/papers'
+import { dayAndTime, fullMoment, inText } from '@/lib/day-label'
 import type { Backup, BackupProblem } from '@/lib/tauri-bindings'
 import { SettingsSection } from '../shared/SettingsComponents'
+import { tip } from '@/lib/tip'
 
-const when = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+const when = (ms: number) => inText(dayAndTime(ms))
 
 function Problem({ problem }: { problem: BackupProblem }) {
   const { t } = useTranslation()
@@ -74,13 +72,17 @@ export function BackupsPane() {
             <FolderOpenIcon />
             {t('backups.openFolder')}
           </Button>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y">
             {backups.map(backup => (
               <li
                 key={backup.name}
-                className="flex items-center gap-3 px-3 py-1.5 text-sm"
+                className="flex items-center gap-3 py-1.5 text-sm"
               >
-                <span className="flex-1">{when(backup.madeAt)}</span>
+                <span className="flex-1">
+                  <span {...tip(fullMoment(backup.madeAt))}>
+                    {dayAndTime(backup.madeAt)}
+                  </span>
+                </span>
                 <span className="text-muted-foreground">
                   {t(`backups.kind.${backup.kind}`)}
                 </span>
@@ -90,6 +92,7 @@ export function BackupsPane() {
                 <Button
                   size="sm"
                   variant="ghost"
+                  className="-me-2"
                   disabled={restore.isPending}
                   onClick={() => setChosen(backup)}
                 >

@@ -153,10 +153,10 @@ export function ShortcutPicker({
           }
         }}
         className={cn(
-          'border-input h-9 min-w-[120px] rounded-md border bg-transparent px-3 py-1 text-sm shadow-xs transition-[color,box-shadow] outline-none select-none',
+          'border-transparent h-9 min-w-[120px] rounded-md border bg-field px-3 py-1 text-sm transition-[color,box-shadow] outline-none select-none',
           'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
           'flex items-center justify-center font-mono',
-          isCapturing && 'border-ring ring-ring/50 ring-[3px] bg-muted/50',
+          isCapturing && 'border-ring ring-ring/50 ring-[3px]',
           disabled && 'pointer-events-none cursor-not-allowed opacity-50',
           className
         )}
@@ -165,7 +165,7 @@ export function ShortcutPicker({
           <span className="text-muted-foreground motion-safe:animate-pulse">
             {pendingShortcut
               ? formatShortcutForDisplay(pendingShortcut)
-              : 'Press shortcut...'}
+              : t('preferences.general.pressShortcut')}
           </span>
         ) : (
           <span className={isDefault ? 'text-muted-foreground' : ''}>
@@ -178,7 +178,7 @@ export function ShortcutPicker({
         <button
           type="button"
           onClick={handleReset}
-          className="text-muted-foreground hover:text-foreground text-xs underline"
+          className="text-primary text-xs hover:underline"
         >
           {t('common.reset')}
         </button>

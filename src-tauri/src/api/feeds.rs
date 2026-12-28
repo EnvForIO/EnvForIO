@@ -47,7 +47,9 @@ pub async fn add_feed(state: State<'_, AppState>, url: String) -> AppResult<Feed
         format!("https://{url}")
     };
     if url.len() <= "https://".len() {
-        return Err(AppError::invalid("paste the address of a feed or a site"));
+        return Err(AppError::invalid(
+            "paste the address of a feed or a site first",
+        ));
     }
     let (feed_url, parsed) = fetch::download(&url).await?;
     feeds::add(

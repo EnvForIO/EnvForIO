@@ -42,6 +42,7 @@ function Options({ settings }: { settings: PlanningSettings }) {
         description={t('preferences.planning.levelDescription')}
       >
         <Switch
+          aria-label={t('preferences.planning.level')}
           checked={settings.level}
           onCheckedChange={level => update({ level })}
         />
@@ -51,6 +52,7 @@ function Options({ settings }: { settings: PlanningSettings }) {
         description={t('preferences.planning.earliestFirstDescription')}
       >
         <Switch
+          aria-label={t('preferences.planning.earliestFirst')}
           checked={settings.earliestFirst}
           onCheckedChange={earliestFirst => update({ earliestFirst })}
         />

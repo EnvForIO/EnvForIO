@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { emit, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { commands } from '@/lib/tauri-bindings'
+import { addTypedTask } from '@/lib/add-typed-task'
+import { commands, unwrapResult } from '@/lib/tauri-bindings'
 import { logger } from '@/lib/logger'
+import { applyTheme } from '@/lib/theme-class'
+import type { Theme } from '@/lib/theme-context'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/api/papers'
 import { TASKS_CHANGED } from '@/api/tasks'
@@ -25,12 +28,9 @@ async function dismissQuickPane() {
  */
 async function save(kind: Kind, text: string): Promise<string | null> {
   try {
-    const result =
-      kind === 'Idea'
-        ? await commands.createIdea(text)
-        : await commands.createTask(text, 'MyDay')
-    if (result.status === 'ok') return null
-    throw result.error
+    if (kind === 'Task') await addTypedTask(text)
+    else unwrapResult(await commands.createIdea(text))
+    return null
   } catch (error) {
     logger.error('Quick capture failed', { error })
     return errorText(error)
@@ -49,22 +49,8 @@ async function save(kind: Kind, text: string): Promise<string | null> {
  * - Hides window on submit or Escape; stays open when saving failed
  */
 // Apply theme from localStorage to document
-function applyTheme() {
-  const theme = localStorage.getItem('ui-theme') || 'system'
-  const root = document.documentElement
-
-  root.classList.remove('light', 'dark')
-
-  if (theme === 'system') {
-    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
-      .matches
-      ? 'dark'
-      : 'light'
-    root.classList.add(systemTheme)
-  } else {
-    root.classList.add(theme)
-  }
-}
+const showTheme = () =>
+  applyTheme((localStorage.getItem('ui-theme') ?? 'system') as Theme)
 
 export default function QuickPaneApp() {
   const { t } = useTranslation()
@@ -75,10 +61,10 @@ export default function QuickPaneApp() {
 
   // Apply theme on mount and listen for theme changes from main window
   useEffect(() => {
-    applyTheme()
+    showTheme()
 
     const unlisten = listen('theme-changed', () => {
-      applyTheme()
+      showTheme()
     })
 
     return () => {
@@ -97,7 +83,7 @@ export default function QuickPaneApp() {
         if (inputRef.current?.value.trim() === '') setKind('Task')
         if (focused) {
           // Re-apply theme in case it changed while hidden
-          applyTheme()
+          showTheme()
           inputRef.current?.focus()
         } else {
           // Hide window when it loses focus (dismiss on blur)

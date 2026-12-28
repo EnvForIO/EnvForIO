@@ -1,16 +1,16 @@
 /**
- * Updates, in Preferences → General → Help: check now, and an opt-in check
- * at start-up. Both only tell the user about a newer release; nothing is
+ * Updates, in Settings → General → Help: check now, and an opt-in check at
+ * start-up. Both only tell the user about a newer release; nothing is
  * downloaded or installed (see `lib/updates.ts`).
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DownloadIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
 import { checkForUpdates } from '@/lib/updates'
+import { SettingsField } from '../shared/SettingsComponents'
 
 export function UpdateSettings() {
   const { t } = useTranslation()
@@ -27,22 +27,25 @@ export function UpdateSettings() {
     }
   }
 
-  const atStartup = preferences?.check_for_updates ?? false
-
   return (
-    <div className="flex flex-col items-start gap-3">
-      <Button
-        variant="outline"
-        disabled={checking}
-        onClick={() => void checkNow()}
+    <>
+      <SettingsField
+        label={t('updates.title')}
+        description={t('updates.description')}
       >
-        <DownloadIcon />
-        {checking ? t('updates.checking') : t('updates.checkNow')}
-      </Button>
-      <div className="flex items-center space-x-2">
+        <Button
+          variant="outline"
+          disabled={checking}
+          onClick={() => void checkNow()}
+        >
+          <DownloadIcon />
+          {checking ? t('updates.checking') : t('updates.checkNow')}
+        </Button>
+      </SettingsField>
+      <SettingsField label={t('updates.atStartup')}>
         <Switch
-          id="check-for-updates"
-          checked={atStartup}
+          aria-label={t('updates.atStartup')}
+          checked={preferences?.check_for_updates ?? false}
           disabled={!preferences || savePreferences.isPending}
           onCheckedChange={next => {
             if (preferences)
@@ -52,10 +55,7 @@ export function UpdateSettings() {
               })
           }}
         />
-        <Label htmlFor="check-for-updates" className="text-sm">
-          {t('updates.atStartup')}
-        </Label>
-      </div>
-    </div>
+      </SettingsField>
+    </>
   )
 }

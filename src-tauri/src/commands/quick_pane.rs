@@ -90,7 +90,7 @@ fn init_quick_pane_macos(app: &AppHandle) -> Result<(), String> {
 
     let panel = PanelBuilder::<_, QuickPanePanel>::new(app, QUICK_PANE_LABEL)
         .url(WebviewUrl::App("index.html?window=quick-pane".into()))
-        .title("Quick Entry")
+        .title("Quick add")
         .size(Size::Logical(LogicalSize::new(
             QUICK_PANE_WIDTH,
             QUICK_PANE_HEIGHT,
@@ -134,7 +134,7 @@ fn init_quick_pane_standard(app: &AppHandle) -> Result<(), String> {
         QUICK_PANE_LABEL,
         WebviewUrl::App("index.html?window=quick-pane".into()),
     )
-    .title("Quick Entry")
+    .title("Quick add")
     .inner_size(QUICK_PANE_WIDTH, QUICK_PANE_HEIGHT)
     .always_on_top(true)
     .skip_taskbar(true)

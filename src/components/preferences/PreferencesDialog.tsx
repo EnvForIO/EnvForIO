@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import {
   ArchiveRestore,
+  Keyboard,
   Settings,
   Palette,
   CalendarClock,
@@ -19,9 +20,11 @@ import { GeneralPane } from './panes/GeneralPane'
 import { AppearancePane } from './panes/AppearancePane'
 import { BackupsPane } from './panes/BackupsPane'
 import { PlanningPane } from './panes/PlanningPane'
+import { ShortcutsPane } from './panes/ShortcutsPane'
 
 const PANES: { id: PreferencePane; icon: LucideIcon }[] = [
   { id: 'general', icon: Settings },
+  { id: 'shortcuts', icon: Keyboard },
   { id: 'planning', icon: CalendarClock },
   { id: 'appearance', icon: Palette },
   { id: 'backups', icon: ArchiveRestore },
@@ -37,11 +40,11 @@ export function PreferencesDialog() {
 
   return (
     <Dialog open={preferencesOpen} onOpenChange={setPreferencesOpen}>
-      <DialogContent className="flex h-[min(38rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-4rem))]">
+      <DialogContent className="flex h-[min(38rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-[min(50rem,calc(100%-4rem))]">
         <DialogDescription className="sr-only">
           {t('preferences.description')}
         </DialogDescription>
-        <nav className="nav-group w-52 shrink-0 bg-frame p-3">
+        <nav className="nav-group w-48 shrink-0 bg-frame p-2">
           <p className="nav-heading">{t('preferences.title')}</p>
           {PANES.map(({ id, icon: Icon }) => (
             <button
@@ -57,11 +60,12 @@ export function PreferencesDialog() {
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
-          <DialogTitle className="px-7 pt-6 pb-4 font-title text-xl leading-tight">
+          <DialogTitle className="type-page px-6 pt-5 pb-3">
             {t(`preferences.${activePane}`)}
           </DialogTitle>
-          <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-7">
+          <div className="min-h-0 flex-1 overflow-y-auto ps-6 pe-[0.875rem] pb-6 [scrollbar-gutter:stable]">
             {activePane === 'general' && <GeneralPane />}
+            {activePane === 'shortcuts' && <ShortcutsPane />}
             {activePane === 'planning' && <PlanningPane />}
             {activePane === 'appearance' && <AppearancePane />}
             {activePane === 'backups' && <BackupsPane />}

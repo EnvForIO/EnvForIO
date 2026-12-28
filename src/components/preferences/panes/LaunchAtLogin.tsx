@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart'
 import { toast } from 'sonner'
 import { Switch } from '@/components/ui/switch'
-import { Label } from '@/components/ui/label'
 import { logger } from '@/lib/logger'
 
 const KEY = ['autostart'] as const
@@ -30,16 +29,11 @@ export function LaunchAtLogin() {
   })
 
   return (
-    <div className="flex items-center space-x-2">
-      <Switch
-        id="launch-at-login"
-        checked={on}
-        disabled={isLoading || toggle.isPending}
-        onCheckedChange={next => toggle.mutate(next)}
-      />
-      <Label htmlFor="launch-at-login" className="text-sm">
-        {on ? t('common.enabled') : t('common.disabled')}
-      </Label>
-    </div>
+    <Switch
+      aria-label={t('preferences.general.launchAtLogin')}
+      checked={on}
+      disabled={isLoading || toggle.isPending}
+      onCheckedChange={next => toggle.mutate(next)}
+    />
   )
 }

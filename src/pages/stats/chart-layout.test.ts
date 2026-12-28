@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { heatmapGrid } from '@/pages/duo/heatmap-range'
-import { completionLevel, labelledColumns, monthStarts } from './chart-layout'
+import {
+  barTime,
+  completionLevel,
+  isToCome,
+  labelledColumns,
+  monthStarts,
+  weekdaysPassed,
+} from './chart-layout'
 
 const shown = (flags: boolean[]) => flags.flatMap((on, i) => (on ? [i] : []))
 
@@ -81,5 +88,25 @@ describe('completionLevel', () => {
 
   it('treats a day with no tasks as level 0', () => {
     expect(completionLevel(0, 0)).toBe(0)
+  })
+})
+
+describe('what is to come', () => {
+  it('knows days and months that have not begun', () => {
+    const late = (key: string) => isToCome(key, '2026-12-28')
+    expect([late('2026-12-28'), late('2026-12-29')]).toEqual([false, true])
+    expect([late('2026-12'), late('2027-01')]).toEqual([false, true])
+    expect(isToCome('2026-12-29', undefined)).toBe(false)
+  })
+
+  it('knows the weekdays that came by', () => {
+    const some = weekdaysPassed('2026-12-30', '2027-01-01') // Wed to Fri
+    expect(shown(some)).toEqual([2, 3, 4])
+    expect(shown(weekdaysPassed('2026-12-26', '2026-12-28'))).toEqual([0, 5, 6])
+    expect(shown(weekdaysPassed('2026-12-01', '2026-12-31'))).toHaveLength(7)
+  })
+
+  it('writes a time short enough for a bar', () => {
+    expect([45, 96, 600, 750].map(barTime)).toEqual(['45m', '2h', '10h', '13h'])
   })
 })
