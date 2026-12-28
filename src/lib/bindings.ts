@@ -1220,6 +1220,87 @@ async unlinkPaper(ideaId: number, paperId: number) : Promise<Result<null, AppErr
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Whether Zotero can be read now, and when it last was.
+ */
+async zoteroStatus() : Promise<Result<ZoteroStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("zotero_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Reads the library if it changed. The first time, this connects.
+ */
+async refreshZotero() : Promise<Result<ZoteroStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("refresh_zotero") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Forgets what was read. Papers in EnvForIO stay.
+ */
+async disconnectZotero() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("disconnect_zotero") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listLibrary(filter: LibraryFilter) : Promise<Result<ZoteroItem[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_library", { filter }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getZoteroItem(key: string) : Promise<Result<ZoteroItemDetail, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_zotero_item", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listZoteroCollections() : Promise<Result<ZoteroCollection[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_zotero_collections") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The item's paper, made if needed: call it before linking the item to an
+ * idea or giving it a status or notes, then use the paper commands.
+ */
+async keepZoteroItem(key: string) : Promise<Result<Paper, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_zotero_item", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Shows an item in Zotero, or opens its PDF there. Starts Zotero if it is
+ * closed. `key` is the item's in both cases.
+ */
+async openInZotero(key: string, target: ZoteroTarget) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_in_zotero", { key, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getRunningTimer() : Promise<Result<RunningTimer | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_running_timer") };
@@ -1537,6 +1618,15 @@ export type IdeaTodo = { id: number; ideaId: number; title: string; dueDate: str
 export type IdeaUpdate = { title: string; description: string; status: IdeaStatus; priority: number; isPinned: boolean; venue: string; deadline: string | null; tagIds: number[] }
 export type ItemStatus = "All" | "WithDeadline" | "Done"
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
+export type LibraryFilter = { 
+/**
+ * Every word must be in the title, authors, venue, year or an identifier.
+ */
+search: string | null; 
+/**
+ * A collection's key.
+ */
+collection: string | null }
 export type Limit = { kind: LimitKind; name: string; date: string }
 /**
  * What a piece of planned work has to be finished by, so the UI can say
@@ -1561,7 +1651,11 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
-export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string }
+export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string; 
+/**
+ * The Zotero item it is; None when it is not in the library last read.
+ */
+zoteroKey: string | null }
 export type PaperCounts = { all: number; byStatus: ([ReadingStatus, number])[] }
 export type PaperFilter = { status: ReadingStatus | null; 
 /**
@@ -1700,6 +1794,53 @@ url: string }
  * Minutes per weekday, Monday first; None = no limit.
  */
 export type WeekCapacity = [(number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null)]
+export type ZoteroCollection = { key: string; name: string; parent: string | null; itemCount: number }
+export type ZoteroItem = { key: string; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; citationKey: string | null; hasPdf: boolean; addedAt: string; 
+/**
+ * The paper in EnvForIO that this is, if there is one.
+ */
+paperId: number | null }
+/**
+ * One item with what the list leaves out.
+ */
+export type ZoteroItemDetail = { item: ZoteroItem; summary: string; collections: string[]; paper: Paper | null }
+/**
+ * How the last attempt to reach Zotero went.
+ */
+export type ZoteroState = 
+/**
+ * The user has not connected it (nothing was tried).
+ */
+"NotConnected" | 
+/**
+ * Nothing answers: Zotero is closed.
+ */
+"Unreachable" | 
+/**
+ * Zotero is there, but took too long to answer: busy, or a huge library.
+ */
+"TimedOut" | 
+/**
+ * Zotero runs, but its local interface is off in its settings.
+ */
+"SwitchedOff" | 
+/**
+ * Older than Zotero 10, whose interface cannot say what changed.
+ */
+"TooOld" | 
+/**
+ * Something else answers there, or the answer makes no sense.
+ */
+"Unexpected" | "Ready"
+export type ZoteroStatus = { state: ZoteroState; 
+/**
+ * When the library was last read, RFC 3339; None when not connected.
+ */
+readAt: string | null; itemCount: number }
+/**
+ * What to show in Zotero.
+ */
+export type ZoteroTarget = "Item" | "Pdf"
 
 /** tauri-specta globals **/
 

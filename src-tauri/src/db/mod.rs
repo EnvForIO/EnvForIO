@@ -37,6 +37,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0020_phases.sql"),
     include_str!("../../migrations/0021_subtasks.sql"),
     include_str!("../../migrations/0022_jobs.sql"),
+    include_str!("../../migrations/0023_zotero.sql"),
 ];
 
 /// Open (or create) the database file and migrate it, after saving a copy
@@ -142,5 +143,37 @@ mod tests {
                 ("draft".into(), Some(1), None),
             ]
         );
+    }
+
+    #[test]
+    fn papers_survive_the_zotero_migration() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        for sql in &MIGRATIONS[..22] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 22).unwrap();
+        conn.execute_batch(
+            "INSERT INTO papers (id, title, doi, status, notes, created_at, updated_at)
+                 VALUES (1, 'A', '10.1/a', 'Read', 'mine', 'c', 'u'),
+                        (2, 'B', NULL, 'ToRead', '', 'c', 'u');
+             INSERT INTO ideas (id, title, sort_order, created_at, updated_at)
+                 VALUES (1, 'I', 0, 'c', 'u');
+             INSERT INTO idea_papers (idea_id, paper_id, note) VALUES (1, 1, 'why');",
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+
+        // Two papers without a key do not get in each other's way.
+        let kept: String = conn
+            .query_row(
+                "SELECT group_concat(p.title || p.status || p.notes || coalesce(ip.note, '')
+                                     || coalesce(p.zotero_key, '-'), ' ' ORDER BY p.id)
+                 FROM papers p LEFT JOIN idea_papers ip ON ip.paper_id = p.id",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "AReadminewhy- BToRead-");
     }
 }

@@ -67,6 +67,7 @@ Rule: the project skeleton and general capabilities come from mature open-source
 | RSS parsing                                                                       | Rust `feed-rs`                                    |
 | Markdown and LaTeX rendering                                                      | `react-markdown` + KaTeX                          |
 | Paper metadata from DOI / arXiv                                                   | Crossref and arXiv public APIs                    |
+| The user's own paper library                                                      | Zotero's local API, read only                     |
 
 ## Directory structure
 

@@ -5,6 +5,7 @@
 //! are small, so one connection is enough. Lock order: database, then undo.
 
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Local};
@@ -22,6 +23,8 @@ const DATABASE_FILE: &str = "envio.db";
 
 pub struct AppState {
     pub database: PathBuf, // the file; its backups are next to it
+    /// Goes up at each disconnect, so a reading under way knows not to connect again.
+    pub zotero_disconnects: AtomicU64,
     db: Mutex<Connection>,
     undo: Mutex<UndoStack>,
     pub started: DateTime<Local>,
@@ -50,6 +53,7 @@ impl AppState {
         settings::apply(&conn)?;
         Ok(Self {
             database: path,
+            zotero_disconnects: AtomicU64::new(0),
             db: Mutex::new(conn),
             undo: Mutex::new(UndoStack::default()),
             started: Local::now(),

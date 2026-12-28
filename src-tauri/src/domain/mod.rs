@@ -24,3 +24,4 @@ pub mod ssh_config;
 pub mod time_parse;
 pub mod updates;
 pub mod windows_zones;
+pub mod zotero;

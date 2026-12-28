@@ -1,5 +1,6 @@
 //! The one HTTP client setup for EnvForIO's few web lookups (Crossref, arXiv,
-//! ccfddl). A generic client name: no user details leave the machine.
+//! ccfddl), and one for Zotero on this computer. A generic client name: no
+//! user details leave the machine.
 
 use std::time::Duration;
 
@@ -15,6 +16,18 @@ pub fn client() -> AppResult<reqwest::Client> {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .timeout(Duration::from_secs(40))
+        .build()
+        .map_err(network)
+}
+
+/// For a program on this computer: no proxy, no redirects to elsewhere, and
+/// an answer to "is it running" at once. Each request sets its own timeout.
+pub fn local_client() -> AppResult<reqwest::Client> {
+    reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(2))
         .build()
         .map_err(network)
 }

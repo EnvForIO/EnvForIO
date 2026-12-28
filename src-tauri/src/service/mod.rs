@@ -21,3 +21,4 @@ pub mod timer;
 pub mod undo;
 pub mod updates;
 pub mod validate;
+pub mod zotero;

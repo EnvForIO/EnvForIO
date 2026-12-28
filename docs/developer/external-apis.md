@@ -9,6 +9,7 @@ EnvForIO makes a few unauthenticated web lookups, all from Rust with `reqwest`. 
 | Subscribed calendars (ICS)                  | `src-tauri/src/service/calendars/fetch.rs`   |
 | RSS/Atom feeds                              | `src-tauri/src/service/feeds/fetch.rs`       |
 | Latest GitHub release (opt-in update check) | `src-tauri/src/service/updates.rs`           |
+| Zotero on the same computer                 | `src-tauri/src/service/zotero/fetch.rs`      |
 
 `reqwest` uses `native-tls` (SChannel on Windows, so no C crypto library is needed) and `system-proxy` (the OS proxy settings).
 
@@ -41,6 +42,18 @@ pub async fn download() -> AppResult<String> {
 - Don't hold `state.db()` across an `.await`: read what you need, fetch, then lock again to write. See `add_paper` in `src-tauri/src/api/papers.rs`.
 - Save fetched data to SQLite, so the app keeps working offline with what it last downloaded.
 - In the UI, a failed lookup is an error with `type === 'Network'`. See [error-handling.md](./error-handling.md).
+
+## Zotero
+
+`src-tauri/src/service/zotero/` reads the user's library from Zotero 10 on the same computer ([local API](https://www.zotero.org/support/dev/web_api/v3/local_api), `http://127.0.0.1:23119`). There is no page for it yet; the commands are in `src-tauri/src/api/zotero.rs`.
+
+- **Read only**: only GET, no key, only My Library. Never Zotero's database file.
+- **Client**: `net::local_client()`, without proxy or redirects. Zotero drops requests that look like a browser's (a `Mozilla/` user agent or an `Origin` header), so the frontend cannot make them.
+- **Sync**: `refresh_zotero` asks for the collections with `If-Modified-Since-Version`. A 304 with our version and `Zotero-Server-ID` means nothing changed; anything else reads the whole library again and replaces the `zotero_*` tables in one transaction. A failure leaves them as they were.
+- **Failures are a status**: Zotero being closed, switched off or too slow comes back as `ZoteroStatus.state`, not as an error.
+- **The `zotero_*` tables are a copy** that can be dropped and read again. The user's own part is in `papers`, matched through `papers.zotero_key`, then the DOI, then the arXiv id. A paper is never deleted by a sync. An item gets a row in `papers` only through `keep_zotero_item`, called before it is linked to an idea or given a status or notes.
+- **Matched papers** take all their details (title, authors, year, venue, kind, DOI, arXiv id, address, abstract) from Zotero at each refresh, so edits to them in EnvForIO do not last. What is empty in Zotero is kept. If the DOI or arXiv id belongs to another paper here, none of the details are taken.
+- **Logs** hold no titles and no keys.
 
 ## Background Refresh
 

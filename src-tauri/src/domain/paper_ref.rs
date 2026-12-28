@@ -22,7 +22,7 @@ static ARXIV_BARE: LazyLock<Regex> = LazyLock::new(|| {
 static DOI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(10\.\d{4,9}/[^\s]+)").unwrap());
 /// arXiv's own DOIs: 10.48550/arXiv.1706.03762
 static ARXIV_DOI: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^10\.48550/arxiv\.(.+)$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)^10\.48550/arxiv\.(.+?)(?:v\d+)?$").unwrap());
 
 /// Read a DOI (bare, `doi:`, or a doi.org link) or an arXiv id or link.
 /// Anything else is `None`: the caller treats it as a title.
@@ -169,6 +169,7 @@ mod tests {
         assert_eq!(parse_ref("arXiv:1706.03762v2"), arxiv);
         assert_eq!(parse_ref("1706.03762"), arxiv);
         assert_eq!(parse_ref("10.48550/arXiv.1706.03762"), arxiv);
+        assert_eq!(parse_ref("10.48550/arXiv.1706.03762v3"), arxiv);
         assert_eq!(
             parse_ref("hep-th/9901001"),
             Some(PaperRef::Arxiv("hep-th/9901001".into()))

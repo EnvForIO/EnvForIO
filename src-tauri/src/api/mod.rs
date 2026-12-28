@@ -21,3 +21,4 @@ pub mod stats;
 pub mod tasks;
 pub mod timer;
 pub mod windows;
+pub mod zotero;

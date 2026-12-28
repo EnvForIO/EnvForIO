@@ -69,12 +69,15 @@ pub struct Paper {
     pub notes: String,
     pub idea_count: i64,
     pub created_at: String,
+    /// The Zotero item it is; None when it is not in the library last read.
+    pub zotero_key: Option<String>,
 }
 
 /// The columns `Paper::from_row` reads, in order.
 pub const PAPER_COLUMNS: &str = "p.id, p.title, p.authors, p.year, p.venue, p.kind, p.doi, \
      p.arxiv_id, p.url, p.summary, p.status, p.notes, \
-     (SELECT count(*) FROM idea_papers ip WHERE ip.paper_id = p.id), p.created_at";
+     (SELECT count(*) FROM idea_papers ip WHERE ip.paper_id = p.id), p.created_at, \
+     (SELECT z.key FROM zotero_items z WHERE z.key = p.zotero_key)";
 
 impl Paper {
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -94,6 +97,7 @@ impl Paper {
             notes: row.get(11)?,
             idea_count: row.get(12)?,
             created_at: row.get(13)?,
+            zotero_key: row.get(14)?,
         })
     }
 }

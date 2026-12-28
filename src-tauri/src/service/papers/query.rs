@@ -111,8 +111,9 @@ pub fn idea_papers(conn: &Connection, idea_id: i64) -> AppResult<Vec<IdeaPaper>>
         .query_map(params![idea_id], |r| {
             Ok(IdeaPaper {
                 paper: Paper::from_row(r)?,
-                relation: r.get(14)?,
-                note: r.get(15)?,
+                // By name: their place moves when a paper gets a column.
+                relation: r.get("relation")?,
+                note: r.get("note")?,
             })
         })?
         .collect::<Result<_, _>>()?;
