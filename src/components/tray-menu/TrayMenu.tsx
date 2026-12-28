@@ -80,7 +80,7 @@ function RunningTimer() {
   if (!timer) return null
   return (
     <>
-      <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+      <div className="flex items-center gap-3 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-ui font-medium">{timer.title}</p>
           <p className="text-xs text-muted-foreground">
@@ -140,7 +140,7 @@ export function TrayMenu() {
 
   return (
     <div className="p-4">
-      <div ref={panel} className={cn(menuSurfaceClass, 'w-full')}>
+      <div ref={panel} className={cn(menuSurfaceClass, 'w-full max-w-none')}>
         <RunningTimer />
         <Item
           icon={SunIcon}

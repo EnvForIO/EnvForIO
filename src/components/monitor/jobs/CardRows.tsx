@@ -1,7 +1,7 @@
 /**
  * Every machine's cards, coloured by whose they are rather than by load:
- * the accent is the user's, grey someone else's, hatched is memory held without
- * computing, green is free. The number is the card's use. A machine that has
+ * the accent is the user's, a tint of it someone else's, amber is memory held
+ * without computing, green is free. The number is the card's use. A machine that has
  * not answered says why, over its last reading without colour.
  *
  * Pointing at a card says more (`GpuCard`). By keyboard each machine's cards
@@ -27,7 +27,7 @@ import { ME, UNKNOWN, type Card, type CardState } from './facts'
 const LOOK: Record<CardState, string> = {
   mine: 'border-transparent bg-mine text-mine-foreground',
   other: 'border-transparent bg-[var(--m-taken)]',
-  held: 'border-transparent bg-[image:var(--m-held)]',
+  held: 'border-transparent bg-[var(--m-held)]',
   free: 'border-transparent bg-[var(--m-free)]',
 }
 const STATES: CardState[] = ['mine', 'other', 'held', 'free']
@@ -58,12 +58,12 @@ function CardBlock({
       data-no-tip // the card says it all
       {...props}
       className={cn(
-        'flex h-12 min-w-0 flex-col items-center justify-center rounded-sm border px-1 text-2xs leading-tight tabular-nums',
+        'flex h-12 min-w-0 flex-col items-center justify-center rounded-md border px-1 text-2xs leading-tight tabular-nums',
         LOOK[state],
         outlined && 'outline-2 outline-offset-1 outline-foreground'
       )}
     >
-      <span className="max-w-full truncate">
+      <span className="max-w-full truncate font-medium">
         {text}
         {owners.length > 1 && ` +${owners.length - 1}`}
       </span>

@@ -222,7 +222,7 @@ export function MachineTile({
             </div>
           </button>
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-48">
+        <ContextMenuContent>
           <ContextMenuItem onSelect={onOpen}>
             <ExternalLinkIcon />
             {t('monitor.openDetail')}

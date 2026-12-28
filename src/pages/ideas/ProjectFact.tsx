@@ -84,7 +84,7 @@ export function ProjectFact({ idea, isAsked, onLeave }: FactProps) {
             {t('conferences.openProject')}
           </DropdownMenuItem>
         ) : (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+          <p className="px-3 py-2 text-xs text-muted-foreground">
             {t('ideas.projectHint')}
           </p>
         )}

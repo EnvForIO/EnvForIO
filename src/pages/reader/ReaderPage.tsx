@@ -156,7 +156,7 @@ export function ReaderPage() {
                     />
                   </div>
                 </ContextMenuTrigger>
-                <ContextMenuContent className="w-44">
+                <ContextMenuContent>
                   <ContextMenuItem onSelect={() => markAll.mutate(f.id)}>
                     <CheckCheckIcon />
                     {t('reader.markAllRead')}

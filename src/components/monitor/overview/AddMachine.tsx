@@ -49,7 +49,7 @@ export function AddMachine({
       </DropdownMenuTrigger>
       <DropdownMenuContent align={isFirst ? 'center' : 'end'} className="w-64">
         {free.length === 0 && (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+          <p className="px-3 py-2 text-sm text-muted-foreground">
             {isFetching ? t('monitor.looking') : t('monitor.nothingToAdd')}
           </p>
         )}
