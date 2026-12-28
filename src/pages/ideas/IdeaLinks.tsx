@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLinkIcon, XIcon } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useAddIdeaLink, useDeleteIdeaLink, useIdeaLinks } from '@/api/ideas'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 export function IdeaLinks({ ideaId }: { ideaId: number }) {
@@ -14,6 +15,7 @@ export function IdeaLinks({ ideaId }: { ideaId: number }) {
   const { data: links = [] } = useIdeaLinks(ideaId)
   const addLink = useAddIdeaLink()
   const deleteLink = useDeleteIdeaLink()
+  const offerUndo = useDeleteAndOfferUndo()
   const [label, setLabel] = useState('')
   const [url, setUrl] = useState('')
 
@@ -41,7 +43,9 @@ export function IdeaLinks({ ideaId }: { ideaId: number }) {
           <button
             type="button"
             className="opacity-0 group-hover:opacity-100"
-            onClick={() => deleteLink.mutate(link.id)}
+            onClick={() =>
+              offerUndo(link.label, deleteLink.mutateAsync(link.id))
+            }
             aria-label={t('ideas.deleteLink')}
           >
             <XIcon className="size-3" />

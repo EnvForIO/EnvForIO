@@ -45,14 +45,28 @@ fn program_name(args: &str) -> String {
     }
     let mut rest = words[1..].iter().copied();
     while let Some(word) = rest.next() {
-        match word {
-            "-m" => return rest.next().unwrap_or(program).to_string(),
-            "-c" => break, // code, not a name
-            "-W" | "-X" => {
-                rest.next(); // these take a value
+        let Some(flags) = word.strip_prefix('-') else {
+            return base(word).to_string();
+        };
+        if flags.is_empty() {
+            break; // "-": the script comes from stdin, its arguments follow
+        }
+        if flags.starts_with('-') {
+            continue;
+        }
+        // Short flags can be combined ("-uc"), and the last one's value can
+        // follow without a space ("-Wignore").
+        if let Some(i) = flags.find(['c', 'm', 'W', 'X']) {
+            let value = &flags[i + 1..];
+            match &flags[i..=i] {
+                "c" => break, // code, not a name
+                "m" if value.is_empty() => return rest.next().unwrap_or(program).to_string(),
+                "m" => return value.to_string(),
+                _ if value.is_empty() => {
+                    rest.next();
+                }
+                _ => {}
             }
-            _ if word.starts_with('-') => {}
-            _ => return base(word).to_string(),
         }
     }
     program.to_string()
@@ -78,22 +92,39 @@ pub fn parse_parent(line: &str) -> Option<(u32, String)> {
     Some((pid.parse().ok()?, name.trim().to_string()))
 }
 
+/// The program that stands for the whole run `program` belongs to: the
+/// first one up the line that nothing of the run started. A worker's helper
+/// is in the worker's run.
+fn job<'a>(
+    mut program: &'a OwnProgram,
+    own: &'a [OwnProgram],
+    parents: &HashMap<u32, String>,
+) -> u32 {
+    // At most one step each: ids read at different moments could form a loop.
+    for _ in own {
+        let Some(parent) = own.iter().find(|o| o.pid == program.parent) else {
+            break;
+        };
+        program = parent;
+    }
+    let launched = parents
+        .get(&program.parent)
+        .is_some_and(|name| LAUNCHERS.iter().any(|l| name.starts_with(l)));
+    if launched {
+        program.parent
+    } else {
+        program.pid
+    }
+}
+
 /// Marks `process` as the user's own, with its name and job, if it is.
 pub fn claim(process: &mut GpuProcess, own: &[OwnProgram], parents: &HashMap<u32, String>) {
     let Some(program) = own.iter().find(|o| o.pid == process.pid) else {
         return;
     };
-    let launched = own.iter().any(|o| o.pid == program.parent)
-        || parents
-            .get(&program.parent)
-            .is_some_and(|name| LAUNCHERS.iter().any(|l| name.starts_with(l)));
     process.mine = true;
     process.name = program.name.clone();
-    process.job = if launched {
-        program.parent
-    } else {
-        program.pid
-    };
+    process.job = job(program, own, parents);
 }
 
 #[cfg(test)]
@@ -114,6 +145,14 @@ mod tests {
             ),
             ("python -W ignore train.py", "train.py"),
             ("python -c import torch; secret()", "python"),
+            ("python -uc TOKEN='hunter2';run()", "python"),
+            ("python -cTOKEN='hunter2'", "python"),
+            ("python - hunter2", "python"),
+            (
+                "python -um torch.distributed.run train.py",
+                "torch.distributed.run",
+            ),
+            ("python -Wignore -X dev -uB train.py", "train.py"),
             ("python", "python"),
             ("/usr/bin/gmx mdrun -v", "gmx"),
             ("", ""),
@@ -122,7 +161,7 @@ mod tests {
         }
     }
 
-    fn job(pid: u32, own: &[OwnProgram], parents: &HashMap<u32, String>) -> u32 {
+    fn job_of(pid: u32, own: &[OwnProgram], parents: &HashMap<u32, String>) -> u32 {
         let mut p = GpuProcess {
             pid,
             ..GpuProcess::default()
@@ -143,24 +182,31 @@ mod tests {
     fn workers_of_one_launcher_are_one_job() {
         let programs = [own(11, 10), own(12, 10)];
         let parents = HashMap::from([(10, "torchrun".to_string())]);
-        assert_eq!(job(11, &programs, &parents), 10);
-        assert_eq!(job(12, &programs, &parents), 10);
+        assert_eq!(job_of(11, &programs, &parents), 10);
+        assert_eq!(job_of(12, &programs, &parents), 10);
     }
 
     #[test]
     fn rank_zero_and_the_ranks_it_starts_are_one_job() {
         let programs = [own(20, 5), own(21, 20)];
         let parents = HashMap::from([(5, "bash".to_string()), (20, "python".to_string())]);
-        assert_eq!(job(20, &programs, &parents), 20);
-        assert_eq!(job(21, &programs, &parents), 20);
+        assert_eq!(job_of(20, &programs, &parents), 20);
+        assert_eq!(job_of(21, &programs, &parents), 20);
+    }
+
+    #[test]
+    fn a_helper_of_a_worker_is_in_the_workers_job() {
+        let programs = [own(11, 10), own(12, 10), own(13, 11)];
+        let parents = HashMap::from([(10, "torchrun".to_string()), (11, "python".to_string())]);
+        assert_eq!(job_of(13, &programs, &parents), 10);
     }
 
     #[test]
     fn programs_from_one_shell_stay_apart() {
         let programs = [own(31, 5), own(32, 5)];
         let parents = HashMap::from([(5, "bash".to_string())]);
-        assert_eq!(job(31, &programs, &parents), 31);
-        assert_eq!(job(32, &programs, &parents), 32);
+        assert_eq!(job_of(31, &programs, &parents), 31);
+        assert_eq!(job_of(32, &programs, &parents), 32);
     }
 
     #[test]

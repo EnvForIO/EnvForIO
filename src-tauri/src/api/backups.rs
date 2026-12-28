@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::config::AppState;
-use crate::db::backup::{self, Backup};
+use crate::db::backup::{self, Backup, BackupProblem};
 use crate::desktop::monitor::Monitor;
 use crate::errors::{AppError, AppResult};
 use crate::service::{machines, settings};
@@ -17,6 +17,15 @@ use crate::service::{machines, settings};
 #[specta::specta]
 pub fn list_backups(state: State<'_, AppState>) -> Vec<Backup> {
     backup::list(&backup::folder(&state.database))
+}
+
+/// Whether the daily backups fail or are missing; None if all is well.
+#[tauri::command]
+#[specta::specta]
+pub fn get_backup_problem(state: State<'_, AppState>) -> Option<BackupProblem> {
+    let failure = state.backup_failure.lock().unwrap().clone();
+    let folder = backup::folder(&state.database);
+    backup::problem(&folder, failure, state.started, Local::now())
 }
 
 /// Puts a backup in place of all current data (which is saved first), then

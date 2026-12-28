@@ -43,7 +43,7 @@ pub fn update_idea(state: State<'_, AppState>, id: i64, update: IdeaUpdate) -> A
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+pub fn delete_idea(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     state.removing("Delete idea", "ideas", id, |db| mutation::delete(db, id))
 }
 
@@ -93,8 +93,10 @@ pub fn set_idea_step_done(
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea_step(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    parts::delete_step(&state.db(), id)
+pub fn delete_idea_step(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete step", "idea_steps", id, |db| {
+        parts::delete_step(db, id)
+    })
 }
 
 #[tauri::command]
@@ -116,8 +118,10 @@ pub fn add_idea_link(
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea_link(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    parts::delete_link(&state.db(), id)
+pub fn delete_idea_link(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete link", "idea_links", id, |db| {
+        parts::delete_link(db, id)
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -170,8 +174,8 @@ pub fn set_idea_todo_done(state: State<'_, AppState>, id: i64, done: bool) -> Ap
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea_todo(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    notes::delete_todo(&state.db(), id)
+pub fn delete_idea_todo(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete to-do", "tasks", id, |db| notes::delete_todo(db, id))
 }
 
 #[tauri::command]
@@ -203,8 +207,10 @@ pub fn update_idea_problem(
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea_problem(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    notes::delete_problem(&state.db(), id)
+pub fn delete_idea_problem(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete problem", "idea_problems", id, |db| {
+        notes::delete_problem(db, id)
+    })
 }
 
 #[tauri::command]
@@ -221,6 +227,8 @@ pub fn add_idea_log(state: State<'_, AppState>, idea_id: i64, text: String) -> A
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_idea_log(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    notes::delete_log(&state.db(), id)
+pub fn delete_idea_log(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete log entry", "idea_logs", id, |db| {
+        notes::delete_log(db, id)
+    })
 }

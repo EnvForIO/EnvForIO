@@ -10,6 +10,7 @@ vi.mock('@/lib/tauri-bindings', () => ({
       { name: 'daily_a.db', kind: 'daily', madeAt: 0, size: 2048 },
       { name: 'update_b.db', kind: 'update', madeAt: 0, size: 1024 },
     ]),
+    getBackupProblem: vi.fn().mockResolvedValue(null),
     restoreBackup: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
   },
 }))
@@ -26,4 +27,15 @@ it('restores the chosen backup only after asking', async () => {
   await waitFor(() =>
     expect(commands.restoreBackup).toHaveBeenCalledWith('daily_a.db')
   )
+})
+
+it('says when the daily backup fails, and why', async () => {
+  vi.mocked(commands.getBackupProblem).mockResolvedValueOnce({
+    reason: 'the disk is full',
+    newest: null,
+  })
+  render(<BackupsPane />)
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('daily backup failed: the disk is full')
+  expect(alert).toHaveTextContent('There is no daily backup yet')
 })

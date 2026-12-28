@@ -58,7 +58,7 @@ pub fn update_paper(state: State<'_, AppState>, id: i64, update: PaperUpdate) ->
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_paper(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+pub fn delete_paper(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     state.removing("Delete paper", "papers", id, |db| mutation::delete(db, id))
 }
 

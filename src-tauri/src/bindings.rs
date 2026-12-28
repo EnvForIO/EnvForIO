@@ -26,6 +26,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         tasks::undo,
         tasks::peek_undo,
         backups::list_backups,
+        backups::get_backup_problem,
         backups::restore_backup,
         backups::open_backup_folder,
         tasks::create_task,

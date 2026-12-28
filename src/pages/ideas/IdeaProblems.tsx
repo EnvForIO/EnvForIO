@@ -13,12 +13,14 @@ import {
 } from '@/api/ideas'
 import { Textarea } from '@/components/ui/textarea'
 import type { IdeaProblem } from '@/lib/tauri-bindings'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 function Problem({ problem }: { problem: IdeaProblem }) {
   const { t } = useTranslation()
   const update = useUpdateIdeaProblem()
   const remove = useDeleteIdeaProblem()
+  const offerUndo = useDeleteAndOfferUndo()
   const [solution, setSolution] = useState(problem.solution)
   const save = (solved: boolean) =>
     update.mutate({ id: problem.id, solution, solved })
@@ -43,7 +45,9 @@ function Problem({ problem }: { problem: IdeaProblem }) {
         <button
           type="button"
           className="opacity-0 group-hover:opacity-100"
-          onClick={() => remove.mutate(problem.id)}
+          onClick={() =>
+            offerUndo(problem.problem, remove.mutateAsync(problem.id))
+          }
           aria-label={t('ideas.deleteProblem')}
         >
           <XIcon className="size-3" />

@@ -13,6 +13,7 @@
 //! @df        df -kPT without its header
 //! @gpu       nvidia-smi --query-gpu=... csv, if there is nvidia-smi
 //! @apps      nvidia-smi --query-compute-apps=gpu_uuid,pid,used_memory csv
+//! @apps_failed  only if that query failed: @apps is not complete
 //! @ps        ps pid, user, seconds running of those PIDs
 //! @mine      ps pid, parent, uid, command of those run by this account
 //! @parents   ps pid, name of the programs that started them

@@ -8,7 +8,7 @@ In-app toasts use Sonner. The main window renders one `<Toaster position="bottom
 import { toast } from 'sonner'
 
 toast.error(errorText(error)) // failed mutation
-toast(t('undo.done', { what: label })) // src/hooks/use-undo-shortcut.ts
+toast(t('undo.done', { what: label })) // src/hooks/use-undo-toast.ts
 ```
 
 Translate the text (see [i18n-patterns.md](./i18n-patterns.md)). For failures, see [error-handling.md](./error-handling.md).

@@ -45,17 +45,18 @@ fn ended_job(r: &Row) -> rusqlite::Result<EndedJob> {
 fn followed(conn: &Connection, machine: &MonitorTarget) -> AppResult<Vec<FollowedJob>> {
     let (kind, name) = row(machine);
     let mut stmt = conn.prepare_cached(
-        "SELECT id, pid, gpus, started_at, last_seen_at, missed_at FROM jobs
+        "SELECT id, pid, name, gpus, started_at, last_seen_at, missed_at FROM jobs
           WHERE machine_kind = ?1 AND machine_name = ?2 AND ended_at IS NULL",
     )?;
     let rows = stmt.query_map(params![kind, name], |r| {
         Ok(FollowedJob {
             id: r.get(0)?,
             pid: r.get(1)?,
-            gpus: from_text(&r.get::<_, String>(2)?),
-            started_at: r.get(3)?,
-            last_seen_at: r.get(4)?,
-            missed_at: r.get(5)?,
+            name: r.get(2)?,
+            gpus: from_text(&r.get::<_, String>(3)?),
+            started_at: r.get(4)?,
+            last_seen_at: r.get(5)?,
+            missed_at: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -88,7 +89,7 @@ pub fn follow(
         }
     }
     for job in &seen {
-        if !known.iter().any(|k| job_end::is_same(k, job)) {
+        if !known.iter().any(|k| job_end::is_same(k, job, at)) {
             start(conn, machine, job, at)?;
         }
     }
@@ -106,7 +107,7 @@ fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) 
             job.pid,
             job.name,
             to_text(&job.gpus),
-            job.started_at,
+            job.started_at.unwrap_or(at), // unknown: at least since now
             at
         ],
     )?;
@@ -119,7 +120,7 @@ fn touch(conn: &Connection, job: &FollowedJob, seen: &[RunningJob], at: i64) -> 
         return Ok(());
     }
     let mut gpus = job.gpus.clone();
-    for running in seen.iter().filter(|s| job_end::is_same(job, s)) {
+    for running in seen.iter().filter(|s| job_end::is_same(job, s, at)) {
         gpus.extend(&running.gpus);
     }
     gpus.sort_unstable();
@@ -131,9 +132,10 @@ fn touch(conn: &Connection, job: &FollowedJob, seen: &[RunningJob], at: i64) -> 
     Ok(())
 }
 
-/// It ended by the first reading that missed it.
+/// It ended by the first reading that missed it, which has the earlier time
+/// if the clock was set back in between.
 fn end(conn: &Connection, job: &FollowedJob) -> AppResult<Option<EndedJob>> {
-    let ended_at = job.missed_at.unwrap_or(job.last_seen_at);
+    let ended_at = job.missed_at.unwrap_or(0).max(job.last_seen_at);
     if ended_at - job.started_at < SHORTEST_MS {
         conn.execute("DELETE FROM jobs WHERE id = ?1", params![job.id])?;
         return Ok(None);
@@ -290,5 +292,48 @@ mod tests {
                 assert!(gone.is_empty());
             }
         }
+    }
+
+    #[test]
+    fn a_job_of_unknown_age_is_the_same_after_a_gap() {
+        let conn = watched();
+        let unknown = |at_ms| {
+            let mut s = reading(at_ms, Some((7, 0)), &[0]);
+            s.gpus[0].processes[0].running_secs = None;
+            s
+        };
+        for at in [10, 20, 21, 22] {
+            assert!(follow(&conn, &lab(), &unknown(at * MIN), &[])
+                .unwrap()
+                .is_empty());
+        }
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn a_clock_set_forward_ends_no_job() {
+        let conn = watched();
+        for (at, secs) in [(10, 300), (11, 360), (491, 420), (492, 480)] {
+            let sample = reading(at * MIN, Some((7, secs)), &[0]);
+            assert!(follow(&conn, &lab(), &sample, &[]).unwrap().is_empty());
+        }
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn a_job_that_ends_after_the_clock_was_set_back_is_reported() {
+        let conn = watched();
+        for (at, job) in [(100, Some((7, 300))), (130, Some((7, 2100))), (71, None)] {
+            follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[]).unwrap();
+        }
+        let done = follow(&conn, &lab(), &reading(72 * MIN, None, &[]), &[]).unwrap();
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].ended_at, done[0].last_seen_at);
     }
 }

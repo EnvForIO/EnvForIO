@@ -1,12 +1,13 @@
 //! `AppState`: what every command can reach through `tauri::State`.
 //!
-//! The database connection and the undo stack. SQLite connections are not
-//! `Sync`, so it sits behind a mutex; EnvForIO is single-user and its queries
+//! The database connection, the undo stack and how the last backup went. SQLite connections are not
+//! `Sync`, so the connection sits behind a mutex; EnvForIO is single-user and its queries
 //! are small, so one connection is enough. Lock order: database, then undo.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use chrono::{DateTime, Local};
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 
@@ -14,7 +15,7 @@ use crate::db;
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
 use crate::service::settings;
-use crate::service::undo::{removed, UndoStack};
+use crate::service::undo::UndoStack;
 
 // Kept from before the rename to EnvForIO, so existing data opens.
 const DATABASE_FILE: &str = "envio.db";
@@ -23,6 +24,8 @@ pub struct AppState {
     pub database: PathBuf, // the file; its backups are next to it
     db: Mutex<Connection>,
     undo: Mutex<UndoStack>,
+    pub started: DateTime<Local>,
+    pub backup_failure: Mutex<Option<String>>, // why the last daily backup failed
 }
 
 impl AppState {
@@ -49,6 +52,8 @@ impl AppState {
             database: path,
             db: Mutex::new(conn),
             undo: Mutex::new(UndoStack::default()),
+            started: Local::now(),
+            backup_failure: Mutex::new(None),
         })
     }
 
@@ -65,7 +70,7 @@ impl AppState {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Change existing tasks so the change can be undone: snapshot `ids` first.
+    /// Change the tasks `ids`, or add tasks, so that it can be undone.
     pub fn changing<T>(
         &self,
         label: &str,
@@ -73,28 +78,20 @@ impl AppState {
         change: impl FnOnce(&mut Connection) -> AppResult<T>,
     ) -> AppResult<T> {
         let mut db = self.db();
-        self.undo_stack().record(&db, label, ids)?;
-        let result = change(&mut db);
-        if result.is_err() {
-            self.undo_stack().discard_last(); // nothing changed
-        }
-        result
+        self.undo_stack().change(&mut db, label, ids, change)
     }
 
     /// Delete the row `id` of `table` so it can be undone, with all that goes
-    /// with it.
+    /// with it. Returns the change's id, for the Undo button of its toast.
     pub fn removing(
         &self,
         label: &str,
         table: &str,
         id: i64,
         remove: impl FnOnce(&Connection) -> AppResult<()>,
-    ) -> AppResult<()> {
-        let db = self.db();
-        let removed = removed::collect(&db, table, id)?;
-        remove(&db)?;
-        self.undo_stack().record_removed(label, removed);
-        Ok(())
+    ) -> AppResult<i64> {
+        let mut db = self.db();
+        self.undo_stack().remove(&mut db, label, table, id, remove)
     }
 
     /// Create a task so the creation can be undone (undo deletes it).
@@ -103,9 +100,6 @@ impl AppState {
         label: &str,
         create: impl FnOnce(&Connection) -> AppResult<Task>,
     ) -> AppResult<Task> {
-        let db = self.db();
-        let task = create(&db)?;
-        self.undo_stack().record_created(label, task.id);
-        Ok(task)
+        self.changing(label, &[], |db| create(db))
     }
 }

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { XIcon } from 'lucide-react'
 import { useAddIdeaLog, useDeleteIdeaLog, useIdeaLogs } from '@/api/ideas'
 import { dateLabel } from '@/pages/tasks/dates'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 export function IdeaLog({ ideaId }: { ideaId: number }) {
@@ -14,6 +15,7 @@ export function IdeaLog({ ideaId }: { ideaId: number }) {
   const { data: logs = [] } = useIdeaLogs(ideaId)
   const add = useAddIdeaLog()
   const remove = useDeleteIdeaLog()
+  const offerUndo = useDeleteAndOfferUndo()
   const [draft, setDraft] = useState('')
 
   return (
@@ -41,7 +43,7 @@ export function IdeaLog({ ideaId }: { ideaId: number }) {
           <button
             type="button"
             className="opacity-0 group-hover:opacity-100"
-            onClick={() => remove.mutate(log.id)}
+            onClick={() => offerUndo(log.text, remove.mutateAsync(log.id))}
             aria-label={t('ideas.deleteLog')}
           >
             <XIcon className="size-3" />

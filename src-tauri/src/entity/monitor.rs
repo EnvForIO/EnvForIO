@@ -131,6 +131,10 @@ pub struct Sample {
     pub gpus: Vec<GpuSample>,
     pub disk: DiskIoSample,
     pub drives: Vec<Drive>,
+    /// The cards were read but not which programs run on them, so none
+    /// showing does not mean none. Only `domain::job_end` asks.
+    #[serde(skip)]
+    pub programs_unknown: bool,
     /// Why there are no readings: the connection failed or closed.
     pub error: Option<String>,
 }

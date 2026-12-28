@@ -14,6 +14,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { dateLabel } from '@/pages/tasks/dates'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 export function IdeaSteps({ ideaId }: { ideaId: number }) {
@@ -21,6 +22,7 @@ export function IdeaSteps({ ideaId }: { ideaId: number }) {
   const { data: steps = [] } = useIdeaSteps(ideaId)
   const setDone = useSetIdeaStepDone()
   const deleteStep = useDeleteIdeaStep()
+  const offerUndo = useDeleteAndOfferUndo()
   const addStep = useAddIdeaStep()
   const [draft, setDraft] = useState('')
 
@@ -72,7 +74,9 @@ export function IdeaSteps({ ideaId }: { ideaId: number }) {
           <button
             type="button"
             className="opacity-0 group-hover:opacity-100"
-            onClick={() => deleteStep.mutate(step.id)}
+            onClick={() =>
+              offerUndo(step.title, deleteStep.mutateAsync(step.id))
+            }
             aria-label={t('ideas.deleteStep')}
           >
             <XIcon className="size-3" />

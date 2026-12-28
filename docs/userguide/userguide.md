@@ -36,7 +36,11 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
   - **Time**: the parent's estimate is a budget, like a phase's. Subtasks with an estimate count their own; those without share what is left of the parent's. A subtask with no dates of its own follows the parent's, and is not listed in **To schedule** (its parent is). A parent with no estimate counts its subtasks' total.
 - **Timer**: the play button on a task row starts it (starting another stops the first). Stopping adds the time to the task. **Did part of it** finishes the part you did and moves the rest to the next work day.
 - **Task menu**: right-click a task (in a list, a project or its board) to open it, add it to My Day, flag, pin or finish it, or delete it (with its subtasks).
-- **Undo**: Ctrl+Z, or the Undo button that appears after deleting a task, idea, paper or project module. An idea comes back with its steps, notes, log, todos and papers. Undo keeps the last 50 changes until EnvForIO closes.
+- **Undo**: Ctrl+Z undoes the last change. The Undo button that appears after deleting something brings back that very thing: a task, an idea, a step, link, todo, problem or log entry of an idea, a paper or a project module. An idea comes back with its steps, notes, log, todos and papers. Undo keeps the last 50 changes until EnvForIO closes.
+  - Undo never removes work done after the change: subtasks, recorded time and later edits stay. If a new task has been used since, undo leaves it; delete it instead.
+  - If a change cannot be undone, EnvForIO says why, and the next Ctrl+Z goes on with the change before it.
+  - A deleted paper that you have added again comes back without the DOI or arXiv id the new one has; the message says so.
+  - A deleted task whose timer was running comes back with the timer stopped and its time up to the deletion recorded.
 
 ## Todo Duo (mini mode)
 
@@ -174,6 +178,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 - **Appearance**: language; Light, Dark or System theme; Todo Duo style.
 - **Planning**: available time per weekday, day start, levelling, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
-  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Your current data is saved first, so a restore can be taken back.
+  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
+  - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
   - Theme, language, shortcuts and Todo Duo style are kept in another file and are not part of it.

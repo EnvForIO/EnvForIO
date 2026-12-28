@@ -6,7 +6,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FolderOpenIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { openBackupFolder, useBackups, useRestoreBackup } from '@/api/backups'
+import {
+  openBackupFolder,
+  useBackupProblem,
+  useBackups,
+  useRestoreBackup,
+} from '@/api/backups'
 import { bytes } from '@/components/monitor/format'
 import {
   AlertDialog,
@@ -20,7 +25,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/api/papers'
-import type { Backup } from '@/lib/tauri-bindings'
+import type { Backup, BackupProblem } from '@/lib/tauri-bindings'
 import { SettingsSection } from '../shared/SettingsComponents'
 
 const when = (ms: number) =>
@@ -29,9 +34,26 @@ const when = (ms: number) =>
     timeStyle: 'short',
   })
 
+function Problem({ problem }: { problem: BackupProblem }) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="text-sm text-destructive">
+      {problem.reason !== null && (
+        <p>{t('backups.failed', { why: problem.reason })}</p>
+      )}
+      <p>
+        {problem.newest === null
+          ? t('backups.noDaily')
+          : t('backups.newestDaily', { when: when(problem.newest) })}
+      </p>
+    </div>
+  )
+}
+
 export function BackupsPane() {
   const { t } = useTranslation()
   const { data: backups = [] } = useBackups()
+  const { data: problem } = useBackupProblem()
   const restore = useRestoreBackup()
   const [chosen, setChosen] = useState<Backup | null>(null)
   const fail = (error: unknown) => toast.error(errorText(error))
@@ -39,6 +61,7 @@ export function BackupsPane() {
   return (
     <SettingsSection title={t('backups.title')}>
       <p className="text-sm text-muted-foreground">{t('backups.about')}</p>
+      {problem && <Problem problem={problem} />}
       {backups.length === 0 ? (
         <p className="text-sm">{t('backups.none')}</p>
       ) : (

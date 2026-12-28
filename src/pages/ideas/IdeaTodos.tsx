@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DatePicker } from '@/components/ui/date-picker'
 import { cn } from '@/lib/utils'
 import { dateLabel, formatDate, isOverdue } from '@/pages/tasks/dates'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 export function IdeaTodos({ ideaId }: { ideaId: number }) {
@@ -24,6 +25,7 @@ export function IdeaTodos({ ideaId }: { ideaId: number }) {
   const addTodo = useAddIdeaTodo()
   const setDone = useSetIdeaTodoDone()
   const deleteTodo = useDeleteIdeaTodo()
+  const offerUndo = useDeleteAndOfferUndo()
   const [title, setTitle] = useState('')
   const [due, setDue] = useState<Date | undefined>()
 
@@ -71,7 +73,9 @@ export function IdeaTodos({ ideaId }: { ideaId: number }) {
           <button
             type="button"
             className="opacity-0 group-hover:opacity-100"
-            onClick={() => deleteTodo.mutate(todo.id)}
+            onClick={() =>
+              offerUndo(todo.title, deleteTodo.mutateAsync(todo.id))
+            }
             aria-label={t('ideas.deleteTodo')}
           >
             <XIcon className="size-3" />

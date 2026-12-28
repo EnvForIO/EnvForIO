@@ -108,7 +108,8 @@ impl MonitorSource for LocalSource {
     fn sample(&mut self) -> Option<Sample> {
         let elapsed = self.last.elapsed();
         self.last = Instant::now();
-        let mut gpus = self.nvidia.as_ref().map(Nvidia::sample).unwrap_or_default();
+        let (mut gpus, programs_unknown) =
+            self.nvidia.as_ref().map(Nvidia::sample).unwrap_or_default();
         self.describe(&mut gpus);
 
         let s = &mut self.system;
@@ -152,6 +153,7 @@ impl MonitorSource for LocalSource {
                 written: per_second(written, elapsed),
             },
             drives: self.drives(),
+            programs_unknown,
             error: None,
         })
     }

@@ -43,6 +43,7 @@ export type {
   CalendarEvent,
   Conference,
   Backup,
+  BackupProblem,
   EndedJob,
   Feed,
   FeedItem,

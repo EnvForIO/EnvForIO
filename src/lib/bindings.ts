@@ -171,21 +171,22 @@ async listItems(status: ItemStatus, project: number | null) : Promise<Result<Tas
 }
 },
 /**
- * Undo the most recent change; returns what was undone (e.g. "Delete task"),
- * or None if there is nothing to undo.
+ * Undo one change (deleting something returns its id), or the most recent
+ * (None). Returns what was undone (e.g. "Delete task"), or None if there is
+ * nothing to undo.
  */
-async undo() : Promise<Result<string | null, AppError>> {
+async undo(change: number | null) : Promise<Result<string | null, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("undo") };
+    return { status: "ok", data: await TAURI_INVOKE("undo", { change }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * What `undo` would undo next, if anything.
+ * The id of the most recent change, if any.
  */
-async peekUndo() : Promise<string | null> {
+async peekUndo() : Promise<number | null> {
     return await TAURI_INVOKE("peek_undo");
 },
 /**
@@ -193,6 +194,12 @@ async peekUndo() : Promise<string | null> {
  */
 async listBackups() : Promise<Backup[]> {
     return await TAURI_INVOKE("list_backups");
+},
+/**
+ * Whether the daily backups fail or are missing; None if all is well.
+ */
+async getBackupProblem() : Promise<BackupProblem | null> {
+    return await TAURI_INVOKE("get_backup_problem");
 },
 /**
  * Puts a backup in place of all current data (which is saved first), then
@@ -260,7 +267,7 @@ async reorderTasks(ids: number[]) : Promise<Result<null, AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async deleteTask(id: number) : Promise<Result<null, AppError>> {
+async deleteTask(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_task", { id }) };
 } catch (e) {
@@ -389,7 +396,7 @@ async setModulePhase(id: number, endDate: string | null, budget: string | null) 
     else return { status: "error", error: e  as any };
 }
 },
-async deleteModule(id: number) : Promise<Result<null, AppError>> {
+async deleteModule(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_module", { id }) };
 } catch (e) {
@@ -922,7 +929,7 @@ async updateIdea(id: number, update: IdeaUpdate) : Promise<Result<Idea, AppError
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdea(id: number) : Promise<Result<null, AppError>> {
+async deleteIdea(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea", { id }) };
 } catch (e) {
@@ -978,7 +985,7 @@ async setIdeaStepDone(id: number, done: boolean) : Promise<Result<IdeaStep[], Ap
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaStep(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaStep(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_step", { id }) };
 } catch (e) {
@@ -1002,7 +1009,7 @@ async addIdeaLink(ideaId: number, label: string, url: string) : Promise<Result<I
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaLink(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaLink(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_link", { id }) };
 } catch (e) {
@@ -1058,7 +1065,7 @@ async setIdeaTodoDone(id: number, done: boolean) : Promise<Result<null, AppError
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaTodo(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaTodo(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_todo", { id }) };
 } catch (e) {
@@ -1090,7 +1097,7 @@ async updateIdeaProblem(id: number, solution: string, solved: boolean) : Promise
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaProblem(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaProblem(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_problem", { id }) };
 } catch (e) {
@@ -1114,7 +1121,7 @@ async addIdeaLog(ideaId: number, text: string) : Promise<Result<null, AppError>>
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaLog(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaLog(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_log", { id }) };
 } catch (e) {
@@ -1165,7 +1172,7 @@ async updatePaper(id: number, update: PaperUpdate) : Promise<Result<Paper, AppEr
     else return { status: "error", error: e  as any };
 }
 },
-async deletePaper(id: number) : Promise<Result<null, AppError>> {
+async deletePaper(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_paper", { id }) };
 } catch (e) {
@@ -1403,6 +1410,10 @@ duo_style?: DuoStyle;
 check_for_updates?: boolean }
 export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
 export type BackupKind = "daily" | "update" | "restore"
+/**
+ * Why the daily copies cannot be relied on.
+ */
+export type BackupProblem = { reason: string | null; newest: number | null }
 export type Bucket = { key: string; done: number; minutes: number }
 export type Calendar = { id: number; name: string; url: string; color: string; isVisible: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
 export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean }
