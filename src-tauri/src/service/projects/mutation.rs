@@ -29,7 +29,7 @@ fn check(input: &ProjectInput) -> AppResult<String> {
     let name = clean_name(&input.name)?;
     let hex = input.color.strip_prefix('#').unwrap_or("");
     if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(AppError::invalid(format!("not a colour: {}", input.color)));
+        return Err(AppError::invalid(format!("not a color: {}", input.color)));
     }
     check_date(&input.start_date)?;
     check_date(&input.deadline)?;
@@ -132,9 +132,25 @@ pub fn create(
     query::get(conn, id)
 }
 
-pub fn update(conn: &Connection, id: i64, input: &ProjectInput) -> AppResult<Project> {
+/// A phase that moves with the project's deadline.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PhaseEnd {
+    pub id: i64,          // the module
+    pub end_date: String, // 'YYYY-MM-DD'
+}
+
+/// Saves the project and the ends of the phases that move with its deadline:
+/// all of it, or nothing.
+pub fn update(
+    conn: &mut Connection,
+    id: i64,
+    input: &ProjectInput,
+    phases: &[PhaseEnd],
+) -> AppResult<Project> {
     let name = check(input)?;
-    let changed = conn.execute(
+    let tx = conn.transaction()?;
+    let changed = tx.execute(
         "UPDATE projects SET name = ?2, color = ?3, start_date = ?4, deadline = ?5,
              buffer_days = ?6, is_archived = ?7, updated_at = ?8
          WHERE id = ?1",
@@ -152,6 +168,17 @@ pub fn update(conn: &Connection, id: i64, input: &ProjectInput) -> AppResult<Pro
     if changed == 0 {
         return Err(AppError::not_found("project", id));
     }
+    for phase in phases {
+        check_date(&Some(phase.end_date.clone()))?;
+        let moved = tx.execute(
+            "UPDATE modules SET end_date = ?3 WHERE id = ?1 AND project_id = ?2",
+            params![phase.id, id, phase.end_date],
+        )?;
+        if moved == 0 {
+            return Err(AppError::not_found("module", phase.id));
+        }
+    }
+    tx.commit()?;
     query::get(conn, id)
 }
 
@@ -248,7 +275,7 @@ pub fn add_task(
     query::get(conn, project_id)?;
     if let Some(module_id) = module_id {
         if query::get_module(conn, module_id)?.project_id != project_id {
-            return Err(AppError::invalid("the module belongs to another project"));
+            return Err(AppError::invalid("the phase belongs to another project"));
         }
     }
     let task = tasks::mutation::create(conn, title, tasks::query::TaskView::Tasks, "")?;

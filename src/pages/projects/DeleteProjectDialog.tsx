@@ -60,7 +60,7 @@ export function DeleteProjectDialog({ project, onClose }: Props) {
           <AlertDialogCancel>{t('projects.cancel')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={confirm}
-            className="bg-destructive text-white hover:bg-destructive/90"
+            className="bg-danger text-white hover:bg-danger/90"
           >
             {t('projects.delete')}
           </AlertDialogAction>

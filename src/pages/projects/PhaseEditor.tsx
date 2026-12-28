@@ -4,17 +4,45 @@
  */
 import { useTranslation } from 'react-i18next'
 import { PlusIcon, XIcon } from 'lucide-react'
+import { FieldInput } from '@/components/FieldInput'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
+import { useField } from '@/hooks/use-field'
+import { checkMinutes } from '@/lib/checks'
+import { tip } from '@/lib/tip'
 import type { PhaseInput } from '@/lib/tauri-bindings'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
+import { isAfterDeadline } from './phases'
+
+function Budget({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (text: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <FieldInput
+      field={useField(value, onChange, checkMinutes)}
+      isMinutes
+      placeholder={t('projects.phaseBudgetPlaceholder')}
+      aria-label={t('projects.phaseBudget')}
+      {...tip(t('projects.phaseBudgetHint'))}
+      className="h-8"
+      boxClassName="w-28"
+    />
+  )
+}
 
 export function PhaseEditor({
   phases,
+  deadline,
   onChange,
 }: {
   phases: PhaseInput[]
+  deadline: string | null
   onChange: (phases: PhaseInput[]) => void
 }) {
   const { t } = useTranslation()
@@ -24,7 +52,7 @@ export function PhaseEditor({
   return (
     <div className="grid gap-1.5">
       {phases.map((phase, i) => (
-        <div key={i} className="flex items-center gap-2">
+        <div key={i} className="flex items-start gap-2">
           <Input
             value={phase.name}
             onChange={e => set(i, { name: e.target.value })}
@@ -32,19 +60,22 @@ export function PhaseEditor({
             aria-label={t('projects.phaseName')}
             className="h-8 min-w-0 flex-1"
           />
-          <DatePicker
-            value={phase.endDate ? parseDate(phase.endDate) : undefined}
-            onChange={d => set(i, { endDate: d ? formatDate(d) : null })}
-            placeholder={t('projects.phaseNoEnd')}
-            className="h-8 w-36"
-          />
-          <Input
+          <div className="w-36">
+            <DatePicker
+              value={phase.endDate ? parseDate(phase.endDate) : undefined}
+              onChange={d => set(i, { endDate: d ? formatDate(d) : null })}
+              placeholder={t('projects.phaseNoEnd')}
+              className="h-8"
+            />
+            {isAfterDeadline(phase.endDate, deadline) && (
+              <p className="pt-0.5 text-xs text-soon">
+                {t('projects.afterDeadline')}
+              </p>
+            )}
+          </div>
+          <Budget
             value={phase.budget ?? ''}
-            onChange={e => set(i, { budget: e.target.value || null })}
-            placeholder={t('projects.phaseBudgetPlaceholder')}
-            aria-label={t('projects.phaseBudget')}
-            title={t('projects.phaseBudgetHint')}
-            className="h-8 w-28"
+            onChange={text => set(i, { budget: text || null })}
           />
           <Button
             type="button"
@@ -52,6 +83,7 @@ export function PhaseEditor({
             variant="ghost"
             className="size-8"
             aria-label={t('projects.removePhase')}
+            title={t('projects.removePhase')}
             onClick={() => onChange(phases.filter((_, j) => j !== i))}
           >
             <XIcon className="size-3.5" />

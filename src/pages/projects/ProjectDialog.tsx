@@ -3,16 +3,20 @@
  * days early to plan to finish. Creating also picks a template and edits
  * its phases (each with an end date and an optional budget); a conference
  * paper picks its round from ccfddl, which sets the name and the deadline.
- * Phases of an existing project are edited on its page.
+ * Phases of an existing project are edited on its page; when its deadline
+ * moves, the dialog offers to move them by the same days.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useCreateProject,
+  useModules,
+  useProjects,
   useProjectTemplates,
   useUpdateProject,
 } from '@/api/projects'
 import { errorText } from '@/api/papers'
+import { useToday } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import {
@@ -24,27 +28,29 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { DayText } from '@/components/DayText'
 import type { PhaseInput, Project, ProjectInput } from '@/lib/tauri-bindings'
-import { cn } from '@/lib/utils'
+import { checkMinutes } from '@/lib/checks'
 import { useUIStore } from '@/store/ui-store'
+import { ColorPicker } from '@/components/ColorPicker'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
 import { ConferencePicker, type Picked } from './ConferencePicker'
 import { PhaseEditor } from './PhaseEditor'
-import { defaultPhases, localDay } from './phases'
-
-const COLORS = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#64748b',
-]
+import { PhaseMove } from './PhaseMove'
+import { nextColor } from './colors'
+import { defaultPhases, localDay, movePhases } from './phases'
+import { useTellMoved } from './useTellMoved'
 
 const blank: ProjectInput = {
   name: '',
-  color: COLORS[0] ?? '#3b82f6',
+  color: '', // not chosen: the next free one
   startDate: null,
   deadline: null,
   bufferDays: 0,
@@ -61,6 +67,7 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   project?: Project // edit this one; omit to create
+  deadline?: string // a new one for it, to start with
   fromIdea?: FromIdea
 }
 
@@ -77,6 +84,7 @@ export function ProjectDialog({
   open,
   onOpenChange,
   project,
+  deadline,
   fromIdea,
 }: Props) {
   const { t } = useTranslation()
@@ -85,30 +93,58 @@ export function ProjectDialog({
   const updateProject = useUpdateProject()
   const selectProject = useUIStore(state => state.selectProject)
   const [picked, setPicked] = useState<Picked | null>(fromIdea?.picked ?? null)
-  const [form, setForm] = useState<ProjectInput>(() =>
+  const { data: projects = [] } = useProjects()
+  const [draft, setForm] = useState<ProjectInput>(() =>
     project
-      ? project
+      ? { ...project, deadline: deadline ?? project.deadline }
       : fromIdea?.picked
         ? { ...blank, ...fromRound(fromIdea.picked) }
         : blank
   )
+  const form = { ...draft, color: draft.color || nextColor(projects) }
   const [template, setTemplate] = useState(fromIdea ? 'conference' : 'blank')
   // The template's phases follow the dates until the user edits them.
   const [edited, setEdited] = useState<PhaseInput[] | null>(null)
   const tpl = templates.find(x => x.id === template)
   const phases = edited ?? defaultPhases(tpl, form)
-  const set = (change: Partial<ProjectInput>) => setForm({ ...form, ...change })
+  const set = (change: Partial<ProjectInput>) =>
+    setForm({ ...draft, ...change })
   const date = (value: string | null) => (value ? parseDate(value) : undefined)
+
+  const today = useToday()
+  const { data: modules = [] } = useModules(project?.id ?? null)
+  const [movesPhases, setMovesPhases] = useState(false)
+  const movable =
+    project && today
+      ? movePhases(modules, project.deadline, form.deadline, today)
+      : []
+  const moving = movesPhases ? movable : []
+  const tellMoved = useTellMoved()
 
   const pick = (next: Picked | null) => {
     setPicked(next)
-    if (next) setForm({ ...form, ...fromRound(next) })
+    if (next) setForm({ ...draft, ...fromRound(next) })
   }
 
   const submit = () => {
+    // A budget that cannot be read says so under its field.
+    if (phases.some(p => checkMinutes(p.budget ?? '') !== null)) return
     const done = () => onOpenChange(false)
     if (project) {
-      updateProject.mutate({ id: project.id, input: form }, { onSuccess: done })
+      updateProject.mutate(
+        {
+          id: project.id,
+          input: form,
+          phases: moving.map(({ id, endDate }) => ({ id, endDate })),
+        },
+        {
+          onSuccess: change => {
+            if (form.deadline !== project.deadline)
+              tellMoved(form.deadline, moving.length, change)
+            done()
+          },
+        }
+      )
       return
     }
     const round =
@@ -136,26 +172,33 @@ export function ProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {project ? t('projects.edit') : t('projects.new')}
           </DialogTitle>
         </DialogHeader>
-        <div className="grid max-h-[70vh] gap-4 overflow-y-auto pr-1">
+        <div className="dialog-scroll grid max-h-[70vh] gap-4">
           {!project && (
-            <div className="flex flex-wrap gap-2">
-              {templates.map(x => (
-                <Button
-                  key={x.id}
-                  type="button"
-                  size="sm"
-                  variant={x.id === template ? 'default' : 'outline'}
-                  onClick={() => (setTemplate(x.id), setEdited(null))}
-                >
-                  {t(`projects.template.${x.id}`)}
-                </Button>
-              ))}
+            <div className="grid gap-1.5">
+              <Label htmlFor="project-template">
+                {t('projects.templateLabel')}
+              </Label>
+              <Select
+                value={template}
+                onValueChange={id => (setTemplate(id), setEdited(null))}
+              >
+                <SelectTrigger id="project-template" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {templates.map(x => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {t(`projects.template.${x.id}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
           {!project && template === 'conference' && (
@@ -172,21 +215,7 @@ export function ProjectDialog({
               autoFocus
             />
           </div>
-          <div className="flex gap-2">
-            {COLORS.map(color => (
-              <button
-                key={color}
-                type="button"
-                aria-label={color}
-                onClick={() => set({ color })}
-                style={{ background: color }}
-                className={cn(
-                  'size-6 rounded-full',
-                  form.color === color && 'ring-2 ring-foreground ring-offset-2'
-                )}
-              />
-            ))}
-          </div>
+          <ColorPicker value={form.color} onChange={color => set({ color })} />
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>{t('projects.startDate')}</Label>
@@ -200,8 +229,8 @@ export function ProjectDialog({
               <Label>{t('projects.deadline')}</Label>
               {/* A conference round sets the deadline; ccfddl decides it. */}
               {picked && !project ? (
-                <p className="flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground">
-                  {form.deadline}
+                <p className="flex h-9 items-center rounded-md bg-muted px-3 text-ui text-muted-foreground">
+                  {form.deadline && <DayText date={form.deadline} />}
                 </p>
               ) : (
                 <DatePicker
@@ -212,6 +241,15 @@ export function ProjectDialog({
               )}
             </div>
           </div>
+          {project && form.deadline && (
+            <PhaseMove
+              movable={movable}
+              modules={modules}
+              deadline={form.deadline}
+              isOn={movesPhases}
+              onChange={setMovesPhases}
+            />
+          )}
           <div className="grid gap-1.5">
             <Label>{t('projects.bufferDays')}</Label>
             <Input
@@ -229,7 +267,11 @@ export function ProjectDialog({
           {!project && (
             <div className="grid gap-1.5">
               <Label>{t('projects.phases')}</Label>
-              <PhaseEditor phases={phases} onChange={setEdited} />
+              <PhaseEditor
+                phases={phases}
+                deadline={form.deadline}
+                onChange={setEdited}
+              />
               <p className="text-xs text-muted-foreground">
                 {t('projects.phasesHint')}
               </p>

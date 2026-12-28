@@ -5,6 +5,7 @@
 //! and an abstract deadline becomes a task due that day.
 
 pub mod fetch;
+pub mod moved;
 
 use std::collections::HashMap;
 
@@ -25,6 +26,7 @@ fn json_error(e: serde_json::Error) -> AppError {
 /// Replaces the saved list with a fresh download. Projects made from it are kept.
 pub fn replace_all(conn: &mut Connection, list: &[Conference], now: &str) -> AppResult<()> {
     let tx = conn.transaction()?;
+    let before = moved::deadlines(&tx)?;
     tx.execute("DELETE FROM conferences", [])?;
     {
         let mut insert = tx.prepare(
@@ -49,6 +51,7 @@ pub fn replace_all(conn: &mut Connection, list: &[Conference], now: &str) -> App
          ON CONFLICT (id) DO UPDATE SET fetched_at = excluded.fetched_at",
         [now],
     )?;
+    moved::mark(&tx, &before, now)?;
     tx.commit()?;
     Ok(())
 }
@@ -173,11 +176,11 @@ fn create_once(
     let stage = edition
         .stages
         .get(round.stage as usize)
-        .ok_or_else(|| AppError::invalid("no such submission round"))?;
+        .ok_or_else(|| AppError::invalid("this submission round is no longer on the list"))?;
     let deadline = stage
         .deadline_at
         .and_then(local_day)
-        .ok_or_else(|| AppError::invalid("this deadline has not been announced"))?;
+        .ok_or_else(|| AppError::invalid("this deadline is not announced yet"))?;
     if deadline.as_str() < today {
         return Err(AppError::invalid("this deadline has passed"));
     }

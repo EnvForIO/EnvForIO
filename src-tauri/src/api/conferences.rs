@@ -31,7 +31,9 @@ pub async fn refresh_conferences(state: State<'_, AppState>) -> AppResult<Confer
     let yaml = fetch::download().await?;
     let list = parse_all(&yaml).map_err(AppError::invalid)?;
     if list.is_empty() {
-        return Err(AppError::invalid("ccfddl's list came back empty"));
+        return Err(AppError::invalid(
+            "the list from ccfddl was empty. Try again later.",
+        ));
     }
     let mut db = state.db();
     conferences::replace_all(&mut db, &list, &now_timestamp())?;
