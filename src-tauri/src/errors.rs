@@ -15,6 +15,8 @@ pub enum AppError {
     Invalid { message: String },
     /// A lookup or download failed (offline, timeout, server error).
     Network { message: String },
+    /// A web service wants no more requests until `retry_at` (Unix ms).
+    Limited { retry_at: i64 },
     /// SQLite failed. The message is for logs; the UI shows a generic error.
     Database { message: String },
 }
@@ -29,6 +31,12 @@ impl AppError {
     pub fn network(message: impl Into<String>) -> Self {
         Self::Network {
             message: message.into(),
+        }
+    }
+
+    pub fn limited(seconds: i64) -> Self {
+        Self::Limited {
+            retry_at: chrono::Utc::now().timestamp_millis() + seconds.max(1) * 1000,
         }
     }
 
@@ -55,6 +63,7 @@ impl std::fmt::Display for AppError {
             Self::NotFound { what, id } => write!(f, "{what} {id} not found"),
             Self::Invalid { message } => write!(f, "invalid input: {message}"),
             Self::Network { message } => write!(f, "network error: {message}"),
+            Self::Limited { .. } => write!(f, "too many requests, try again later"),
             Self::Database { message } => write!(f, "database error: {message}"),
         }
     }

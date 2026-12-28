@@ -37,6 +37,7 @@ import type { Paper, PaperUpdate, ReadingStatus } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 import { PaperActions } from './PaperActions'
 import { READING_COLOR, READING_STATUSES, RELATION_COLOR } from './format'
+import { PaperMapButton } from './map/PaperMapButton'
 
 const toUpdate = (paper: Paper): PaperUpdate => ({
   title: paper.title,
@@ -149,6 +150,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
           <ClipboardCopyIcon className="size-3.5" />
           {t('papers.copyBibtex')}
         </Button>
+        <PaperMapButton paper={paper} />
         <Button
           size="icon"
           variant="ghost"

@@ -136,6 +136,12 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
   - **Your part**: give a paper a reading status or notes, or link it to an idea. Papers that are not in Zotero stay in the list, marked "Only in EnvForIO".
   - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses Zotero's citation key if there is one.
   - **Without Zotero**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. With Zotero connected this is in the **...** menu, together with **Disconnect Zotero**.
+- **Map** on a paper shows the field around it: the paper in the centre and up to 36 related ones. Papers are close when they cite the same works or are cited together. A larger circle is cited more, a darker one is newer (lighter in the dark theme). A ring marks papers in your library or in Zotero, a dot on the ring the ones with notes.
+  - Point at a paper to light up the ones it is tied to. Click it for its abstract, its page and its Zotero item. **Centre the map here** draws the map of that paper; the arrow at the top goes back.
+  - Zoom with the wheel or a pinch, and move the map by dragging or with two fingers. The button in the corner shows all of it again.
+  - The list beside the map has the same papers, by closeness, year or citations; the arrow keys move through it. **Earlier** lists works many of these build on, **Later** those that cite many of these.
+  - The data comes from [OpenAlex](https://openalex.org), an open catalogue. Only the DOI, arXiv id or title of the paper is sent, and only when you open its map for the first time or update it. The map is then kept on this computer and opens without a connection. OpenAlex allows a number of free requests a day for each network, enough for more than 100 new maps.
+  - A paper that cannot be found by DOI or arXiv id is looked up by its title, and you say which one it is.
 
 ## Reader
 

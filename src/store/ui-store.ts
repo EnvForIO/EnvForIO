@@ -52,7 +52,14 @@ export type PreferencePane = 'general' | 'planning' | 'appearance' | 'backups'
 
 /** The full pages the middle pane can show instead of a list or project. */
 export type MainPage =
-  'calendar' | 'stats' | 'research' | 'ideas' | 'papers' | 'monitor' | 'reader'
+  | 'calendar'
+  | 'stats'
+  | 'research'
+  | 'ideas'
+  | 'papers'
+  | 'paperMap'
+  | 'monitor'
+  | 'reader'
 
 export const useUIStore = create<UIState>()(
   devtools(

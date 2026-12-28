@@ -18,6 +18,7 @@ pub mod job_end;
 pub mod linux_monitor;
 pub mod menu_position;
 pub mod monitor;
+pub mod paper_map;
 pub mod paper_ref;
 pub mod safety_line;
 pub mod ssh_config;

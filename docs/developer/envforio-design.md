@@ -36,6 +36,7 @@ A ledger-style task list with a strip of today's hours, in Windows 11's own look
 - **Overview pages** (Research, Stats): the numbers are one sentence (`Summary` in `components/ui/ledger.tsx`), and sections open with a title and space, not a rule. Stats sits in one column capped at `max-w-5xl`.
 - **Charts** (`pages/stats/`): every bar column has a faint track, so an empty period still reads as a chart, with one line saying it is empty; today's column is solid blue and keeps its label. The year heatmap fills the width, with month and weekday labels and a less-to-more key. Label placement and heatmap levels are in `chart-layout.ts`, with tests.
 - **Monitor** has two views. Machines is coloured by load (green, yellow, red). Jobs is coloured by whose a GPU is: blue is the user's, grey someone else's, dashed held without computing, green free; its rules are in `components/monitor/jobs/facts.ts`.
+- **Paper map** (`pages/papers/map/`): the rules for closeness are in `domain/paper_map`, the layout in `layout.ts`. It runs to its end before the first paint and starts from fixed places, so a map never moves by itself and always looks the same. The picture is hidden from screen readers; the lists beside it do all it does.
 - **Job alerts** are off until switched on for a server. With no window watching, `desktop/monitor.rs` reads once a minute only the servers with alerts on and a job still running; whether a job has ended is decided in `domain/job_end.rs`, and a failed reading never counts.
 - **Results of runs** are columns of the `jobs` row (`service/machines/records.rs`), written one field at a time (`JobChange`), so a text saved late cannot undo a choice. Deleting an idea only clears the connection. A job that is no longer followed (alerts off, machine removed, backup restored) is deleted unless the user wrote on it; then it stays with `followed = 0`, and the next reading that shows it takes it up again. Text fields for runs are `components/monitor/jobs/RunText.tsx`, which also saves when its row goes away while typing.
 - **The machines on My Day** (`pages/tasks/MachinesLine.tsx`) show what was read anyway, with the time of the oldest part (`components/monitor/jobs/glance.ts`); they never start a reading.
@@ -77,6 +78,8 @@ Rule: the project skeleton and general capabilities come from mature open-source
 | RSS parsing                                                                       | Rust `feed-rs`                                    |
 | Markdown and LaTeX rendering                                                      | `react-markdown` + KaTeX                          |
 | Paper metadata from DOI / arXiv                                                   | Crossref and arXiv public APIs                    |
+| Papers around a paper                                                             | OpenAlex's public API                             |
+| Laying out a graph                                                                | `d3-force`, drawn as our own SVG                  |
 | The user's own paper library                                                      | Zotero's local API, read only                     |
 
 ## Directory structure

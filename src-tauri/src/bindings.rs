@@ -3,7 +3,7 @@ use tauri_specta::{collect_commands, Builder};
 pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
         backups, calendar, calendars, conferences, export, feedback, feeds, ideas, jobs, monitor,
-        papers, plans, projects, research, stats, tasks, timer, windows, zotero,
+        paper_maps, papers, plans, projects, research, stats, tasks, timer, windows, zotero,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
@@ -152,6 +152,9 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         papers::list_paper_ideas,
         papers::link_paper,
         papers::unlink_paper,
+        paper_maps::get_paper_map,
+        paper_maps::find_paper_matches,
+        paper_maps::confirm_paper_match,
         zotero::zotero_status,
         zotero::refresh_zotero,
         zotero::disconnect_zotero,

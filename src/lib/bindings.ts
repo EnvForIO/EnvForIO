@@ -1284,6 +1284,40 @@ async unlinkPaper(ideaId: number, paperId: number) : Promise<Result<null, AppErr
 }
 },
 /**
+ * The map of a paper: the one kept here, else (or with `refresh`) a new one.
+ * None when OpenAlex does not know the paper by its ids: search by title.
+ */
+async getPaperMap(target: PaperMapTarget, refresh: boolean) : Promise<Result<PaperMap | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_paper_map", { target, refresh }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Papers with a title like this one, for the user to say which it is.
+ */
+async findPaperMatches(title: string) : Promise<Result<MapPaper[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_paper_matches", { title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Remembers that the target is the paper `work_id`.
+ */
+async confirmPaperMatch(target: PaperMapTarget, workId: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("confirm_paper_match", { target, workId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Whether a library is connected and when it was last read. Zotero is not asked.
  */
 async zoteroStatus() : Promise<Result<ZoteroStatus, AppError>> {
@@ -1538,6 +1572,10 @@ export type AppError =
  */
 { type: "Network"; message: string } | 
 /**
+ * A web service wants no more requests until `retry_at` (Unix ms).
+ */
+{ type: "Limited"; retry_at: number } | 
+/**
  * SQLite failed. The message is for logs; the UI shows a generic error.
  */
 { type: "Database"; message: string }
@@ -1731,6 +1769,15 @@ export type MachineInfo = { hostName: string; os: string; cpuBrand: string; logi
  * One machine's readings, as sent to the UI in each second's batch.
  */
 export type MachineSample = { target: MonitorTarget; sample: Sample }
+/**
+ * What is kept in the database.
+ */
+export type MapContent = { centre: MapPaper; near: NearPaper[]; links: MapLink[]; earlier: SharedPaper[]; later: SharedPaper[] }
+/**
+ * Two papers on the map, by work id, and how alike they are (0..=1).
+ */
+export type MapLink = { a: string; b: string; weight: number }
+export type MapPaper = { workId: string; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; summary: string; cited: number }
 export type MemorySample = { used: number; total: number; swapUsed: number; swapTotal: number }
 /**
  * A group of a project's tasks. With an end date it is a phase: the safety
@@ -1742,12 +1789,20 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
  * named in the user's SSH config.
  */
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
+/**
+ * A paper on the map; closeness to the centre is 0..=1, the nearest has 1.
+ */
+export type NearPaper = { paper: MapPaper; closeness: number }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
 /**
  * How the user judges a run. EnvForIO cannot tell a success from a crash.
  */
 export type Outcome = "Worked" | "Failed" | "Unclear"
+/**
+ * A paper of the map that the user has. Looked up each time a map is shown.
+ */
+export type OwnedPaper = { workId: string; paperId: number | null; zoteroKey: string | null; hasNotes: boolean }
 export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.
@@ -1763,6 +1818,11 @@ search: string | null }
  * An idea a paper is attached to (shown on the paper).
  */
 export type PaperIdea = { ideaId: number; title: string; relation: PaperRelation }
+export type PaperMap = { content: MapContent; owned: OwnedPaper[]; readAt: string }
+/**
+ * The paper whose map is wanted. The first of these that is known is used.
+ */
+export type PaperMapTarget = { workId: string | null; doi: string | null; arxivId: string | null; title: string }
 export type PaperRelation = "Inspiration" | "Baseline" | "Competing" | "Reference"
 /**
  * Everything the paper page edits.
@@ -1833,6 +1893,10 @@ export type Sample = { atMs: number; cpu: CpuSample; memory: MemorySample; gpus:
  * Why there are no readings: the connection failed or closed.
  */
 error: string | null }
+/**
+ * A paper beside the map, with how many papers on it it is tied to.
+ */
+export type SharedPaper = { paper: MapPaper; count: number }
 /**
  * One round of submission: an optional abstract deadline, then the paper.
  */

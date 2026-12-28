@@ -7,6 +7,7 @@ pub mod idea;
 pub mod job;
 pub mod monitor;
 pub mod paper;
+pub mod paper_map;
 pub mod project;
 pub mod task;
 pub mod zotero;

@@ -8,6 +8,7 @@ import { CalendarPage } from './calendar/CalendarPage'
 import { StatsPage } from './stats/StatsPage'
 import { IdeasPage } from './ideas/IdeasPage'
 import { PapersPage } from './papers/PapersPage'
+import { PaperMapPage } from './papers/map/PaperMapPage'
 import { MonitorPage } from './monitor/MonitorPage'
 import { ResearchLayout } from './research/ResearchLayout'
 import { ResearchPage } from './research/ResearchPage'
@@ -26,6 +27,7 @@ export function MainPane() {
       </ResearchLayout>
     )
   }
+  if (page === 'paperMap') return <PaperMapPage />
   if (page === 'calendar') return <CalendarPage />
   if (page === 'stats') return <StatsPage />
   if (page === 'monitor') return <MonitorPage />
