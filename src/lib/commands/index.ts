@@ -1,8 +1,11 @@
 // Command system exports
 export * from './registry'
+export { projectCommands } from './project-commands'
+export type { AppCommand } from './types'
 export * from '../../hooks/use-command-context'
 import { helpCommands } from './help-commands'
 import { navigationCommands } from './navigation-commands'
+import { pageCommands } from './page-commands'
 import { windowCommands } from './window-commands'
 import { registerCommands } from './registry'
 
@@ -11,6 +14,7 @@ import { registerCommands } from './registry'
  * This should be called once during app initialization.
  */
 export function initializeCommandSystem(): void {
+  registerCommands(pageCommands)
   registerCommands(navigationCommands)
   registerCommands(windowCommands)
   registerCommands(helpCommands)
@@ -20,4 +24,4 @@ export function initializeCommandSystem(): void {
   }
 }
 
-export { helpCommands, navigationCommands, windowCommands }
+export { helpCommands, navigationCommands, pageCommands, windowCommands }

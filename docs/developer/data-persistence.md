@@ -2,13 +2,15 @@
 
 ## What Is Stored Where
 
-| Data                                                                                 | Store              | Code                                                                   |
-| ------------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------- |
-| Tasks, projects, plans, ideas, papers, machines, calendars, feeds, planning settings | SQLite `envio.db`  | `src-tauri/src/service/`, `entity/`, `db/`                             |
-| UI preferences: theme, language, quick-pane shortcut, Todo Duo style, update check   | `preferences.json` | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
-| Crash state from the error boundary                                                  | `recovery/*.json`  | `src-tauri/src/commands/recovery.rs`, `src/lib/recovery.ts`            |
+| Data                                                                                 | Store                                                                        | Code                                                                   |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Tasks, projects, plans, ideas, papers, machines, calendars, feeds, planning settings | SQLite `envio.db`                                                            | `src-tauri/src/service/`, `entity/`, `db/`                             |
+| UI preferences: theme, language, shortcut, Todo Duo style, update check, start page  | `preferences.json`                                                           | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
+| Notes: Markdown files                                                                | A folder the user chose                                                      | `src-tauri/src/service/notes/`                                         |
+| The notes folders used, and typed text that is not in its file yet                   | `notes.json`, `note-drafts/*.json`, `note-moves/*.json`, `note-saves/*.json` | `src-tauri/src/service/notes/config.rs`                                |
+| Crash state from the error boundary                                                  | `recovery/*.json`                                                            | `src-tauri/src/commands/recovery.rs`, `src/lib/recovery.ts`            |
 
-All of it is in the app data folder, `%APPDATA%\io.github.envforio\` on Windows. The database keeps its old name `envio.db` so data from before the rename to EnvForIO still opens.
+All of it but the notes is in the app data folder, `%APPDATA%\io.github.envforio\` on Windows. The database keeps its old name `envio.db` so data from before the rename to EnvForIO still opens.
 
 ## SQLite
 
@@ -18,8 +20,10 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 
 - `AppState::open` (`src-tauri/src/config.rs`) runs in `setup()` before any window can call a command. It calls `db::open` (`src-tauri/src/db/mod.rs`), which turns on WAL and foreign keys and runs pending migrations, and keeps the one connection behind a `Mutex`.
 - Commands reach it with `state.db()`. SQL lives only in `src-tauri/src/service/`; row types and their readers are in `src-tauri/src/entity/`.
-- Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`, which record a snapshot on the undo stack first.
-- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered.
+- Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`. They compare the tasks before and after, and undo puts back only the columns the change altered (`service/undo/edited.rs`).
+- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered. It returns the change's id: let the command return it and pass the promise to `useDeleteAndOfferUndo`, so the toast undoes that change.
+- An id does not identify a row for good: SQLite gives the highest id out again after a delete. `service/undo/rows.rs` compares `created_at` too. A new table whose rows can be deleted should have that column.
+- Undo fails, and says why, rather than overwrite or delete what came after the change. A change that failed stays on the stack; the next Ctrl+Z goes on with the one before it.
 
 ### Migrations
 
@@ -29,17 +33,39 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 
 ### Backups
 
-`db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window.
+`db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept; `backup::problem` tells Preferences when it fails or is late), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window. A timer that ran when the copy was made is stopped at that time.
+
+### When the database does not open
+
+`db::open` checks the file (`quick_check`, version, writable) before it changes anything and returns a `Trouble` (`db/trouble.rs`) saying what kind of problem it is. The windows are not created yet then: the main one has `"create": false` in the Tauri configs and is built by `start()` in `lib.rs`. `desktop/rescue.rs` shows native dialogs until the database opens or the user quits; `db/rescue.rs` moves the old file aside with its `-wal` and `-shm` and puts a backup in its place. Never open the database another way at start, and never delete an `envio_old_*` file.
 
 ### Tests
 
 `db::open_in_memory()` (test-only) gives an in-memory database with the full schema, for service tests.
+
+## Notes
+
+Notes are the exception to "SQLite is the single source of truth": the user's files are. Nothing about them is in the database, not even an index. `service/notes/folder.rs` keeps all texts and their links in memory and builds that again at each start, so restoring a backup cannot bring back an old state. 5,000 notes are read in the background in about a second.
+
+- **Paths** start at the notes folder and use `/`. Every one passes `files::inside`, which refuses `..`, drives, symbolic links and junctions. New names pass `domain::notes::name::check`, on every system by Windows' rules.
+- **Writing** (`swap.rs`): on Windows a note is written in place, as VS Code does, so it keeps its creation date, attributes, streams and hard links. It is opened so that nobody else can write meanwhile and read again under that lock; if it holds something else than before, nothing is written and the caller merges. Both texts are in `note-saves/`, flushed, before it is touched and until the new one is flushed (`saving.rs`). A write that fails puts the old text back. As long as a record is there, the note may hold half a text, and `mend` puts a whole one back before anything reads or writes it: the old one while EnvForIO runs, the new one at the next start. To test with a disk that is full: `unshare -rm bash -c 'mount -t tmpfs -o size=256k none /mnt && ENVFORIO_SMALL_DISK=/mnt cargo test a_full_disk -- --ignored'`. Linux and macOS have no such lock: there the new text is written to a swap folder beside the note and exchanged with it in one step, and if the old file then turns out to hold something new, that becomes a note "(other version ...)". `write_new` and `rename_new` never replace anything. `domain::notes::text::encode` keeps the byte order mark and line ends.
+- **Editing**: the frontend sends the whole text on every change (`edit_note`), one call at a time. It lands on the desk (`desk.rs`), which has its own lock and its own thread and never touches the notes folder: a draft is in `note-drafts/` within 150 ms even while the notes drive hangs. `editing.rs` collects it and writes the note when the typing rests for 0.7 s, or after 5 s. `save_before_exit` saves what is left, for 4 s at most. Drafts found at the next start are saved by the same rules. If the file changed since it was read, the text goes to a new note beside it.
+- **Changed in two programs** (`editing.rs`, `domain/notes/merge.rs`): when only one side has something new, the other follows. When both have, they are merged by lines with the last text both knew (diffy); only when both changed the same place does the text go to a new note beside it. VS Code checks a file and then writes it: a save of ours in between is overwritten without a word, so the last save is looked at again for a second (`LastSave`). A file that was just emptied is about to be written (`read_settled`). The editor gets changes from outside as changes (`outside.ts`), so the cursor and scroll position stay.
+- **Sessions**: `open_note` returns a session number. The same number again means the text on screen still holds; another one means it was changed outside, and the editor starts anew. Renames and conflicts change a session's path, which `get_note_status` tells.
+- **Changes outside**: a thread (`desktop/notes.rs`) lists the folder every 2 seconds while the Notes page shows, every 30 otherwise, and at once when the window gets the focus. It spends at most 2% of its time on it. No file watcher: those miss changes on network and cloud drives.
+- **Renaming** (`relink.rs`, `domain/notes/moves.rs`) rewrites only link targets that would now lead elsewhere. pulldown-cmark says what is code, a formula, a comment or HTML; what only may be a link (`Found::unsure`) is left, and the note is named. The rename is put on record in `note-moves/` first (`record.rs`), and a start after a crash finishes it. Links are read as Obsidian reads them (`places.rs`). A session whose file got new links has them swapped into what the window still sends.
+- **Panics** end the app (`panic = "abort"`), so `no_text_is_too_odd` feeds odd texts to everything that reads a note.
+- **Links to other things** are `[[idea:<key>|title]]`, `[[project:<key>|title]]` and `[[paper:<DOI, arXiv:id, zotero:key or zotero:group/key or key>|title]]`; the key is when it was added, as `20261227-101502-123` UTC. `service/notes/refs.rs` says why.
+- **Images** load from `note-image://localhost/<path as written>?from=<note>` (`http://note-image.localhost` on Windows), which gives out images in the notes folder only, to the main window only.
+- **Tests**: `service/notes/tests/random.rs` runs random operations and compares every byte of every file after each. `notes_random_long` does so for a minute or two, `notes_speed` measures with 5,000 notes; both are `--ignored`.
 
 ## Preferences
 
 `AppPreferences` is in `src-tauri/src/types.rs`. `load_preferences` falls back to defaults; `save_preferences` writes to a temp file and renames it. On the frontend, `usePreferences()` and `useSavePreferences()` in `src/services/preferences.ts`; saving emits `preferences-changed`, which `usePreferencesSync()` in the Todo Duo windows listens for.
 
 To add a preference: add the field (with a default) to `AppPreferences` and its `Default`, run `npm run rust:bindings`, then add it to the fallback object in `usePreferences()`.
+
+The start page (`start_page`) is copied to `localStorage` whenever the preferences are read or saved, and `openStartPage()` in `src/lib/sidebar-pages.ts` opens that copy before the main window's first render. Never wait for Rust there: an answer that does not come would leave the window empty. A page added to the sidebar goes in `StartPage` (Rust) and `SIDEBAR_PAGES` (same file) to show up in the preference and the command palette.
 
 ## Recovery Files
 

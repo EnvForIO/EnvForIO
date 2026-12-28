@@ -1,0 +1,64 @@
+/**
+ * Draws a short piece of Markdown, such as a table cell, with the same parser
+ * and classes as the text around it.
+ */
+import type { SyntaxNode } from '@lezer/common'
+import { noteLanguage } from '../markdown/language'
+import { renderMath } from '../math/render'
+import { linkTarget } from './link-target'
+
+const ELEMENT: Record<string, string> = {
+  StrongEmphasis: 'strong',
+  Emphasis: 'em',
+  Strikethrough: 's',
+  InlineCode: 'code',
+}
+
+function draw(into: Node, node: SyntaxNode, text: string): void {
+  let at = node.from
+  const plain = (to: number) => {
+    if (to > at) into.appendChild(document.createTextNode(text.slice(at, to)))
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    plain(child.from)
+    drawNode(into, child, text)
+    at = child.to
+  }
+  plain(node.to)
+}
+
+function drawNode(into: Node, node: SyntaxNode, text: string): void {
+  const source = text.slice(node.from, node.to)
+  const element = ELEMENT[node.name]
+  if (/Mark$/.test(node.name)) return
+  if (node.name === 'Escape') into.appendChild(new Text(source.slice(1)))
+  else if (node.name === 'InlineMath') {
+    const mark = source.startsWith('$$') ? 2 : 1
+    const { html, error } = renderMath(source.slice(mark, -mark), mark === 2)
+    const span = document.createElement('span')
+    if (error === null)
+      span.innerHTML = html // KaTeX's own output
+    else span.textContent = source
+    into.appendChild(span)
+  } else if (element) {
+    draw(into.appendChild(document.createElement(element)), node, text)
+  } else {
+    const link = linkTarget(node, (from, to) => text.slice(from, to))
+    if (!link) return draw(into, node, text)
+    const span = document.createElement('span')
+    span.className = 'note-link'
+    span.dataset['target'] = link.target
+    span.textContent = text.slice(link.from, link.to)
+    into.appendChild(span)
+  }
+}
+
+export function inlineHtml(text: string): DocumentFragment {
+  const fragment = document.createDocumentFragment()
+  const tree = noteLanguage.language.parser.parse(text)
+  // A cell is one paragraph; anything else ("- a") is shown as written.
+  const paragraph = tree.topNode.getChild('Paragraph')
+  if (paragraph) draw(fragment, paragraph, text)
+  else fragment.append(text)
+  return fragment
+}

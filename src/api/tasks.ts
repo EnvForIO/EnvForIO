@@ -34,12 +34,14 @@ export const taskKeys = {
 
 export const TASKS_CHANGED = 'tasks-changed'
 
-/** Refetch tasks when another window changes them. Call once per window. */
+/** Refetch tasks and ideas when another window changes them. Call once per window. */
 export function useTaskSync(): void {
   const queryClient = useQueryClient()
   useEffect(() => {
     const unlisten = listen(TASKS_CHANGED, () => {
       void queryClient.invalidateQueries({ queryKey: taskKeys.all })
+      // Idea writes announce themselves the same way (see api/ideas.ts).
+      void queryClient.invalidateQueries({ queryKey: ['ideas'] })
     })
     return () => {
       void unlisten.then(stop => stop())
@@ -201,13 +203,14 @@ export const useAddSubtask = () =>
   )
 
 /**
- * Undo the last task change or deletion; resolves to what was undone (e.g.
- * "Delete task"), or null if there was nothing.
+ * Undo one change (deleting something resolves to its id) or the last one
+ * (null); resolves to what was undone (e.g. "Delete task"), or null if there
+ * was nothing.
  */
 export function useUndo() {
   const queryClient = useQueryClient()
-  return useTaskMutation(async () => {
-    const what = unwrapResult(await commands.undo())
+  return useTaskMutation(async (change: number | null) => {
+    const what = unwrapResult(await commands.undo(change))
     await queryClient.invalidateQueries({ queryKey: ['papers'] })
     return what
   })

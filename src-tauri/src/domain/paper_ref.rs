@@ -22,7 +22,7 @@ static ARXIV_BARE: LazyLock<Regex> = LazyLock::new(|| {
 static DOI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(10\.\d{4,9}/[^\s]+)").unwrap());
 /// arXiv's own DOIs: 10.48550/arXiv.1706.03762
 static ARXIV_DOI: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^10\.48550/arxiv\.(.+)$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)^10\.48550/arxiv\.(.+?)(?:v\d+)?$").unwrap());
 
 /// Read a DOI (bare, `doi:`, or a doi.org link) or an arXiv id or link.
 /// Anything else is `None`: the caller treats it as a title.
@@ -115,7 +115,7 @@ fn escape(value: &str) -> String {
 }
 
 /// A BibTeX entry. Titles are double-braced so BibTeX keeps their capitals.
-pub fn bibtex(meta: &PaperMeta) -> String {
+pub fn bibtex_as(meta: &PaperMeta, key: &str) -> String {
     let kind = match meta.kind.as_str() {
         "article" | "inproceedings" => meta.kind.as_str(),
         _ => "misc",
@@ -149,7 +149,7 @@ pub fn bibtex(meta: &PaperMeta) -> String {
         .iter()
         .map(|(name, value)| format!("  {name} = {{{value}}}"))
         .collect();
-    format!("@{kind}{{{},\n{}\n}}", bibtex_key(meta), body.join(",\n"))
+    format!("@{kind}{{{key},\n{}\n}}", body.join(",\n"))
 }
 
 #[cfg(test)]
@@ -169,6 +169,7 @@ mod tests {
         assert_eq!(parse_ref("arXiv:1706.03762v2"), arxiv);
         assert_eq!(parse_ref("1706.03762"), arxiv);
         assert_eq!(parse_ref("10.48550/arXiv.1706.03762"), arxiv);
+        assert_eq!(parse_ref("10.48550/arXiv.1706.03762v3"), arxiv);
         assert_eq!(
             parse_ref("hep-th/9901001"),
             Some(PaperRef::Arxiv("hep-th/9901001".into()))
@@ -198,7 +199,7 @@ mod tests {
             arxiv_id: Some("1706.03762".into()),
             ..PaperMeta::default()
         };
-        let entry = bibtex(&meta);
+        let entry = bibtex_as(&meta, &bibtex_key(&meta));
         assert!(entry.starts_with("@inproceedings{vaswani2017attention,\n"));
         assert!(entry.contains("  title = {{Attention Is All You Need}},\n"));
         assert!(entry.contains("  author = {Ashish Vaswani and Noam Shazeer},\n"));
@@ -211,6 +212,7 @@ mod tests {
             kind: "posted-content".into(),
             ..PaperMeta::default()
         };
-        assert!(bibtex(&bare).starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}"));
+        assert!(bibtex_as(&bare, &bibtex_key(&bare))
+            .starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}"));
     }
 }

@@ -24,7 +24,7 @@ export function CpuTile({
   return (
     <Tile className="flex flex-col gap-2">
       <div className="flex items-baseline">
-        <span className="text-[11px] text-[var(--m-muted)]">
+        <span className="text-2xs text-[var(--m-muted)]">
           {t('monitor.cpu')}
         </span>
         <span
@@ -44,7 +44,7 @@ export function CpuTile({
           />
         ))}
       </div>
-      <p className="truncate text-[11px] text-[var(--m-muted)]">
+      <p className="truncate text-2xs text-[var(--m-muted)]">
         {facts.join(', ')}
       </p>
     </Tile>
@@ -64,11 +64,11 @@ function Row({
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline gap-2">
         <span className="truncate text-xs">{name}</span>
-        <span className="truncate text-[11px] text-[var(--m-muted)]">
+        <span className="truncate text-2xs text-[var(--m-muted)]">
           {detail}
         </span>
         <span
-          className="ms-auto text-[13px] font-medium tabular-nums"
+          className="ms-auto text-ui font-medium tabular-nums"
           style={{ color: pctColor(pct) }}
         >
           {percent(pct)}
@@ -104,7 +104,7 @@ export function StorageTile({ now }: { now: Sample }) {
           pct={share(d.total - d.available, d.total)}
         />
       ))}
-      <p className="text-[11px] text-[var(--m-muted)] tabular-nums">
+      <p className="text-2xs text-[var(--m-muted)] tabular-nums">
         {t('monitor.diskSpeed', {
           read: rate(now.disk.read),
           written: rate(now.disk.written),

@@ -27,9 +27,13 @@ while :; do
   if [ -n "$GPU" ]; then
     echo @gpu
     "$GPU" --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,fan.speed,clocks.gr,uuid --format=csv,noheader,nounits 2>/dev/null
-    APPS=$("$GPU" --query-compute-apps=gpu_uuid,pid,used_memory --format=csv,noheader,nounits 2>/dev/null)
+    FAILED=
+    APPS=$("$GPU" --query-compute-apps=gpu_uuid,pid,used_memory --format=csv,noheader,nounits 2>/dev/null) || FAILED=1
     echo @apps
     echo "$APPS"
+    if [ -n "$FAILED" ]; then
+      echo @apps_failed
+    fi
     PIDS=$(echo "$APPS" | cut -d, -f2 | tr -d ' ' | grep -E '^[0-9]+$' | paste -sd, -)
     if [ -n "$PIDS" ]; then
       echo @ps

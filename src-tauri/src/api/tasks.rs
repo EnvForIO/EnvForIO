@@ -62,8 +62,8 @@ pub fn set_task_done(state: State<'_, AppState>, id: i64, done: bool) -> AppResu
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_task(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    state.changing("Delete task", &[id], |db| mutation::delete(db, id))
+pub fn delete_task(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    state.removing("Delete task", "tasks", id, |db| mutation::delete(db, id))
 }
 
 /// A task's subtasks, open first. Ticking, editing and deleting one use the
@@ -134,18 +134,23 @@ pub fn list_items(
     items::list(&state.db(), status, project)
 }
 
-/// Undo the most recent change; returns what was undone (e.g. "Delete task"),
-/// or None if there is nothing to undo.
+/// Undo one change (deleting something returns its id), or the most recent
+/// (None). Returns what was undone (e.g. "Delete task"), or None if there is
+/// nothing to undo.
 #[tauri::command]
 #[specta::specta]
-pub fn undo(state: State<'_, AppState>) -> AppResult<Option<String>> {
+pub fn undo(state: State<'_, AppState>, change: Option<i64>) -> AppResult<Option<String>> {
     let mut db = state.db();
-    state.undo_stack().undo(&mut db)
+    let mut stack = state.undo_stack();
+    match change {
+        Some(id) => stack.undo_one(&mut db, id).map(Some),
+        None => stack.undo(&mut db),
+    }
 }
 
-/// What `undo` would undo next, if anything.
+/// The id of the most recent change, if any.
 #[tauri::command]
 #[specta::specta]
-pub fn peek_undo(state: State<'_, AppState>) -> Option<String> {
-    state.undo_stack().peek()
+pub fn peek_undo(state: State<'_, AppState>) -> Option<i64> {
+    state.undo_stack().latest()
 }

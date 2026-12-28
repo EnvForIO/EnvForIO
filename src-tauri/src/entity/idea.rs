@@ -84,7 +84,7 @@ pub struct Idea {
     pub current_step: Option<String>, // the first step not yet ticked
     pub open_todos: i64,
     pub open_problems: i64,
-    pub log_count: i64,
+    pub log_count: i64, // its entries and the runs with a result
     pub tags: Vec<Tag>,
     pub created_at: String,
     /// The project this idea is worked on in; its todos are that project's tasks.
@@ -100,7 +100,9 @@ pub const IDEA_COLUMNS: &str = "i.id, i.title, i.description, i.status, i.priori
         ORDER BY s.sort_order, s.id LIMIT 1), \
      (SELECT count(*) FROM tasks d WHERE d.idea_id = i.id AND d.done_at IS NULL), \
      (SELECT count(*) FROM idea_problems p WHERE p.idea_id = i.id AND p.is_solved = 0), \
-     (SELECT count(*) FROM idea_logs l WHERE l.idea_id = i.id), \
+     (SELECT count(*) FROM idea_logs l WHERE l.idea_id = i.id) \
+        + (SELECT count(*) FROM jobs j WHERE j.idea_id = i.id \
+             AND (j.result <> '' OR j.outcome IS NOT NULL)), \
      i.created_at, i.project_id";
 
 impl Idea {

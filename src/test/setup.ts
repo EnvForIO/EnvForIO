@@ -45,6 +45,7 @@ vi.mock('@/lib/tauri-bindings', () => ({
     cleanupOldRecoveryFiles: vi
       .fn()
       .mockResolvedValue({ status: 'ok', data: 0 }),
+    takeRescued: vi.fn().mockResolvedValue(null),
     getToday: vi.fn().mockResolvedValue('2026-11-19'),
     listTasks: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
     listSubtasks: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),

@@ -30,8 +30,8 @@ export function SidebarProjects() {
   const [deleting, setDeleting] = useState<Project | null>(null)
 
   return (
-    <div className="flex flex-col gap-0.5 border-t border-sidebar-border px-2 pt-3 pb-2">
-      <div className="flex items-center justify-between px-2.5 pb-1 text-xs text-muted-foreground">
+    <div className="nav-group nav-projects">
+      <div className="nav-heading">
         {t('projects.title')}
         <button
           type="button"
@@ -53,14 +53,13 @@ export function SidebarProjects() {
                 type="button"
                 onClick={() => selectProject(project.id)}
                 className={navItemClass(selectedProjectId === project.id)}
+                title={project.name}
               >
                 <span
-                  className="mx-[3px] size-2.5 shrink-0 rounded-full"
+                  className="nav-dot"
                   style={{ background: project.color }}
                 />
-                <span className="min-w-0 truncate text-start">
-                  {project.name}
-                </span>
+                <span className="nav-label">{project.name}</span>
                 {project.taskCount > project.doneCount && (
                   <span className={navCountClass()}>
                     {project.taskCount - project.doneCount}

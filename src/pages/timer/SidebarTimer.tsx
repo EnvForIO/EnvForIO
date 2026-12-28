@@ -16,16 +16,18 @@ export function SidebarTimer() {
   if (!timer) return null
 
   return (
-    <div className="mt-auto flex items-center gap-2 border-t border-sidebar-border p-3 text-sm text-foreground">
+    <div className="flex items-center justify-center gap-2 border-t px-2 py-2.5 text-ui text-foreground">
       <span className="size-2 rounded-full bg-destructive motion-safe:animate-pulse" />
       <button
         type="button"
         onClick={() => selectTask(timer.taskId)}
-        className="min-w-0 flex-1 truncate text-left hover:underline"
+        className="nav-label flex-1 hover:underline"
       >
         {timer.title}
       </button>
-      <Elapsed startedAt={timer.startedAt} />
+      <span className="nav-label shrink-0">
+        <Elapsed startedAt={timer.startedAt} />
+      </span>
       <button
         type="button"
         onClick={() => stopTimer.mutate(undefined)}

@@ -121,10 +121,16 @@ async getDefaultQuickPaneShortcut() : Promise<string> {
     return await TAURI_INVOKE("get_default_quick_pane_shortcut");
 },
 /**
- * Updates the global shortcut for the quick pane.
- * Pass None to reset to default.
+ * Why no shortcut opens the quick pane; None when one does.
  */
-async updateQuickPaneShortcut(shortcut: string | null) : Promise<Result<null, string>> {
+async getQuickPaneShortcutProblem() : Promise<ShortcutProblem | null> {
+    return await TAURI_INVOKE("get_quick_pane_shortcut_problem");
+},
+/**
+ * Updates the global shortcut for the quick pane.
+ * Pass None to reset to default. On an error the old one still works.
+ */
+async updateQuickPaneShortcut(shortcut: string | null) : Promise<Result<null, ShortcutProblem>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_quick_pane_shortcut", { shortcut }) };
 } catch (e) {
@@ -171,21 +177,22 @@ async listItems(status: ItemStatus, project: number | null) : Promise<Result<Tas
 }
 },
 /**
- * Undo the most recent change; returns what was undone (e.g. "Delete task"),
- * or None if there is nothing to undo.
+ * Undo one change (deleting something returns its id), or the most recent
+ * (None). Returns what was undone (e.g. "Delete task"), or None if there is
+ * nothing to undo.
  */
-async undo() : Promise<Result<string | null, AppError>> {
+async undo(change: number | null) : Promise<Result<string | null, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("undo") };
+    return { status: "ok", data: await TAURI_INVOKE("undo", { change }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * What `undo` would undo next, if anything.
+ * The id of the most recent change, if any.
  */
-async peekUndo() : Promise<string | null> {
+async peekUndo() : Promise<number | null> {
     return await TAURI_INVOKE("peek_undo");
 },
 /**
@@ -193,6 +200,19 @@ async peekUndo() : Promise<string | null> {
  */
 async listBackups() : Promise<Backup[]> {
     return await TAURI_INVOKE("list_backups");
+},
+/**
+ * Whether the daily backups fail or are missing; None if all is well.
+ */
+async getBackupProblem() : Promise<BackupProblem | null> {
+    return await TAURI_INVOKE("get_backup_problem");
+},
+/**
+ * How EnvForIO started although the database was lost, the first time this
+ * is asked; None if it was not.
+ */
+async takeRescued() : Promise<Rescued | null> {
+    return await TAURI_INVOKE("take_rescued");
 },
 /**
  * Puts a backup in place of all current data (which is saved first), then
@@ -260,7 +280,7 @@ async reorderTasks(ids: number[]) : Promise<Result<null, AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async deleteTask(id: number) : Promise<Result<null, AppError>> {
+async deleteTask(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_task", { id }) };
 } catch (e) {
@@ -389,7 +409,7 @@ async setModulePhase(id: number, endDate: string | null, budget: string | null) 
     else return { status: "error", error: e  as any };
 }
 },
-async deleteModule(id: number) : Promise<Result<null, AppError>> {
+async deleteModule(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_module", { id }) };
 } catch (e) {
@@ -695,9 +715,20 @@ async setMachineAlerts(target: MonitorTarget, on: boolean) : Promise<Result<Moni
 }
 },
 /**
+ * Running jobs on the machines with alerts on.
+ */
+async listRunningJobs() : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_running_jobs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Ended jobs the user has not cleared, newest first.
  */
-async listEndedJobs() : Promise<Result<EndedJob[], AppError>> {
+async listEndedJobs() : Promise<Result<JobRecord[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_ended_jobs") };
 } catch (e) {
@@ -705,9 +736,61 @@ async listEndedJobs() : Promise<Result<EndedJob[], AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async dismissEndedJobs(ids: number[]) : Promise<Result<EndedJob[], AppError>> {
+async dismissEndedJobs(ids: number[]) : Promise<Result<JobRecord[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("dismiss_ended_jobs", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Newest first, at most `limit`; an empty search finds all.
+ */
+async listPastJobs(search: string, limit: number) : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_past_jobs", { search, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The runs with a result connected to an idea, newest first.
+ */
+async listIdeaJobs(ideaId: number) : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_idea_jobs", { ideaId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The ideas a run can be connected to, recent ones first.
+ */
+async listJobIdeas() : Promise<Result<JobIdea[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_job_ideas") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeJob(id: number, change: JobChange) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_job", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Says in the system's own way that a job has ended.
+ */
+async notifyJobEnded(id: number, title: string, body: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notify_job_ended", { id, title, body }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -922,7 +1005,7 @@ async updateIdea(id: number, update: IdeaUpdate) : Promise<Result<Idea, AppError
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdea(id: number) : Promise<Result<null, AppError>> {
+async deleteIdea(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea", { id }) };
 } catch (e) {
@@ -978,7 +1061,7 @@ async setIdeaStepDone(id: number, done: boolean) : Promise<Result<IdeaStep[], Ap
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaStep(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaStep(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_step", { id }) };
 } catch (e) {
@@ -1002,7 +1085,7 @@ async addIdeaLink(ideaId: number, label: string, url: string) : Promise<Result<I
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaLink(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaLink(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_link", { id }) };
 } catch (e) {
@@ -1058,7 +1141,7 @@ async setIdeaTodoDone(id: number, done: boolean) : Promise<Result<null, AppError
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaTodo(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaTodo(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_todo", { id }) };
 } catch (e) {
@@ -1090,7 +1173,7 @@ async updateIdeaProblem(id: number, solution: string, solved: boolean) : Promise
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaProblem(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaProblem(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_problem", { id }) };
 } catch (e) {
@@ -1114,7 +1197,7 @@ async addIdeaLog(ideaId: number, text: string) : Promise<Result<null, AppError>>
     else return { status: "error", error: e  as any };
 }
 },
-async deleteIdeaLog(id: number) : Promise<Result<null, AppError>> {
+async deleteIdeaLog(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_idea_log", { id }) };
 } catch (e) {
@@ -1165,7 +1248,7 @@ async updatePaper(id: number, update: PaperUpdate) : Promise<Result<Paper, AppEr
     else return { status: "error", error: e  as any };
 }
 },
-async deletePaper(id: number) : Promise<Result<null, AppError>> {
+async deletePaper(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_paper", { id }) };
 } catch (e) {
@@ -1208,6 +1291,339 @@ async linkPaper(ideaId: number, paperId: number, relation: PaperRelation, note: 
 async unlinkPaper(ideaId: number, paperId: number) : Promise<Result<null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("unlink_paper", { ideaId, paperId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The map of a paper: the one kept here, else (or with `refresh`) a new one.
+ * None when OpenAlex does not know the paper by its ids: search by title.
+ */
+async getPaperMap(target: PaperMapTarget, refresh: boolean) : Promise<Result<PaperMap | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_paper_map", { target, refresh }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Papers with a title like this one, for the user to say which it is.
+ */
+async findPaperMatches(title: string) : Promise<Result<MapPaper[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_paper_matches", { title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Remembers that the target is the paper `work_id`.
+ */
+async confirmPaperMatch(target: PaperMapTarget, workId: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("confirm_paper_match", { target, workId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether a library is connected and when it was last read. Zotero is not asked.
+ */
+async zoteroStatus() : Promise<Result<ZoteroStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("zotero_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Reads the library if it changed; the first time, this connects. The only
+ * command that asks Zotero anything: call it only for a click on Connect or
+ * Sync.
+ */
+async refreshZotero() : Promise<Result<ZoteroStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("refresh_zotero") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Forgets what was read. Papers in EnvForIO stay.
+ */
+async disconnectZotero() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("disconnect_zotero") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listLibrary(filter: LibraryFilter) : Promise<Result<ZoteroItem[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_library", { filter }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getZoteroItem(key: string) : Promise<Result<ZoteroItemDetail, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_zotero_item", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * My Library, then the groups.
+ */
+async listZoteroLibraries() : Promise<Result<ZoteroLibrary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_zotero_libraries") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Of all libraries. Counts what is directly in each, as Zotero does, or with
+ * `include_below` also what is in the ones below.
+ */
+async listZoteroCollections(includeBelow: boolean) : Promise<Result<ZoteroCollection[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_zotero_collections", { includeBelow }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The item's paper, made if needed: call it before linking the item to an
+ * idea or giving it a status or notes, then use the paper commands.
+ */
+async keepZoteroItem(key: string) : Promise<Result<Paper, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_zotero_item", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One BibTeX entry for each Zotero item and each paper only in EnvForIO.
+ */
+async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<LibraryBibtex, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("library_bibtex", { keys, paperIds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Shows an item in Zotero, or opens its PDF there. Starts Zotero if it is
+ * closed. `key` is the item's in both cases.
+ */
+async openInZotero(key: string, target: ZoteroTarget) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_in_zotero", { key, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Which folder is in use and whether it can be read.
+ */
+async getNotesState() : Promise<NotesState> {
+    return await TAURI_INVOKE("get_notes_state");
+},
+async openNotesFolder(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_notes_folder", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes the folder `name` in `parent` and uses it.
+ */
+async createNotesFolder(parent: string, name: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_notes_folder", { parent, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether the Notes page is on screen, so changes by other programs are
+ * looked for more often.
+ */
+async setNotesPageOpen(open: boolean) : Promise<void> {
+    await TAURI_INVOKE("set_notes_page_open", { open });
+},
+async listNotes() : Promise<NoteTree> {
+    return await TAURI_INVOKE("list_notes");
+},
+async openNote(path: string) : Promise<Result<OpenNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The whole text after a change; it is saved a moment later.
+ */
+async editNote(session: number, text: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("edit_note", { session, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNoteStatus(session: number) : Promise<Result<NoteStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note_status", { session }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the new note's path. Without a name it is "Untitled".
+ */
+async createNote(folder: string, name: string | null) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_note", { folder, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createNoteFolder(parent: string) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_note_folder", { parent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Today's note, made if there is none. Returns its path.
+ */
+async openDailyNote() : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_daily_note") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Renames a note or folder and updates the links to it.
+ */
+async renameNote(path: string, name: string) : Promise<Result<MovedNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_note", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves a note or folder into another folder and updates the links to it.
+ */
+async moveNote(path: string, folder: string) : Promise<Result<MovedNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("move_note", { path, folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * To the recycle bin, a note or a folder with all in it.
+ */
+async deleteNote(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async countNoteFolder(path: string) : Promise<Result<FolderCount, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("count_note_folder", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user has read what `NotesState::notices` says.
+ */
+async dismissNoteNotices() : Promise<void> {
+    await TAURI_INVOKE("dismiss_note_notices");
+},
+/**
+ * Shows a note, folder or other file in the file manager.
+ */
+async revealNote(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reveal_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async searchNotes(search: string) : Promise<NoteHits> {
+    return await TAURI_INVOKE("search_notes", { search });
+},
+async listLinkingNotes(path: string) : Promise<LinkingNote[]> {
+    return await TAURI_INVOKE("list_linking_notes", { path });
+},
+/**
+ * What to offer after `[[` in the note `from`.
+ */
+async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSuggestion[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggest_note_links", { from, search }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where a link in the note `from` leads, given what is between its
+ * brackets.
+ */
+async followNoteLink(from: string, target: string) : Promise<Result<LinkTarget, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("follow_note_link", { from, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves a pasted image and returns how to write its path in the note.
+ */
+async saveNoteImage(note: string, file: string, bytes: number[]) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_note_image", { note, file, bytes }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1313,6 +1729,13 @@ async checkForUpdates() : Promise<Result<UpdateCheck, AppError>> {
 }
 },
 /**
+ * A window could not start (the guard in index.html). The page's own console
+ * is gone with the window, so the log file is the only trace.
+ */
+async logFailedStart(reason: string) : Promise<void> {
+    await TAURI_INVOKE("log_failed_start", { reason });
+},
+/**
  * Open the main window's calendar at a day (double-click in the Duo card's month).
  */
 async openCalendarDay(date: string) : Promise<void> {
@@ -1374,6 +1797,10 @@ export type AppError =
  */
 { type: "Network"; message: string } | 
 /**
+ * A web service wants no more requests until `retry_at` (Unix ms).
+ */
+{ type: "Limited"; retry_at: number } | 
+/**
  * SQLite failed. The message is for logs; the UI shows a generic error.
  */
 { type: "Database"; message: string }
@@ -1400,9 +1827,21 @@ duo_style?: DuoStyle;
  * Ask GitHub for a newer release at startup. Off unless the user turns it on:
  * EnvForIO makes no network request on its own account by default.
  */
-check_for_updates?: boolean }
+check_for_updates?: boolean; 
+/**
+ * The page the main window opens on. Missing in files saved before it existed.
+ */
+start_page?: StartPage; 
+/**
+ * How large all text is, in every window. Missing in files saved before it existed.
+ */
+text_size?: TextSize }
 export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
 export type BackupKind = "daily" | "update" | "restore"
+/**
+ * Why the daily copies cannot be relied on.
+ */
+export type BackupProblem = { reason: string | null; newest: number | null }
 export type Bucket = { key: string; done: number; minutes: number }
 export type Calendar = { id: number; name: string; url: string; color: string; isVisible: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
 export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean }
@@ -1456,17 +1895,19 @@ export type Edition = { id: string; year: number; link: string; date: string; pl
  * The project planned for this edition, if the user made one.
  */
 projectId?: number | null }
-export type EndedJob = { id: number; target: MonitorTarget; name: string; gpus: number[]; startedAt: number; 
-/**
- * It ended after this and before `ended_at`: far apart when nothing
- * could read the machine in between (EnvForIO closed, no network).
- */
-lastSeenAt: number; endedAt: number }
 export type Export = { title: string; rows: ExportRow[] }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: string | null; unread: number }
 export type FeedItem = { id: number; feedId: number; feedTitle: string; title: string; link: string; author: string; summary: string; image: string | null; dateMs: number; isRead: boolean; taskId: number | null }
+/**
+ * A file Zotero can open in its reader.
+ */
+export type FileType = "Pdf" | "Epub" | "Snapshot"
+/**
+ * What deleting a folder takes along.
+ */
+export type FolderCount = { notes: number; others: number }
 export type ForecastDay = { date: string; minutes: number; capacity: number | null }
 export type GpuInfo = { index: number; name: string; memoryTotal: number | null }
 /**
@@ -1525,18 +1966,85 @@ export type IdeaTodo = { id: number; ideaId: number; title: string; dueDate: str
  */
 export type IdeaUpdate = { title: string; description: string; status: IdeaStatus; priority: number; isPinned: boolean; venue: string; deadline: string | null; tagIds: number[] }
 export type ItemStatus = "All" | "WithDeadline" | "Done"
+/**
+ * One edit of a job's record. One field at a time, so that a text saved
+ * late cannot undo a choice made meanwhile.
+ */
+export type JobChange = { aim: string } | { result: string } | { link: string } | { outcome: Outcome | null } | { idea: number | null }
+/**
+ * An idea as a job refers to it.
+ */
+export type JobIdea = { id: number; title: string }
+export type JobRecord = { id: number; target: MonitorTarget; pid: number; name: string; gpus: number[]; startedAt: number; 
+/**
+ * It ended after this and before `ended_at`: far apart when nothing
+ * could read the machine in between (EnvForIO closed, no network).
+ */
+lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
+export type LibraryBibtex = { text: string; leftOut: number }
+/**
+ * What a sync changed in the copy of the library.
+ */
+export type LibraryChanges = { added: number; updated: number; removed: number }
+export type LibraryFilter = { 
+/**
+ * Every word must be in the title, authors, venue, year or an identifier.
+ */
+search: string | null; 
+/**
+ * A collection's key.
+ */
+collection: string | null; 
+/**
+ * Also what is in the collections below it.
+ */
+includeBelow: boolean }
 export type Limit = { kind: LimitKind; name: string; date: string }
 /**
  * What a piece of planned work has to be finished by, so the UI can say
  * why a day is full ("for phase Method, ending Sun, Nov 22").
  */
 export type LimitKind = "Deadline" | "Phase" | "Due" | "DoOn"
+export type LinkKind = "note" | "paper" | "idea" | "project"
+/**
+ * Offered after `[[`; `insert` goes between the brackets.
+ */
+export type LinkSuggestion = { label: string; insert: string; kind: LinkKind }
+/**
+ * Where a link in a note leads.
+ */
+export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: string } | { type: "Idea"; id: number } | { type: "Project"; id: number } | { type: "Paper"; id: number } | 
+/**
+ * In Zotero, not kept in EnvForIO yet.
+ */
+{ type: "ZoteroItem"; key: string } | 
+/**
+ * No such note yet; `path` is where it would be.
+ */
+{ type: "Missing"; path: string } | 
+/**
+ * An idea, paper or project that is gone.
+ */
+{ type: "Gone" }
+/**
+ * A note that links to another one, with the sentence of each link.
+ */
+export type LinkingNote = { path: string; sentences: TextPart[][] }
 export type MachineInfo = { hostName: string; os: string; cpuBrand: string; logicalCores: number; physicalCores: number | null; memoryTotal: number; gpus: GpuInfo[] }
 /**
  * One machine's readings, as sent to the UI in each second's batch.
  */
 export type MachineSample = { target: MonitorTarget; sample: Sample }
+/**
+ * What is kept in the database.
+ */
+export type MapContent = { centre: MapPaper; near: NearPaper[]; links: MapLink[]; earlier: SharedPaper[]; later: SharedPaper[] }
+/**
+ * Two papers on the map, by work id, and how alike they are (0..=1).
+ */
+export type MapLink = { a: string; b: string; weight: number }
+export type MapPaper = { workId: string; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; summary: string; cited: number }
 export type MemorySample = { used: number; total: number; swapUsed: number; swapTotal: number }
 /**
  * A group of a project's tasks. With an end date it is a phase: the safety
@@ -1548,9 +2056,108 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
  * named in the user's SSH config.
  */
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
+/**
+ * After a rename or move.
+ */
+export type MovedNote = { path: string; 
+/**
+ * Notes whose links were updated.
+ */
+relinked: number; 
+/**
+ * Notes that may still have a link to the old name: they could not be
+ * read or written, or it is not certain that it is a link.
+ */
+notRelinked: string[] }
+/**
+ * A paper on the map; closeness to the centre is 0..=1, the nearest has 1.
+ */
+export type NearPaper = { paper: MapPaper; closeness: number }
+export type NoteHit = { path: string; name: TextPart[]; 
+/**
+ * The line that matches best; empty when only the name does.
+ */
+line: TextPart[] }
+export type NoteHits = { hits: NoteHit[]; total: number }
+export type NoteSaving = "Saved" | "Waiting" | 
+/**
+ * Tried again every few seconds; the text is kept meanwhile.
+ */
+"Failed"
+export type NoteStatus = { 
+/**
+ * Another one than before after a rename, or when the file had changed
+ * and the text went to a note of its own.
+ */
+path: string; saving: NoteSaving; 
+/**
+ * The file has something new, by another program or a rename: open the
+ * note again to show it.
+ */
+isOutdated: boolean; problem: string | null; 
+/**
+ * The note that holds what another program wrote meanwhile.
+ */
+otherVersion: string | null }
+/**
+ * All folders and notes, sorted by path.
+ */
+export type NoteTree = { folders: string[]; notes: string[] }
+export type NotesFolder = { path: string; name: string }
+/**
+ * Something that happened to the user's files and that they must know.
+ */
+export type NotesNotice = 
+/**
+ * Another program wrote to a note in the moment it was saved. Its text
+ * is in the note at `path`.
+ */
+{ type: "OtherVersion"; path: string } | 
+/**
+ * A rename that was cut short is finished, but not in these notes.
+ */
+{ type: "NotRelinked"; name: string; notes: string[] }
+export type NotesState = { 
+/**
+ * The folder in use; None until one was chosen.
+ */
+folder: NotesFolder | null; 
+/**
+ * Why it cannot be read now, e.g. its drive is not connected.
+ */
+problem: string | null; 
+/**
+ * The texts are being read the first time: search is not complete yet.
+ */
+reading: boolean; 
+/**
+ * The note that was open last.
+ */
+lastNote: string | null; 
+/**
+ * Other folders used before.
+ */
+recent: NotesFolder[]; notices: NotesNotice[] }
+/**
+ * A note opened to edit. `session` stands for this text in all that
+ * follows; another one for the same path means the text is another too.
+ */
+export type OpenNote = { session: number; path: string; text: string }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
-export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string }
+/**
+ * How the user judges a run. EnvForIO cannot tell a success from a crash.
+ */
+export type Outcome = "Worked" | "Failed" | "Unclear"
+/**
+ * A paper of the map that the user has. Looked up each time a map is shown.
+ */
+export type OwnedPaper = { workId: string; paperId: number | null; zoteroKey: string | null; hasNotes: boolean }
+export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string; 
+/**
+ * The Zotero item it is; None when it is not in the library last read.
+ */
+zoteroKey: string | null }
 export type PaperCounts = { all: number; byStatus: ([ReadingStatus, number])[] }
 export type PaperFilter = { status: ReadingStatus | null; 
 /**
@@ -1561,6 +2168,11 @@ search: string | null }
  * An idea a paper is attached to (shown on the paper).
  */
 export type PaperIdea = { ideaId: number; title: string; relation: PaperRelation }
+export type PaperMap = { content: MapContent; owned: OwnedPaper[]; readAt: string }
+/**
+ * The paper whose map is wanted. The first of these that is known is used.
+ */
+export type PaperMapTarget = { workId: string | null; doi: string | null; arxivId: string | null; title: string }
 export type PaperRelation = "Inspiration" | "Baseline" | "Competing" | "Reference"
 /**
  * Everything the paper page edits.
@@ -1616,6 +2228,10 @@ export type RecoveryError =
  * JSON serialization/deserialization error
  */
 { type: "ParseError"; message: string }
+/**
+ * Told to the user once EnvForIO has started.
+ */
+export type Rescued = { backupOf: number | null; kept: string | null }
 export type ResearchOverview = { byStatus: ([IdeaStatus, number])[]; unfinished: number; openTodos: number; openProblems: number; toRead: number; active: Idea[]; deadlines: Deadline[]; todos: OpenTodo[]; problems: OpenProblem[] }
 /**
  * Which round of which conference a new project is for.
@@ -1632,9 +2248,21 @@ export type Sample = { atMs: number; cpu: CpuSample; memory: MemorySample; gpus:
  */
 error: string | null }
 /**
+ * A paper beside the map, with how many papers on it it is tied to.
+ */
+export type SharedPaper = { paper: MapPaper; count: number }
+/**
+ * Why the quick pane's shortcut does not work.
+ */
+export type ShortcutProblem = "taken" | "unusable"
+/**
  * One round of submission: an optional abstract deadline, then the paper.
  */
 export type Stage = { abstractAt: number | null; deadlineAt: number | null; comment: string }
+/**
+ * The sidebar's pages, any of which EnvForIO can open on.
+ */
+export type StartPage = "myDay" | "important" | "tasks" | "calendar" | "research" | "notes" | "reader" | "monitor" | "stats"
 export type Stats = { from: string; to: string; done: number; minutes: number; planned: number; plannedDone: number; activeDays: number; days: number; trend: Bucket[]; projects: ProjectTime[]; weekdays: Bucket[] }
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
@@ -1667,6 +2295,11 @@ export type TaskUpdate = { title: string; note: string; isImportant: boolean; is
  */
 export type TaskView = "MyDay" | "Important" | "Tasks"
 export type TemplatePhase = { name: string; daysBefore: number | null }
+/**
+ * A piece of text; `hit` when it is what was looked for.
+ */
+export type TextPart = { text: string; hit: boolean }
+export type TextSize = "small" | "default" | "large"
 export type TodayLine = { date: string; minutes: number; doneMinutes: number; capacity: number | null; projects: ProjectLine[] }
 export type UpdateCheck = { 
 /**
@@ -1689,6 +2322,96 @@ url: string }
  * Minutes per weekday, Monday first; None = no limit.
  */
 export type WeekCapacity = [(number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null)]
+export type ZoteroCollection = { key: string; library: number; name: string; parent: string | null; itemCount: number }
+export type ZoteroItem = { 
+/**
+ * "ABCD2345" in My Library, "123/ABCD2345" in group 123.
+ */
+key: string; library: number; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; citationKey: string | null; hasPdf: boolean; addedAt: string; 
+/**
+ * The paper in EnvForIO that this is, if there is one.
+ */
+paperId: number | null; 
+/**
+ * The same paper in a library before this one: lists of everything show
+ * that instead.
+ */
+copyOf: string | null; 
+/**
+ * A file without details: only its name is known.
+ */
+fileType: FileType | null }
+/**
+ * One item with what the list leaves out.
+ */
+export type ZoteroItemDetail = { item: ZoteroItem; summary: string; collections: string[]; libraries: string[]; paper: Paper | null }
+/**
+ * My Library or a group.
+ */
+export type ZoteroLibrary = { id: number; name: string; itemCount: number; 
+/**
+ * The last sync could not read it. `read_at` is of its copy, if any.
+ */
+isBehind: boolean; readAt: string | null }
+/**
+ * How the last attempt to reach Zotero went.
+ */
+export type ZoteroState = 
+/**
+ * The user has not connected it.
+ */
+"NotConnected" | 
+/**
+ * Nothing answers: Zotero is closed.
+ */
+"Unreachable" | 
+/**
+ * Zotero is there, but took too long to answer: busy, or a huge library.
+ */
+"TimedOut" | 
+/**
+ * Zotero runs, but its local interface is off in its settings.
+ */
+"SwitchedOff" | 
+/**
+ * Older than Zotero 10, whose interface cannot say what changed.
+ */
+"TooOld" | 
+/**
+ * Something else answers there, or the answer makes no sense.
+ */
+"Unexpected" | 
+/**
+ * Connected; right after a sync also: that worked.
+ */
+"Ready"
+export type ZoteroStatus = { state: ZoteroState; 
+/**
+ * When the library was last read, RFC 3339; None when not connected.
+ */
+readAt: string | null; 
+/**
+ * Papers, one in several libraries counted once.
+ */
+itemCount: number; 
+/**
+ * The groups were never asked for: read before EnvForIO knew them, or
+ * their list could not be read. A sync adds them.
+ */
+groupsMissing: boolean; 
+/**
+ * Names of the groups the last sync could not read; the copy from before
+ * is shown.
+ */
+behind: string[]; 
+/**
+ * Only after a sync that worked.
+ */
+changes: LibraryChanges | null }
+/**
+ * What to show in Zotero.
+ */
+export type ZoteroTarget = "Item" | "Pdf"
 
 /** tauri-specta globals **/
 

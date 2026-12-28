@@ -4,7 +4,7 @@
  * idea or the library from elsewhere opens the right tab.
  */
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/lib/utils'
+import { BarSlot } from '@/components/layout/BarSlot'
 import { useUIStore } from '@/store/ui-store'
 import { RESEARCH_TABS, type ResearchTab } from './tabs'
 
@@ -25,12 +25,14 @@ export function ResearchLayout({
   const openPage = useUIStore(state => state.openPage)
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="px-8 pt-6">
-        <h1 className="text-[22px] font-semibold tracking-tight">
-          {t('research.title')}
-        </h1>
-        <div role="tablist" className="mt-2 flex gap-1 border-b">
+    <>
+      <BarSlot>
+        <h1 className="sr-only">{t('research.title')}</h1>
+        <div
+          role="tablist"
+          data-tauri-drag-region
+          className="flex h-full items-center gap-0.5 ps-1"
+        >
           {RESEARCH_TABS.map(id => (
             <button
               key={id}
@@ -38,19 +40,14 @@ export function ResearchLayout({
               role="tab"
               aria-selected={id === tab}
               onClick={() => openPage(id)}
-              className={cn(
-                '-mb-px border-b-2 px-1 py-2 text-[13px] me-4',
-                id === tab
-                  ? 'border-primary font-medium'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              )}
+              className="bar-tab"
             >
               {t(LABEL[id])}
             </button>
           ))}
         </div>
-      </header>
-      <div className="min-h-0 flex-1">{children}</div>
-    </div>
+      </BarSlot>
+      {children}
+    </>
   )
 }

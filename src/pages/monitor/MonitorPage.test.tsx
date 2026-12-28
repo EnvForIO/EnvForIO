@@ -1,9 +1,15 @@
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { commands, type GpuSample, type Sample } from '@/lib/tauri-bindings'
+import {
+  commands,
+  type GpuSample,
+  type JobRecord,
+  type Sample,
+} from '@/lib/tauri-bindings'
 import type * as Bindings from '@/lib/tauri-bindings'
+import { useJobStore } from '@/store/job-store'
 import { useMonitorStore } from '@/store/monitor-store'
-import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { MonitorPage } from './MonitorPage'
 
 vi.mock('@/lib/tauri-bindings', async original => {
@@ -18,24 +24,61 @@ vi.mock('@/lib/tauri-bindings', async original => {
       setMyName: ok(['root']),
       listAlertMachines: ok([]),
       setMachineAlerts: ok([{ kind: 'ssh', host: 'lab' }]),
-      listEndedJobs: ok([
-        {
-          id: 4,
-          target: { kind: 'ssh', host: 'lab' },
-          name: 'old.py',
-          gpus: [3],
-          startedAt: 0,
-          lastSeenAt: 3_600_000,
-          endedAt: 3_660_000,
-        },
-      ]),
+      listRunningJobs: ok([]),
+      listEndedJobs: vi.fn(),
+      listPastJobs: vi.fn(),
+      listJobIdeas: ok([{ id: 9, title: 'EMA teacher' }]),
+      changeJob: ok(null),
       dismissEndedJobs: ok([]),
+      getToday: vi.fn().mockResolvedValue('2026-12-27'),
       monitorWatch: vi.fn().mockResolvedValue(null),
       monitorLatest: vi.fn().mockResolvedValue([]),
       monitorInfo: vi.fn().mockResolvedValue(null),
     },
   }
 })
+
+// Rust's side of the window: whether it is shown, and its focus event.
+const win = vi.hoisted(() => ({
+  visible: true as boolean | Error,
+  minimized: false,
+  onFocus: vi.fn<() => void>(),
+  onResize: vi.fn<() => void>(),
+}))
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    isVisible: () =>
+      win.visible instanceof Error
+        ? Promise.reject(win.visible)
+        : Promise.resolve(win.visible),
+    isMinimized: () => Promise.resolve(win.minimized),
+    onResized: (handler: () => void) => {
+      win.onResize.mockImplementation(handler)
+      return Promise.resolve(() => undefined)
+    },
+    onFocusChanged: (handler: () => void) => {
+      win.onFocus.mockImplementation(handler)
+      return Promise.resolve(() => undefined)
+    },
+  }),
+}))
+
+const old: JobRecord = {
+  id: 4,
+  target: { kind: 'ssh', host: 'lab' },
+  pid: 40,
+  name: 'old.py',
+  gpus: [3],
+  startedAt: 0,
+  lastSeenAt: 3_600_000,
+  endedAt: 3_660_000,
+  date: '1970-01-01',
+  aim: '',
+  result: '',
+  outcome: null,
+  link: '',
+  idea: null,
+}
 
 const gpu = (index: number, user: string | null, mine = false) =>
   ({
@@ -82,6 +125,11 @@ const show = (atMs: number) =>
 describe('MonitorPage', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.clearAllMocks()
+    useJobStore.setState({ landOn: null, pastOpen: false })
+    const jobs = { status: 'ok' as const, data: [old] }
+    vi.mocked(commands.listEndedJobs).mockResolvedValue(jobs)
+    vi.mocked(commands.listPastJobs).mockResolvedValue(jobs)
     show(Date.now())
   })
 
@@ -145,5 +193,156 @@ describe('MonitorPage', () => {
       expect(screen.queryByText('old.py')).not.toBeInTheDocument()
     )
     expect(commands.dismissEndedJobs).toHaveBeenCalledWith([4])
+  })
+
+  it('keeps the answer to an ended job and clears it', async () => {
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    const line = await screen.findByPlaceholderText('What did it show?')
+    await user.click(screen.getByRole('button', { name: 'Worked' }))
+    expect(commands.changeJob).toHaveBeenCalledWith(4, { outcome: 'Worked' })
+    expect(line).toHaveFocus() // Enter still finishes
+    await user.type(line, 'EMA helps{Enter}')
+    await waitFor(() =>
+      expect(commands.dismissEndedJobs).toHaveBeenCalledWith([4])
+    )
+    expect(commands.changeJob).toHaveBeenCalledWith(4, { result: 'EMA helps' })
+    expect(screen.queryByText('old.py')).not.toBeInTheDocument()
+  })
+
+  it('does not take Enter on an empty line for an answer', async () => {
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    const line = await screen.findByPlaceholderText('What did it show?')
+    await user.type(line, '{Enter}')
+    expect(commands.dismissEndedJobs).not.toHaveBeenCalled()
+  })
+
+  it('keeps the answer when it could not be saved', async () => {
+    vi.mocked(commands.changeJob).mockRejectedValueOnce(new Error('locked'))
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    const line = await screen.findByPlaceholderText('What did it show?')
+    await user.type(line, 'EMA helps{Enter}')
+    await waitFor(() => expect(commands.changeJob).toHaveBeenCalledOnce())
+    expect(commands.dismissEndedJobs).not.toHaveBeenCalled()
+    fireEvent.blur(line)
+    await waitFor(() => expect(commands.changeJob).toHaveBeenCalledTimes(2))
+    expect(line).toHaveValue('EMA helps')
+  })
+
+  it('connects an ended job to an idea', async () => {
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Connect an idea' })
+    )
+    await user.click(await screen.findByText('EMA teacher'))
+    expect(commands.changeJob).toHaveBeenCalledWith(4, { idea: 9 })
+  })
+
+  it('takes what a running job is to test, also when it ends meanwhile', async () => {
+    vi.mocked(commands.listAlertMachines).mockResolvedValueOnce({
+      status: 'ok',
+      data: [{ kind: 'ssh', host: 'lab' }],
+    })
+    vi.mocked(commands.listRunningJobs).mockResolvedValue({
+      status: 'ok',
+      data: [{ ...old, id: 5, pid: 1, lastSeenAt: Date.now(), endedAt: null }],
+    })
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    const aim = await screen.findByPlaceholderText('What is it testing?')
+    await waitFor(() => expect(aim).toBeEnabled())
+    await user.type(
+      screen.getByPlaceholderText('What is it testing?'),
+      'lr 3e-4'
+    )
+    act(() => useMonitorStore.setState({ history: {} }))
+    await waitFor(() =>
+      expect(commands.changeJob).toHaveBeenCalledWith(5, { aim: 'lr 3e-4' })
+    )
+  })
+
+  it('offers alerts for a running job where they are off', async () => {
+    render(<MonitorPage />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Turn on alerts for lab/ })
+    )
+    await waitFor(() =>
+      expect(commands.setMachineAlerts).toHaveBeenCalledWith(
+        { kind: 'ssh', host: 'lab' },
+        true
+      )
+    )
+  })
+
+  it('goes to the line of the job a notification was about', async () => {
+    localStorage.setItem('monitor-view', 'machines')
+    useJobStore.setState({ landOn: 4 })
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('What did it show?')).toHaveFocus()
+    )
+    expect(useJobStore.getState().landOn).toBeNull()
+  })
+
+  it('lists, searches and edits the past runs', async () => {
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    await user.click(await screen.findByRole('button', { name: 'Past runs' }))
+    const line = await screen.findByPlaceholderText('What did it show?')
+    await user.type(line, 'it diverged{Enter}')
+    expect(commands.changeJob).toHaveBeenCalledWith(4, {
+      result: 'it diverged',
+    })
+    await user.type(screen.getByRole('searchbox'), 'ema')
+    await waitFor(() =>
+      expect(commands.listPastJobs).toHaveBeenLastCalledWith('ema', 100)
+    )
+    await user.click(screen.getByRole('button', { name: 'Jobs' }))
+    expect(screen.getByText('My jobs')).toBeInTheDocument()
+  })
+
+  it('reads nothing while its window is hidden in the tray', async () => {
+    win.visible = false
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    expect(commands.monitorWatch).not.toHaveBeenCalledWith(true)
+
+    win.visible = true // shown from the tray, which focuses it
+    win.onFocus()
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(true)
+    )
+  })
+
+  it.each([
+    ['is minimised', { visible: true, minimized: true }],
+    ['does not say', { visible: new Error('no answer'), minimized: false }],
+  ])('reads nothing while its window %s', async (_, state) => {
+    Object.assign(win, state)
+    vi.mocked(commands.monitorWatch).mockClear()
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    expect(commands.monitorWatch).not.toHaveBeenCalledWith(true)
+    Object.assign(win, { visible: true, minimized: false })
+  })
+
+  it('reads again once restored, also without focus', async () => {
+    win.minimized = true
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    win.minimized = false
+    win.onResize()
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(true)
+    )
   })
 })

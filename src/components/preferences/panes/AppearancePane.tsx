@@ -14,6 +14,7 @@ import { usePreferences, useSavePreferences } from '@/services/preferences'
 import { availableLanguages } from '@/i18n'
 import { logger } from '@/lib/logger'
 import { DuoStyleSettings } from './DuoStyleSettings'
+import { TextSizeChoice } from './TextSizeChoice'
 
 // Language display names (native names)
 const languageNames: Record<string, string> = {
@@ -70,8 +71,8 @@ export function AppearancePane() {
   const currentLanguageValue = preferences?.language ?? 'system'
 
   return (
-    <div className="space-y-6">
-      <SettingsSection title={t('preferences.appearance.language')}>
+    <div className="flex flex-col gap-7">
+      <SettingsSection>
         <SettingsField
           label={t('preferences.appearance.language')}
           description={t('preferences.appearance.languageDescription')}
@@ -96,9 +97,6 @@ export function AppearancePane() {
             </SelectContent>
           </Select>
         </SettingsField>
-      </SettingsSection>
-
-      <SettingsSection title={t('preferences.appearance.theme')}>
         <SettingsField
           label={t('preferences.appearance.colorTheme')}
           description={t('preferences.appearance.colorThemeDescription')}
@@ -125,6 +123,12 @@ export function AppearancePane() {
               </SelectItem>
             </SelectContent>
           </Select>
+        </SettingsField>
+        <SettingsField
+          label={t('preferences.appearance.textSize')}
+          description={t('preferences.appearance.textSizeDescription')}
+        >
+          <TextSizeChoice />
         </SettingsField>
       </SettingsSection>
 

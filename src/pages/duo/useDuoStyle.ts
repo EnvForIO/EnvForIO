@@ -23,15 +23,16 @@ const EFFECT: Partial<Record<DuoStyle['material'], Effect>> = {
 }
 
 const FONT: Record<DuoStyle['font'], string> = {
-  system: "'Segoe UI', system-ui, sans-serif",
-  serif: "Georgia, 'Times New Roman', serif",
-  mono: "'Cascadia Code', Consolas, monospace",
+  system:
+    "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif",
+  serif: "Georgia, 'Times New Roman', SimSun, serif",
+  mono: "'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace",
 }
 
 const TEXT_SIZE: Record<DuoStyle['text_size'], string> = {
-  small: '13px',
-  medium: '14px',
-  large: '16px',
+  small: '0.8125rem',
+  medium: '0.875rem',
+  large: '1rem',
 }
 
 export function useDuoStyle(): void {

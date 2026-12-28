@@ -92,14 +92,14 @@ export function MachineTile({
           )}
         >
           <div className="flex items-baseline gap-2">
-            <span className="truncate text-[15px] font-medium">
+            <span className="truncate text-base font-medium">
               {label(target)}
             </span>
-            <span className="text-[11px] text-[var(--m-muted)]">
+            <span className="text-2xs text-[var(--m-muted)]">
               {KIND_LABEL[target.kind]}
             </span>
             <span
-              className="ms-auto flex shrink-0 items-center gap-1.5 text-[11px]"
+              className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs"
               style={{ color: offline ? 'var(--m-muted)' : statusColor(state) }}
             >
               <span
@@ -109,7 +109,7 @@ export function MachineTile({
               {t(`monitor.status.${state}`)}
             </span>
           </div>
-          <p className="truncate text-[11px] text-[var(--m-muted)]">
+          <p className="truncate text-2xs text-[var(--m-muted)]">
             {gpus.length > 0 ? gpuSummary(gpus) : (info?.cpuBrand ?? '')}
           </p>
           {gpus.length > 0 ? (
@@ -130,7 +130,7 @@ export function MachineTile({
                     }}
                   />
                   <span
-                    className="text-center text-[11px] tabular-nums"
+                    className="text-center text-2xs tabular-nums"
                     style={{
                       color: offline
                         ? 'var(--m-muted)'
@@ -155,12 +155,12 @@ export function MachineTile({
               >
                 {now && !offline ? percent(now.cpu.usage) : '–'}
               </span>
-              <span className="text-[11px] text-[var(--m-muted)]">
+              <span className="text-2xs text-[var(--m-muted)]">
                 {t('monitor.cpu')}
               </span>
             </div>
           )}
-          <div className="flex gap-3 text-[11px]">
+          <div className="flex gap-3 text-2xs">
             {offline ? (
               <span className="text-[var(--m-muted)]">
                 {lastSeen

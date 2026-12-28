@@ -5,13 +5,17 @@
 //! runs exactly once. Never edit a migration that has shipped; add a new one.
 
 pub mod backup;
+pub mod rescue;
+pub mod trouble;
 
+use std::fs::OpenOptions;
 use std::path::Path;
 
 use chrono::Local;
+use rusqlite::config::DbConfig;
 use rusqlite::Connection;
 
-use crate::errors::AppResult;
+use self::trouble::{Kind, Trouble};
 
 /// Every migration in order. The version of a migration is its index + 1.
 const MIGRATIONS: &[&str] = &[
@@ -37,12 +41,45 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0020_phases.sql"),
     include_str!("../../migrations/0021_subtasks.sql"),
     include_str!("../../migrations/0022_jobs.sql"),
+    include_str!("../../migrations/0023_zotero.sql"),
+    include_str!("../../migrations/0024_job_results.sql"),
+    include_str!("../../migrations/0025_paper_graph.sql"),
+    include_str!("../../migrations/0026_zotero_groups.sql"),
 ];
 
-/// Open (or create) the database file and migrate it, after saving a copy
-/// of one that has data.
-pub fn open(path: &Path) -> AppResult<Connection> {
+/// Open the database file and migrate it, after saving a copy of it. Makes
+/// a new one on the first start, but never in the place of one that is lost.
+pub fn open(path: &Path) -> Result<Connection, Trouble> {
+    if path.exists() {
+        return open_existing(path);
+    }
+    let was_there = !backup::list(&backup::folder(path)).is_empty();
+    if was_there || rescue::part(path, "-wal").exists() {
+        return Err(Trouble::new(Kind::Missing, "the file is not there"));
+    }
+    create(path)
+}
+
+fn open_existing(path: &Path) -> Result<Connection, Trouble> {
+    // Before SQLite: it calls a file in use "unable to open", and next to a
+    // read-only one it makes files that are read-only too.
+    drop(OpenOptions::new().read(true).write(true).open(path)?);
     let mut conn = Connection::open(path)?;
+    // Closing writes the -wal into the file. Not before both are known to be
+    // good: what is damaged stays as it is, to be repaired.
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
+    check(&conn)?;
+    // A file whose -wal was lost can look like a new one. The backups tell.
+    let tables: i64 = conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get(0))?;
+    if tables == 0 && !backup::list(&backup::folder(path)).is_empty() {
+        return Err(Trouble::new(Kind::Damaged, "the file holds no data"));
+    }
+    // Can it be written? Better said now than at the user's first change.
+    if conn.is_readonly("main")? {
+        return Err(Trouble::new(Kind::NotAllowed, "the file is read-only"));
+    }
+    conn.execute_batch("BEGIN IMMEDIATE; ROLLBACK")?;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
     configure(&conn)?;
     if (1..MIGRATIONS.len()).contains(&version(&conn)?) {
         let folder = backup::folder(path);
@@ -56,8 +93,34 @@ pub fn open(path: &Path) -> AppResult<Connection> {
     Ok(conn)
 }
 
+fn create(path: &Path) -> Result<Connection, Trouble> {
+    let mut conn = Connection::open(path)?;
+    configure(&conn)?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
+
+/// Is what `conn` has open whole, and not from a newer EnvForIO?
+fn check(conn: &Connection) -> Result<(), Trouble> {
+    // SQLite takes an empty file for a new database.
+    let pages: i64 = conn.pragma_query_value(None, "page_count", |r| r.get(0))?;
+    if pages == 0 {
+        return Err(Trouble::new(Kind::Damaged, "the file is empty"));
+    }
+    let health: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if health != "ok" {
+        return Err(Trouble::new(Kind::Damaged, health));
+    }
+    let version = version(conn)?;
+    if version > MIGRATIONS.len() {
+        let why = format!("version {version}, this one knows {}", MIGRATIONS.len());
+        return Err(Trouble::new(Kind::Newer, why));
+    }
+    Ok(())
+}
+
 /// How many migrations have run.
-fn version(conn: &Connection) -> AppResult<usize> {
+fn version(conn: &Connection) -> rusqlite::Result<usize> {
     // SQLite integers are i64; rusqlite no longer converts them to usize.
     let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     Ok(usize::try_from(version).unwrap_or(0))
@@ -72,14 +135,29 @@ pub fn open_in_memory() -> Connection {
     conn
 }
 
-fn configure(conn: &Connection) -> AppResult<()> {
+/// One of an older EnvForIO, filled by `sql` and then brought up to date.
+#[cfg(test)]
+pub fn updated_from(version: usize, sql: &str) -> Connection {
+    let mut conn = Connection::open_in_memory().expect("in-memory database");
+    configure(&conn).expect("configure");
+    for migration in &MIGRATIONS[..version] {
+        conn.execute_batch(migration).expect("migration");
+    }
+    conn.pragma_update(None, "user_version", version as i64)
+        .expect("version");
+    conn.execute_batch(sql).expect("rows");
+    migrate(&mut conn).expect("migrate");
+    conn
+}
+
+fn configure(conn: &Connection) -> rusqlite::Result<()> {
     // WAL keeps reads fast while a write is in progress; foreign keys are off by default in SQLite.
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     Ok(())
 }
 
-fn migrate(conn: &mut Connection) -> AppResult<()> {
+fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     let done = version(conn)?;
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(done) {
         let version = i64::try_from(index + 1).expect("migration count fits in i64");
@@ -142,5 +220,37 @@ mod tests {
                 ("draft".into(), Some(1), None),
             ]
         );
+    }
+
+    #[test]
+    fn papers_survive_the_zotero_migration() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        for sql in &MIGRATIONS[..22] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 22).unwrap();
+        conn.execute_batch(
+            "INSERT INTO papers (id, title, doi, status, notes, created_at, updated_at)
+                 VALUES (1, 'A', '10.1/a', 'Read', 'mine', 'c', 'u'),
+                        (2, 'B', NULL, 'ToRead', '', 'c', 'u');
+             INSERT INTO ideas (id, title, sort_order, created_at, updated_at)
+                 VALUES (1, 'I', 0, 'c', 'u');
+             INSERT INTO idea_papers (idea_id, paper_id, note) VALUES (1, 1, 'why');",
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+
+        // Two papers without a key do not get in each other's way.
+        let kept: String = conn
+            .query_row(
+                "SELECT group_concat(p.title || p.status || p.notes || coalesce(ip.note, '')
+                                     || coalesce(p.zotero_key, '-'), ' ' ORDER BY p.id)
+                 FROM papers p LEFT JOIN idea_papers ip ON ip.paper_id = p.id",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "AReadminewhy- BToRead-");
     }
 }

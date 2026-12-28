@@ -20,8 +20,15 @@ body,
 }
 
 body {
-  font-family: var(--duo-font, 'Segoe UI', system-ui, sans-serif);
-  font-size: var(--duo-font-size, 14px);
+  font-family: var(
+    --duo-font,
+    'Segoe UI Variable Text',
+    'Segoe UI',
+    'Microsoft YaHei UI',
+    system-ui,
+    sans-serif
+  );
+  font-size: var(--duo-font-size, 0.875rem);
   -webkit-font-smoothing: antialiased;
 }
 

@@ -1,19 +1,20 @@
 /**
  * Ideas (Seedbank), a tab of Research: "jot down a new idea" on top, filter
- * chips, then the card list on the left and the selected idea on the right.
+ * chips, then the list on the left and the selected idea on the right.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LightbulbIcon } from 'lucide-react'
 import { useCreateIdea, useIdeas } from '@/api/ideas'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { AddRow } from '@/components/AddRow'
+import { FitScrollArea } from '@/components/FitScrollArea'
+import { Resizer } from '@/components/layout/Resizer'
+import { useWidth } from '@/hooks/use-width'
 import { useUIStore } from '@/store/ui-store'
 import type { IdeaFilter } from '@/lib/tauri-bindings'
 import { IdeaCard } from './IdeaCard'
 import { IdeaDetail } from './IdeaDetail'
-import { IdeaFilters } from './IdeaFilters'
+import { IdeaFilterBar } from './IdeaFilterBar'
 import { NO_FILTER } from './status'
-import { isEnter } from '@/lib/keys'
 
 export function IdeasPage() {
   const { t } = useTranslation()
@@ -21,6 +22,7 @@ export function IdeasPage() {
   const [selected, setSelected] = useState<number | null>(
     () => useUIStore.getState().focusIdeaId
   )
+  const width = useWidth('ideas')
   const [draft, setDraft] = useState('')
   const { data: ideas = [] } = useIdeas(filter)
   const createIdea = useCreateIdea()
@@ -32,21 +34,19 @@ export function IdeasPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 px-5 pt-3 pb-4">
-      <div className="flex items-center gap-2 rounded-md border px-3">
-        <LightbulbIcon className="size-4 text-muted-foreground" />
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => isEnter(e) && add()}
-          placeholder={t('ideas.jotDown')}
-          className="h-9 flex-1 bg-transparent text-sm outline-none"
-        />
-      </div>
-      <IdeaFilters filter={filter} onChange={setFilter} />
-      <div className="flex min-h-0 flex-1 gap-4">
-        <ScrollArea className="w-80 shrink-0">
-          <div className="flex flex-col gap-2 pr-3">
+    <div className="panes">
+      <div className="pane pane-list flex min-w-0 flex-col" style={{ width }}>
+        <div className="column-head flex flex-col gap-1">
+          <AddRow
+            value={draft}
+            onChange={setDraft}
+            onAdd={add}
+            placeholder={t('ideas.jotDown')}
+          />
+          <IdeaFilterBar filter={filter} onChange={setFilter} />
+        </div>
+        <FitScrollArea className="min-h-0 flex-1">
+          <div className="list-pad flex flex-col gap-0.5 pb-6">
             {ideas.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 {t('ideas.empty')}
@@ -61,19 +61,28 @@ export function IdeasPage() {
               />
             ))}
           </div>
-        </ScrollArea>
-        <ScrollArea className="min-w-0 flex-1">
-          <div className="pr-3">
+        </FitScrollArea>
+      </div>
+      <Resizer column="ideas" />
+      <FitScrollArea className="pane min-w-0 flex-1">
+        <div className="page-pad">
+          <div className="page-measure pb-10">
             {selected === null ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 {t('ideas.pickOne')}
               </p>
             ) : (
-              <IdeaDetail id={selected} onDeleted={() => setSelected(null)} />
+              <IdeaDetail
+                id={selected}
+                onDeleted={() =>
+                  // Another idea may have been picked meanwhile.
+                  setSelected(now => (now === selected ? null : now))
+                }
+              />
             )}
           </div>
-        </ScrollArea>
-      </div>
+        </div>
+      </FitScrollArea>
     </div>
   )
 }

@@ -18,10 +18,10 @@ export function EventChip({
   return (
     <div
       title={tip}
-      className="flex min-w-0 shrink-0 items-center gap-1 rounded-sm px-1 py-px text-[11px]"
+      className="flex h-5.5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1.5 text-2xs"
       style={{
         background: e.allDay ? `${e.color}26` : undefined,
-        borderInlineStart: `2px solid ${e.color}`,
+        borderInlineStart: `3px solid ${e.color}`,
       }}
     >
       {start && (

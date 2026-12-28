@@ -1,20 +1,32 @@
 import { QueryClient } from '@tanstack/react-query'
+import { isNotFound } from '@/api/error-text'
+
+// Retry failed requests 1 time, unless the row is gone: a second try only
+// keeps whoever waits for the refetch waiting.
+const retry = (failures: number, error: unknown) =>
+  failures < 1 && !isNotFound(error)
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Don't refetch on window focus in desktop app
       refetchOnWindowFocus: false,
-      // Retry failed requests 1 time
-      retry: 1,
+      retry,
       // Cache data for 5 minutes
       staleTime: 1000 * 60 * 5,
       // Keep data in cache for 10 minutes
       gcTime: 1000 * 60 * 10,
     },
     mutations: {
-      // Retry failed mutations 1 time
-      retry: 1,
+      retry,
     },
   },
 })
+
+// Ask again whenever a page of these opens, and show the cached answer until
+// then. A refetch marks only what is on screen; one still under way for a page
+// just left can land afterwards and make an old list count as fresh (a paper
+// brought back by Undo was missing from the Library).
+for (const queryKey of [['ideas'], ['papers']]) {
+  queryClient.setQueryDefaults(queryKey, { refetchOnMount: 'always' })
+}

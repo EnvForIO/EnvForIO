@@ -1,11 +1,15 @@
 //! What EnvForIO does as a desktop app, outside its commands: the tray and
 //! its menu window, the Todo Duo windows (mini mode), the machine monitor's
-//! sampling thread, and the background refresh of subscribed calendars and
-//! RSS feeds.
+//! sampling thread and its notifications, saving and watching notes, and the
+//! background refresh of subscribed calendars and RSS feeds. `rescue` helps
+//! when the database will not open.
 
 pub mod duo;
+pub mod job_notice;
 pub mod monitor;
+pub mod notes;
 pub mod refresh;
+pub mod rescue;
 pub mod tray;
 #[cfg(not(target_os = "linux"))]
 pub mod tray_menu;

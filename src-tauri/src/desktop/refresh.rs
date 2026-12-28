@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::api::{calendars, feeds};
 use crate::config::AppState;
 use crate::db::backup;
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 
 pub const CALENDARS_CHANGED: &str = "calendars-changed";
 pub const FEEDS_CHANGED: &str = "feeds-changed";
@@ -25,7 +25,7 @@ pub fn start(app: &AppHandle) {
         Duration::from_secs(3600),
         BACKUPS_CHANGED,
         "backup",
-        |state| backup::daily(&state.database, Local::now()),
+        daily_backup,
     );
     every(
         app,
@@ -43,6 +43,22 @@ pub fn start(app: &AppHandle) {
         "feed refresh",
         |state| tauri::async_runtime::block_on(feeds::refresh(state)).map(|l| !l.is_empty()),
     );
+}
+
+/// Keeps why it failed for Preferences: a backup that is quietly not made is
+/// noticed only once it is needed.
+fn daily_backup(state: &AppState) -> AppResult<bool> {
+    let result = backup::daily(&state.database, Local::now());
+    let failure = result.as_ref().err().map(|e| match e {
+        AppError::Invalid { message } => message.clone(),
+        other => other.to_string(),
+    });
+    if let Some(why) = &failure {
+        log::warn!("backup failed: {why}");
+    }
+    let failed = failure.is_some();
+    *state.backup_failure.lock().unwrap() = failure;
+    Ok(failed || result.unwrap_or(false)) // either way there is news to show
 }
 
 /// Runs `work` now and then every `interval`; emits `event` when it says

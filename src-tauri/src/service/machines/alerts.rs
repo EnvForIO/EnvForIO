@@ -29,6 +29,7 @@ pub fn busy(conn: &Connection) -> AppResult<Vec<MonitorTarget>> {
     machines_where(
         conn,
         "alerts = 1 AND EXISTS (SELECT 1 FROM jobs
-           WHERE machine_kind = kind AND machine_name = machines.name AND ended_at IS NULL)",
+           WHERE machine_kind = kind AND machine_name = machines.name AND ended_at IS NULL
+             AND followed = 1)",
     )
 }

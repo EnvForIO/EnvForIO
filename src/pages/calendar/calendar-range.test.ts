@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarRange, shiftAnchor } from './calendar-range'
+import { calendarRange, shiftAnchor, fitting } from './calendar-range'
 
 describe('calendarRange', () => {
   it('month view shows whole Monday-first weeks', () => {
@@ -30,5 +30,13 @@ describe('calendarRange', () => {
     expect(shiftAnchor('month', '2026-12-31', 1)).toBe('2027-01-01')
     expect(shiftAnchor('month', '2026-03-31', -1)).toBe('2026-02-01')
     expect(shiftAnchor('week', '2026-11-19', -1)).toBe('2026-11-12')
+  })
+})
+
+describe('fitting', () => {
+  it('shows all, or leaves a line for the rest', () => {
+    expect(fitting(3, 70, 22, 2)).toBe(3)
+    expect(fitting(4, 70, 22, 2)).toBe(2)
+    expect(fitting(4, 10, 22, 2)).toBe(0)
   })
 })

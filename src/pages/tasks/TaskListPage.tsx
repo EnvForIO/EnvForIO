@@ -1,26 +1,28 @@
 /**
  * The middle pane: the selected list's title, an "Add a task" row, open
  * tasks as ledger rows, and a folded "Completed" section. My Day also has
- * today's safety line on top and the strip of today's hours at the right.
+ * the machines in one line and today's safety line on top and the strip of today's hours at the right.
  * The Tasks list also has filters (status and project).
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import {
   useCreateTask,
   useFilteredTasks,
   useTasks,
   useToday,
 } from '@/api/tasks'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { isEnter } from '@/lib/keys'
+import { AddRow } from '@/components/AddRow'
+import { FitScrollArea } from '@/components/FitScrollArea'
+import { DailyNoteLink } from '@/pages/notes/DailyNoteLink'
 import { DayStrip } from '@/pages/plans/DayStrip'
 import { SafetyLineCard } from '@/pages/plans/SafetyLineCard'
 import { useUIStore } from '@/store/ui-store'
 import { dateLabel } from './dates'
 import { SortableTasks } from './SortableTasks'
 import { POOL, type TaskFilter } from './filter'
+import { MachinesLine } from './MachinesLine'
 import { flatten, nest } from './nest'
 import { TaskFilters } from './TaskFilters'
 import { TodayNote } from './TodayNote'
@@ -67,97 +69,92 @@ export function TaskListPage() {
   }
 
   return (
-    <div className="flex h-full">
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-8 pt-6">
-        <header>
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-[22px] font-semibold tracking-tight">
-              {t(`tasks.view.${view}`)}
-            </h1>
-            {view === 'MyDay' && today && (
-              <span className="text-sm text-muted-foreground">
-                {dateLabel(today)}
-              </span>
-            )}
-          </div>
-          {view === 'MyDay' && today && <TodayNote today={today} />}
-        </header>
+    <div className="panes">
+      <div className="pane page-pad flex min-w-0 flex-1 flex-col">
+        <div className="page-measure flex min-h-0 flex-1 flex-col gap-6">
+          <header>
+            <div className="flex items-baseline gap-3">
+              <h1 className="type-page">{t(`tasks.view.${view}`)}</h1>
+              {view === 'MyDay' && today && (
+                <span className="text-sm text-muted-foreground">
+                  {dateLabel(today)}
+                </span>
+              )}
+              {view === 'MyDay' && <DailyNoteLink />}
+            </div>
 
-        {view === 'MyDay' && <SafetyLineCard />}
-        {filtering && <TaskFilters filter={filter} onChange={setFilter} />}
+            {view === 'MyDay' && <MachinesLine />}
+            {view === 'MyDay' && today && <TodayNote today={today} />}
+          </header>
 
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col pe-3 pb-6">
-            {canAdd && (
-              // A ledger row like the tasks under it: the + sits where their
-              // checkboxes are.
-              <div className="mb-1 flex h-10 items-center gap-3 rounded-md bg-muted px-2 focus-within:bg-background focus-within:ring-1 focus-within:ring-input">
-                <span className="-me-1.5 w-4 shrink-0" />
-                <PlusIcon className="size-4 shrink-0 text-muted-foreground" />
-                <input
+          {view === 'MyDay' && <SafetyLineCard />}
+          {filtering && <TaskFilters filter={filter} onChange={setFilter} />}
+
+          <FitScrollArea className="min-h-0 flex-1">
+            <div className="task-list flex flex-col pb-6">
+              {canAdd && (
+                <AddRow
                   value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  onKeyDown={e => isEnter(e) && add()}
+                  onChange={setDraft}
+                  onAdd={add}
                   placeholder={t('tasks.addPlaceholder')}
-                  aria-label={t('tasks.addPlaceholder')}
-                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
-              </div>
-            )}
-            {isLoading && (
-              <p className="text-sm text-muted-foreground">
-                {t('tasks.loading')}
-              </p>
-            )}
-            {error && (
-              <p className="text-sm text-destructive">
-                {t('tasks.loadFailed')}
-              </p>
-            )}
-            {!isLoading && tasks.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {unfiltered
-                  ? t(`tasks.empty.${view}`)
-                  : t('tasks.filter.empty')}
-              </p>
-            )}
+              )}
+              {isLoading && (
+                <p className="text-sm text-muted-foreground">
+                  {t('tasks.loading')}
+                </p>
+              )}
+              {error && (
+                <p className="text-sm text-destructive">
+                  {t('tasks.loadFailed')}
+                </p>
+              )}
+              {!isLoading && tasks.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {unfiltered
+                    ? t(`tasks.empty.${view}`)
+                    : t('tasks.filter.empty')}
+                </p>
+              )}
 
-            {onlyDone ? (
-              <SortableTasks tasks={tasks} view={view} sortable={false} />
-            ) : (
-              <SortableTasks tasks={open} view={view} sortable={sortable} />
-            )}
+              {onlyDone ? (
+                <SortableTasks tasks={tasks} view={view} sortable={false} />
+              ) : (
+                <SortableTasks tasks={open} view={view} sortable={sortable} />
+              )}
 
-            {done.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowCompleted(!showCompleted)}
-                  className="mt-5 mb-1 flex items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-                >
-                  {showCompleted ? (
-                    <ChevronDownIcon className="size-4" />
-                  ) : (
-                    <ChevronRightIcon className="size-4" />
+              {done.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowCompleted(!showCompleted)}
+                    className="mt-5 mb-1 flex items-center gap-1 text-ui font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    {showCompleted ? (
+                      <ChevronDownIcon className="size-4" />
+                    ) : (
+                      <ChevronRightIcon className="size-4" />
+                    )}
+                    {t('tasks.completed', { count: done.length })}
+                  </button>
+                  {showCompleted && (
+                    <SortableTasks
+                      tasks={completed}
+                      view={view}
+                      sortable={false}
+                    />
                   )}
-                  {t('tasks.completed', { count: done.length })}
-                </button>
-                {showCompleted && (
-                  <SortableTasks
-                    tasks={completed}
-                    view={view}
-                    sortable={false}
-                  />
-                )}
-              </>
-            )}
+                </>
+              )}
 
-            {view === 'MyDay' && today && <ToSchedule today={today} />}
-          </div>
-        </ScrollArea>
+              {view === 'MyDay' && today && <ToSchedule today={today} />}
+            </div>
+          </FitScrollArea>
+        </div>
       </div>
       {view === 'MyDay' && (
-        <div className="hidden lg:flex">
+        <div className="pane hidden lg:flex">
           <DayStrip />
         </div>
       )}

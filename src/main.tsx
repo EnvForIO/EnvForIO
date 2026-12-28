@@ -3,16 +3,23 @@
  *
  * All windows load index.html; Rust opens each one with `?window=<name>`
  * and this file mounts the matching view. Windows are imported lazily so
- * each one only loads its own code and styles.
+ * each one only loads its own code and styles. A start that fails is
+ * reported to the guard in index.html, which reloads once, then says so.
  */
 import ReactDOM from 'react-dom/client'
 import { disableBrowserMenu } from './lib/browser-menu'
+import { startTextSize } from './lib/text-size'
 
 disableBrowserMenu()
+startTextSize()
 
 const windowName =
   new URLSearchParams(window.location.search).get('window') ?? 'main'
-const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
+const root = ReactDOM.createRoot(
+  document.getElementById('root') as HTMLElement,
+  // An error no boundary caught: React has emptied the window.
+  { onUncaughtError: error => window.startFailed(error) }
+)
 
 async function mount(): Promise<void> {
   // A plain browser in development (design checks): answer the backend
@@ -40,4 +47,5 @@ async function mount(): Promise<void> {
   renderMain(root)
 }
 
-void mount()
+// mount() rejects when a script or style file of the window does not load.
+mount().then(window.startWorked, window.startFailed)

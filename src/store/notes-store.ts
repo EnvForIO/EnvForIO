@@ -1,0 +1,81 @@
+/**
+ * How the notes tree looks right now: which folders are open, where the
+ * cursor is and what is being renamed. A store, so it is the same after
+ * visiting another page.
+ */
+import { create } from 'zustand'
+import { devtools } from 'zustand/middleware'
+import { movedPath } from '@/lib/note-path'
+
+interface NotesUIState {
+  openFolders: ReadonlySet<string>
+  /** The row the keyboard acts on. */
+  cursor: string | null
+  /** The row whose name is being typed. */
+  renaming: string | null
+
+  setFolderOpen: (path: string, open: boolean) => void
+  openFoldersOf: (paths: string[]) => void
+  setCursor: (path: string | null) => void
+  setRenaming: (path: string | null) => void
+  /** Follows a renamed or moved note or folder. */
+  follow: (from: string, to: string) => void
+  /** For another notes folder. */
+  forget: () => void
+}
+
+export const useNotesStore = create<NotesUIState>()(
+  devtools(
+    set => ({
+      openFolders: new Set<string>(),
+      cursor: null,
+      renaming: null,
+
+      setFolderOpen: (path, open) =>
+        set(
+          state => {
+            const openFolders = new Set(state.openFolders)
+            if (open) openFolders.add(path)
+            else openFolders.delete(path)
+            return { openFolders }
+          },
+          undefined,
+          'setFolderOpen'
+        ),
+
+      openFoldersOf: paths =>
+        set(
+          state =>
+            paths.every(path => state.openFolders.has(path))
+              ? state
+              : { openFolders: new Set([...state.openFolders, ...paths]) },
+          undefined,
+          'openFoldersOf'
+        ),
+
+      setCursor: path => set({ cursor: path }, undefined, 'setCursor'),
+
+      setRenaming: path => set({ renaming: path }, undefined, 'setRenaming'),
+
+      follow: (from, to) =>
+        set(
+          state => ({
+            openFolders: new Set(
+              [...state.openFolders].map(path => movedPath(path, from, to))
+            ),
+            cursor: state.cursor && movedPath(state.cursor, from, to),
+          }),
+          undefined,
+          'follow'
+        ),
+
+      forget: () =>
+        set(
+          { openFolders: new Set(), cursor: null, renaming: null },
+          undefined,
+          'forget'
+        ),
+    }),
+    { name: 'notes-store' }
+  )
+)

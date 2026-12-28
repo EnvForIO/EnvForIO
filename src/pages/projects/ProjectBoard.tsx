@@ -10,18 +10,18 @@ import { useAddProjectTask } from '@/api/projects'
 import { useSetTaskStage } from '@/api/tasks'
 import { formatMinutes } from '@/lib/duration'
 import type { Module, Task, TaskStage } from '@/lib/tauri-bindings'
+import { AddRow } from '@/components/AddRow'
 import { useDropTarget } from '@/hooks/useDropTarget'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import { dateLabel } from '@/pages/tasks/dates'
 import { TaskMenu } from '@/pages/tasks/TaskMenu'
-import { isEnter } from '@/lib/keys'
 
 const STAGES: TaskStage[] = ['Todo', 'Doing', 'Done']
 const STAGE_COLOR: Record<TaskStage, string> = {
   Todo: 'var(--muted-foreground)',
   Doing: '#0071e3',
-  Done: '#34c759',
+  Done: 'var(--finished)',
 }
 const DRAG_TYPE = 'application/x-envforio-board-task'
 
@@ -50,7 +50,7 @@ export function ProjectBoard({
 }) {
   const moduleName = new Map(modules.map(m => [m.id, m.name]))
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-3 gap-3">
+    <div className="grid min-h-0 flex-1 grid-cols-3 gap-3 pb-6">
       {STAGES.map(stage => (
         <Column
           key={stage}
@@ -118,12 +118,11 @@ function Column({
           />
         ))}
         {stage === 'Todo' && (
-          <input
+          <AddRow
             value={title}
-            onChange={e => setTitle(e.target.value)}
-            onKeyDown={e => isEnter(e) && add()}
+            onChange={setTitle}
+            onAdd={add}
             placeholder={t('projects.addTask')}
-            className="h-8 shrink-0 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground hover:bg-background/60 focus:bg-background"
           />
         )}
       </div>
@@ -157,8 +156,8 @@ function Card({ task, module }: { task: Task; module?: string | null }) {
         }}
         onClick={() => selectTask(task.id)}
         className={cn(
-          'flex shrink-0 cursor-grab flex-col gap-1.5 rounded-md border bg-card p-2.5 text-start shadow-xs hover:border-ring/60 active:cursor-grabbing',
-          selected && 'border-primary'
+          'flex shrink-0 cursor-grab flex-col gap-1.5 rounded-md border bg-card p-2.5 text-start shadow-xs hover:border-input active:cursor-grabbing',
+          selected && 'bg-selected'
         )}
       >
         <span
@@ -168,7 +167,7 @@ function Card({ task, module }: { task: Task; module?: string | null }) {
           )}
         >
           {done && (
-            <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-[#34c759]" />
+            <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-finished" />
           )}
           {task.title}
         </span>

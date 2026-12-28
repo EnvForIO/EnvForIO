@@ -43,9 +43,7 @@ export function StatsPage() {
   return (
     <div className="flex h-full flex-col gap-4 pt-6">
       <header className="mx-auto flex w-full max-w-5xl items-center gap-2 px-8">
-        <h1 className="flex-1 text-[22px] font-semibold tracking-tight">
-          {t('stats.title')}
-        </h1>
+        <h1 className="flex-1 type-page">{t('stats.title')}</h1>
         {period === 'Year' && (
           <Button size="sm" variant="ghost" onClick={() => setReviewing(true)}>
             {t('review.open')}

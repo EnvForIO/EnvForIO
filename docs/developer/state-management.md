@@ -23,7 +23,9 @@ export const useIdeas = (filter: IdeaFilter) =>
   })
 ```
 
-Writes use `useInvalidatingMutation` (`src/api/mutation.ts`), which refetches the given keys when the mutation settles. Tasks and ideas have their own mutation helpers that also emit `tasks-changed` so other windows refetch. Defaults (no refetch on focus, one retry, 5-minute stale time) are in `src/lib/query-client.ts`.
+Writes use `useInvalidatingMutation` (`src/api/mutation.ts`), which refetches the given keys when the mutation settles. Tasks and ideas have their own mutation helpers that also emit `tasks-changed` so other windows refetch. Text people type into an existing item (an idea, its notes, a paper) must never be lost, so it does not go through a mutation hook: the field uses `useDraft` (`src/hooks/use-draft.ts`) and the api file saves with `saveEdit` (`src/api/saves.ts`). It shows the edit in the cache at once, sends only the edited field on top of the row the database then has, one save per item at a time, and tells the user with a "Try again" button when it fails. Deleting such an item waits in the same lane (`inLane`) and then drops its queries (`forget`).
+
+Defaults (no refetch on focus, one retry except for a row that is gone, 5-minute stale time) are in `src/lib/query-client.ts`.
 
 ## Zustand
 
@@ -60,7 +62,7 @@ The React Compiler is on (`vite.config.ts`), so don't add `useMemo`, `useCallbac
 
 ## Sidebars
 
-`MainWindow.tsx` renders the sidebars conditionally (`{leftSidebarVisible && <LeftSideBar />}`). Their content keeps its state in Zustand or TanStack Query, so unmounting loses nothing. If a panel ever holds state that must survive hiding (scroll position, unsaved input), hide it with CSS instead.
+The left sidebar is always there and folds to icons (`leftSidebarVisible`); `MainWindow.tsx` renders the details pane only while it is open. Its content keeps its state in Zustand or TanStack Query, so unmounting loses nothing. If a panel ever holds state that must survive hiding (scroll position, unsaved input), hide it with CSS instead.
 
 ## Adding a Store
 

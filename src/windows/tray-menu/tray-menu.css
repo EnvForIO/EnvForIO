@@ -16,6 +16,6 @@ body,
 body {
   font-family: var(--font-sans);
   color: var(--foreground);
-  font-size: 14px;
+  font-size: var(--text-sm);
   -webkit-font-smoothing: antialiased;
 }

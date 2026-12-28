@@ -81,7 +81,7 @@ function RunningTimer() {
     <>
       <div className="flex items-center gap-2.5 px-2.5 py-1.5">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">{timer.title}</p>
+          <p className="truncate text-ui font-medium">{timer.title}</p>
           <p className="text-xs text-muted-foreground">
             <Elapsed startedAt={timer.startedAt} />
           </p>

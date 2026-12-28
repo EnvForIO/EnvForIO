@@ -1,18 +1,23 @@
 /**
- * Where an idea meets the planner: the project it is
- * worked on in (its todos are that project's tasks, so they count toward
- * the safety line), and, when its venue is a conference on ccfddl's list,
- * that venue's next deadline with "Plan submission", which opens the
- * new-project dialog for that round, linked to this idea.
+ * Where an idea meets the planner, as lines of its property list: the
+ * project it is worked on in (its todos are that project's tasks, so they
+ * count toward the safety line), and, when its venue is a conference on
+ * ccfddl's list, that venue's next deadline with "Plan submission", which
+ * opens the new-project dialog for that round, linked to this idea.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CalendarClockIcon, FolderIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useConferences } from '@/api/conferences'
 import { useSetIdeaProject } from '@/api/ideas'
 import { errorText } from '@/api/papers'
 import { useProjects } from '@/api/projects'
+import {
+  ColorOption,
+  PropertyNote,
+  PropertyRow,
+} from '@/components/PropertyRow'
+import { QUIET_CONTROL } from '@/components/quiet-control'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -22,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { Idea } from '@/lib/tauri-bindings'
+import { cn } from '@/lib/utils'
 import {
   URGENCY_COLOR,
   countdown,
@@ -32,24 +38,19 @@ import {
 } from '@/pages/conferences/deadline'
 import { useNow } from '@/hooks/useNow'
 import { ProjectDialog } from '@/pages/projects/ProjectDialog'
+import { dateLabel } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
 
 const NONE = 'none'
 
-export function IdeaPlan({ idea }: { idea: Idea }) {
+export function IdeaProject({ idea }: { idea: Idea }) {
   const { t } = useTranslation()
   const { data: projects = [] } = useProjects()
-  const { data: conferences } = useConferences()
   const setProject = useSetIdeaProject()
-  const [planning, setPlanning] = useState(false)
   const selectProject = useUIStore(state => state.selectProject)
 
   const project = projects.find(p => p.id === idea.projectId) ?? null
   const choices = projects.filter(p => !p.isArchived || p.id === idea.projectId)
-  const venue = findVenue(conferences?.conferences ?? [], idea.venue)
-  const now = useNow()
-  const round = venue ? nextRound(venue, now) : null
-
   const link = (value: string) =>
     setProject.mutate(
       { id: idea.id, projectId: value === NONE ? null : Number(value) },
@@ -57,92 +58,95 @@ export function IdeaPlan({ idea }: { idea: Idea }) {
     )
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-2.5 text-sm">
-      <div className="flex items-center gap-2">
-        <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-        <Select
-          value={project ? String(project.id) : NONE}
-          onValueChange={link}
+    <PropertyRow label={t('ideas.project')}>
+      <Select value={project ? String(project.id) : NONE} onValueChange={link}>
+        <SelectTrigger
+          size="sm"
+          aria-label={t('ideas.project')}
+          className={cn(
+            QUIET_CONTROL,
+            'max-w-full',
+            !project && 'text-muted-foreground'
+          )}
         >
-          <SelectTrigger size="sm" className="w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>{t('ideas.noProject')}</SelectItem>
-            {choices.map(p => (
-              <SelectItem key={p.id} value={String(p.id)}>
-                <span
-                  className="inline-block size-2 rounded-full"
-                  style={{ background: p.color }}
-                />
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>{t('ideas.noProject')}</SelectItem>
+          {choices.map(p => (
+            <SelectItem key={p.id} value={String(p.id)}>
+              <ColorOption color={p.color} label={p.name} />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <PropertyNote>
         {project ? (
           <>
-            <span className="truncate text-xs text-muted-foreground">
+            <span>
               {t('ideas.projectProgress', {
                 done: project.doneCount,
                 total: project.taskCount,
               })}
               {project.deadline &&
-                `, ${t('ideas.projectDue', { date: project.deadline })}`}
+                `, ${t('ideas.projectDue', { date: dateLabel(project.deadline) })}`}
             </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ms-auto"
+            <button
+              type="button"
+              className="text-primary hover:underline"
               onClick={() => selectProject(project.id)}
             >
               {t('conferences.openProject')}
-            </Button>
+            </button>
           </>
         ) : (
-          <span className="truncate text-xs text-muted-foreground">
-            {t('ideas.projectHint')}
-          </span>
+          t('ideas.projectHint')
         )}
-      </div>
+      </PropertyNote>
+    </PropertyRow>
+  )
+}
 
-      {venue && round && (
-        <div className="flex items-center gap-2">
-          <CalendarClockIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate">
-            <span className="font-medium">
-              {venue.title} {round.edition.year}
-            </span>
-            <span className="text-muted-foreground">
-              {', '}
-              {t('conferences.paper')} {when(round.at, now)}
-            </span>
-          </span>
-          <span
-            className="shrink-0 text-xs font-medium tabular-nums"
-            style={{ color: URGENCY_COLOR[urgency(round.at - now)] }}
-          >
-            {countdown(round.at - now)}
-          </span>
-          {round.edition.projectId === null ||
-          round.edition.projectId !== idea.projectId ? (
-            <Button
-              size="sm"
-              className="ms-auto"
-              onClick={() => setPlanning(true)}
-            >
-              {t('conferences.plan')}
-            </Button>
-          ) : null}
-        </div>
+/** Under the venue: its next open round, if it is a conference ccfddl has. */
+export function VenueRound({ idea }: { idea: Idea }) {
+  const { t } = useTranslation()
+  const { data: conferences } = useConferences()
+  const [planning, setPlanning] = useState(false)
+  const now = useNow()
+  const venue = findVenue(conferences?.conferences ?? [], idea.venue)
+  const round = venue ? nextRound(venue, now) : null
+  if (!venue || !round) return null
+  const { projectId } = round.edition
+
+  return (
+    <PropertyNote>
+      <span>
+        {venue.title} {round.edition.year}, {t('conferences.paper')}{' '}
+        {when(round.at, now)}
+      </span>
+      <span
+        className="font-medium tabular-nums"
+        style={{ color: URGENCY_COLOR[urgency(round.at - now)] }}
+      >
+        {countdown(round.at - now)}
+      </span>
+      {(projectId === null || projectId !== idea.projectId) && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-6 px-2 text-xs"
+          onClick={() => setPlanning(true)}
+        >
+          {t('conferences.plan')}
+        </Button>
       )}
-      {planning && venue && round && (
+      {planning && (
         <ProjectDialog
           open
           onOpenChange={open => !open && setPlanning(false)}
           fromIdea={{ picked: { conference: venue, round }, ideaId: idea.id }}
         />
       )}
-    </div>
+    </PropertyNote>
   )
 }

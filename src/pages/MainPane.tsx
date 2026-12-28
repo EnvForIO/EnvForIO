@@ -8,10 +8,12 @@ import { CalendarPage } from './calendar/CalendarPage'
 import { StatsPage } from './stats/StatsPage'
 import { IdeasPage } from './ideas/IdeasPage'
 import { PapersPage } from './papers/PapersPage'
+import { PaperMapPage } from './papers/map/PaperMapPage'
 import { MonitorPage } from './monitor/MonitorPage'
 import { ResearchLayout } from './research/ResearchLayout'
 import { ResearchPage } from './research/ResearchPage'
 import { isResearchTab } from './research/tabs'
+import { NotesPage } from './notes/NotesPage'
 import { ReaderPage } from './reader/ReaderPage'
 
 export function MainPane() {
@@ -26,13 +28,37 @@ export function MainPane() {
       </ResearchLayout>
     )
   }
-  if (page === 'calendar') return <CalendarPage />
-  if (page === 'stats') return <StatsPage />
+  if (page === 'paperMap')
+    return (
+      <div className="pane">
+        <PaperMapPage />
+      </div>
+    )
+  if (page === 'calendar')
+    return (
+      <div className="pane">
+        <CalendarPage />
+      </div>
+    )
+  if (page === 'stats')
+    return (
+      <div className="pane">
+        <StatsPage />
+      </div>
+    )
   if (page === 'monitor') return <MonitorPage />
-  if (page === 'reader') return <ReaderPage />
+  if (page === 'notes') return <NotesPage />
+  if (page === 'reader')
+    return (
+      <div className="pane">
+        <ReaderPage />
+      </div>
+    )
   return projectId === null ? (
     <TaskListPage />
   ) : (
-    <ProjectPage projectId={projectId} />
+    <div className="pane">
+      <ProjectPage projectId={projectId} />
+    </div>
   )
 }

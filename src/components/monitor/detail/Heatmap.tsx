@@ -69,12 +69,12 @@ export function Heatmap({ history }: { history: Sample[] }) {
   return (
     <Tile className="flex min-h-56 flex-col gap-3">
       <div className="flex items-baseline">
-        <span className="text-[13px] font-medium">
+        <span className="text-ui font-medium">
           {gpus.length > 0
             ? t('monitor.gpuUtilisation')
             : t('monitor.cpuUtilisation')}
         </span>
-        <span className="ms-auto text-[11px] text-[var(--m-muted)]">
+        <span className="ms-auto text-2xs text-[var(--m-muted)]">
           {t('monitor.lastSeconds', { count: SHOWN })}
         </span>
       </div>
@@ -96,7 +96,7 @@ export function Heatmap({ history }: { history: Sample[] }) {
           />
         )}
       </div>
-      <div className="flex items-center gap-2 ps-15 text-[11px] text-[var(--m-muted)]">
+      <div className="flex items-center gap-2 ps-15 text-2xs text-[var(--m-muted)]">
         <span>0%</span>
         <span className="flex h-1.5 w-28 overflow-hidden rounded-full">
           {SCALE.map(p => (

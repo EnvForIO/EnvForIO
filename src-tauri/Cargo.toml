@@ -21,6 +21,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Never in a release: the app then talks to the made-up Zotero whose address is
+# in ENVFORIO_TEST_ZOTERO (scripts/fake-zotero.js) and opens no zotero:// link.
+test-zotero = []
+
 [dependencies]
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
@@ -36,7 +41,7 @@ log = "0.4"
 regex = "1"
 # Paper lookups (Crossref, arXiv). native-tls is SChannel on
 # Windows, so cross-compiling needs no C crypto library.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "system-proxy", "gzip"] }
 
 # Type-safe Tauri command bindings
 specta = { version = "=2.0.0-rc.22", features = ["derive", "serde_json"] }
@@ -52,6 +57,23 @@ url = "2"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 sysinfo = "0.40"
 nvml-wrapper = "0.13"
+# Notes: the recycle bin (which must never turn into a real deletion), and
+# the percent signs in Markdown links.
+trash = "5.4"
+percent-encoding = "2"
+# Notes: which text is code, a formula or HTML, so a rename does not take it
+# for a link.
+# Notes: merging what two programs wrote in different places of a note.
+diffy = { version = "0.5", default-features = false, features = ["std"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+
+# Notes: putting a new text in place of a file, and renaming one, without
+# ever losing another program's.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2"
@@ -61,6 +83,9 @@ tauri-plugin-window-state = "2"
 # macOS-only: NSPanel for native panel behavior (fullscreen overlay, click-outside dismiss)
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
+
+[dev-dependencies]
+tempfile = "3"
 
 # Optimize for smaller binary size in release builds
 [profile.release]

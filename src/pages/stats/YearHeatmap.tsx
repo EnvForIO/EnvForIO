@@ -43,7 +43,7 @@ export function YearHeatmap({ today }: { today: string }) {
         {months.map(m => (
           <span
             key={m.column}
-            className="text-[11px] leading-4 whitespace-nowrap text-muted-foreground"
+            className="text-2xs leading-4 whitespace-nowrap text-muted-foreground"
             style={{ gridRow: 1, gridColumn: `${m.column + 2} / span 3` }}
           >
             {m.name}
@@ -52,7 +52,7 @@ export function YearHeatmap({ today }: { today: string }) {
         {Object.entries(DAY_LABELS).map(([row, key]) => (
           <span
             key={key}
-            className="self-center text-[11px] leading-none text-muted-foreground"
+            className="self-center text-2xs leading-none text-muted-foreground"
             style={{ gridRow: Number(row) + 2, gridColumn: 1 }}
           >
             {t(`calendar.weekday.${key}`)}
@@ -89,7 +89,7 @@ export function YearHeatmap({ today }: { today: string }) {
           })
         )}
       </div>
-      <div className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-end gap-1 text-2xs text-muted-foreground">
         <span className="me-1">{t('stats.less')}</span>
         <span className="size-2.5 rounded-[2px] bg-foreground/[0.06]" />
         {LEVELS.map(l => (

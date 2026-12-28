@@ -33,15 +33,15 @@ export function TaskChip({ task, color, dueMarker }: Props) {
         selectTask(task.id)
       }}
       className={cn(
-        'flex w-full items-center gap-1 truncate rounded-[4px] px-1.5 py-0.5 text-start text-xs hover:brightness-95',
-        done && 'text-muted-foreground line-through opacity-70'
+        'flex h-5.5 w-full shrink-0 items-center gap-1 rounded-sm px-1.5 text-start text-2xs hover:brightness-95 dark:hover:brightness-115',
+        done && 'text-muted-foreground line-through'
       )}
       // A soft tint of the project's colour; tasks outside projects take
       // the ink tint.
       style={{
         background: color
           ? `color-mix(in oklab, ${color} 16%, var(--background))`
-          : 'var(--selected)',
+          : 'color-mix(in oklab, var(--foreground) 7%, var(--background))',
       }}
     >
       {dueMarker && (
@@ -49,7 +49,7 @@ export function TaskChip({ task, color, dueMarker }: Props) {
       )}
       <span className="truncate">{task.title}</span>
       {task.estimateMinutes !== null && (
-        <span className="ml-auto shrink-0 text-muted-foreground">
+        <span className="ms-auto shrink-0 text-muted-foreground @max-[5.5rem]:hidden">
           {formatMinutes(task.estimateMinutes)}
         </span>
       )}

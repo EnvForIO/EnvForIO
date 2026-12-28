@@ -4,7 +4,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::domain::paper_ref::{bibtex as to_bibtex, PaperMeta, PaperRef};
+use crate::domain::paper_ref::{bibtex_as, bibtex_key, PaperMeta, PaperRef};
 use crate::entity::paper::{IdeaPaper, Paper, PaperIdea, ReadingStatus, PAPER_COLUMNS};
 use crate::errors::{AppError, AppResult};
 
@@ -84,9 +84,20 @@ pub fn counts(conn: &Connection) -> AppResult<PaperCounts> {
     })
 }
 
-pub fn bibtex(conn: &Connection, id: i64) -> AppResult<String> {
+/// What a BibTeX entry is made from: the paper, and its citation key in
+/// Zotero if it has one there.
+pub fn meta(conn: &Connection, id: i64) -> AppResult<(PaperMeta, Option<String>)> {
     let p = get(conn, id)?;
-    Ok(to_bibtex(&PaperMeta {
+    let citation_key = conn
+        .query_row(
+            "SELECT z.citation_key FROM papers p JOIN zotero_items z ON z.key = p.zotero_key
+             WHERE p.id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten();
+    let meta = PaperMeta {
         title: p.title,
         authors: p.authors,
         year: p.year,
@@ -96,7 +107,14 @@ pub fn bibtex(conn: &Connection, id: i64) -> AppResult<String> {
         arxiv_id: p.arxiv_id,
         url: p.url,
         summary: p.summary,
-    }))
+    };
+    Ok((meta, citation_key))
+}
+
+pub fn bibtex(conn: &Connection, id: i64) -> AppResult<String> {
+    let (meta, citation_key) = meta(conn, id)?;
+    let key = citation_key.unwrap_or_else(|| bibtex_key(&meta));
+    Ok(bibtex_as(&meta, &key))
 }
 
 /// The papers attached to an idea, in the order they were attached.
@@ -111,8 +129,9 @@ pub fn idea_papers(conn: &Connection, idea_id: i64) -> AppResult<Vec<IdeaPaper>>
         .query_map(params![idea_id], |r| {
             Ok(IdeaPaper {
                 paper: Paper::from_row(r)?,
-                relation: r.get(14)?,
-                note: r.get(15)?,
+                // By name: their place moves when a paper gets a column.
+                relation: r.get("relation")?,
+                note: r.get("note")?,
             })
         })?
         .collect::<Result<_, _>>()?;

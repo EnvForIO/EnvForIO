@@ -6,9 +6,12 @@
 | ------------------ | --------------------------------- | ----------------------------------------------------------------------------------- |
 | Ctrl + `,`         | Open Preferences                  | `src/hooks/use-keyboard-shortcuts.ts`, called from `useMainWindowEventListeners.ts` |
 | Ctrl + `1` / `2`   | Toggle left / right sidebar       | `src/hooks/use-keyboard-shortcuts.ts`                                               |
+| Ctrl + J           | Today's note                      | `src/hooks/use-keyboard-shortcuts.ts`                                               |
 | Ctrl + K           | Command palette                   | `src/components/command-palette/CommandPalette.tsx`                                 |
 | Ctrl + Z           | Undo the last task change         | `src/hooks/use-undo-shortcut.ts`, called from `MainWindow.tsx`                      |
 | Ctrl + Shift + `.` | Quick pane, from any app (global) | Rust, `src-tauri/src/commands/quick_pane.rs`                                        |
+
+Pages have keys of their own: Notes answers Ctrl+N and Ctrl+Shift+F (`src/pages/notes/NotesPage.tsx`) and the tree's keys (`useTreeKeys.ts`).
 
 The in-window handlers check `e.metaKey || e.ctrlKey`, so the same code would answer Cmd on macOS.
 

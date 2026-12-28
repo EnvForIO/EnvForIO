@@ -6,7 +6,10 @@
 //! - it has to be missing twice, 10 s apart: nvidia-smi sometimes skips a
 //!   program
 //! - a process id seen again counts as the same job only if it did not
-//!   start long after the job was last seen: ids are used again
+//!   start long after the job was last seen: ids are used again. If when it
+//!   started is not known, the id decides
+//! - times come from this PC's clock, which can be set forward: the same
+//!   script that has run at least as long as the job had is that job
 
 use crate::entity::monitor::Sample;
 
@@ -21,7 +24,8 @@ pub struct RunningJob {
     pub pid: u32, // the program its workers share
     pub name: String,
     pub gpus: Vec<u32>,
-    pub started_at: i64,
+    pub members: Vec<u32>,       // its programs' own process ids
+    pub started_at: Option<i64>, // None: the machine does not tell
 }
 
 /// A job followed so far.
@@ -29,6 +33,7 @@ pub struct RunningJob {
 pub struct FollowedJob {
     pub id: i64,
     pub pid: u32,
+    pub name: String,
     pub gpus: Vec<u32>,
     pub started_at: i64,
     pub last_seen_at: i64,
@@ -47,9 +52,9 @@ pub fn read_at(sample: &Sample) -> i64 {
 }
 
 /// The user's jobs in a reading; None if it cannot tell (no connection, or
-/// nvidia-smi gave nothing).
+/// nvidia-smi did not give the cards or their programs).
 pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> {
-    if sample.error.is_some() || sample.gpus.is_empty() {
+    if sample.error.is_some() || sample.gpus.is_empty() || sample.programs_unknown {
         return None;
     }
     let mut jobs: Vec<RunningJob> = Vec::new();
@@ -59,11 +64,14 @@ pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> 
                 continue;
             }
             let pid = if p.job == 0 { p.pid } else { p.job };
-            let ran = i64::try_from(p.running_secs.unwrap_or(0)).unwrap_or(0) * 1000;
-            let started_at = read_at(sample) - ran;
+            let started_at = p.running_secs.map(|secs| {
+                let ran = i64::try_from(secs).unwrap_or(0).saturating_mul(1000);
+                read_at(sample).saturating_sub(ran)
+            });
             match jobs.iter_mut().find(|j| j.pid == pid) {
                 Some(job) => {
-                    job.started_at = job.started_at.min(started_at);
+                    job.started_at = job.started_at.into_iter().chain(started_at).min();
+                    job.members.push(p.pid);
                     if !job.gpus.contains(&gpu.index) {
                         job.gpus.push(gpu.index);
                     }
@@ -76,6 +84,7 @@ pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> 
                         p.name.clone()
                     },
                     gpus: vec![gpu.index],
+                    members: vec![p.pid],
                     started_at,
                 }),
             }
@@ -84,13 +93,31 @@ pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> 
     Some(jobs)
 }
 
-pub fn is_same(followed: &FollowedJob, seen: &RunningJob) -> bool {
-    followed.pid == seen.pid && seen.started_at <= followed.last_seen_at + SAME_JOB_MS
+/// Is what a reading at `at` shows the followed job?
+pub fn is_same(followed: &FollowedJob, seen: &RunningJob, at: i64) -> bool {
+    // `members`: a program can turn out to belong to a larger run.
+    if followed.pid != seen.pid && !seen.members.contains(&followed.pid) {
+        return false;
+    }
+    let Some(started_at) = seen.started_at else {
+        return true;
+    };
+    let had_run = followed.last_seen_at - followed.started_at;
+    started_at <= followed.last_seen_at + SAME_JOB_MS
+        || (seen.name == followed.name && at - started_at >= had_run)
+}
+
+/// Is it the job that was left unfollowed at some time? Clocks aside: what
+/// had started by then with this process id is that job, however long ago.
+pub fn goes_on(left: &FollowedJob, seen: &RunningJob) -> bool {
+    let same_program = left.pid == seen.pid || seen.members.contains(&left.pid);
+    let by_then = left.last_seen_at + SAME_JOB_MS;
+    same_program && seen.started_at.is_some_and(|started| started <= by_then)
 }
 
 /// What a reading at `at` says of a followed job.
 pub fn fate(followed: &FollowedJob, seen: &[RunningJob], at: i64) -> Fate {
-    if seen.iter().any(|s| is_same(followed, s)) {
+    if seen.iter().any(|s| is_same(followed, s, at)) {
         return Fate::Running;
     }
     match followed.missed_at {
@@ -108,6 +135,7 @@ mod tests {
         FollowedJob {
             id: 1,
             pid: 7,
+            name: "train.py".into(),
             gpus: vec![0],
             started_at: 0,
             last_seen_at: 600_000,
@@ -120,7 +148,8 @@ mod tests {
             pid,
             name: "train.py".into(),
             gpus: vec![0],
-            started_at,
+            members: vec![pid],
+            started_at: Some(started_at),
         }
     }
 
@@ -139,9 +168,37 @@ mod tests {
     #[test]
     fn a_process_id_used_again_is_another_job() {
         let days_later = 200_000_000;
-        assert!(!is_same(&followed(None), &seen(7, days_later)));
+        let at = days_later + 60_000;
+        assert!(!is_same(&followed(None), &seen(7, days_later), at));
         // A launcher's next worker, or a clock a little off.
-        assert!(is_same(&followed(None), &seen(7, 630_000)));
+        assert!(is_same(&followed(None), &seen(7, 630_000), 660_000));
+        // The machine does not tell when it started: not known to be another.
+        let unknown = RunningJob {
+            started_at: None,
+            ..seen(7, 0)
+        };
+        assert!(is_same(&followed(None), &unknown, at));
+    }
+
+    #[test]
+    fn a_clock_set_forward_makes_no_new_job() {
+        // It had run 10 minutes when last seen, and 11 now, 8 hours "later".
+        let at = 600_000 + 8 * 3_600_000;
+        assert!(is_same(&followed(None), &seen(7, at - 660_000), at));
+        let other = RunningJob {
+            name: "eval.py".into(),
+            ..seen(7, at - 660_000)
+        };
+        assert!(!is_same(&followed(None), &other, at));
+    }
+
+    #[test]
+    fn a_job_found_to_be_part_of_a_larger_one_goes_on() {
+        let run = RunningJob {
+            members: vec![7, 8],
+            ..seen(5, 0)
+        };
+        assert!(is_same(&followed(None), &run, 660_000));
     }
 
     fn program(pid: u32, job: u32, user: &str, mine: bool, secs: u64) -> GpuProcess {
@@ -186,7 +243,7 @@ mod tests {
         assert_eq!(jobs.len(), 2);
         assert_eq!(
             (jobs[0].pid, &jobs[0].gpus, jobs[0].started_at),
-            (10, &vec![0, 1], 50_000)
+            (10, &vec![0, 1], Some(50_000))
         );
         assert_eq!(jobs[1].name, "root, PID 20");
     }
@@ -199,5 +256,11 @@ mod tests {
         };
         assert_eq!(running(&lost, &[]), None);
         assert_eq!(running(&Sample::default(), &[]), None); // nvidia-smi gave nothing
+        let no_programs = Sample {
+            gpus: vec![GpuSample::default()],
+            programs_unknown: true,
+            ..Sample::default()
+        };
+        assert_eq!(running(&no_programs, &[]), None);
     }
 }

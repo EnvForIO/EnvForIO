@@ -54,4 +54,12 @@ There is no global error toast: `src/lib/query-client.ts` only sets retry (1 for
 
 ## Error Boundary
 
-`src/components/ErrorBoundary.tsx` wraps the app in `src/App.tsx`. It catches render errors only, not errors in event handlers or promises.
+`src/components/ErrorBoundary.tsx` wraps the main window in `src/windows/main/index.tsx`, outside `App`, so errors in `App`'s own hooks are caught too. It catches render errors only, not errors in event handlers or promises.
+
+## Starting Up
+
+In `setup()` (`src-tauri/src/lib.rs`) only a database that cannot be opened stops the start. Everything after it (tray, widgets, global shortcut, quick pane) logs its failure and lets the user reach their data.
+
+## A Window That Cannot Start
+
+The start guard, an inline script in `index.html`, covers every window when a script or style file does not load, a start takes over 15 seconds, or an error reaches React's root. It logs the reason in Rust (`log_failed_start`), reloads once per session, and if that fails too shows a message with a Reload button. `src/main.tsx` reports to it through `window.startWorked` and `window.startFailed`.

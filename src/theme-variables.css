@@ -1,135 +1,190 @@
 /*
- * Theme Variables (shadcn/ui compatible)
+ * The one set of design tokens, for every window. Described in
+ * docs/developer/envforio-design.md under "Look".
  *
- * To customize the theme, visit https://ui.shadcn.com/themes and use the
- * theme builder. You can copy and paste the generated CSS blocks directly
- * into this file, replacing the @theme inline, :root, and .dark sections.
+ * Sizes are in rem, and the text size chosen in Preferences is the size of
+ * the root: type, rows, spacing and icons follow it together.
  */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* The system's own face: Segoe UI Variable on Windows 11, with YaHei for
-     Chinese, so EnvForIO reads as a native app. */
+  /* Windows 11's own faces, YaHei for Chinese. Titles take the cut that is
+     drawn for large sizes. */
   --font-sans:
-    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', -apple-system,
-    'PingFang SC', sans-serif;
+    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI',
+    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
+    sans-serif;
+  --font-title:
+    'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI',
+    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
+    sans-serif;
+  --font-mono:
+    ui-monospace, 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace;
+  --color-frame: var(--frame);
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --color-mine: var(--mine);
+  --color-mine-foreground: var(--mine-foreground);
+  --color-finished: var(--finished);
+  --color-chart-1: var(--primary);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-soon: var(--soon);
+  --color-accent-foreground: var(--foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-secondary: var(--muted);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-popover-foreground: var(--foreground);
   --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+  --color-card-foreground: var(--foreground);
   --color-card: var(--card);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-xl: calc(var(--radius) + 3px); /* cards, dialogs, menus */
+  --radius-2xl: calc(var(--radius) + 7px);
 }
 
-/*
- * EnvForIO's look: Windows 11's own neutrals, its blue
- * for the one primary action, today and checked boxes, and red only for
- * what is late. Selection is a neutral grey with a blue pill beside it,
- * as Windows marks the current item, never a lavender tint.
- */
+@theme {
+  /* Not 500: YaHei has only regular and bold and gives the regular below
+     550, so Chinese would lose the emphasis. Segoe looks the same in both. */
+  --font-weight-medium: 550;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.45;
+  --text-sm: 0.90625rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.45;
+}
+
+/* The text size of Preferences, see lib/text-size.ts. */
+:root[data-text='small'] {
+  font-size: 93%;
+}
+:root[data-text='large'] {
+  font-size: 112%;
+}
+
+/* White cards on a tinted frame, teal for what can be done and what is
+   chosen, red only for what is late or failed. */
 :root {
+  --radius: 0.5625rem;
+
+  --frame: #ebefee; /* the window behind the cards */
   --background: #ffffff;
-  --foreground: #1b1b1b;
+  --foreground: #20262a;
   --card: #ffffff;
-  --card-foreground: #1b1b1b;
   --popover: #ffffff;
-  --popover-foreground: #1b1b1b;
-  --primary: #0f6cbd;
+  --muted: #f1f4f3;
+  --muted-foreground: #586468;
+  --accent: #eff3f2; /* what the pointer or a menu is on */
+  --border: #e3e8e6;
+  --input: #c8d0ce;
+  --primary: #0f6b63;
   --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #1b1b1b;
-  --muted: #f5f5f5;
-  --muted-foreground: #616161;
-  --accent: #f0f0f0;
-  --accent-foreground: #1b1b1b;
+  --ring: #0f6b63;
+  --selected: #e5efec;
+  --selected-text: #0c4a44;
+  --nav-text: #3b464a;
   --destructive: #c50f1f;
-  --border: #e5e5e5;
-  --input: #d1d1d1;
-  --ring: #0f6cbd;
-  --selected: #ebebeb; /* the current row or nav item */
-  --selected-text: #1b1b1b;
-  --chart-1: oklch(0.809 0.105 251.813);
-  --chart-2: oklch(0.623 0.214 259.815);
-  --chart-3: oklch(0.546 0.245 262.881);
-  --chart-4: oklch(0.488 0.243 264.376);
-  --chart-5: oklch(0.424 0.199 265.638);
-  --radius: 0.375rem;
-  --sidebar: #f3f3f3;
-  --sidebar-foreground: #242424;
-  --sidebar-primary: #0f6cbd;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e6e6e6;
-  --sidebar-accent-foreground: #1b1b1b;
-  --sidebar-border: #e5e5e5;
-  --sidebar-ring: #0f6cbd;
+  --soon: #964208; /* due soon or needs a look; red is for late */
+  --finished: #55a630; /* read, done, worked: a leaf green, far from teal */
+  /* The user's own jobs and GPUs. Blue, as teal is too near the green of a
+     free one. */
+  --mine: #1f66b5;
+  --mine-foreground: #ffffff;
+
+  /* A page's own colour, on its icon only. */
+  --hue-MyDay: #b57100;
+  --hue-Important: #c94a3b;
+  --hue-Tasks: #2f6fc0;
+  --hue-calendar: #b5487a;
+  --hue-research: #7f57bd;
+  --hue-notes: #0f7f74;
+  --hue-reader: #bd6420;
+  --hue-monitor: #2a8a4c;
+  --hue-stats: #4a68c4;
+
+  /* A paper map: its shades from the oldest paper to the newest, the ring
+     of its centre, and the mark of the user's own papers. */
+  --map-1: #9dc8f7;
+  --map-2: #6c98ce;
+  --map-3: #3d6aa6;
+  --map-4: #0e3d7e;
+  --map-centre: #0f6cbd;
 }
 
 .dark {
-  --background: #1f1f1f;
-  --foreground: #f0f0f0;
-  --card: #262626;
-  --card-foreground: #f0f0f0;
-  --popover: #2b2b2b;
-  --popover-foreground: #f0f0f0;
-  --primary: #479ef5;
-  --primary-foreground: #0a0a0a;
-  --secondary: #2b2b2b;
-  --secondary-foreground: #f0f0f0;
-  --muted: #2b2b2b;
-  --muted-foreground: #adadad;
-  --accent: #2e2e2e;
-  --accent-foreground: #f0f0f0;
+  --frame: #131716;
+  --background: #1f2423;
+  --foreground: #e0e6e4;
+  --card: #1f2423;
+  --popover: #2a302f;
+  --muted: #29302e;
+  --muted-foreground: #9ba8a4;
+  --accent: #333b39;
+  --border: #303836;
+  --input: #46504d;
+  --primary: #6fc9bd;
+  --primary-foreground: #06201c;
+  --ring: #6fc9bd;
+  --selected: #2a3a37;
+  --selected-text: #d5f2ed;
+  --nav-text: #b3bebb;
   --destructive: #f1707b;
-  --border: #333333;
-  --input: #3d3d3d;
-  --ring: #479ef5;
-  --selected: #333333;
-  --selected-text: #f0f0f0;
-  --chart-1: oklch(0.809 0.105 251.813);
-  --chart-2: oklch(0.623 0.214 259.815);
-  --chart-3: oklch(0.546 0.245 262.881);
-  --chart-4: oklch(0.488 0.243 264.376);
-  --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: #191919;
-  --sidebar-foreground: #d6d6d6;
-  --sidebar-primary: #479ef5;
-  --sidebar-primary-foreground: #0a0a0a;
-  --sidebar-accent: #2e2e2e;
-  --sidebar-accent-foreground: #f0f0f0;
-  --sidebar-border: #2b2b2b;
-  --sidebar-ring: #479ef5;
+  --soon: #fbbf24;
+  --finished: #8fcf5e;
+  --mine: #6aaef2;
+  --mine-foreground: #06182b;
+
+  --hue-MyDay: #e0ab4e;
+  --hue-Important: #e98a7e;
+  --hue-Tasks: #82b1ec;
+  --hue-calendar: #e08fb4;
+  --hue-research: #bb9deb;
+  --hue-notes: #6fc9bd;
+  --hue-reader: #e5a06c;
+  --hue-monitor: #78cb95;
+  --hue-stats: #9db1f0;
+
+  --map-1: #1757ac;
+  --map-2: #5686c8;
+  --map-3: #90b4e3;
+  --map-4: #cce3fd;
+  --map-centre: #479ef5;
+}
+
+/* Scrollbars without arrows; they are quiet until used. */
+* {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+.no-scrollbar {
+  scrollbar-width: none !important;
+}
+::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--foreground) 16%, transparent)
+    content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--foreground) 34%, transparent);
 }

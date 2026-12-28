@@ -1,0 +1,320 @@
+/**
+ * Notes: the only place the frontend calls the notes commands.
+ *
+ * Rust owns the text once it is typed: `editNote` hands over every change at
+ * once, and Rust saves it when the typing pauses. So nothing has to be saved
+ * here before going to another note or closing the window.
+ *
+ * Other programs change notes too, so Rust says when to read again:
+ * `notes-changed` for all of it, `note-saved` after it wrote a text.
+ */
+import { useEffect } from 'react'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import { convertFileSrc } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { toast } from 'sonner'
+import i18n from '@/i18n/config'
+import {
+  commands,
+  unwrapResult,
+  type MovedNote,
+  type NoteStatus,
+  type OpenNote,
+} from '@/lib/tauri-bindings'
+import type { OutsideChange } from '@/components/note-editor'
+import { noteName } from '@/lib/note-path'
+import { useUIStore } from '@/store/ui-store'
+import { errorText } from './papers'
+
+const noteKeys = {
+  all: ['notes'] as const,
+  state: ['notes', 'state'] as const,
+  tree: ['notes', 'tree'] as const,
+  open: (path: string) => ['notes', 'open', path] as const,
+  // What a saved text changes:
+  written: ['notes', 'written'] as const,
+  status: (session: number) => ['notes', 'written', 'status', session] as const,
+  linking: (path: string) => ['notes', 'written', 'linking', path] as const,
+  search: (search: string) => ['notes', 'written', 'search', search] as const,
+}
+
+/** Reads again what Rust says has changed. Call once, in the main window. */
+export function useNotesSync(): void {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const on = (event: string, queryKey: readonly string[]) =>
+      listen(event, () => void queryClient.invalidateQueries({ queryKey }))
+    const stops = [
+      on('notes-changed', noteKeys.all),
+      on('note-saved', noteKeys.written),
+      on('note-saved', noteKeys.tree), // a conflict adds a note
+    ]
+    return () => stops.forEach(stop => void stop.then(s => s()))
+  }, [queryClient])
+}
+
+// ---------------------------------------------------------------------------
+// Typing
+
+// Changes on their way to Rust, by session. One is sent at a time and only
+// the latest waits, so they arrive in order and never pile up.
+const waiting = new Map<number, string>()
+let sending: Promise<void> | null = null
+let edits = 0
+/** The editor's whole text after its last change, by session. */
+const lastText = new Map<number, string>()
+
+async function send(): Promise<void> {
+  for (const [session, text] of waiting) {
+    waiting.delete(session)
+    const result = await commands.editNote(session, text)
+    if (result.status === 'error') toast.error(errorText(result.error))
+  }
+  sending = null // at once: a change after this starts a new round
+}
+
+/** Hands the note's whole text to Rust. */
+export function editNote(
+  queryClient: QueryClient,
+  session: number,
+  text: string
+): void {
+  edits += 1
+  lastText.set(session, text)
+  waiting.set(session, text)
+  sending ??= send()
+  queryClient.setQueryData<NoteStatus>(noteKeys.status(session), status =>
+    status?.saving === 'Saved' ? { ...status, saving: 'Waiting' } : status
+  )
+}
+
+/** Runs a command once Rust has everything typed before it. */
+async function afterTyping<T>(run: () => Promise<T>): Promise<T> {
+  while (sending) await sending
+  return run()
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+
+export const useNotesState = () =>
+  useQuery({
+    queryKey: noteKeys.state,
+    queryFn: () => commands.getNotesState(),
+  })
+
+export const useNoteTree = () =>
+  useQuery({ queryKey: noteKeys.tree, queryFn: () => commands.listNotes() })
+
+/** A note in the editor. `key` stays the same while the editor may stay. */
+export interface ShownNote extends OpenNote {
+  key: string
+  /** The change that led from the text shown before to this one, if any. */
+  outside: OutsideChange | null
+}
+
+/** The note on screen, also right after it got another path. */
+let shownLast: ShownNote | undefined
+
+function remember(note: ShownNote): ShownNote {
+  shownLast = note
+  return note
+}
+
+/** The editor is gone: the next one starts with the text it is given. */
+export function closeEditor(): void {
+  shownLast = undefined
+}
+
+// By path. The editor of a note goes along when the note moves.
+const editorKeys = new Map<string, string>()
+
+export function moveEditor(from: string, to: string): void {
+  const key = editorKeys.get(from)
+  if (key === undefined || from === to) return
+  editorKeys.set(to, key)
+  editorKeys.delete(from)
+  if (shownLast?.path === from) shownLast = { ...shownLast, path: to }
+}
+
+/**
+ * What to show after `opened` was read again. Another `session` than before
+ * means the text was changed outside the editor: that is told as a change, so
+ * the editor can stay.
+ */
+function shownNote(opened: OpenNote, shown: ShownNote | undefined): ShownNote {
+  const { session, path, text } = opened
+  // The text for an editor that starts now; one that is there has it.
+  if (shown?.session === session) return { ...shown, path, text }
+  const key = editorKeys.get(path) ?? `${session}`
+  editorKeys.set(path, key)
+  if (shown?.key !== key) return { ...opened, key, outside: null }
+  // Bringing a change in counts as an edit too. So where nothing is known of
+  // the last one, the editor has not got it yet: this one then holds both.
+  const from = lastText.get(shown.session) ?? shown.outside?.from ?? shown.text
+  return { ...opened, key, outside: { id: session, from, text } }
+}
+
+/** The note to edit. */
+export function useOpenNote(path: string) {
+  const queryClient = useQueryClient()
+  const queryKey = noteKeys.open(path)
+  return useQuery({
+    queryKey,
+    queryFn: async () => {
+      let before = edits
+      const opened = await afterTyping(() => {
+        before = edits
+        return commands.openNote(path)
+      })
+      // Typed while this was on its way: keep the text on screen. If the
+      // file did change, Rust finds out when it saves, and keeps both.
+      const last = shownLast?.path === path ? shownLast : undefined
+      const shown = queryClient.getQueryData<ShownNote>(queryKey) ?? last
+      if (shown && edits !== before) {
+        // It may have something new to show: ask again when the typing rests.
+        setTimeout(() => void queryClient.invalidateQueries({ queryKey }), 500)
+        return shown
+      }
+      return remember(shownNote(unwrapResult(opened), shown))
+    },
+    // When the same text gets another path (a rename, a conflict) the editor
+    // must stay as it is, not go away until this has the answer.
+    placeholderData: keepPreviousData,
+    gcTime: 0, // read again each time it is opened
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/** Reads the open note again, to show what is new in it. */
+export const reopenNote = (queryClient: QueryClient, path: string) =>
+  void queryClient.invalidateQueries({ queryKey: noteKeys.open(path) })
+
+export const useNoteStatus = (session: number) =>
+  useQuery({
+    queryKey: noteKeys.status(session),
+    queryFn: async () => unwrapResult(await commands.getNoteStatus(session)),
+    retry: false,
+  })
+
+export const useLinkingNotes = (path: string) =>
+  useQuery({
+    queryKey: noteKeys.linking(path),
+    queryFn: () => commands.listLinkingNotes(path),
+  })
+
+/** Notes with every word of `search`; keeps the last ones while typing. */
+export const useNoteSearch = (search: string) =>
+  useQuery({
+    queryKey: noteKeys.search(search.trim()),
+    queryFn: () => commands.searchNotes(search),
+    enabled: search.trim() !== '',
+    placeholderData: keepPreviousData,
+    gcTime: 10_000, // one entry per letter typed
+  })
+
+/** An image as an address the window can load, given its path in a note. */
+export function noteImageUrl(note: string, path: string): string {
+  if (/^data:/i.test(path)) return path
+  return `${convertFileSrc(path, 'note-image')}?from=${encodeURIComponent(note)}`
+}
+
+export const suggestNoteLinks = async (from: string, search: string) =>
+  unwrapResult(await commands.suggestNoteLinks(from, search))
+
+export const followNoteLink = async (from: string, target: string) =>
+  unwrapResult(await commands.followNoteLink(from, target))
+
+// ---------------------------------------------------------------------------
+// Changing. Rust says `notes-changed` after each, so nothing is refetched
+// here. They fail with an error whose text is for the user (`errorText`).
+
+export const openNotesFolder = async (path: string) =>
+  unwrapResult(await afterTyping(() => commands.openNotesFolder(path)))
+
+export const createNotesFolder = async (parent: string, name: string) =>
+  unwrapResult(
+    await afterTyping(() => commands.createNotesFolder(parent, name))
+  )
+
+export const createNote = async (folder: string, name: string | null = null) =>
+  unwrapResult(await afterTyping(() => commands.createNote(folder, name)))
+
+export const createNoteFolder = async (parent: string) =>
+  unwrapResult(await commands.createNoteFolder(parent))
+
+/** Tells when some links could not be updated. */
+async function moved(run: () => Promise<MovedNote>): Promise<string> {
+  const result = await run()
+  if (result.notRelinked.length > 0)
+    toast.warning(
+      i18n.t('notes.notRelinked', {
+        notes: result.notRelinked.map(noteName).join(', '),
+      })
+    )
+  return result.path
+}
+
+export const renameNote = (path: string, name: string) =>
+  moved(async () =>
+    unwrapResult(await afterTyping(() => commands.renameNote(path, name)))
+  )
+
+export const moveNote = (path: string, folder: string) =>
+  moved(async () =>
+    unwrapResult(await afterTyping(() => commands.moveNote(path, folder)))
+  )
+
+export const deleteNote = async (path: string) =>
+  unwrapResult(await afterTyping(() => commands.deleteNote(path)))
+
+export const countNoteFolder = async (path: string) =>
+  unwrapResult(await commands.countNoteFolder(path))
+
+export const revealNote = async (path: string) =>
+  unwrapResult(await commands.revealNote(path))
+
+export async function saveNoteImage(note: string, file: File): Promise<string> {
+  const bytes = Array.from(new Uint8Array(await file.arrayBuffer()))
+  return unwrapResult(await commands.saveNoteImage(note, file.name, bytes))
+}
+
+/** The user has read what `NotesState.notices` says. */
+export const dismissNoteNotices = () => commands.dismissNoteNotices()
+
+export const setNotesPageOpen = (open: boolean) =>
+  commands.setNotesPageOpen(open)
+
+/** Opens today's note, or the Notes page when there is no folder yet. */
+export async function openDailyNote(): Promise<void> {
+  const { openPage, openNote } = useUIStore.getState()
+  try {
+    const { folder } = await commands.getNotesState()
+    if (folder === null) return openPage('notes')
+    const path = unwrapResult(await afterTyping(() => commands.openDailyNote()))
+    openNote(path, 'text')
+  } catch (error) {
+    toast.error(errorText(error))
+  }
+}
+
+/** Makes a note in `folder` and opens it with its name ready to type. */
+export async function startNote(folder: string): Promise<void> {
+  const { openPage, openNote } = useUIStore.getState()
+  try {
+    const state = await commands.getNotesState()
+    if (state.folder === null) return openPage('notes')
+    openNote(await createNote(folder), 'title')
+  } catch (error) {
+    toast.error(errorText(error))
+  }
+}
+
+/** The note open last in the folder now in use. */
+export const getLastNote = async () => (await commands.getNotesState()).lastNote

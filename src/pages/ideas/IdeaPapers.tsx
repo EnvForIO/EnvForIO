@@ -1,25 +1,26 @@
 /**
  * Papers attached to an idea, each with its relation (Inspiration, Baseline,
- * Competing work, Reference) and a note on why it matters. Attach by
- * searching the library, or paste a DOI or arXiv link to add and attach.
+ * Competing work, Reference) and a note on why it matters; the title opens
+ * the paper in the Library. Attach by
+ * typing a few letters of it, or paste a DOI or arXiv link.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react'
+import { XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   errorText,
-  NO_PAPER_FILTER,
-  useAddPaper,
   useIdeaPapers,
   useLinkPaper,
-  usePapers,
+  useSaveAttached,
   useUnlinkPaper,
 } from '@/api/papers'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useDraft } from '@/hooks/use-draft'
 import type { IdeaPaper, PaperRelation } from '@/lib/tauri-bindings'
 import { paperByline, RELATION_COLOR, RELATIONS } from '@/pages/papers/format'
-import { isEnter } from '@/lib/keys'
+import { PaperPicker } from '@/pages/papers/PaperPicker'
+import { useUIStore } from '@/store/ui-store'
 
 function RelationSelect({
   value,
@@ -33,7 +34,7 @@ function RelationSelect({
     <NativeSelect
       value={value}
       onChange={e => onChange(e.target.value as PaperRelation)}
-      className="h-7 w-36 text-xs"
+      className="h-8 w-36 py-0 text-xs"
       style={{ color: RELATION_COLOR[value] }}
     >
       {RELATIONS.map(r => (
@@ -47,35 +48,44 @@ function RelationSelect({
 
 function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
   const { t } = useTranslation()
-  const link = useLinkPaper()
+  const save = useSaveAttached(ideaId)
   const unlink = useUnlinkPaper()
-  const [note, setNote] = useState(item.note)
-  const relink = (relation: PaperRelation) =>
-    link.mutate({ ideaId, paperId: item.paper.id, relation, note })
+  const openPaper = useUIStore(state => state.openPaper)
+  const paperId = item.paper.id
+  const note = useDraft(item.note, text => save({ paperId, note: text }))
 
   return (
-    <div className="group flex flex-col gap-1 rounded-md border p-2">
+    <div className="group flex flex-col gap-1 py-1.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{item.paper.title}</p>
+          <button
+            type="button"
+            onClick={() => openPaper(item.paper.id)}
+            className="text-start text-sm font-medium hover:underline"
+          >
+            {item.paper.title}
+          </button>
           <p className="truncate text-xs text-muted-foreground">
             {paperByline(item.paper)}
           </p>
         </div>
-        <RelationSelect value={item.relation} onChange={relink} />
+        <RelationSelect
+          value={item.relation}
+          onChange={relation => void save({ paperId, relation })}
+        />
         <button
           type="button"
-          className="mt-1.5 opacity-0 group-hover:opacity-100"
-          onClick={() => unlink.mutate({ ideaId, paperId: item.paper.id })}
+          className="mt-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={() => unlink.mutate({ ideaId, paperId })}
           aria-label={t('papers.unlink')}
         >
           <XIcon className="size-3" />
         </button>
       </div>
       <input
-        value={note}
-        onChange={e => setNote(e.target.value)}
-        onBlur={() => note !== item.note && relink(item.relation)}
+        value={note.value}
+        onChange={e => note.change(e.target.value)}
+        onBlur={note.commit}
         placeholder={t('papers.notePlaceholder')}
         className="bg-transparent text-xs outline-none placeholder:text-muted-foreground"
       />
@@ -84,75 +94,28 @@ function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
 }
 
 export function IdeaPapers({ ideaId }: { ideaId: number }) {
-  const { t } = useTranslation()
   const { data: attached = [] } = useIdeaPapers(ideaId)
-  const { data: library = [] } = usePapers(NO_PAPER_FILTER)
-  const addPaper = useAddPaper()
   const link = useLinkPaper()
-  const [draft, setDraft] = useState('')
   const [relation, setRelation] = useState<PaperRelation>('Inspiration')
-
-  const attachedIds = new Set(attached.map(a => a.paper.id))
-  const query = draft.trim().toLowerCase()
-  const matches =
-    query.length < 2
-      ? []
-      : library
-          .filter(
-            p => !attachedIds.has(p.id) && p.title.toLowerCase().includes(query)
-          )
-          .slice(0, 5)
-
-  const attach = (paperId: number) => {
-    link.mutate({ ideaId, paperId, relation, note: '' })
-    setDraft('')
-  }
-  // Enter: an exact library title attaches that paper; anything else is added first.
-  const submit = () => {
-    if (query === '' || addPaper.isPending) return
-    const exact = matches.find(p => p.title.toLowerCase() === query)
-    if (exact) return attach(exact.id)
-    addPaper.mutate(draft, {
-      onSuccess: paper => attach(paper.id),
-      onError: error => toast.error(errorText(error)),
-    })
-  }
+  const taken = new Set(attached.map(a => a.paper.id))
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        {addPaper.isPending && (
-          <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
-        )}
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => isEnter(e) && submit()}
-          placeholder={t('ideas.addPaper')}
-          className="flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
-        />
+      <PaperPicker
+        taken={taken}
+        // A pasted link can be of one already here, whose note must stay.
+        onPick={paperId =>
+          !taken.has(paperId) &&
+          link.mutate(
+            { ideaId, paperId, relation, note: '' },
+            { onError: error => toast.error(errorText(error)) }
+          )
+        }
+      >
         <RelationSelect value={relation} onChange={setRelation} />
-      </div>
-      {matches.map(p => (
-        <button
-          key={p.id}
-          type="button"
-          onClick={() => attach(p.id)}
-          className="flex items-center gap-2 rounded-md px-2 py-1 text-start text-sm hover:bg-accent"
-        >
-          <PlusIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{p.title}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {paperByline(p)}
-          </span>
-        </button>
-      ))}
+      </PaperPicker>
       {attached.map(item => (
-        <Attached
-          key={`${item.paper.id}-${item.relation}-${item.note}`}
-          ideaId={ideaId}
-          item={item}
-        />
+        <Attached key={item.paper.id} ideaId={ideaId} item={item} />
       ))}
     </section>
   )

@@ -54,9 +54,9 @@ export function PlanningPane() {
   if (!week) return null
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-7">
       <SettingsSection title={t('preferences.planning.availableTime')}>
-        <p className="text-sm text-muted-foreground">
+        <p className="pb-1 text-xs text-muted-foreground">
           {t('preferences.planning.availableTimeDescription')}
         </p>
         {WEEKDAYS.map((day, i) => (

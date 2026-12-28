@@ -122,6 +122,7 @@ pub fn sample(prev: Option<&Round>, cur: &Round, elapsed: Duration, at_ms: u64) 
             written: rate(true),
         },
         drives: drives(cur),
+        programs_unknown: cur.programs_unknown,
         error: None,
     }
 }

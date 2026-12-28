@@ -5,6 +5,7 @@
 pub mod alerts;
 pub mod jobs;
 pub mod me;
+pub mod records;
 
 use rusqlite::{params, Connection};
 

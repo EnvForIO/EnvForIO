@@ -56,7 +56,7 @@ export function BarChart({
             </div>
             <span
               className={cn(
-                'h-3.5 truncate text-[11px] leading-none tabular-nums',
+                'h-3.5 truncate text-2xs leading-none tabular-nums',
                 bar.highlight
                   ? 'font-medium text-foreground'
                   : 'text-muted-foreground'

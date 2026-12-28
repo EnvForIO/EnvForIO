@@ -57,19 +57,27 @@ pub fn start(conn: &Connection, task_id: i64) -> AppResult<RunningTimer> {
 /// Stop the running session, if any, and credit its minutes to the task.
 /// Returns the minutes added (0 when nothing was running).
 pub fn stop(conn: &Connection) -> AppResult<i64> {
+    stop_at(conn, &now_timestamp())
+}
+
+/// The same as if it had been stopped at `end` (RFC 3339), but never before
+/// the session began.
+pub fn stop_at(conn: &Connection, end: &str) -> AppResult<i64> {
     let Some(timer) = running(conn)? else {
         return Ok(0);
     };
-    let now = now_timestamp();
-    let minutes = minutes_between(&timer.started_at, &now);
+    let began = DateTime::parse_from_rfc3339(&timer.started_at);
+    let early = matches!((began, DateTime::parse_from_rfc3339(end)), (Ok(a), Ok(b)) if b < a);
+    let end = if early { &timer.started_at } else { end };
+    let minutes = minutes_between(&timer.started_at, end);
     conn.execute(
         "UPDATE time_entries SET ended_at = ?1 WHERE ended_at IS NULL",
-        params![now],
+        params![end],
     )?;
     conn.execute(
         "UPDATE tasks SET actual_minutes = coalesce(actual_minutes, 0) + ?2, updated_at = ?3
          WHERE id = ?1",
-        params![timer.task_id, minutes, now],
+        params![timer.task_id, minutes, now_timestamp()],
     )?;
     Ok(minutes)
 }

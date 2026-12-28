@@ -15,6 +15,7 @@ import { targetId } from '@/components/monitor/machine'
 import { Overview } from '@/components/monitor/overview/Overview'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Segmented } from '@/components/ui/segmented'
+import { useJobStore } from '@/store/job-store'
 
 type View = 'jobs' | 'machines'
 const VIEW_KEY = 'monitor-view'
@@ -33,6 +34,12 @@ export function MonitorPage() {
   const { data: machines = [] } = useMachines()
   const [openId, setOpenId] = useState<string | null>(null)
   const [view, setView] = useState<View>(savedView)
+  const toJob = useJobStore(state => state.landOn !== null)
+  // A notification leads to an ended job, which is on Jobs.
+  if (toJob && (openId !== null || view !== 'jobs')) {
+    setOpenId(null)
+    setView('jobs')
+  }
   const open = machines.find(m => targetId(m) === openId)
 
   const switchTo = (next: View) => {
@@ -48,7 +55,7 @@ export function MonitorPage() {
   return (
     <div className="monitor h-full bg-[var(--m-canvas)]">
       <ScrollArea className="h-full">
-        <div className="px-6 py-5">
+        <div className="px-px pt-2 pb-4">
           {open ? (
             <Detail target={open} onBack={() => setOpenId(null)} />
           ) : (

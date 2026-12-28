@@ -1,10 +1,5 @@
-import { TitleBar } from '@/components/titlebar/TitleBar'
-import { LeftSideBar } from './LeftSideBar'
-import { RightSideBar } from './RightSideBar'
-import { MainWindowContent } from './MainWindowContent'
-import { SidebarNav } from './SidebarNav'
-import { SidebarProjects } from './SidebarProjects'
-import { SidebarTimer } from '@/pages/timer/SidebarTimer'
+import { AppBar } from './AppBar'
+import { Sidebar } from './Sidebar'
 import { MainPane } from '@/pages/MainPane'
 import { TaskDetails } from '@/pages/tasks/TaskDetails'
 import { CommandPalette } from '@/components/command-palette/CommandPalette'
@@ -13,40 +8,32 @@ import { Toaster } from 'sonner'
 import { useTheme } from '@/hooks/use-theme'
 import { useUIStore } from '@/store/ui-store'
 import { useMainWindowEventListeners } from '@/hooks/useMainWindowEventListeners'
+import { useRescuedNotice } from '@/hooks/use-rescued-notice'
 import { useUndoShortcut } from '@/hooks/use-undo-shortcut'
 
 export function MainWindow() {
   const { theme } = useTheme()
-  const leftSidebarVisible = useUIStore(state => state.leftSidebarVisible)
   const rightSidebarVisible = useUIStore(state => state.rightSidebarVisible)
 
   // Set up global event listeners (keyboard shortcuts, etc.)
   useMainWindowEventListeners()
   useUndoShortcut()
+  useRescuedNotice()
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden rounded-[var(--app-corner-radius)] bg-background">
-      <TitleBar />
-
-      {/* relative: the details pane floats over the right edge of this area */}
-      <div className="relative flex flex-1 overflow-hidden">
-        {leftSidebarVisible && (
-          <LeftSideBar className="w-60 shrink-0">
-            <SidebarNav />
-            <SidebarProjects />
-            <SidebarTimer />
-          </LeftSideBar>
-        )}
-
-        <MainWindowContent className="min-w-0 flex-1">
+    <div className="app-window">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppBar />
+        {/* relative: the details pane floats over the right edge of this area */}
+        <main className="app-main">
           <MainPane />
-        </MainWindowContent>
-
-        {rightSidebarVisible && (
-          <RightSideBar className="absolute inset-y-0 right-0 z-10 w-80 shadow-xl">
-            <TaskDetails />
-          </RightSideBar>
-        )}
+          {rightSidebarVisible && (
+            <aside className="app-details flex flex-col">
+              <TaskDetails />
+            </aside>
+          )}
+        </main>
       </div>
 
       {/* Global UI Components (hidden until triggered) */}

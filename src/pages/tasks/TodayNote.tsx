@@ -28,7 +28,7 @@ function NoteInput({ today, saved }: { today: string; saved: string }) {
       onKeyDown={e => isEnter(e) && e.currentTarget.blur()}
       placeholder={t('tasks.todayNotePlaceholder')}
       aria-label={t('tasks.todayNoteLabel')}
-      className="w-full bg-transparent text-sm text-muted-foreground italic outline-none placeholder:text-muted-foreground"
+      className="w-full bg-transparent text-sm text-muted-foreground outline-none placeholder:text-muted-foreground"
     />
   )
 }

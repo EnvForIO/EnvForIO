@@ -11,6 +11,12 @@ pub const NEW_ISSUE_URL: &str = concat!("https://github.com/", github_repo!(), "
 /// The log file's name, without `.log` (the log plugin adds it).
 pub const LOG_FILE_NAME: &str = "EnvForIO";
 
+/// An error message fit for the log: its first line, cut short.
+pub fn short_reason(reason: &str) -> String {
+    let line = reason.lines().next().unwrap_or_default();
+    line.chars().take(200).collect()
+}
+
 /// "Windows 11 (build 10.0.26200, x86_64)". Windows 11 still reports itself
 /// as 10.0; build 22000 and later is 11.
 pub fn system_text(platform: &str, version: &str, arch: &str) -> String {
@@ -65,6 +71,13 @@ pub fn issue_url(app_version: &str, system: &str, log_file: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reason_is_one_short_line() {
+        assert_eq!(short_reason("Error: no file\n  at x.js"), "Error: no file");
+        assert_eq!(short_reason(&"é".repeat(300)).chars().count(), 200);
+        assert_eq!(short_reason(""), "");
+    }
 
     #[test]
     fn names_windows_by_build() {

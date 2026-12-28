@@ -17,6 +17,16 @@ describe('an ended job', () => {
     expect(ranText(job, t)).toBe('1h 30m')
   })
 
+  it('that was not followed to its end says when it was last seen', () => {
+    const job = {
+      startedAt: start,
+      lastSeenAt: start + 60 * MIN,
+      endedAt: null,
+    }
+    expect(endedText(job, t, true)).toMatch(/^Last seen \D*0?2:00/)
+    expect(ranText(job, t)).toBe('over 1h 00m')
+  })
+
   it('does not claim a time nobody saw', () => {
     const job = {
       startedAt: start,

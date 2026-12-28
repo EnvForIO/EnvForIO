@@ -1,0 +1,46 @@
+import { undo } from '@codemirror/commands'
+import { EditorView } from '@codemirror/view'
+import { render, screen } from '@testing-library/react'
+import { act } from 'react'
+import { beforeAll, expect, it, vi } from 'vitest'
+import type { NoteEditorProps } from './host'
+import { NoteEditor } from './NoteEditor'
+
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+
+// Loading CodeMirror can take longer than a query waits.
+beforeAll(async () => {
+  await import('./Editor')
+}, 30_000)
+
+const props: Omit<NoteEditorProps, 'noteKey' | 'initialText'> = {
+  onChange: vi.fn(),
+  suggestLinks: () => Promise.resolve([]),
+  openLink: vi.fn(),
+  saveImage: () => Promise.resolve(''),
+  imageUrl: path => path,
+}
+
+function viewOf(element: HTMLElement): EditorView {
+  const view = EditorView.findFromDOM(element)
+  if (!view) throw new Error('No editor there')
+  return view
+}
+
+it('gives each note its own text and history', async () => {
+  const { rerender } = render(
+    <NoteEditor {...props} noteKey="a" initialText="First" />
+  )
+  const first = viewOf(await screen.findByRole('textbox', { name: 'Note' }))
+  act(() => first.dispatch({ changes: { from: 0, insert: 'My ' } }))
+  expect(props.onChange).toHaveBeenLastCalledWith('My First')
+
+  // The page passing the saved text back in changes nothing.
+  rerender(<NoteEditor {...props} noteKey="a" initialText="My First" />)
+  expect(viewOf(screen.getByRole('textbox'))).toBe(first)
+
+  rerender(<NoteEditor {...props} noteKey="b" initialText="Second" />)
+  const second = viewOf(screen.getByRole('textbox'))
+  expect(second.state.doc.toString()).toBe('Second')
+  expect(undo(second)).toBe(false)
+})

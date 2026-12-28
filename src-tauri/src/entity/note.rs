@@ -1,0 +1,169 @@
+//! What the Notes page is told. Notes are files, not a table: paths start
+//! at the notes folder and are written with `/`.
+
+use serde::Serialize;
+use specta::Type;
+
+use crate::domain::notes::context::TextPart;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotesFolder {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotesState {
+    /// The folder in use; None until one was chosen.
+    pub folder: Option<NotesFolder>,
+    /// Why it cannot be read now, e.g. its drive is not connected.
+    pub problem: Option<String>,
+    /// The texts are being read the first time: search is not complete yet.
+    pub reading: bool,
+    /// The note that was open last.
+    pub last_note: Option<String>,
+    /// Other folders used before.
+    pub recent: Vec<NotesFolder>,
+    pub notices: Vec<NotesNotice>,
+}
+
+/// Something that happened to the user's files and that they must know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "type", rename_all_fields = "camelCase")]
+pub enum NotesNotice {
+    /// Another program wrote to a note in the moment it was saved. Its text
+    /// is in the note at `path`.
+    OtherVersion { path: String },
+    /// A rename that was cut short is finished, but not in these notes.
+    NotRelinked { name: String, notes: Vec<String> },
+}
+
+/// All folders and notes, sorted by path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct NoteTree {
+    pub folders: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+/// A note opened to edit. `session` stands for this text in all that
+/// follows; another one for the same path means the text is another too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct OpenNote {
+    pub session: u32,
+    pub path: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub enum NoteSaving {
+    Saved,
+    Waiting,
+    /// Tried again every few seconds; the text is kept meanwhile.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteStatus {
+    /// Another one than before after a rename, or when the file had changed
+    /// and the text went to a note of its own.
+    pub path: String,
+    pub saving: NoteSaving,
+    /// The file has something new, by another program or a rename: open the
+    /// note again to show it.
+    pub is_outdated: bool,
+    pub problem: Option<String>,
+    /// The note that holds what another program wrote meanwhile.
+    pub other_version: Option<String>,
+}
+
+/// After a rename or move.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MovedNote {
+    pub path: String,
+    /// Notes whose links were updated.
+    pub relinked: u32,
+    /// Notes that may still have a link to the old name: they could not be
+    /// read or written, or it is not certain that it is a link.
+    pub not_relinked: Vec<String>,
+}
+
+/// What deleting a folder takes along.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct FolderCount {
+    pub notes: u32,
+    pub others: u32, // files EnvForIO does not list
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteHit {
+    pub path: String,
+    pub name: Vec<TextPart>,
+    /// The line that matches best; empty when only the name does.
+    pub line: Vec<TextPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct NoteHits {
+    pub hits: Vec<NoteHit>, // the first ones
+    pub total: u32,
+}
+
+/// A note that links to another one, with the sentence of each link.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct LinkingNote {
+    pub path: String,
+    pub sentences: Vec<Vec<TextPart>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkKind {
+    Note,
+    Paper,
+    Idea,
+    Project,
+}
+
+/// Offered after `[[`; `insert` goes between the brackets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct LinkSuggestion {
+    pub label: String,
+    pub insert: String,
+    pub kind: LinkKind,
+}
+
+/// Where a link in a note leads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "type")]
+pub enum LinkTarget {
+    Note {
+        path: String,
+    },
+    File {
+        path: String,
+    },
+    Idea {
+        id: i64,
+    },
+    Project {
+        id: i64,
+    },
+    Paper {
+        id: i64,
+    },
+    /// In Zotero, not kept in EnvForIO yet.
+    ZoteroItem {
+        key: String,
+    },
+    /// No such note yet; `path` is where it would be.
+    Missing {
+        path: String,
+    },
+    /// An idea, paper or project that is gone.
+    Gone,
+}

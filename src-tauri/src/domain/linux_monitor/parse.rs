@@ -41,6 +41,7 @@ pub struct Round {
     pub disks: Vec<DiskIo>,
     pub df: Vec<DfRow>,
     pub gpus: Vec<GpuSample>,
+    pub programs_unknown: bool, // the query for the cards' programs failed
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -188,6 +189,7 @@ pub fn parse_round(text: &str) -> Round {
     for line in text.lines() {
         if let Some(name) = line.strip_prefix('@') {
             section = name.trim();
+            round.programs_unknown |= section == "apps_failed";
             continue;
         }
         let fields: Vec<&str> = line.split_whitespace().collect();
@@ -309,6 +311,12 @@ GPU-aaa, 777, [N/A]
         assert_eq!((procs[1].pid, procs[1].user.as_str()), (777, "bob"));
         assert!(!procs[1].mine);
         assert_eq!((procs[1].gpu_memory, procs[1].running_secs), (None, None));
+    }
+
+    #[test]
+    fn a_failed_query_for_programs_is_told_from_no_programs() {
+        assert!(!parse_round(ROUND).programs_unknown);
+        assert!(parse_round(&ROUND.replace("@ps\n", "@apps_failed\n@ps\n")).programs_unknown);
     }
 
     #[test]

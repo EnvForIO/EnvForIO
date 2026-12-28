@@ -1,7 +1,7 @@
 /**
  * The one control for picking one of a few views or filters: a grey track
- * with the chosen option raised on it, used on Tasks, Calendar, Stats and
- * Reader. Built on native radio buttons (modern-web-guidance
+ * with the chosen option raised on it, used on Tasks, projects, Calendar,
+ * Stats and Reader. Built on native radio buttons (modern-web-guidance
  * `browser-ui-theming`), so the arrow keys move between options and a
  * screen reader hears a radio group, with the styling read from
  * `:has(:checked)`.
@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
       {options.map(option => (
         <label
           key={option.value}
-          className="flex h-7 items-center rounded-md px-3 text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-background has-[:checked]:font-medium has-[:checked]:text-foreground has-[:checked]:shadow-xs has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+          className="flex h-7 items-center rounded-md px-3 text-ui whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-background has-[:checked]:font-medium has-[:checked]:text-foreground has-[:checked]:shadow-xs has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
         >
           <input
             type="radio"

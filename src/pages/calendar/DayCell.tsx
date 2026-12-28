@@ -16,8 +16,8 @@ import { formatMinutes } from '@/lib/duration'
 import type { CalendarEvent, Task } from '@/lib/tauri-bindings'
 import { useDropTarget } from '@/hooks/useDropTarget'
 import { cn } from '@/lib/utils'
-import { EventChip } from './EventChip'
-import { TASK_DRAG_TYPE, TaskChip } from './TaskChip'
+import { DayItems } from './DayItems'
+import { TASK_DRAG_TYPE } from './TaskChip'
 
 interface Props {
   date: string
@@ -48,7 +48,7 @@ export function DayCell(props: Props) {
           onDoubleClick={() => onOpen(date)}
           {...handlers}
           className={cn(
-            'flex min-h-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1',
+            'flex min-h-0 flex-col gap-0.5 overflow-hidden border-r border-b p-1 transition-colors duration-100',
             tall ? 'min-h-64' : 'min-h-20',
             outside && 'bg-muted/40 text-muted-foreground',
             dropping && 'bg-selected/60'
@@ -65,29 +65,17 @@ export function DayCell(props: Props) {
               {Number(date.slice(8))}
             </span>
             {override !== undefined && (
-              <span className="rounded bg-muted px-1 text-[10px]">
+              <span className="rounded bg-muted px-1 text-2xs">
                 {override === 0 ? t('calendar.rest') : formatMinutes(override)}
               </span>
             )}
           </div>
           {note && (
-            <p className="truncate text-[11px] text-muted-foreground italic">
+            <p className="truncate px-1 text-2xs text-muted-foreground">
               {note}
             </p>
           )}
-          {events.map(e => (
-            <EventChip key={e.id} event={e} date={date} />
-          ))}
-          {tasks.map(task => (
-            <TaskChip
-              key={task.id}
-              task={task}
-              color={
-                task.projectId === null ? undefined : colors.get(task.projectId)
-              }
-              dueMarker={task.scheduledDate !== date}
-            />
-          ))}
+          <DayItems date={date} tasks={tasks} events={events} colors={colors} />
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>

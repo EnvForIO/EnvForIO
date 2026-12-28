@@ -89,4 +89,15 @@ describe('UIStore', () => {
     openPage('ideas')
     expect(useUIStore.getState().focusIdeaId).toBeNull()
   })
+
+  it('opens a paper from a link and forgets it on the next page', () => {
+    const { openPaper, openPage } = useUIStore.getState()
+    openPaper(5)
+    expect(useUIStore.getState()).toMatchObject({
+      page: 'papers',
+      focusPaperId: 5,
+    })
+    openPage('papers')
+    expect(useUIStore.getState().focusPaperId).toBeNull()
+  })
 })

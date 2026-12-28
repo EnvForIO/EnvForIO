@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './theme-variables.css';
+@import './frame.css';
+@import './pages.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -22,9 +24,10 @@
 
   body {
     @apply font-sans text-foreground;
-    /* A work tool, not an article: 14px with a working line height. */
-    font-size: 14px;
+    font-size: var(--text-sm);
     line-height: 1.5;
+    /* Chinese has no italic; a slanted one is hard to read. */
+    font-synthesis-style: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
@@ -34,8 +37,6 @@
     position: relative;
     color-scheme: light;
     accent-color: var(--primary);
-    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent)
-      transparent;
   }
   .dark body {
     color-scheme: dark;
@@ -99,10 +100,10 @@
   }
 }
 
-/* The Monitor page: a light grey canvas with white tiles, drawn from the
-   Ledger tokens so it shares the app's greys; the green / yellow / red levels stay its own. */
+/* The Monitor page: a light grey canvas with white tiles, the frame
+   itself; the green / yellow / red levels stay its own. */
 .monitor {
-  --m-canvas: var(--sidebar);
+  --m-canvas: transparent;
   --m-tile: var(--card);
   --m-line: var(--border);
   --m-muted: var(--muted-foreground);
@@ -111,6 +112,16 @@
   --m-taken: color-mix(in oklab, var(--foreground) 14%, var(--card));
   --m-free: color-mix(in oklab, #34c759 16%, var(--card));
   --m-free-line: color-mix(in oklab, #34c759 55%, var(--card));
+}
+
+/* Motion only helps to follow a change. Without it, nothing is lost. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Rendered Markdown (idea notes). Tailwind resets headings and lists, so put them back. */

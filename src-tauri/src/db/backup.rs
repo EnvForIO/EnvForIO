@@ -10,14 +10,18 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::{DateTime, Local, NaiveDateTime, TimeZone};
-use rusqlite::{backup, params, Connection};
+use rusqlite::{backup, params, Connection, OpenFlags};
 use serde::Serialize;
 use specta::Type;
 
-use super::{configure, migrate, version, MIGRATIONS};
+use super::rescue::{part, PARTS};
+use super::trouble::{Kind, Trouble};
+use super::{check, configure, migrate, version};
 use crate::errors::{AppError, AppResult};
+use crate::service::timer;
 
-const TIME: &str = "%Y-%m-%d_%H%M%S";
+pub(super) const TIME: &str = "%Y-%m-%d_%H%M%S";
+const LATE_MS: i64 = 2 * 24 * 3_600_000;
 const BUSY_WAIT: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -92,6 +96,44 @@ pub fn list(folder: &Path) -> Vec<Backup> {
     backups
 }
 
+/// A file being written, deleted in the end with the files SQLite puts next
+/// to it, unless it was renamed. What a crash left is deleted first: an old
+/// -wal or -journal would be read into the new file.
+pub(super) struct Temporary(PathBuf);
+
+impl Temporary {
+    fn new(folder: &Path, name: &str) -> AppResult<Self> {
+        let file = Self(folder.join(name));
+        file.delete();
+        if file.all().iter().any(|p| p.exists()) {
+            return Err(AppError::invalid(format!(
+                "an old {name} in the backups folder cannot be deleted"
+            )));
+        }
+        Ok(file)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn all(&self) -> [PathBuf; 4] {
+        PARTS.map(|end| part(&self.0, end))
+    }
+
+    fn delete(&self) {
+        for path in self.all() {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        self.delete();
+    }
+}
+
 /// Copies what `conn` has open. The copy gets its name only once it is
 /// whole, and only then are old ones deleted.
 pub fn save(
@@ -101,16 +143,18 @@ pub fn save(
     now: DateTime<Local>,
 ) -> AppResult<()> {
     fs::create_dir_all(folder).map_err(|e| file_error("no backups folder", &e))?;
-    let unfinished = folder.join("unfinished.tmp");
-    let _ = fs::remove_file(&unfinished); // left by a crash
-    conn.execute("VACUUM INTO ?1", params![unfinished.to_string_lossy()])?;
+    // One per kind: the daily copy may be made during a restore.
+    let unfinished = Temporary::new(folder, &format!("unfinished_{}.tmp", kind.prefix()))?;
+    conn.execute("VACUUM INTO ?1", params![unfinished.0.to_string_lossy()])?;
     let name = format!("{}_{}.db", kind.prefix(), now.format(TIME));
-    fs::rename(&unfinished, folder.join(name)).map_err(|e| file_error("backup not saved", &e))?;
+    fs::rename(&unfinished.0, folder.join(&name))
+        .map_err(|e| file_error("backup not saved", &e))?;
 
+    // Not the newest by its date if the clock was set back, but never old.
     let old = list(folder)
         .into_iter()
-        .filter(|b| b.kind == kind)
-        .skip(kind.keep());
+        .filter(|b| b.kind == kind && b.name != name)
+        .skip(kind.keep() - 1);
     for backup in old {
         if let Err(e) = fs::remove_file(folder.join(&backup.name)) {
             log::warn!("could not delete the old backup {}: {e}", backup.name);
@@ -127,13 +171,46 @@ pub fn daily(path: &Path, now: DateTime<Local>) -> AppResult<bool> {
     if list(&folder).iter().any(|b| b.name.starts_with(&today)) {
         return Ok(false);
     }
-    save(&Connection::open(path)?, &folder, BackupKind::Daily, now)?;
+    // Never makes the file, and never copies a damaged one: in two weeks the
+    // copies of it would have replaced all the good ones.
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    check(&conn)?;
+    save(&conn, &folder, BackupKind::Daily, now)?;
     Ok(true)
+}
+
+/// Why the daily copies cannot be relied on.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupProblem {
+    pub reason: Option<String>, // of the last try; None: there was none
+    pub newest: Option<i64>,    // daily copy, Unix milliseconds
+}
+
+/// None if all is well: the last try did not fail (`failure`), and a daily
+/// copy is recent, or EnvForIO has not been running long enough to make one.
+pub fn problem(
+    folder: &Path,
+    failure: Option<String>,
+    running_since: DateTime<Local>,
+    now: DateTime<Local>,
+) -> Option<BackupProblem> {
+    let newest = list(folder)
+        .into_iter()
+        .find(|b| b.kind == BackupKind::Daily)
+        .map(|b| b.made_at);
+    let since = running_since.timestamp_millis().max(newest.unwrap_or(0));
+    let late = now.timestamp_millis() - since > LATE_MS;
+    (late || failure.is_some()).then_some(BackupProblem {
+        reason: failure,
+        newest,
+    })
 }
 
 /// Puts the copy `name` in place of what `conn` has open, after saving that.
 /// The copy is checked and brought up to date on the side first: a damaged
-/// one changes nothing.
+/// one changes nothing. A timer that ran then is stopped at the time of the
+/// copy: it would count all the days since.
 pub fn restore(
     conn: &mut Connection,
     folder: &Path,
@@ -141,47 +218,57 @@ pub fn restore(
     now: DateTime<Local>,
 ) -> AppResult<()> {
     // Only what the list shows: `name` comes from the UI.
-    if !list(folder).iter().any(|b| b.name == name) {
+    let Some(backup) = list(folder).into_iter().find(|b| b.name == name) else {
         return Err(AppError::invalid("this backup is no longer there"));
-    }
-    let side = folder.join("restoring.tmp");
-    fs::copy(folder.join(name), &side).map_err(|e| file_error("backup not readable", &e))?;
-    let result = checked(&side).and_then(|source| {
-        save(conn, folder, BackupKind::Restore, now)?;
-        backup::Backup::new(&source, conn)?.run_to_completion(1000, BUSY_WAIT, None)?;
-        configure(conn)
-    });
-    let _ = fs::remove_file(&side);
-    result
+    };
+    let prepared = prepare(folder, &backup)?;
+    save(conn, folder, BackupKind::Restore, now)?;
+    backup::Backup::new(&prepared.source, conn)?.run_to_completion(1000, BUSY_WAIT, None)?;
+    configure(conn)?;
+    Ok(())
 }
 
-fn checked(side: &Path) -> AppResult<Connection> {
-    let mut source = Connection::open(side)?;
-    let health: String = source.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
-    if health != "ok" {
-        return Err(AppError::invalid("this backup is damaged"));
+/// A backup copied to the side, whole and up to date, ready to be used.
+pub(super) struct Prepared {
+    pub source: Connection, // closed before the file under it is deleted
+    side: Temporary,
+}
+
+impl Prepared {
+    pub fn close(self) -> Temporary {
+        drop(self.source);
+        self.side
     }
-    if version(&source)? > MIGRATIONS.len() {
-        return Err(AppError::invalid(
-            "this backup was made by a newer EnvForIO",
-        ));
+}
+
+pub(super) fn prepare(folder: &Path, backup: &Backup) -> Result<Prepared, Trouble> {
+    let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
+    let side = Temporary::new(folder, "restoring.tmp")?;
+    fs::copy(folder.join(&backup.name), &side.0)?;
+    let mut source = Connection::open(&side.0)?;
+    check(&source)?;
+    if version(&source)? == 0 {
+        return Err(Trouble::new(Kind::Damaged, "it holds no data of EnvForIO"));
     }
     source.pragma_update(None, "foreign_keys", "ON")?;
     migrate(&mut source)?;
-    Ok(source)
+    timer::stop_at(&source, &made.to_rfc3339())?;
+    Ok(Prepared { source, side })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::open;
+pub(super) mod tests {
+    use super::super::{open, MIGRATIONS};
     use super::*;
+    use crate::entity::job::JobChange;
+    use crate::service::machines::records;
     use chrono::Days;
 
     /// An empty folder of this test's own, deleted at the end.
-    struct Folder(PathBuf);
+    pub struct Folder(pub PathBuf);
 
     impl Folder {
-        fn new(test: &str) -> Self {
+        pub fn new(test: &str) -> Self {
             let path = std::env::temp_dir().join(format!("envforio-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             fs::create_dir_all(&path).unwrap();
@@ -257,6 +344,30 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_or_missing_daily_copy_is_a_problem() {
+        let dir = Folder::new("problem");
+        let path = dir.0.join("envio.db");
+        drop(open(&path).unwrap());
+        let folder = folder(&path);
+        let check = |why: Option<&str>, since, now| {
+            problem(&folder, why.map(Into::into), at(since, 0), at(now, 0))
+        };
+        assert_eq!(check(None, 0, 1), None); // just installed
+        assert_eq!(check(None, 0, 3).unwrap().newest, None);
+        daily(&path, at(3, 0)).unwrap();
+        assert_eq!(check(None, 0, 5), None);
+        assert_eq!(check(None, 9, 9), None); // was closed since
+        let newest = Some(at(3, 0).timestamp_millis());
+        let late = check(None, 0, 6).unwrap();
+        assert_eq!((late.reason, late.newest), (None, newest));
+        let failed = check(Some("disk full"), 3, 4).unwrap();
+        assert_eq!(
+            (failed.reason.as_deref(), failed.newest),
+            (Some("disk full"), newest)
+        );
+    }
+
+    #[test]
     fn a_bad_copy_changes_nothing() {
         let dir = Folder::new("bad");
         let path = dir.0.join("envio.db");
@@ -295,5 +406,114 @@ mod tests {
         assert_eq!(saved.len(), 1);
         let copy = Connection::open(folder(&path).join(&saved[0].name)).unwrap();
         assert_eq!(version(&copy).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_timer_running_then_is_stopped_at_the_backup() {
+        let dir = Folder::new("timer");
+        let path = dir.0.join("envio.db");
+        let mut conn = open(&path).unwrap();
+        conn.execute_batch(
+            "INSERT INTO tasks (id, title, actual_minutes, created_at, updated_at) VALUES (1, 't', 5, '', '')",
+        )
+        .unwrap();
+        let started = (at(0, 0) - chrono::Duration::minutes(25))
+            .to_utc()
+            .to_rfc3339();
+        conn.execute(
+            "INSERT INTO time_entries (task_id, started_at) VALUES (1, ?1)",
+            params![started],
+        )
+        .unwrap();
+        daily(&path, at(0, 0)).unwrap();
+        restore(
+            &mut conn,
+            &folder(&path),
+            "daily_2026-12-01_090000.db",
+            at(5, 0),
+        )
+        .unwrap();
+        let (running, minutes): (i64, i64) = conn
+            .query_row(
+                "SELECT (SELECT count(*) FROM time_entries WHERE ended_at IS NULL), actual_minutes FROM tasks",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((running, minutes), (0, 30));
+    }
+
+    #[test]
+    fn results_come_back_and_a_backup_from_before_them_still_fits() {
+        let dir = Folder::new("results");
+        let path = dir.0.join("envio.db");
+        let mut conn = open(&path).unwrap();
+        let copies = folder(&path);
+        fs::create_dir_all(&copies).unwrap();
+        // Of version 23, when jobs had no results: one ended, one cleared.
+        let old = Connection::open(copies.join("daily_2026-12-01_090000.db")).unwrap();
+        for sql in &MIGRATIONS[..23] {
+            old.execute_batch(sql).unwrap();
+        }
+        old.execute_batch(
+            "PRAGMA user_version = 23;
+             INSERT INTO jobs (id, machine_kind, machine_name, pid, name, gpus, started_at,
+                               last_seen_at, ended_at, dismissed)
+             VALUES (1, 'ssh', 'lab', 7, 'a.py', '0', 0, 90000, 90000, 0),
+                    (2, 'ssh', 'lab', 8, 'b.py', '1', 0, 90000, 90000, 1);",
+        )
+        .unwrap();
+        drop(old);
+
+        restore(&mut conn, &copies, "daily_2026-12-01_090000.db", at(1, 0)).unwrap();
+        let runs = |conn: &Connection| -> Vec<String> {
+            let runs = records::past(conn, "", 10).unwrap();
+            runs.into_iter().map(|r| r.name + &r.result).collect()
+        };
+        assert_eq!(runs(&conn), ["b.py", "a.py"]);
+        assert_eq!(records::ended(&conn).unwrap().len(), 1);
+
+        records::change(&conn, 1, &JobChange::Result(" helps".into())).unwrap();
+        save(&conn, &copies, BackupKind::Daily, at(2, 0)).unwrap();
+        records::change(&conn, 1, &JobChange::Result("lost".into())).unwrap();
+        restore(&mut conn, &copies, "daily_2026-12-03_090000.db", at(3, 0)).unwrap();
+        assert_eq!(runs(&conn), ["b.py", "a.pyhelps"]);
+    }
+
+    #[test]
+    fn the_copy_just_made_is_kept_after_the_clock_was_set_back() {
+        let dir = Folder::new("clock");
+        let path = dir.0.join("envio.db");
+        drop(open(&path).unwrap());
+        for day in 5..19 {
+            daily(&path, at(day, 0)).unwrap();
+        }
+        daily(&path, at(0, 0)).unwrap();
+        let kept = list(&folder(&path));
+        assert_eq!(kept.len(), 14);
+        assert!(kept.iter().any(|b| b.name == "daily_2026-12-01_090000.db"));
+    }
+
+    #[test]
+    fn leftovers_of_a_crash_do_not_reach_the_next_restore() {
+        let dir = Folder::new("leftover");
+        let path = dir.0.join("envio.db");
+        let mut conn = open(&path).unwrap();
+        add_tag(&conn, "old");
+        daily(&path, at(0, 0)).unwrap();
+        // A copy that a crash left mid-write, with pages for its -wal.
+        let backups = folder(&path);
+        let side = backups.join("restoring.tmp");
+        fs::copy(backups.join("daily_2026-12-01_090000.db"), &side).unwrap();
+        let crashed = Connection::open(&side).unwrap();
+        crashed.pragma_update(None, "journal_mode", "WAL").unwrap();
+        add_tag(&crashed, "stale");
+        let wal = backups.join("restoring.tmp-wal");
+        let left = fs::read(&wal).unwrap();
+        drop(crashed);
+        fs::write(&wal, left).unwrap();
+        restore(&mut conn, &backups, "daily_2026-12-01_090000.db", at(1, 0)).unwrap();
+        assert_eq!(tags(&conn), "old");
+        assert!(!wal.exists());
     }
 }

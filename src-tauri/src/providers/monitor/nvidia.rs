@@ -36,8 +36,10 @@ impl Nvidia {
             .collect()
     }
 
-    pub fn sample(&self) -> Vec<GpuSample> {
-        (0..self.count)
+    /// The cards now, and whether some card did not tell its programs.
+    pub fn sample(&self) -> (Vec<GpuSample>, bool) {
+        let mut programs_unknown = false;
+        let gpus = (0..self.count)
             .filter_map(|index| {
                 let device = self.nvml.device_by_index(index).ok()?;
                 let memory = device.memory_info().ok();
@@ -56,6 +58,7 @@ impl Nvidia {
                     clock_mhz: device.clock_info(Clock::Graphics).ok(),
                     processes: device
                         .running_compute_processes()
+                        .inspect_err(|_| programs_unknown = true)
                         .unwrap_or_default()
                         .into_iter()
                         .map(|p| GpuProcess {
@@ -69,6 +72,7 @@ impl Nvidia {
                         .collect(),
                 })
             })
-            .collect()
+            .collect();
+        (gpus, programs_unknown)
     }
 }

@@ -6,6 +6,7 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow, type Window } from '@tauri-apps/api/window'
 import { targetId } from '@/components/monitor/machine'
 import {
   commands,
@@ -80,22 +81,54 @@ export const useMachineInfo = (target: MonitorTarget) =>
     refetchInterval: query => (query.state.data?.os ? false : 2000),
   })
 
-/** Watch the machines while this component is mounted and its window is visible. */
+/** On screen: neither hidden nor minimised. A window that does not say is not. */
+async function isShown(appWindow: Window): Promise<boolean> {
+  try {
+    return (
+      document.visibilityState === 'visible' &&
+      (await appWindow.isVisible()) &&
+      !(await appWindow.isMinimized())
+    )
+  } catch {
+    return false // better no readings than reading servers unseen
+  }
+}
+
+/**
+ * Watch the machines while this component is mounted and its window is shown.
+ *
+ * NOTE: WebView2 keeps calling the page visible after the window is hidden to
+ * the tray (or starts there at login), so the window itself is asked too.
+ * Hiding sends no event: every batch asks again. Showing brings focus, and
+ * restoring a minimised window at least a resize.
+ */
 export function useMonitorFeed() {
   useEffect(() => {
     const { push } = useMonitorStore.getState()
-    const watch = () =>
-      void commands.monitorWatch(document.visibilityState === 'visible')
+    const appWindow = getCurrentWindow()
+    let mounted = true
+    const watch = async () => {
+      const shown = await isShown(appWindow)
+      // Unmounted while asking: the clean-up has already stopped watching.
+      if (mounted) await commands.monitorWatch(shown)
+    }
+    const check = () => void watch()
     void commands.monitorLatest().then(push)
-    const stop = listen<MachineSample[]>(SAMPLES_EVENT, event =>
+    const stop = listen<MachineSample[]>(SAMPLES_EVENT, event => {
       push(event.payload)
-    )
-    watch()
-    document.addEventListener('visibilitychange', watch)
+      check()
+    })
+    const stopFocus = appWindow.onFocusChanged(check)
+    const stopResize = appWindow.onResized(check)
+    check()
+    document.addEventListener('visibilitychange', check)
     return () => {
-      document.removeEventListener('visibilitychange', watch)
+      mounted = false
+      document.removeEventListener('visibilitychange', check)
       void commands.monitorWatch(false)
       void stop.then(unlisten => unlisten())
+      void stopFocus.then(unlisten => unlisten())
+      void stopResize.then(unlisten => unlisten())
     }
   }, [])
 }

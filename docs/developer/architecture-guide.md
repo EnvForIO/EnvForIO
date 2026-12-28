@@ -67,6 +67,7 @@ Windows talk through Tauri events:
 | `tasks-changed`                                         | `src/api/tasks.ts`, quick pane     | Other windows refetch tasks                    |
 | `theme-changed`                                         | `src/components/ThemeProvider.tsx` | Quick pane re-reads the theme                  |
 | `open-calendar-day`                                     | `src-tauri/src/desktop/duo.rs`     | Main window opens that day                     |
+| `notes-changed`, `note-saved`                           | `src-tauri/src/desktop/notes.rs`   | `useNotesSync` refetches notes                 |
 | `jobs-ended`                                            | `src-tauri/src/desktop/monitor.rs` | Main window notifies, refetches the ended jobs |
 | `backups-changed`, `calendars-changed`, `feeds-changed` | `src-tauri/src/desktop/refresh.rs` | `useInvalidateOn` refetches the queries        |
 

@@ -56,7 +56,7 @@ export function LoadForecast() {
             {day.minutes > 0 && (
               <span
                 className={cn(
-                  'text-[11px] leading-4 tabular-nums',
+                  'text-2xs leading-4 tabular-nums',
                   over ? 'font-medium text-destructive' : 'text-foreground/70'
                 )}
               >
@@ -72,7 +72,7 @@ export function LoadForecast() {
                 height: Math.max(day.minutes > 0 ? 2 : 0, px(day.minutes)),
               }}
             />
-            <span className="mt-0.5 text-[11px] leading-4 text-muted-foreground tabular-nums">
+            <span className="mt-0.5 text-2xs leading-4 text-muted-foreground tabular-nums">
               {date.getDate()}
             </span>
           </div>

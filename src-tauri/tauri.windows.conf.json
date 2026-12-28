@@ -4,10 +4,12 @@
     "windows": [
       {
         "title": "EnvForIO",
-        "width": 1000,
-        "height": 700,
+        "create": false,
+        "width": 1360,
+        "height": 830,
         "minWidth": 1000,
         "minHeight": 700,
+        "preventOverflow": true,
         "resizable": true,
         "fullscreen": false,
         "maximized": false,
@@ -21,6 +23,11 @@
     ]
   },
   "bundle": {
-    "targets": ["nsis"]
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/uninstall-hooks.nsh"
+      }
+    }
   }
 }

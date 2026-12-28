@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useState } from 'react'
+import { afterAll } from 'vitest'
 import { render, type RenderOptions } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nextProvider } from 'react-i18next'
@@ -60,6 +61,14 @@ const customRender = (
   ui: React.ReactElement,
   options?: Omit<RenderOptions, 'wrapper'>
 ) => render(ui, { wrapper: AllTheProviders, ...options })
+
+/**
+ * Call once in a test file that shows toasts. sonner takes a closed toast
+ * away 200 ms later, also after unmounting; without the wait that can happen
+ * when the file's jsdom is gone, and the run fails with every test passing.
+ */
+export const waitForToastsToClose = () =>
+  afterAll(() => new Promise<void>(done => setTimeout(done, 300)))
 
 export * from '@testing-library/react'
 export { customRender as render }

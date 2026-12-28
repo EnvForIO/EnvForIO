@@ -8,6 +8,7 @@ import {
   CalendarArrowUpIcon,
   CalendarClockIcon,
   CalendarXIcon,
+  CheckIcon,
   FlagIcon,
   PencilIcon,
   PinIcon,
@@ -68,10 +69,17 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
             aria-label={done ? t('tasks.markOpen') : t('tasks.markDone')}
             onClick={() => setDone.mutate({ id: task.id, done: !done })}
             className={cn(
-              'size-4 shrink-0 rounded-full border-2 border-foreground/40',
-              done && 'border-emerald-500 bg-emerald-500'
+              'grid size-4 shrink-0 place-items-center rounded-full border-2 border-foreground/40 transition-colors duration-100',
+              done && 'border-primary bg-primary'
             )}
-          />
+          >
+            {done && (
+              <CheckIcon
+                className="size-2.5 text-primary-foreground"
+                strokeWidth={4}
+              />
+            )}
+          </button>
           {renaming ? (
             <input
               autoFocus
@@ -95,7 +103,7 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
             <PinIcon className="size-3 text-muted-foreground" />
           )}
           {task.dueDate !== null && task.dueDate !== day && (
-            <span className="rounded bg-foreground/10 px-1.5 text-[11px] text-muted-foreground">
+            <span className="rounded bg-foreground/10 px-1.5 text-2xs text-muted-foreground">
               {task.dueDate === today
                 ? t('tasks.today')
                 : dateLabel(task.dueDate)}

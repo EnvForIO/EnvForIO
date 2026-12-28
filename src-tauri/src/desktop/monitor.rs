@@ -17,7 +17,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::config::AppState;
-use crate::entity::job::EndedJob;
+use crate::entity::job::JobRecord;
 use crate::entity::monitor::{MachineInfo, MachineSample, MonitorTarget};
 use crate::errors::AppResult;
 use crate::providers::monitor::base::MonitorSource;
@@ -134,7 +134,7 @@ fn follow_jobs(
     state: &AppState,
     batch: &[MachineSample],
     read: &mut HashMap<MonitorTarget, u64>,
-) -> AppResult<Vec<EndedJob>> {
+) -> AppResult<Vec<JobRecord>> {
     let db = state.db();
     let alerts = machines::alerts::list(&db)?;
     let my_names = machines::me::list(&db)?;

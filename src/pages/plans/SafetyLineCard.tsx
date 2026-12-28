@@ -48,7 +48,7 @@ export function SafetyLineCard() {
   })
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border bg-card p-3">
+    <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-3 text-sm">
         <span className={cn('font-medium', over && 'text-destructive')}>
           {t('plans.todayLine', { minutes: formatMinutes(line.minutes) })}
@@ -57,14 +57,14 @@ export function SafetyLineCard() {
           {t('plans.done', { minutes: formatMinutes(line.doneMinutes) })}
         </span>
         {checkIns && checkIns.streak > 0 && (
-          <span className="flex items-center gap-1 text-xs text-orange-600">
+          <span className="flex items-center gap-1 text-xs text-soon">
             <FlameIcon className="size-3.5" />
             {t('plans.streak', { count: checkIns.streak })}
           </span>
         )}
       </div>
       {hasLine && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       )}

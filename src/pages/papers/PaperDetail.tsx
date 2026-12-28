@@ -1,240 +1,164 @@
 /**
- * The right column of the Library: reading status and BibTeX, then the
- * editable title, authors, year and venue, links, abstract, reading notes
- * and the ideas that use the paper. Text saves when it loses focus.
- * PDFs stay in Zotero; the DOI and arXiv links open the paper.
+ * The right column of the Library, laid out like a page: the title with
+ * delete, the authors, what can be done with the paper, the properties, then
+ * the abstract, the reading notes and the ideas that use the paper. Text
+ * saves when it loses focus. The same page for a paper of EnvForIO and for a
+ * Zotero item that is none yet: a status, notes or an idea make it one, and
+ * the page stays as it is, with whatever is being typed.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  ClipboardCopyIcon,
-  ExternalLinkIcon,
-  LightbulbIcon,
-  Trash2Icon,
-} from 'lucide-react'
-import { openUrl } from '@tauri-apps/plugin-opener'
-import { toast } from 'sonner'
-import {
-  copyBibtex,
-  useDeletePaper,
-  usePaper,
-  usePaperIdeas,
-  useUpdatePaper,
-  errorText,
-} from '@/api/papers'
-import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
+import { Trash2Icon } from 'lucide-react'
+import { useDeletePaper, usePaper } from '@/api/papers'
+import { useSaveLibraryPaper, useZoteroItem } from '@/api/zotero'
 import { MarkdownNotes } from '@/components/MarkdownNotes'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import type { Paper, PaperUpdate, ReadingStatus } from '@/lib/tauri-bindings'
-import { READING_COLOR, READING_STATUSES, RELATION_COLOR } from './format'
-
-const toUpdate = (paper: Paper): PaperUpdate => ({
-  title: paper.title,
-  authors: paper.authors,
-  year: paper.year,
-  venue: paper.venue,
-  status: paper.status,
-  notes: paper.notes,
-})
-
-const fail = (error: unknown) => toast.error(errorText(error))
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
+import type { ZoteroItemDetail } from '@/lib/tauri-bindings'
+import { useLibraryStore } from '@/store/library-store'
+import { PaperMapButton } from './map/PaperMapButton'
+import { PaperActions } from './PaperActions'
+import { AuthorsField, TitleField, ZoteroAuthors } from './PaperHead'
+import { PaperProperties } from './PaperProperties'
+import { Abstract, UsedIn } from './PaperSections'
+import { shownItem, type ShownPaper } from './shown'
 
 export function PaperDetail({
   id,
+  zoteroKey = null,
   onDeleted,
 }: {
-  id: number
+  id: number | null
+  zoteroKey?: string | null // needed without an id
   onDeleted: () => void
 }) {
   const { data: paper } = usePaper(id)
-  if (!paper) return null
-  return <Form key={paper.id} paper={paper} onDeleted={onDeleted} />
+  const key = zoteroKey ?? paper?.zoteroKey ?? null
+  const { data: found } = useZoteroItem(key)
+  const shown = paper ?? (found && shownItem(found))
+  if (!shown) return null
+  // Not keyed by what a sync can change: a field nobody typed in follows it
+  // (`useDraft`), and a note being written must survive it.
+  return (
+    <Page
+      key={zoteroKey ?? id}
+      paper={shown}
+      zoteroKey={key}
+      found={found}
+      onDeleted={onDeleted}
+    />
+  )
 }
 
-function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
+function Page({
+  paper,
+  zoteroKey,
+  found,
+  onDeleted,
+}: {
+  paper: ShownPaper
+  zoteroKey: string | null
+  found: ZoteroItemDetail | undefined // while it loads, or not in Zotero
+  onDeleted: () => void
+}) {
   const { t } = useTranslation()
-  const updatePaper = useUpdatePaper()
-  const deletePaper = useDeletePaper()
-  const offerUndo = useDeleteAndOfferUndo()
-  const [title, setTitle] = useState(paper.title)
-  const [authors, setAuthors] = useState(paper.authors.join('; '))
-  const [year, setYear] = useState(paper.year?.toString() ?? '')
-  const [venue, setVenue] = useState(paper.venue)
-
-  const save = (change: Partial<PaperUpdate>) => {
-    const typedYear = Number.parseInt(year, 10)
-    updatePaper.mutate(
-      {
-        id: paper.id,
-        update: {
-          ...toUpdate(paper),
-          title,
-          authors: authors.split(';').map(a => a.trim()),
-          year: Number.isNaN(typedYear) ? null : typedYear,
-          venue,
-          ...change,
-        },
-      },
-      { onError: fail }
-    )
-  }
-
-  const links: { label: string; url: string }[] = []
-  if (paper.doi)
-    links.push({
-      label: `DOI ${paper.doi}`,
-      url: `https://doi.org/${paper.doi}`,
-    })
-  if (paper.arxivId)
-    links.push({
-      label: `arXiv ${paper.arxivId}`,
-      url: `https://arxiv.org/abs/${paper.arxivId}`,
-    })
+  const ref = { paperId: paper.id, zoteroKey }
+  const save = useSaveLibraryPaper(ref)
+  const openItem = useLibraryStore(state => state.openItem)
+  const { id, doi, arxivId } = paper
+  const fromZotero = zoteroKey !== null
+  const isFile = found !== undefined && found.item.fileType !== null
+  const title = paper.title || t('library.untitled')
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={paper.status}
-          onValueChange={v => save({ status: v as ReadingStatus })}
-        >
-          <SelectTrigger className="h-8 w-32">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {READING_STATUSES.map(s => (
-              <SelectItem key={s} value={s}>
-                <span
-                  className="mr-2 inline-block size-2 rounded-full"
-                  style={{ background: READING_COLOR[s] }}
-                />
-                {t(`papers.status.${s}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            copyBibtex(paper.id).then(
-              () => toast.success(t('papers.copied')),
-              fail
-            )
-          }
-        >
-          <ClipboardCopyIcon className="size-3.5" />
-          {t('papers.copyBibtex')}
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="ml-auto"
-          aria-label={t('papers.delete')}
-          onClick={() =>
-            offerUndo(
-              paper.title,
-              deletePaper.mutateAsync(paper.id).then(onDeleted)
-            )
-          }
-        >
-          <Trash2Icon className="size-4" />
-        </Button>
+    // Capped, so lines stay readable in a wide window.
+    <div className="item-page flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        {fromZotero ? (
+          <h2 className="min-w-0 flex-1 type-item">{title}</h2>
+        ) : (
+          <TitleField title={paper.title} save={save} />
+        )}
+        {id !== null && (
+          <DeleteButton id={id} title={title} onDeleted={onDeleted} />
+        )}
       </div>
-
-      <Input
-        value={title}
-        onChange={e => setTitle(e.target.value)}
-        onBlur={() => title.trim() !== '' && title !== paper.title && save({})}
-        className="text-lg font-semibold"
-        aria-label={t('papers.titleLabel')}
-      />
-      <Input
-        value={authors}
-        onChange={e => setAuthors(e.target.value)}
-        onBlur={() => authors !== paper.authors.join('; ') && save({})}
-        placeholder={t('papers.authors')}
-      />
-      <div className="grid grid-cols-[6rem_1fr] gap-3">
-        <Input
-          value={year}
-          inputMode="numeric"
-          onChange={e => setYear(e.target.value)}
-          onBlur={() => year !== (paper.year?.toString() ?? '') && save({})}
-          placeholder={t('papers.year')}
-        />
-        <Input
-          value={venue}
-          onChange={e => setVenue(e.target.value)}
-          onBlur={() => venue !== paper.venue && save({})}
-          placeholder={t('papers.venue')}
-        />
-      </div>
-      {links.length > 0 && (
-        <div className="flex flex-wrap gap-3 text-sm">
-          {links.map(link => (
-            <button
-              key={link.url}
-              type="button"
-              onClick={() => void openUrl(link.url)}
-              className="flex items-center gap-1 text-primary hover:underline"
-            >
-              <ExternalLinkIcon className="size-3" />
-              {link.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {paper.summary !== '' && (
-        <section className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold">{t('papers.abstract')}</h3>
-          <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
-            {paper.summary}
+      {fromZotero ? (
+        isFile ? (
+          <p className="-mt-1.5 py-1 text-sm text-muted-foreground">
+            {t('library.noDetails')}
           </p>
-        </section>
+        ) : (
+          <ZoteroAuthors names={paper.authors} />
+        )
+      ) : (
+        <AuthorsField authors={paper.authors} save={save} />
       )}
-      <section className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold">{t('papers.notes')}</h3>
-        <MarkdownNotes
-          saved={paper.notes}
-          onSave={notes => save({ notes })}
-          placeholder={t('ideas.notesPlaceholder')}
-          emptyText={t('papers.notesEmpty')}
+      <PaperActions paper={ref}>
+        <PaperMapButton
+          paper={{ id: id ?? undefined, doi, arxivId, title }}
+          onReturn={
+            id === null && zoteroKey ? () => openItem(zoteroKey) : undefined
+          }
         />
+      </PaperActions>
+      <PaperProperties
+        paper={paper}
+        zoteroKey={zoteroKey}
+        found={found}
+        save={save}
+      />
+      {fromZotero && (
+        <p className="text-xs text-muted-foreground">
+          {isFile ? t('library.addDetails') : t('library.fromZotero')}
+        </p>
+      )}
+      {paper.summary !== '' && <Abstract text={paper.summary} />}
+      <section className="mt-2 flex flex-col">
+        <h3 className="text-sm font-semibold">{t('papers.notes')}</h3>
+        {/* Hangs in the margin like the text above. */}
+        <div className="-mx-2">
+          <MarkdownNotes
+            saved={paper.notes}
+            onSave={notes => save({ notes })}
+            placeholder={t('ideas.notesPlaceholder')}
+            emptyText={t('papers.notesEmpty')}
+          />
+        </div>
       </section>
-      <UsedIn paperId={paper.id} />
+      {id !== null && <UsedIn paperId={id} />}
     </div>
   )
 }
 
-function UsedIn({ paperId }: { paperId: number }) {
+function DeleteButton({
+  id,
+  title,
+  onDeleted,
+}: {
+  id: number
+  title: string
+  onDeleted: () => void
+}) {
   const { t } = useTranslation()
-  const { data: ideas = [] } = usePaperIdeas(paperId)
-  if (ideas.length === 0) return null
+  const deletePaper = useDeletePaper()
+  const offerUndo = useDeleteAndOfferUndo()
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="text-sm font-semibold">{t('papers.usedIn')}</h3>
-      {ideas.map(idea => (
-        <div key={idea.ideaId} className="flex items-center gap-2 text-sm">
-          <LightbulbIcon className="size-3.5 text-muted-foreground" />
-          <span className="flex-1">{idea.title}</span>
-          <span
-            className="rounded-full px-2 py-0.5 text-xs text-white"
-            style={{ background: RELATION_COLOR[idea.relation] }}
-          >
-            {t(`papers.relation.${idea.relation}`)}
-          </span>
-        </div>
-      ))}
-    </section>
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={t('papers.delete')}
+      title={t('papers.delete')}
+      onClick={() =>
+        offerUndo(
+          title,
+          deletePaper.mutateAsync(id).then(change => {
+            onDeleted()
+            return change
+          })
+        )
+      }
+    >
+      <Trash2Icon className="size-4" />
+    </Button>
   )
 }

@@ -40,6 +40,37 @@ pub struct AppPreferences {
     /// EnvForIO makes no network request on its own account by default.
     #[serde(default)]
     pub check_for_updates: bool,
+    /// The page the main window opens on. Missing in files saved before it existed.
+    #[serde(default)]
+    pub start_page: StartPage,
+    /// How large all text is, in every window. Missing in files saved before it existed.
+    #[serde(default)]
+    pub text_size: TextSize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Default,
+    Large,
+}
+
+/// The sidebar's pages, any of which EnvForIO can open on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum StartPage {
+    #[default]
+    MyDay,
+    Important,
+    Tasks,
+    Calendar,
+    Research,
+    Notes,
+    Reader,
+    Monitor,
+    Stats,
 }
 
 // ============================================================================
@@ -89,6 +120,8 @@ impl Default for AppPreferences {
             language: None,            // None means use system locale
             duo_style: DuoStyle::default(),
             check_for_updates: false,
+            start_page: StartPage::default(),
+            text_size: TextSize::default(),
         }
     }
 }
@@ -157,5 +190,29 @@ pub fn validate_theme(theme: &str) -> Result<(), String> {
     match theme {
         "light" | "dark" | "system" => Ok(()),
         _ => Err("Invalid theme: must be 'light', 'dark', or 'system'".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preferences_saved_before_a_field_existed_still_load() {
+        let old = r#"{"theme":"dark","quick_pane_shortcut":null,"language":"en"}"#;
+        let prefs: AppPreferences = serde_json::from_str(old).unwrap();
+        assert_eq!(prefs.theme, "dark");
+        assert_eq!(prefs.start_page, StartPage::MyDay);
+        assert_eq!(prefs.text_size, TextSize::Default);
+    }
+
+    #[test]
+    fn the_start_page_is_kept_as_the_name_the_frontend_uses() {
+        let prefs = AppPreferences {
+            start_page: StartPage::MyDay,
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&prefs).unwrap();
+        assert_eq!(json["start_page"], "myDay");
     }
 }

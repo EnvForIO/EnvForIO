@@ -4,6 +4,9 @@
 //! that provides quick entry functionality accessible via global shortcut.
 
 use std::sync::Mutex;
+
+use serde::Serialize;
+use specta::Type;
 use tauri::{AppHandle, Manager, WebviewUrl};
 
 use crate::types::DEFAULT_QUICK_PANE_SHORTCUT;
@@ -16,12 +19,27 @@ use crate::types::DEFAULT_QUICK_PANE_SHORTCUT;
 const QUICK_PANE_LABEL: &str = "quick-pane";
 
 /// Quick pane window size (logical pixels), used when creating and when centring it.
-const QUICK_PANE_WIDTH: f64 = 500.0;
+const QUICK_PANE_WIDTH: f64 = 640.0;
 const QUICK_PANE_HEIGHT: f64 = 72.0;
 
-/// Tracks the currently registered quick pane shortcut for selective unregistration.
-/// This allows us to unregister only our shortcut without affecting other shortcuts.
-static CURRENT_QUICK_PANE_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
+/// Why the quick pane's shortcut does not work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortcutProblem {
+    Taken,    // another program holds it
+    Unusable, // not a shortcut the system knows, or it refused
+}
+
+/// The shortcut that opens the quick pane now, or why none does.
+struct ShortcutState {
+    active: Option<String>,
+    problem: Option<ShortcutProblem>,
+}
+
+static SHORTCUT: Mutex<ShortcutState> = Mutex::new(ShortcutState {
+    active: None,
+    problem: None,
+});
 
 // ============================================================================
 // macOS-specific: NSPanel support
@@ -322,55 +340,62 @@ pub fn toggle_quick_pane(app: AppHandle) -> Result<(), String> {
 // Shortcut Management
 // ============================================================================
 
-/// Registers the quick pane global shortcut, unregistering any previously registered one.
-/// This helper is used by both setup() and update_quick_pane_shortcut() for consistency.
+/// The global shortcut plugin says why only in words (its error keeps
+/// `global_hotkey`'s message as a string).
+fn problem_of(error: &str) -> ShortcutProblem {
+    if error.contains("already registered") {
+        ShortcutProblem::Taken
+    } else {
+        ShortcutProblem::Unusable
+    }
+}
+
+/// Makes `shortcut` open the quick pane instead of the one before. The new one
+/// is registered first: when that fails, the old one keeps working.
 #[cfg(desktop)]
-pub fn register_quick_pane_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
-    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+pub fn register_quick_pane_shortcut(
+    app: &AppHandle,
+    shortcut: &str,
+) -> Result<(), ShortcutProblem> {
+    use tauri_plugin_global_shortcut::{GlobalShortcut, ShortcutState as KeyState};
 
-    let global_shortcut = app.global_shortcut();
+    let mut state = SHORTCUT.lock().unwrap();
+    if state.active.as_deref() == Some(shortcut) {
+        return Ok(());
+    }
 
-    // Lock the mutex to get the current shortcut and update it atomically
-    let mut current_shortcut = CURRENT_QUICK_PANE_SHORTCUT
-        .lock()
-        .map_err(|e| format!("Failed to lock shortcut mutex: {e}"))?;
-
-    // Unregister the old shortcut if one exists
-    if let Some(old_shortcut_str) = current_shortcut.take() {
-        log::debug!("Unregistering old quick pane shortcut: {old_shortcut_str}");
-        // Parse the old shortcut string into a Shortcut
-        match old_shortcut_str.parse::<Shortcut>() {
-            Ok(old_shortcut) => {
-                if let Err(e) = global_shortcut.unregister(old_shortcut) {
-                    log::warn!("Failed to unregister old shortcut '{old_shortcut_str}': {e}");
-                    // Continue anyway - the old shortcut may have already been unregistered
+    // Not `app.global_shortcut()`, which panics when the plugin did not start.
+    let registered = match app.try_state::<GlobalShortcut<tauri::Wry>>() {
+        None => Err("the global shortcut plugin did not start".to_string()),
+        Some(plugin) => plugin
+            .on_shortcut(shortcut, |app, _shortcut, event| {
+                if event.state == KeyState::Pressed {
+                    log::info!("Quick pane shortcut triggered");
+                    if let Err(e) = toggle_quick_pane(app.clone()) {
+                        log::error!("Failed to toggle quick pane: {e}");
+                    }
                 }
-            }
-            Err(e) => {
-                log::warn!("Failed to parse old shortcut '{old_shortcut_str}': {e}");
-                // Continue anyway - if we can't parse it, we can't unregister it
+            })
+            .map_err(|e| e.to_string()),
+    };
+    if let Err(e) = registered {
+        log::warn!("Quick pane shortcut '{shortcut}' does not work: {e}");
+        let problem = problem_of(&e);
+        if state.active.is_none() {
+            state.problem = Some(problem);
+        }
+        return Err(problem);
+    }
+
+    if let Some(old) = state.active.replace(shortcut.to_string()) {
+        if let Some(plugin) = app.try_state::<GlobalShortcut<tauri::Wry>>() {
+            if let Err(e) = plugin.unregister(old.as_str()) {
+                log::warn!("Failed to unregister old shortcut '{old}': {e}");
             }
         }
     }
-
-    // Register the new shortcut
-    let app_handle = app.clone();
-    global_shortcut
-        .on_shortcut(shortcut, move |_app, _shortcut, event| {
-            use tauri_plugin_global_shortcut::ShortcutState;
-            if event.state == ShortcutState::Pressed {
-                log::info!("Quick pane shortcut triggered");
-                if let Err(e) = toggle_quick_pane(app_handle.clone()) {
-                    log::error!("Failed to toggle quick pane: {e}");
-                }
-            }
-        })
-        .map_err(|e| format!("Failed to register shortcut '{shortcut}': {e}"))?;
-
-    // Store the new shortcut for future unregistration
-    *current_shortcut = Some(shortcut.to_string());
+    state.problem = None;
     log::debug!("Registered quick pane shortcut: {shortcut}");
-
     Ok(())
 }
 
@@ -381,19 +406,26 @@ pub fn get_default_quick_pane_shortcut() -> String {
     DEFAULT_QUICK_PANE_SHORTCUT.to_string()
 }
 
-/// Updates the global shortcut for the quick pane.
-/// Pass None to reset to default.
+/// Why no shortcut opens the quick pane; None when one does.
 #[tauri::command]
 #[specta::specta]
-pub fn update_quick_pane_shortcut(app: AppHandle, shortcut: Option<String>) -> Result<(), String> {
+pub fn get_quick_pane_shortcut_problem() -> Option<ShortcutProblem> {
+    SHORTCUT.lock().unwrap().problem
+}
+
+/// Updates the global shortcut for the quick pane.
+/// Pass None to reset to default. On an error the old one still works.
+#[tauri::command]
+#[specta::specta]
+pub fn update_quick_pane_shortcut(
+    app: AppHandle,
+    shortcut: Option<String>,
+) -> Result<(), ShortcutProblem> {
     #[cfg(desktop)]
     {
         let new_shortcut = shortcut.as_deref().unwrap_or(DEFAULT_QUICK_PANE_SHORTCUT);
-        log::info!("Updating quick pane shortcut to: {new_shortcut}");
-
         register_quick_pane_shortcut(&app, new_shortcut)?;
-
-        log::info!("Quick pane shortcut updated successfully");
+        log::info!("Quick pane shortcut is now {new_shortcut}");
     }
 
     #[cfg(not(desktop))]
@@ -403,4 +435,18 @@ pub fn update_quick_pane_shortcut(app: AppHandle, shortcut: Option<String>) -> R
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Holds the wording of the version of `global_hotkey` in use to account.
+    #[test]
+    fn a_shortcut_held_by_another_program_is_told_apart() {
+        let taken = "HotKey already registered: HotKey { mods: CONTROL, key: Period }";
+        assert_eq!(problem_of(taken), ShortcutProblem::Taken);
+        let bad = "Unexpected empty token while parsing hotkey: \"Ctrl+\"";
+        assert_eq!(problem_of(bad), ShortcutProblem::Unusable);
+    }
 }

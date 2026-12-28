@@ -8,6 +8,7 @@ import {
   CalendarRangeIcon,
   ChartColumnIcon,
   LightbulbIcon,
+  NotebookPenIcon,
   RssIcon,
   HouseIcon,
   StarIcon,
@@ -43,9 +44,10 @@ function NavItem({ view, icon: Icon }: { view: TaskView; icon: LucideIcon }) {
       type="button"
       onClick={() => selectView(view)}
       className={navItemClass(selected)}
+      title={t(`tasks.view.${view}`)}
     >
-      <Icon className="size-4" />
-      <span className="text-start">{t(`tasks.view.${view}`)}</span>
+      <Icon className="nav-icon" style={{ color: `var(--hue-${view})` }} />
+      <span className="nav-label">{t(`tasks.view.${view}`)}</span>
       {openCount > 0 && <span className={navCountClass()}>{openCount}</span>}
     </button>
   )
@@ -53,10 +55,12 @@ function NavItem({ view, icon: Icon }: { view: TaskView; icon: LucideIcon }) {
 
 function PageItem({ page, icon: Icon }: { page: MainPage; icon: LucideIcon }) {
   const { t } = useTranslation()
-  // Research stays lit on any of its tabs.
+  // Research stays lit on any of its tabs and on a paper's map.
   const open = useUIStore(
     state =>
-      state.page === page || (page === 'research' && isResearchTab(state.page))
+      state.page === page ||
+      (page === 'research' &&
+        (isResearchTab(state.page) || state.page === 'paperMap'))
   )
   const openPage = useUIStore(state => state.openPage)
   return (
@@ -64,26 +68,32 @@ function PageItem({ page, icon: Icon }: { page: MainPage; icon: LucideIcon }) {
       type="button"
       onClick={() => openPage(page)}
       className={navItemClass(open)}
+      title={t(`${page}.title`)}
     >
-      <Icon className="size-4" />
-      <span className="text-start">{t(`${page}.title`)}</span>
+      <Icon className="nav-icon" style={{ color: `var(--hue-${page})` }} />
+      <span className="nav-label">{t(`${page}.title`)}</span>
     </button>
   )
 }
 
 export function SidebarNav() {
   return (
-    <nav className="flex flex-col gap-0.5 px-2 pt-3 pb-2">
-      {VIEWS.map(item => (
-        <NavItem key={item.view} {...item} />
-      ))}
-      <PageItem page="calendar" icon={CalendarRangeIcon} />
-      <div className="mx-2.5 my-2 border-t border-sidebar-border" />
-      <PageItem page="research" icon={LightbulbIcon} />
-      <div className="mx-2.5 my-2 border-t border-sidebar-border" />
-      <PageItem page="reader" icon={RssIcon} />
-      <PageItem page="monitor" icon={ActivityIcon} />
-      <PageItem page="stats" icon={ChartColumnIcon} />
+    <nav className="nav">
+      <div className="nav-group">
+        {VIEWS.map(item => (
+          <NavItem key={item.view} {...item} />
+        ))}
+        <PageItem page="calendar" icon={CalendarRangeIcon} />
+      </div>
+      <div className="nav-group">
+        <PageItem page="research" icon={LightbulbIcon} />
+        <PageItem page="notes" icon={NotebookPenIcon} />
+        <PageItem page="reader" icon={RssIcon} />
+      </div>
+      <div className="nav-group">
+        <PageItem page="monitor" icon={ActivityIcon} />
+        <PageItem page="stats" icon={ChartColumnIcon} />
+      </div>
     </nav>
   )
 }

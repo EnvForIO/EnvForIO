@@ -11,6 +11,7 @@ use crate::errors::AppResult;
 use crate::service::papers::fetch;
 use crate::service::papers::mutation::{self, PaperUpdate};
 use crate::service::papers::query::{self, PaperCounts, PaperFilter};
+use crate::service::zotero;
 
 #[tauri::command]
 #[specta::specta]
@@ -46,6 +47,10 @@ pub async fn add_paper(state: State<'_, AppState>, input: String) -> AppResult<P
     if let Some(found) = known {
         return Ok(found);
     }
+    let in_zotero = zotero::mutation::keep_known(&mut state.db(), &paper)?;
+    if let Some(found) = in_zotero {
+        return Ok(found);
+    }
     let meta = fetch::lookup(&paper).await?;
     mutation::insert(&state.db(), &meta)
 }
@@ -58,7 +63,7 @@ pub fn update_paper(state: State<'_, AppState>, id: i64, update: PaperUpdate) ->
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_paper(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+pub fn delete_paper(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     state.removing("Delete paper", "papers", id, |db| mutation::delete(db, id))
 }
 

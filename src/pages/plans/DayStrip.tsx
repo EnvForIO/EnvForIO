@@ -77,7 +77,7 @@ export function DayStrip() {
   const over = capacity !== null && planned > capacity
 
   return (
-    <aside className="flex w-48 shrink-0 flex-col gap-3 border-s px-4 py-6">
+    <aside className="flex w-52 shrink-0 flex-col gap-3 px-5 pt-(--page-top) pb-4">
       <div>
         <div className="text-xs text-muted-foreground">
           {t('plans.strip.title')}
@@ -99,7 +99,7 @@ export function DayStrip() {
 
       <div
         className="relative flex flex-col gap-0.5"
-        style={{ minHeight: HEIGHT }}
+        style={{ minHeight: blocks.length > 0 ? HEIGHT : undefined }}
       >
         {blocks.map(b => {
           const height = Math.max(6, px(b.minutes))
@@ -114,8 +114,8 @@ export function DayStrip() {
                   : selectTask(Number(b.key.slice(1)))
               }
               className={cn(
-                'flex shrink-0 flex-col overflow-hidden rounded-[5px] px-2 text-start text-[11px] leading-tight transition-opacity hover:opacity-80',
-                b.color === null && 'bg-selected text-selected-text',
+                'flex shrink-0 flex-col overflow-hidden rounded-[5px] px-2 text-start text-2xs leading-tight transition-opacity hover:opacity-80',
+                b.color === null && 'bg-foreground/[0.07] text-foreground',
                 b.done && 'line-through decoration-1'
               )}
               style={{
@@ -131,7 +131,7 @@ export function DayStrip() {
                 <>
                   <span className="truncate font-medium">{b.label}</span>
                   {height >= LABELLED * 1.6 && (
-                    <span className="opacity-75 tabular-nums">
+                    <span className="tabular-nums">
                       {formatMinutes(b.minutes)}
                     </span>
                   )}
@@ -142,7 +142,7 @@ export function DayStrip() {
         })}
         {free > 0 && (
           <div
-            className="flex shrink-0 items-start rounded-[5px] border border-dashed px-2 py-1 text-[11px] text-muted-foreground"
+            className="flex shrink-0 items-start rounded-[5px] border border-dashed px-2 py-1 text-2xs text-muted-foreground"
             style={{ height: Math.max(22, px(free)) }}
           >
             {t('plans.strip.free', { minutes: formatMinutes(free) })}
@@ -154,7 +154,7 @@ export function DayStrip() {
             className="pointer-events-none absolute inset-x-0 border-t-2 border-destructive"
             style={{ top: px(capacity) }}
           >
-            <span className="absolute end-0 -top-5 bg-background ps-1 text-[11px] text-destructive tabular-nums">
+            <span className="absolute end-0 -top-5 bg-background ps-1 text-2xs text-destructive tabular-nums">
               {t('plans.strip.over', {
                 minutes: formatMinutes(planned - capacity),
               })}
