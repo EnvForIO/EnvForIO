@@ -13,6 +13,9 @@ import {
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { Button } from '@/components/ui/button'
 import type { ZoteroStatus } from '@/lib/tauri-bindings'
+import { BarSlot } from '@/components/layout/BarSlot'
+import { Resizer } from '@/components/layout/Resizer'
+import { useWidth } from '@/hooks/use-width'
 import { useLibraryStore, type LibraryView } from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
 import { AddPaperRow } from './AddPaperRow'
@@ -42,6 +45,8 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   const columnOpen = useLibraryStore(state => state.columnOpen)
   const setView = useLibraryStore(state => state.setView)
   const toggleColumn = useLibraryStore(state => state.toggleColumn)
+  const viewsWidth = useWidth('collections')
+  const papersWidth = useWidth('papers')
   const [typed, setTyped] = useState('')
   const [adding, setAdding] = useState(false)
   const [chosen, setChosen] = useState(NOTHING)
@@ -93,144 +98,160 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   const everywhere = () => show({ kind: 'all' })
 
   return (
-    <div className="flex h-full flex-col gap-3 px-8 pt-4">
-      <div className="flex items-center gap-2">
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="-ms-2"
-          aria-label={t('library.toggleViews')}
-          title={t('library.toggleViews')}
-          aria-pressed={columnOpen}
-          onClick={toggleColumn}
-        >
-          <PanelLeftIcon className="size-4" />
-        </Button>
-        <label className="flex h-8 max-w-sm min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 focus-within:border-ring">
-          <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Escape') setQuery('')
-              if (e.key === 'ArrowDown' && shown[0]) {
-                e.preventDefault()
-                choose(only(shown[0].id))
-                document.getElementById('library-list')?.focus()
-              }
-            }}
-            placeholder={t('library.search')}
-            aria-label={t('library.search')}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+    <div className="panes">
+      <BarSlot>
+        <div className="order-1 ms-auto pe-2">
+          <SyncControl
+            readAt={status.readAt ?? ''}
+            onAddByHand={() => setAdding(true)}
           />
-          {query !== '' && (
-            <button
-              type="button"
-              aria-label={t('library.clearSearch')}
-              onClick={() => setQuery('')}
-            >
-              <XIcon className="size-3.5 text-muted-foreground" />
-            </button>
-          )}
-        </label>
-        <SyncControl
-          readAt={status.readAt ?? ''}
-          onAddByHand={() => setAdding(true)}
-        />
-      </div>
-      <SyncMessage status={status} />
-      {adding && (
-        <AddPaperRow
-          onClose={() => setAdding(false)}
-          onAdded={paper => {
-            setAdding(false)
-            change({
-              view: { kind: 'all' },
-              query: '',
-              // As a Zotero item if it is one, which the list knows by its key.
-              selection: only(paper.zoteroKey ?? `paper-${paper.id}`),
-            })
-          }}
-        />
-      )}
-      <div className="flex min-h-0 flex-1 gap-4">
-        {columnOpen && (
-          <FitScrollArea className="-ms-2 w-44 shrink-0">
-            <LibraryViews
-              rows={rows}
-              libraries={libraries}
-              collections={collections}
-              view={view}
-              onView={show}
-            />
-          </FitScrollArea>
-        )}
-        <div className="flex w-2/5 max-w-96 min-w-0 shrink-0 flex-col gap-1">
-          <p className="flex gap-1.5 px-2 text-xs text-muted-foreground">
-            <span className="truncate font-medium text-foreground">
-              {viewName}
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {query.trim() === ''
-                ? viewRows.length
-                : t('library.found', { n: shown.length, all: viewRows.length })}
-            </span>
-          </p>
-          {shown.length > 0 ? (
-            <LibraryList
-              // Starts at the top again for every search and view.
-              key={`${JSON.stringify(view)} ${query}`}
-              rows={shown}
-              selection={selection}
-              reveal={query === '' ? selection.cursor : null}
-              follow={linked?.id ?? null}
-              onSelect={(id, mode) =>
-                choose(
-                  select(
-                    selection,
-                    shown.map(r => r.id),
-                    id,
-                    mode
-                  )
-                )
-              }
-              onSelectAll={() =>
-                choose({ ...selection, ids: shown.map(r => r.id) })
-              }
-              onClear={() => choose(NOTHING)}
-            />
-          ) : (
-            !isLoading && (
-              <div className="px-2 py-6 text-sm text-muted-foreground">
-                <p>
-                  {query === '' ? t('library.empty') : t('library.noMatch')}
-                </p>
-                {query !== '' && view.kind !== 'all' && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="px-0"
-                    onClick={everywhere}
-                  >
-                    {t('library.searchAll')}
-                  </Button>
-                )}
-              </div>
-            )
-          )}
         </div>
-        <FitScrollArea className="min-w-0 flex-1">
-          <div className="max-w-3xl ps-2 pe-3 pb-6">
-            <LibraryDetail
-              rows={rows.filter(row => selection.ids.includes(row.id))}
-              onGone={row => {
-                // Another paper may have been picked meanwhile.
-                setChosen(now => (now.ids.join() === row.id ? NOTHING : now))
-                if (useUIStore.getState().focusPaperId === row.paperId)
-                  leaveLinked()
+      </BarSlot>
+      {columnOpen && (
+        <>
+          <FitScrollArea
+            className="pane shrink-0"
+            style={{ width: viewsWidth }}
+          >
+            <div className="column-head">
+              <LibraryViews
+                rows={rows}
+                libraries={libraries}
+                collections={collections}
+                view={view}
+                onView={show}
+              />
+            </div>
+          </FitScrollArea>
+          <Resizer column="collections" />
+        </>
+      )}
+      <div
+        className="pane pane-list flex min-w-0 flex-col gap-1"
+        style={{ width: papersWidth }}
+      >
+        <div className="column-head flex items-center gap-1.5">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="-ms-1.5"
+            aria-label={t('library.toggleViews')}
+            title={t('library.toggleViews')}
+            aria-pressed={columnOpen}
+            onClick={toggleColumn}
+          >
+            <PanelLeftIcon className="size-4" />
+          </Button>
+          <label className="flex h-8 field min-w-0 flex-1 gap-1.5">
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') setQuery('')
+                if (e.key === 'ArrowDown' && shown[0]) {
+                  e.preventDefault()
+                  choose(only(shown[0].id))
+                  document.getElementById('library-list')?.focus()
+                }
               }}
+              placeholder={t('library.search')}
+              aria-label={t('library.search')}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
+            {query !== '' && (
+              <button
+                type="button"
+                aria-label={t('library.clearSearch')}
+                onClick={() => setQuery('')}
+              >
+                <XIcon className="size-3.5 text-muted-foreground" />
+              </button>
+            )}
+          </label>
+        </div>
+        <p className="flex gap-1.5 px-5 py-1.5 text-xs text-muted-foreground">
+          <span className="truncate font-medium text-foreground">
+            {viewName}
+          </span>
+          <span className="shrink-0 tabular-nums">
+            {query.trim() === ''
+              ? viewRows.length
+              : t('library.found', { n: shown.length, all: viewRows.length })}
+          </span>
+        </p>
+        {shown.length > 0 ? (
+          <LibraryList
+            // Starts at the top again for every search and view.
+            key={`${JSON.stringify(view)} ${query}`}
+            rows={shown}
+            selection={selection}
+            reveal={query === '' ? selection.cursor : null}
+            follow={linked?.id ?? null}
+            onSelect={(id, mode) =>
+              choose(
+                select(
+                  selection,
+                  shown.map(r => r.id),
+                  id,
+                  mode
+                )
+              )
+            }
+            onSelectAll={() =>
+              choose({ ...selection, ids: shown.map(r => r.id) })
+            }
+            onClear={() => choose(NOTHING)}
+          />
+        ) : (
+          !isLoading && (
+            <div className="px-2 py-6 text-sm text-muted-foreground">
+              <p>{query === '' ? t('library.empty') : t('library.noMatch')}</p>
+              {query !== '' && view.kind !== 'all' && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="px-0"
+                  onClick={everywhere}
+                >
+                  {t('library.searchAll')}
+                </Button>
+              )}
+            </div>
+          )
+        )}
+      </div>
+      <Resizer column="papers" />
+      <div className="pane flex min-w-0 flex-1 flex-col">
+        <SyncMessage status={status} />
+        {adding && (
+          <AddPaperRow
+            onClose={() => setAdding(false)}
+            onAdded={paper => {
+              setAdding(false)
+              change({
+                view: { kind: 'all' },
+                query: '',
+                // As a Zotero item if it is one, which the list knows by its key.
+                selection: only(paper.zoteroKey ?? `paper-${paper.id}`),
+              })
+            }}
+          />
+        )}
+        <FitScrollArea className="min-h-0 flex-1">
+          <div className="page-pad">
+            <div className="page-measure pb-10">
+              <LibraryDetail
+                rows={rows.filter(row => selection.ids.includes(row.id))}
+                onGone={row => {
+                  // Another paper may have been picked meanwhile.
+                  setChosen(now => (now.ids.join() === row.id ? NOTHING : now))
+                  if (useUIStore.getState().focusPaperId === row.paperId)
+                    leaveLinked()
+                }}
+              />
+            </div>
           </div>
         </FitScrollArea>
       </div>

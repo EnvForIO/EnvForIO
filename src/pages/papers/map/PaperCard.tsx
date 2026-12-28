@@ -48,7 +48,7 @@ export function PaperCard({
       <FitScrollArea className="min-h-0 flex-1">
         <article className="flex flex-col gap-3 px-5 pt-2 pb-6 select-text">
           <h2 className="text-base/6 font-semibold">{paper.title}</h2>
-          <div className="flex flex-col gap-1 text-[13px]/5 text-muted-foreground">
+          <div className="flex flex-col gap-1 text-ui/5 text-muted-foreground">
             {authors !== '' && (
               <p>
                 {more > 0 ? t('paperMap.andMore', { authors, more }) : authors}
@@ -107,7 +107,7 @@ export function PaperCard({
             <h3 className="mb-1 text-sm font-semibold">
               {t('papers.abstract')}
             </h3>
-            <p className="text-[13px]/5 text-pretty text-foreground/85">
+            <p className="text-ui/5 text-pretty text-foreground/85">
               {paper.summary || t('paperMap.noAbstract')}
             </p>
           </section>

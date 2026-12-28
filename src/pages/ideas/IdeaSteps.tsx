@@ -47,8 +47,8 @@ export function IdeaSteps({ ideaId }: { ideaId: number }) {
         <div
           key={step.id}
           className={cn(
-            'group flex items-center gap-2 rounded px-1 py-0.5',
-            step.id === current?.id && 'bg-accent/60'
+            'group flex items-center gap-2 rounded-md px-2 -mx-2 py-1',
+            step.id === current?.id && 'bg-foreground/[0.04]'
           )}
         >
           <Checkbox

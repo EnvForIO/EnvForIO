@@ -14,7 +14,6 @@ export function AddRow({
   onAdd,
   placeholder,
   icon,
-  gutter = false,
   className,
   children,
 }: {
@@ -23,18 +22,11 @@ export function AddRow({
   onAdd: () => void
   placeholder: string
   icon?: React.ReactNode // instead of the +, e.g. a spinner while adding
-  gutter?: boolean // over task rows: puts the + where their checkboxes are
   className?: string
   children?: React.ReactNode
 }) {
   return (
-    <div
-      className={cn(
-        'flex h-10 shrink-0 items-center gap-3 rounded-md bg-muted px-2 focus-within:bg-background focus-within:ring-1 focus-within:ring-input',
-        className
-      )}
-    >
-      {gutter && <span className="-me-1.5 w-4 shrink-0" />}
+    <div className={cn('add-row flex shrink-0 items-center gap-3', className)}>
       {icon || <PlusIcon className="size-4 shrink-0 text-muted-foreground" />}
       <input
         value={value}
@@ -42,7 +34,7 @@ export function AddRow({
         onKeyDown={e => isEnter(e) && onAdd()}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
       />
       {children}
     </div>

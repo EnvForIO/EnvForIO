@@ -46,9 +46,7 @@ export function PastRuns({ onBack }: { onBack: () => void }) {
           <ChevronLeftIcon className="size-4" />
           {t('monitor.jobs.title')}
         </button>
-        <h1 className="text-[22px] font-semibold tracking-tight">
-          {t('monitor.runs.title')}
-        </h1>
+        <h1 className="type-page">{t('monitor.runs.title')}</h1>
         <div className="relative ms-auto w-64">
           <SearchIcon className="absolute start-2.5 top-2 size-4 text-muted-foreground" />
           <Input

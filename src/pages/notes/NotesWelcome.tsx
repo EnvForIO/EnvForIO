@@ -16,12 +16,10 @@ export function NotesWelcome({ recent }: { recent: NotesFolder[] }) {
   const { t } = useTranslation()
   const [creating, setCreating] = useState(false)
   return (
-    <div className="flex h-full items-center justify-center px-8 pb-16">
+    <div className="pane flex items-center justify-center px-8 pb-16">
       <div className="flex w-full max-w-md flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="text-[22px] font-semibold tracking-tight">
-            {t('notes.welcome')}
-          </h1>
+          <h1 className="type-page">{t('notes.welcome')}</h1>
           <p className="text-sm text-muted-foreground">
             {t('notes.welcomeText')}
           </p>

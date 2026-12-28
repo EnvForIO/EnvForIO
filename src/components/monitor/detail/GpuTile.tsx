@@ -27,7 +27,7 @@ export function GpuTile({
 
   return (
     <Tile className="flex flex-col gap-2">
-      <div className="flex items-baseline gap-2 text-[11px] text-[var(--m-muted)]">
+      <div className="flex items-baseline gap-2 text-2xs text-[var(--m-muted)]">
         <span className="truncate">
           GPU {gpu.index}
           <span className="ms-2 opacity-80">{gpuName(gpu.name)}</span>
@@ -56,7 +56,7 @@ export function GpuTile({
         />
       </div>
       <div className="flex flex-col gap-1">
-        <div className="flex text-[11px] text-[var(--m-muted)] tabular-nums">
+        <div className="flex text-2xs text-[var(--m-muted)] tabular-nums">
           <span>
             {t('monitor.vram')}{' '}
             {gpu.memoryUsed === null

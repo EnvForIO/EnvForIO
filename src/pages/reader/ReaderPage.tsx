@@ -78,11 +78,9 @@ export function ReaderPage() {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-56 shrink-0 flex-col gap-2 border-e p-3">
+      <aside className="flex w-56 shrink-0 max-[1150px]:w-44 flex-col gap-2 border-e p-3">
         <div className="flex items-center gap-1">
-          <h1 className="flex-1 text-[22px] font-semibold tracking-tight">
-            {t('reader.title')}
-          </h1>
+          <h1 className="flex-1 type-page">{t('reader.title')}</h1>
           <Button
             size="icon"
             variant="ghost"
@@ -160,7 +158,7 @@ export function ReaderPage() {
         )}
       </aside>
 
-      <section className="flex w-80 shrink-0 flex-col border-e">
+      <section className="flex w-80 shrink-0 max-[1150px]:w-64 flex-col border-e">
         <div className="flex items-center gap-1 border-b px-3 py-2 text-xs">
           <Segmented
             value={unreadOnly ? 'unread' : 'all'}

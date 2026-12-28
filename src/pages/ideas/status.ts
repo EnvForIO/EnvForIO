@@ -21,7 +21,7 @@ export const STATUS_COLOR: Record<IdeaStatus, string> = {
   InProgress: '#3b82f6',
   Writing: '#a855f7',
   Submitted: '#f97316',
-  Done: '#22c55e',
+  Done: 'var(--finished)',
   OnHold: '#94a3b8',
   Dropped: '#64748b',
 }

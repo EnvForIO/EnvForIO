@@ -7,11 +7,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { openInZotero } from '@/api/zotero'
+import { useScaled } from '@/hooks/use-scaled'
 import { LibraryListRow } from './LibraryListRow'
 import type { LibraryRow } from './library'
 import type { Selection } from './selection'
 
-const ROW = 52 // px
 const SPARE = 6 // rows above and below, for fast scrolling
 
 const openRow = (row: LibraryRow) => {
@@ -37,6 +37,7 @@ export function LibraryList({
   onClear: () => void
 }) {
   const { t } = useTranslation()
+  const ROW = useScaled(62) // px
   const list = useRef<HTMLDivElement>(null)
   const [first, setFirst] = useState(0)
   const [fits, setFits] = useState(20) // rows, until it is measured
@@ -54,7 +55,7 @@ export function LibraryList({
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [revealAt])
+  }, [revealAt, ROW])
 
   const followAt = rows.findIndex(row => row.id === follow)
   useLayoutEffect(() => {
@@ -64,7 +65,7 @@ export function LibraryList({
     const { scrollTop, clientHeight } = element
     if (top < scrollTop || top + ROW > scrollTop + clientHeight)
       element.scrollTop = top - clientHeight / 2
-  }, [followAt])
+  }, [followAt, ROW])
 
   const moveTo = (index: number, extend: boolean) => {
     const to = Math.max(0, Math.min(rows.length - 1, index))
@@ -114,7 +115,7 @@ export function LibraryList({
       tabIndex={0}
       onKeyDown={onKeyDown}
       onScroll={e => setFirst(Math.floor(e.currentTarget.scrollTop / ROW))}
-      className="min-h-0 flex-1 overflow-y-auto pe-1 outline-none [scrollbar-width:thin]"
+      className="min-h-0 flex-1 overflow-y-auto list-pad outline-none [scrollbar-width:thin]"
     >
       <div className="relative" style={{ height: rows.length * ROW }}>
         {inSight.map((row, i) => (

@@ -27,7 +27,7 @@ export function LibraryDetail({
   if (rows.length > 1)
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[22px]/[30px] font-semibold tracking-tight">
+        <h2 className="type-item">
           {t('library.selected', { n: rows.length })}
         </h2>
         <div className="flex flex-wrap gap-2">

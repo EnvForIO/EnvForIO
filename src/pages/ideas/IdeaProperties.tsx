@@ -149,7 +149,7 @@ function TagToggles({
             className={cn(
               'h-6 rounded-md px-2 text-xs',
               on
-                ? 'bg-selected text-selected-text'
+                ? 'bg-foreground/[0.07] text-foreground'
                 : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
             )}
           >

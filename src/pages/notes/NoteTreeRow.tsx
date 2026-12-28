@@ -5,13 +5,13 @@ import { isEnter } from '@/lib/keys'
 import { cn } from '@/lib/utils'
 import type { TreeRow } from './tree'
 
-export const ROW_HEIGHT = 30 // px
 const INDENT = 14 // px a level
 
 export function NoteTreeRow({
   id,
   row,
   top,
+  height,
   isOpen,
   isShown,
   isCurrent,
@@ -23,6 +23,7 @@ export function NoteTreeRow({
   id: string
   row: TreeRow
   top: number // px
+  height: number // px
   isOpen: boolean // a folder that is
   isShown: boolean // the note on screen
   isCurrent: boolean // where the keyboard is
@@ -44,11 +45,11 @@ export function NoteTreeRow({
       title={row.name}
       style={{
         top,
-        height: ROW_HEIGHT - 2,
+        height: height - 2,
         paddingInlineStart: 6 + row.depth * INDENT,
       }}
       className={cn(
-        'absolute inset-x-0 flex items-center gap-1 rounded-md pe-2 text-[13px] select-none hover:bg-foreground/[0.04]',
+        'absolute inset-x-0 flex items-center gap-1 rounded-md pe-2 text-ui select-none hover:bg-foreground/[0.04]',
         isShown &&
           'bg-selected font-medium text-selected-text hover:bg-selected',
         isCurrent &&

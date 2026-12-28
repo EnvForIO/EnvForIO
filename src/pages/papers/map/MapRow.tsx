@@ -66,7 +66,7 @@ export function MapRow({
           />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-2 text-[13px]/[18px] font-medium">
+          <span className="line-clamp-2 text-ui/[1.35] font-medium">
             {paper.title}
           </span>
           <span className="truncate text-xs text-muted-foreground">

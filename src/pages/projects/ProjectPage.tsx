@@ -71,7 +71,7 @@ function ProjectView({ project }: { project: Project }) {
   ].filter(Boolean)
 
   return (
-    <div className="flex h-full flex-col gap-4 px-8 pt-6">
+    <div className="flex h-full flex-col gap-4 page-pad">
       <header className="relative flex items-start gap-2">
         {/* In the margin, so the name starts where every page's title does. */}
         <span
@@ -79,9 +79,7 @@ function ProjectView({ project }: { project: Project }) {
           style={{ background: project.color }}
         />
         <div className="min-w-0 flex-1">
-          <h1 className="text-[22px] font-semibold tracking-tight break-words">
-            {project.name}
-          </h1>
+          <h1 className="type-page break-words">{project.name}</h1>
           <p className="text-sm text-muted-foreground">{dates.join(', ')}</p>
           <p className="text-sm text-muted-foreground">
             {t('projects.progress', {
@@ -162,7 +160,6 @@ function ProjectView({ project }: { project: Project }) {
               tasks={ungrouped}
             />
             <AddRow
-              gutter
               value={moduleName}
               onChange={setModuleName}
               onAdd={() => {

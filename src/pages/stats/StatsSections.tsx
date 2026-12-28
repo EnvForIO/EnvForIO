@@ -95,15 +95,15 @@ function Row({
   figure: string
 }) {
   return (
-    <div className="flex items-center gap-3 text-[13px]">
-      <span className="w-32 truncate">{name}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+    <div className="flex items-center gap-3 text-ui">
+      <span className="w-32 truncate max-[1150px]:w-28">{name}</span>
+      <div className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
         <div
           className="h-full rounded-full"
           style={{ width: `${percent}%`, background: color }}
         />
       </div>
-      <span className="w-28 text-end text-muted-foreground tabular-nums">
+      <span className="shrink-0 text-end text-muted-foreground tabular-nums">
         {figure}
       </span>
     </div>

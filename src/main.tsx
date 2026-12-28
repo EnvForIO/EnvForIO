@@ -8,8 +8,10 @@
  */
 import ReactDOM from 'react-dom/client'
 import { disableBrowserMenu } from './lib/browser-menu'
+import { startTextSize } from './lib/text-size'
 
 disableBrowserMenu()
+startTextSize()
 
 const windowName =
   new URLSearchParams(window.location.search).get('window') ?? 'main'

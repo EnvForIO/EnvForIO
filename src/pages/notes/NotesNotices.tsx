@@ -26,7 +26,7 @@ export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
   return (
     <div
       role="alert"
-      className="flex max-h-40 items-start gap-3 overflow-y-auto border-b py-2.5 ps-8 pe-3 text-[13px]"
+      className="flex max-h-40 items-start gap-3 overflow-y-auto border-b py-2.5 ps-8 pe-3 text-ui"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1">
         {notices.map((notice, i) =>

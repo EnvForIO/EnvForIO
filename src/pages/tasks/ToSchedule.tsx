@@ -26,7 +26,7 @@ export function ToSchedule({ today }: { today: string }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="mb-1 flex items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+        className="mb-1 flex items-center gap-1 text-ui font-medium text-muted-foreground hover:text-foreground"
       >
         {open ? (
           <ChevronDownIcon className="size-4" />

@@ -68,7 +68,7 @@ export function readColours(
     background,
     text: read('--foreground'),
     muted: read('--muted-foreground'),
-    accent: read('--primary'),
+    accent: read('--map-centre'),
     own: read('--map-own'),
     isDark: background[0] < 128,
   }

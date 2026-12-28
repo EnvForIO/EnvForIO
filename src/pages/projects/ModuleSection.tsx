@@ -142,7 +142,6 @@ export function ModuleSection({ projectId, module, tasks }: Props) {
       <SortableTasks tasks={tasks} view="Tasks" />
 
       <AddRow
-        gutter
         value={title}
         onChange={setTitle}
         onAdd={add}

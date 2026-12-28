@@ -38,7 +38,7 @@ export function ResearchPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 px-8 pt-4">
+    <div className="pane page-pad flex h-full flex-col gap-3">
       {o && (
         <FitScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col gap-10 pe-3 pb-6">
@@ -79,7 +79,7 @@ export function ResearchPage() {
             >
               <StatusBar byStatus={o.byStatus} />
             </Section>
-            <div className="grid grid-cols-2 gap-x-10 gap-y-8">
+            <div className="grid gap-x-10 min-[1150px]:grid-cols-2 gap-y-8">
               <Section title={t('research.active')}>
                 <ActiveIdeas ideas={o.active} />
               </Section>

@@ -56,10 +56,10 @@ export function NoteTitle({
         aria-label={t('notes.name')}
         aria-invalid={problem !== null}
         spellCheck={false}
-        className="min-h-9 resize-none border-0 bg-transparent p-0 text-[26px]/[36px] font-semibold tracking-tight shadow-none focus-visible:ring-0 md:text-[26px]/[36px] dark:bg-transparent"
+        className="type-note min-h-9 resize-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
       {problem !== null && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-ui text-destructive">
           {problem}
         </p>
       )}

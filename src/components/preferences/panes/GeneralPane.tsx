@@ -12,7 +12,7 @@ export function GeneralPane() {
   const { t } = useTranslation()
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-7">
       <SettingsSection title={t('preferences.general.keyboardShortcuts')}>
         <SettingsField
           label={t('preferences.general.quickPaneShortcut')}

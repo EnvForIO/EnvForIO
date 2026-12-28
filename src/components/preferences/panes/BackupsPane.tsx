@@ -59,7 +59,7 @@ export function BackupsPane() {
   const fail = (error: unknown) => toast.error(errorText(error))
 
   return (
-    <SettingsSection title={t('backups.title')}>
+    <SettingsSection>
       <p className="text-sm text-muted-foreground">{t('backups.about')}</p>
       {problem && <Problem problem={problem} />}
       {backups.length === 0 ? (
@@ -68,12 +68,13 @@ export function BackupsPane() {
         <>
           <Button
             variant="outline"
+            className="my-4 self-start"
             onClick={() => void openBackupFolder().catch(fail)}
           >
             <FolderOpenIcon />
             {t('backups.openFolder')}
           </Button>
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y rounded-lg border">
             {backups.map(backup => (
               <li
                 key={backup.name}

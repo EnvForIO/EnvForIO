@@ -59,6 +59,7 @@ export type {
   Edition,
   Stage,
   StartPage,
+  TextSize,
   ShortcutProblem,
   MonitorTarget,
   MachineSample,

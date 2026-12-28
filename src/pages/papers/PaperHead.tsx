@@ -29,10 +29,7 @@ export function TitleField({ title, save }: { title: string; save: Save }) {
       onChange={e => draft.change(oneLine(e.target.value))}
       onKeyDown={e => isEnter(e) && e.preventDefault()}
       onBlur={draft.commit}
-      className={cn(
-        PAGE_TEXT,
-        'min-h-8 min-w-0 flex-1 py-0 text-[22px]/[30px] font-semibold tracking-tight md:text-[22px]/[30px]'
-      )}
+      className={cn(PAGE_TEXT, 'type-item min-h-8 min-w-0 flex-1 py-0')}
       aria-label={t('papers.titleLabel')}
     />
   )

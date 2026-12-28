@@ -21,7 +21,7 @@ const STAGES: TaskStage[] = ['Todo', 'Doing', 'Done']
 const STAGE_COLOR: Record<TaskStage, string> = {
   Todo: 'var(--muted-foreground)',
   Doing: '#0071e3',
-  Done: '#34c759',
+  Done: 'var(--finished)',
 }
 const DRAG_TYPE = 'application/x-envforio-board-task'
 
@@ -167,7 +167,7 @@ function Card({ task, module }: { task: Task; module?: string | null }) {
           )}
         >
           {done && (
-            <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-[#34c759]" />
+            <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-finished" />
           )}
           {task.title}
         </span>

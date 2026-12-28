@@ -4,6 +4,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { rememberStartPage } from '@/lib/sidebar-pages'
+import { rememberTextSize } from '@/lib/text-size'
 import { commands, type AppPreferences } from '@/lib/tauri-bindings'
 
 // Query keys for preferences
@@ -51,6 +52,7 @@ export function usePreferences() {
           },
           check_for_updates: false,
           start_page: 'myDay',
+          text_size: 'default',
         }
       }
 
@@ -58,6 +60,7 @@ export function usePreferences() {
         preferences: result.data,
       })
       rememberStartPage(result.data.start_page ?? 'myDay')
+      rememberTextSize(result.data.text_size ?? 'default')
       return result.data
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
@@ -83,6 +86,7 @@ export function useSavePreferences() {
       }
 
       rememberStartPage(preferences.start_page ?? 'myDay')
+      rememberTextSize(preferences.text_size ?? 'default')
       logger.info('Preferences saved successfully')
     },
     onSuccess: (_, preferences) => {

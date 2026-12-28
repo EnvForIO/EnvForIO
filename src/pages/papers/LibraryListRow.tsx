@@ -41,7 +41,7 @@ export function LibraryListRow({
       onDoubleClick={onOpen}
       style={style}
       className={cn(
-        'absolute inset-x-0 flex flex-col justify-center gap-0.5 rounded-md px-2 select-none hover:bg-foreground/[0.04]',
+        'absolute inset-x-0 flex flex-col justify-center gap-0.5 list-row select-none hover:bg-foreground/[0.04]',
         selected && 'bg-selected hover:bg-selected'
       )}
     >

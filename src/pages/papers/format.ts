@@ -8,7 +8,7 @@ export const READING_STATUSES: ReadingStatus[] = ['ToRead', 'Reading', 'Read']
 export const READING_COLOR: Record<ReadingStatus, string> = {
   ToRead: '#f59e0b',
   Reading: '#3b82f6',
-  Read: '#10b981',
+  Read: 'var(--finished)',
 }
 
 export const RELATIONS: PaperRelation[] = [

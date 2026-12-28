@@ -22,7 +22,7 @@ export function NoteSearchField({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="mx-3 flex h-8 items-center gap-2 rounded-md border px-2 focus-within:border-ring">
+    <div className="field mx-3 gap-2">
       <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
       <input
         ref={ref}
@@ -38,7 +38,7 @@ export function NoteSearchField({
         }}
         placeholder={t('notes.search')}
         aria-label={t('notes.search')}
-        className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+        className="min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-muted-foreground"
       />
       {search !== '' && (
         <button

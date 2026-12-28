@@ -72,7 +72,7 @@ export function OwnPapers() {
   const statusCount = new Map(counts.byStatus)
 
   return (
-    <div className="flex h-full flex-col gap-3 px-8 pt-4">
+    <div className="pane page-pad flex flex-col gap-3">
       {!notNow && <ConnectZotero onNotNow={() => offerZotero(false)} />}
       <AddPaperRow onAdded={paper => change({ id: paper.id })} />
       <div className="flex flex-wrap items-center gap-1.5">
@@ -102,12 +102,7 @@ export function OwnPapers() {
             {t('zotero.connectLong')}
           </Button>
         )}
-        <div
-          className={cn(
-            'flex h-8 items-center gap-1.5 rounded-md border px-2',
-            !notNow && 'ms-auto'
-          )}
-        >
+        <div className={cn('field gap-1.5', !notNow && 'ms-auto')}>
           <SearchIcon className="size-3.5 text-muted-foreground" />
           <input
             value={search}

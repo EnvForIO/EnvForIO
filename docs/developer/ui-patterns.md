@@ -4,12 +4,12 @@ Tailwind CSS v4 (configured in CSS, no `tailwind.config.js`) and shadcn/ui (`new
 
 ## CSS Files
 
-| File                      | Used by                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `src/theme-variables.css` | Every window: `@theme inline` token map, `:root` (light) and `.dark` values in OKLCH |
-| `src/App.css`             | Main window: Tailwind imports, desktop base styles                                   |
-| `src/quick-pane.css`      | Quick pane                                                                           |
-| `src/pages/duo/duo.css`   | Todo Duo windows                                                                     |
+| File                      | Used by                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/theme-variables.css` | Every window: `@theme inline` token map, `:root` (light) and `.dark` values; type sizes and scrollbars |
+| `src/App.css`             | Main window: Tailwind imports, desktop base styles                                                     |
+| `src/quick-pane.css`      | Quick pane                                                                                             |
+| `src/pages/duo/duo.css`   | Todo Duo windows                                                                                       |
 
 Each window's CSS imports `theme-variables.css`, so new color tokens go there: add `--color-x: var(--x)` under `@theme inline` and a value under both `:root` and `.dark`. Then use `bg-x`, `text-x`.
 
@@ -30,8 +30,8 @@ Each window's CSS imports `theme-variables.css`, so new color tokens go there: a
 | Folder                        | Contents                                                                                  |
 | ----------------------------- | ----------------------------------------------------------------------------------------- |
 | `src/components/ui/`          | shadcn/ui primitives plus app ones (`ledger`, `segmented`, `tag-input`, `edit-menu`, ...) |
-| `src/components/layout/`      | `MainWindow`, sidebars, sidebar nav                                                       |
-| `src/components/titlebar/`    | Title bar and window controls (see [cross-platform.md](./cross-platform.md))              |
+| `src/components/layout/`      | `MainWindow`, sidebar, top bar, `Resizer`                                                 |
+| `src/components/titlebar/`    | The window's own buttons (see [cross-platform.md](./cross-platform.md))                   |
 | `src/components/preferences/` | Preferences dialog and panes                                                              |
 | `src/pages/<feature>/`        | Page components for each feature                                                          |
 

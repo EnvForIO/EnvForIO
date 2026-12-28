@@ -141,7 +141,7 @@ function SubtaskRows({
   return (
     // Indented past the parent's gutter and checkbox, with an ink rule
     // marking them as one group.
-    <div className="ms-[3.25rem] flex flex-col border-s-2 border-border ps-1">
+    <div className="ms-[1.15rem] flex flex-col border-s-2 border-border ps-1">
       {shown.map(subtask => (
         <div
           key={subtask.id}

@@ -12,10 +12,11 @@ import { useTranslation } from 'react-i18next'
 import { useNoteTree } from '@/api/notes'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
+import { useScaled } from '@/hooks/use-scaled'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { DeleteFolderDialog } from './DeleteFolderDialog'
-import { NoteTreeRow, ROW_HEIGHT } from './NoteTreeRow'
+import { NoteTreeRow } from './NoteTreeRow'
 import { TreeMenu } from './TreeMenu'
 import {
   childrenByFolder,
@@ -33,6 +34,7 @@ const rowId = (path: string) => `note-row-${path}`
 
 export function NoteTree({ actions }: { actions: TreeActions }) {
   const { t } = useTranslation()
+  const ROW_HEIGHT = useScaled(33)
   const { data: tree } = useNoteTree()
   const openFolders = useNotesStore(state => state.openFolders)
   const cursor = useNotesStore(state => state.cursor)
@@ -63,7 +65,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
     if (top < element.scrollTop) element.scrollTop = top
     else if (bottom > element.scrollTop + element.clientHeight)
       element.scrollTop = bottom - element.clientHeight
-  }, [at])
+  }, [at, ROW_HEIGHT])
 
   const measure = () => {
     const element = list.current
@@ -122,7 +124,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
             onScroll={measure}
             {...drag}
             className={cn(
-              'group/tree min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] px-2 pb-6 focus-visible:outline-none!',
+              'group/tree min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] list-pad pb-6 focus-visible:outline-none!',
               dropFolder === '' && 'bg-primary/[0.06]'
             )}
           >
@@ -137,6 +139,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
                   id={rowId(row.path)}
                   row={row}
                   top={(first + i) * ROW_HEIGHT}
+                  height={ROW_HEIGHT}
                   isOpen={openFolders.has(row.path)}
                   isShown={row.path === notePath}
                   isCurrent={row.path === cursor}
@@ -151,7 +154,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
               ))}
             </div>
             {tree && rows.length === 0 && (
-              <p className="px-2 text-[13px] text-muted-foreground">
+              <p className="px-2 text-ui text-muted-foreground">
                 {t('notes.emptyTree')}
               </p>
             )}

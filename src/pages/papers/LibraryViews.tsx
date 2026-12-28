@@ -39,7 +39,7 @@ function Line({
   return (
     <li
       className={cn(
-        'flex h-7 items-center rounded-md pe-2 text-[13px] hover:bg-foreground/[0.04]',
+        'flex h-8 items-center rounded-md pe-2 text-ui hover:bg-foreground/[0.04]',
         active && 'bg-selected hover:bg-selected'
       )}
       style={{ paddingInlineStart: indent }}

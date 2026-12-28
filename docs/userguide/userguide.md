@@ -4,7 +4,11 @@ EnvForIO is a desktop app for researchers. It covers tasks, planning back from d
 
 ## Getting around
 
-The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs) and Notes; then Reader, Monitor and Stats. Your projects are listed below them.
+The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the command palette.
+
+The button at the top of the sidebar folds it to a row of icons. Drag the gap beside the sidebar, or between two columns in Ideas, Library and Notes, to make them wider or narrower; a double click there brings the first width back. EnvForIO remembers the widths on this PC.
+
+Preferences → Appearance has the colour theme and the **Text size**: Small, Default or Large, for all windows.
 
 Clicking a task opens its details on the right. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add task**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Preferences → General → **Launch at login** starts EnvForIO hidden in the tray when you sign in, and **Open EnvForIO on** picks the page it starts with (My Day unless you change it).
 
@@ -12,7 +16,7 @@ Clicking a task opens its details on the right. Closing the window hides EnvForI
 | ------------ | ----------------------------------------------------------------------------- |
 | Ctrl+K       | Command palette: open a page, project or note by name, or run a command       |
 | Ctrl+,       | Preferences                                                                   |
-| Ctrl+1       | Show or hide the left sidebar                                                 |
+| Ctrl+1       | Fold the left sidebar to icons, or open it                                    |
 | Ctrl+2       | Show or hide the details pane                                                 |
 | Ctrl+J       | Today's note                                                                  |
 | Ctrl+Z       | Undo the last task change or deletion (outside text boxes)                    |
@@ -46,7 +50,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 
 ## Todo Duo (mini mode)
 
-The float button in the title bar (or **Mini mode** in the tray menu) shrinks EnvForIO into a small sticky: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
+The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small sticky: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
 
 The card has two tabs:
 
@@ -57,7 +61,7 @@ The card has two tabs:
   - **Click** a day to list it below and to set the Todo tab to it.
   - **Double-click** a day to open the main calendar there.
 
-Preferences → Appearance sets the sticky's material, font and text size.
+Preferences → Appearance sets the sticky's material, font and text size; its text also follows the text size of the whole app.
 
 ## Projects and the safety line
 
@@ -87,6 +91,7 @@ Preferences → Appearance sets the sticky's material, font and text size.
 
 - **Views**: month or week, with **To schedule** on the right.
 - **Scheduling**: drag a task onto a day to plan it for that day, or back onto **To schedule** to take its day away. A task also shows on its due day, with a due marker.
+- **Busy days** show what has room, what is done last. **+3 more** opens the whole day; its tasks can be dragged from there too.
 - **Day dialog**: double-click or right-click a day to add a task, write the day's note, or set its available time.
 - **Export**: writes the month or week on screen as CSV (for Excel) or ICS. Project pages export the same way.
 - **Calendars**: subscribes to read-only calendars from ICS links, such as Outlook / Office 365 or a course timetable.
@@ -119,7 +124,7 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
   **Export JSON** saves all ideas and papers to one file.
 
 - **Ideas**: each idea has a status (Spark → Researching → In progress → Writing → Submitted → Done, or On hold or Dropped), a priority, a pin, tags, a target venue and a deadline.
-  - **Filters**: by status, pinned or tag.
+  - **Filters**: the two menus above the list, **All** (every idea, pinned, unfinished or one status) and **Tag**. They work together; the cross beside a tag shows all tags again. New tags are made in the tag menu.
   - **Inside an idea**: the title, a description and its properties, which you edit by clicking them. The pin at the top right keeps an idea first in the list. Below are the tabs:
     - **Progress**: an 8-step checklist and links.
     - **Todos**: tasks with optional due dates. They are real tasks, so they show in My Day, Tasks (with deadline, all projects), the calendar and the heatmap.
@@ -132,7 +137,7 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
 - **Library**: your Zotero library, once you click **Connect**. EnvForIO only reads; nothing in Zotero changes.
   - **Before connecting**: Zotero 10 or newer must be open, with **Settings > Advanced > Miscellaneous > Allow other applications on this computer to communicate with Zotero** ticked. If something is missing, the page says what to do.
   - **Sync**: EnvForIO reads My Library and all your group libraries, and only when you click **Connect** or **Sync** (or pick "Sync with Zotero" in Ctrl+K), never by itself. The time of the last sync is beside the button, and afterwards what changed. In between you see the last copy, also when Zotero is closed.
-  - **Finding papers**: on the left My Library and each of your group libraries, with their collections and the same numbers as in Zotero (the button beside the search folds the column away). To include the collections inside a collection, turn on **Show items from subcollections** in the **...** menu. A paper in several libraries is once in **All papers**, with one status and one set of notes. There is a search over title, authors, venue and year.
+  - **Finding papers**: on the left My Library and each of your group libraries, with their collections and the same numbers as in Zotero (the button beside the search hides that column). To include the collections inside a collection, turn on **Show items from subcollections** in the **...** menu. A paper in several libraries is once in **All papers**, with one status and one set of notes. There is a search over title, authors, venue and year.
   - **Reading**: **Open PDF** and **Show in Zotero** open the paper there. So does a double click or Enter.
   - **Your part**: give a paper a reading status or notes, or link it to an idea. Papers that are not in Zotero stay in the list, marked "Only in EnvForIO".
   - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses Zotero's citation key if there is one.

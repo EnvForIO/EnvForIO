@@ -73,18 +73,21 @@ function CalendarBody({
   const tasksOn = (date: string): Task[] =>
     tasks.filter(task => task.scheduledDate === date || task.dueDate === date)
   const month = parseDate(current).getMonth()
-  const title = parseDate(current).toLocaleDateString('en', {
-    month: 'long',
-    year: 'numeric',
-  })
+  const title = (length: 'long' | 'short') =>
+    parseDate(current).toLocaleDateString('en', {
+      month: length,
+      year: 'numeric',
+    })
 
   return (
     <div className="flex h-full flex-col">
       {/* Over the panel too: beside it, a small window has no room for the
           title and the buttons in one row. */}
-      <header className="flex items-center gap-2 px-8 pt-6 pb-4">
-        <h1 className="flex-1 text-[22px] font-semibold tracking-tight whitespace-nowrap">
-          {title}
+
+      <header className="flex items-center gap-2 page-pad pb-4">
+        <h1 className="flex-1 type-page whitespace-nowrap">
+          <span className="max-[1150px]:hidden">{title('long')}</span>
+          <span className="min-[1150px]:hidden">{title('short')}</span>
         </h1>
         <Button
           variant="ghost"
@@ -126,8 +129,9 @@ function CalendarBody({
           label={t('calendar.modeLabel')}
         />
       </header>
+
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col ps-8">
+        <div className="flex min-w-0 flex-1 flex-col ps-(--page-pad)">
           <div className="grid grid-cols-7 border-b border-l text-xs text-muted-foreground">
             {WEEKDAYS.map(day => (
               <div key={day} className="px-2 py-1.5">

@@ -55,3 +55,15 @@ export function shiftAnchor(
       : new Date(day.getFullYear(), day.getMonth() + step, 1)
   )
 }
+
+/** How many of a day's items to show in `height`, leaving a line for "+3
+ * more" when not all fit. */
+export function fitting(
+  count: number,
+  height: number,
+  item: number,
+  gap: number
+): number {
+  const rows = Math.floor((height + gap) / (item + gap))
+  return count <= rows ? count : Math.max(0, rows - 1)
+}

@@ -28,15 +28,37 @@ export function MainPane() {
       </ResearchLayout>
     )
   }
-  if (page === 'paperMap') return <PaperMapPage />
-  if (page === 'calendar') return <CalendarPage />
-  if (page === 'stats') return <StatsPage />
+  if (page === 'paperMap')
+    return (
+      <div className="pane">
+        <PaperMapPage />
+      </div>
+    )
+  if (page === 'calendar')
+    return (
+      <div className="pane">
+        <CalendarPage />
+      </div>
+    )
+  if (page === 'stats')
+    return (
+      <div className="pane">
+        <StatsPage />
+      </div>
+    )
   if (page === 'monitor') return <MonitorPage />
   if (page === 'notes') return <NotesPage />
-  if (page === 'reader') return <ReaderPage />
+  if (page === 'reader')
+    return (
+      <div className="pane">
+        <ReaderPage />
+      </div>
+    )
   return projectId === null ? (
     <TaskListPage />
   ) : (
-    <ProjectPage projectId={projectId} />
+    <div className="pane">
+      <ProjectPage projectId={projectId} />
+    </div>
   )
 }

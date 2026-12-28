@@ -22,6 +22,7 @@ import { NoteEditor } from '@/components/note-editor'
 import { folderOf, noteName } from '@/lib/note-path'
 import type { NoteStatus } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
+import { BarSlot } from '@/components/layout/BarSlot'
 import { useUIStore } from '@/store/ui-store'
 import { LinkedFrom } from './LinkedFrom'
 import { NoteTitle } from './NoteTitle'
@@ -30,7 +31,7 @@ import { followMove } from './useTreeActions'
 
 // As wide as the text in the editor, so all of it shares one edge. At the
 // left, so the text does not jump between notes with and without links.
-const COLUMN = 'w-full max-w-2xl px-12'
+const COLUMN = 'note-column'
 
 export function NoteView({ path }: { path: string }) {
   const { data: note, error, isPlaceholderData } = useOpenNote(path)
@@ -40,17 +41,27 @@ export function NoteView({ path }: { path: string }) {
   const [typedIn, setTypedIn] = useState<number | null>(null) // a session
   return (
     <div className="@container min-h-0 flex-1">
+      <BarSlot>
+        <div
+          data-tauri-drag-region
+          className="order-1 flex min-w-0 flex-1 items-baseline gap-3 ps-6 pe-3 text-xs text-muted-foreground"
+        >
+          <span data-tauri-drag-region className="truncate">
+            {[
+              ...folderOf(path).split('/').filter(Boolean),
+              noteName(path),
+            ].join(' / ')}
+          </span>
+          {note && note.session === typedIn && (
+            <SavedSign session={note.session} />
+          )}
+        </div>
+      </BarSlot>
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className={cn(COLUMN, 'pt-5 pb-2')}>
-            <div className="flex h-5 items-center justify-between gap-4 text-xs text-muted-foreground">
-              <span className="truncate">
-                {folderOf(path).replaceAll('/', ' / ')}
-              </span>
-              {note && note.session === typedIn && (
-                <SavedSign session={note.session} />
-              )}
-            </div>
+          <header
+            className={cn(COLUMN, 'pt-[calc(var(--page-top)+0.125rem)] pb-2')}
+          >
             <NoteTitle
               key={path}
               path={path}
@@ -158,7 +169,7 @@ function Troubles({ session }: { session: number }) {
   const { data: status } = useNoteStatus(session)
   if (!status) return null
   return (
-    <div role="alert" className="flex flex-col gap-2 text-[13px] text-soon">
+    <div role="alert" className="flex flex-col gap-2 text-ui text-soon">
       {status.saving === 'Failed' && (
         <p className="pt-2">{t('notes.notSaved', { why: status.problem })}</p>
       )}

@@ -65,9 +65,7 @@ export function Detail({
           {t('monitor.allMachines')}
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] font-semibold tracking-tight">
-            {label(target)}
-          </h1>
+          <h1 className="truncate type-page">{label(target)}</h1>
           <p className="truncate text-xs text-[var(--m-muted)]">{spec}</p>
         </div>
         <div className="ms-auto flex items-center gap-2">

@@ -43,6 +43,18 @@ pub struct AppPreferences {
     /// The page the main window opens on. Missing in files saved before it existed.
     #[serde(default)]
     pub start_page: StartPage,
+    /// How large all text is, in every window. Missing in files saved before it existed.
+    #[serde(default)]
+    pub text_size: TextSize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Default,
+    Large,
 }
 
 /// The sidebar's pages, any of which EnvForIO can open on.
@@ -109,6 +121,7 @@ impl Default for AppPreferences {
             duo_style: DuoStyle::default(),
             check_for_updates: false,
             start_page: StartPage::default(),
+            text_size: TextSize::default(),
         }
     }
 }
@@ -190,6 +203,7 @@ mod tests {
         let prefs: AppPreferences = serde_json::from_str(old).unwrap();
         assert_eq!(prefs.theme, "dark");
         assert_eq!(prefs.start_page, StartPage::MyDay);
+        assert_eq!(prefs.text_size, TextSize::Default);
     }
 
     #[test]

@@ -3,7 +3,7 @@
  * so nothing moves while the cursor does. Loaded with the editor.
  */
 .note-editor {
-  --note-line: 27px;
+  --note-line: 1.8125rem;
   --note-step: 1.6em; /* one level of a list or quote */
   --note-keyword: #7c3aa8;
   --note-string: #1a7f4b;
@@ -23,15 +23,15 @@
 }
 .note-editor .cm-scroller {
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 1.0625rem;
   line-height: var(--note-line);
   overflow-x: hidden;
 }
 .note-editor .cm-content {
   /* About 72 characters; the sides leave room for the hanging # marks. */
-  max-width: calc(36rem + 6rem);
+  max-width: var(--note-width, 44rem);
   margin-inline: auto;
-  padding: 8px 3rem 40vh;
+  padding: 0.5rem var(--page-pad, 3rem) 40vh;
   caret-color: var(--foreground);
 }
 .note-editor .cm-content,
@@ -76,17 +76,17 @@
   letter-spacing: -0.01em;
 }
 .note-editor .note-h1 {
-  font-size: 26px;
-  line-height: 36px;
+  font-size: 1.625rem;
+  line-height: 2.25rem;
   padding-top: 12px;
 }
 .note-editor .note-h2 {
-  font-size: 20px;
-  line-height: 30px;
+  font-size: 1.25rem;
+  line-height: 1.875rem;
   padding-top: 9px;
 }
 .note-editor .note-h3 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   padding-top: 3px;
 }
 .note-editor .cm-line.note-heading:first-child {
@@ -95,7 +95,7 @@
 .note-editor .note-hanging,
 .note-editor .note-h1 .note-hanging,
 .note-editor .note-h2 .note-hanging {
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 /* Lists and quotes: see preview/line-prefix.ts. */
@@ -182,7 +182,7 @@
 }
 .note-editor .note-code-line {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   background: var(--muted);
 }
 .note-editor .note-code-line:not(.note-indented) {
@@ -192,7 +192,7 @@
 .note-editor .note-code-label,
 .note-editor .note-code-label * {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 }
 
@@ -208,7 +208,7 @@
 .note-editor .note-tex-line,
 .note-editor .note-table-line {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .note-editor .note-tex {
   border-radius: 4px;
@@ -227,7 +227,7 @@
 }
 .note-editor .note-formula-broken {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   white-space: pre-wrap;
   text-align: start;
   text-decoration: underline dotted var(--destructive);
@@ -239,8 +239,8 @@
 .note-live-note {
   min-height: 18px;
   font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
   color: var(--muted-foreground);
 }
 .note-live-broken .note-live-picture {
@@ -259,7 +259,7 @@
   border-radius: var(--radius-lg);
   background: var(--popover);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
-  font-size: 16px;
+  font-size: 1rem;
 }
 .note-live-tooltip .note-live-note:empty {
   display: none;
@@ -284,7 +284,7 @@
 .note-editor .note-table th,
 .note-editor .note-table td {
   padding: 0 24px 0 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: var(--note-line);
   white-space: nowrap;
 }
@@ -326,7 +326,7 @@
 .note-editor .note-image-missing,
 .note-editor .note-caption,
 .note-editor .note-saving {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
 
@@ -345,7 +345,7 @@
   max-height: 280px;
   padding: 4px;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .note-editor .cm-tooltip.cm-tooltip-autocomplete.note-suggestions > ul > li {
   display: flex;
@@ -372,7 +372,7 @@
   .cm-tooltip.cm-tooltip-autocomplete.note-suggestions
   .cm-completionDetail {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-style: normal;
   color: var(--muted-foreground);
 }

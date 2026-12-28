@@ -15,7 +15,7 @@ export interface Figure {
 /** The figures as one sentence: "a, b, c and d." */
 export function Summary({ items }: { items: Figure[] }) {
   return (
-    <p className="text-[15px] leading-relaxed text-muted-foreground">
+    <p className="text-base leading-relaxed text-muted-foreground">
       {items.map((item, i) => {
         const glue = i === 0 ? '' : i === items.length - 1 ? ' and ' : ', '
         const body = (

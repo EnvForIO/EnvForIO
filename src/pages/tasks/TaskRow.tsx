@@ -125,35 +125,33 @@ export function TaskRow({
           }
         }}
         className={cn(
-          'group flex items-center gap-3 rounded-md px-2 text-start hover:bg-foreground/[0.04] data-[state=open]:bg-foreground/[0.04]',
-          nested ? 'min-h-9 py-1.5' : 'min-h-11 py-2',
-          selected && 'bg-selected hover:bg-selected'
+          'task-row group relative flex items-center gap-3 rounded-md text-start',
+          nested && 'task-row-nested',
+          selected && 'task-row-on'
         )}
       >
-        {/* A gutter for the fold chevron on every top-level row, so all
-            the checkboxes and titles line up. */}
-        {!nested && (
-          <span className="-me-1.5 flex w-4 shrink-0 justify-center">
-            {folded !== undefined && (
-              <button
-                type="button"
-                aria-label={
-                  folded ? t('tasks.showSubtasks') : t('tasks.hideSubtasks')
-                }
-                aria-expanded={!folded}
-                onClick={e => {
-                  e.stopPropagation()
-                  onToggleFold?.()
-                }}
-                className="rounded text-muted-foreground hover:text-foreground"
-              >
-                {folded ? (
-                  <ChevronRightIcon className="size-4" />
-                ) : (
-                  <ChevronDownIcon className="size-4" />
-                )}
-              </button>
-            )}
+        {/* The fold chevron hangs in the margin, so every checkbox stands on
+            the page's edge. */}
+        {folded !== undefined && (
+          <span className="absolute -start-3.5 flex w-4 justify-center">
+            <button
+              type="button"
+              aria-label={
+                folded ? t('tasks.showSubtasks') : t('tasks.hideSubtasks')
+              }
+              aria-expanded={!folded}
+              onClick={e => {
+                e.stopPropagation()
+                onToggleFold?.()
+              }}
+              className="rounded text-muted-foreground hover:text-foreground"
+            >
+              {folded ? (
+                <ChevronRightIcon className="size-4" />
+              ) : (
+                <ChevronDownIcon className="size-4" />
+              )}
+            </button>
           </span>
         )}
         {/* A native checkbox drawn with appearance: none, inside a label
@@ -182,7 +180,7 @@ export function TaskRow({
           <div
             className={cn(
               'truncate',
-              nested ? 'text-[13px]' : 'text-sm',
+              nested ? 'text-ui' : 'text-base',
               done && 'text-muted-foreground line-through'
             )}
           >
@@ -224,7 +222,7 @@ export function TaskRow({
         </span>
         <span
           className={cn(
-            'w-28 shrink-0 truncate text-end text-xs text-muted-foreground',
+            'w-36 shrink-0 truncate text-end text-xs text-muted-foreground',
             overdue && 'text-destructive'
           )}
         >

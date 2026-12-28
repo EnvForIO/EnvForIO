@@ -44,7 +44,7 @@ function Form({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) {
 
   return (
     // Capped, so lines stay readable in a wide window.
-    <div className="flex max-w-3xl flex-col gap-3">
+    <div className="item-page flex flex-col gap-3">
       <div className="flex items-start gap-3">
         {/* A textarea only so that a long title wraps: it stays one line. */}
         <Textarea
@@ -53,10 +53,7 @@ function Form({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) {
           onChange={e => title.change(e.target.value.replace(/\s*\n\s*/g, ' '))}
           onKeyDown={e => isEnter(e) && e.preventDefault()}
           onBlur={title.commit}
-          className={cn(
-            PAGE_TEXT,
-            'min-h-8 min-w-0 flex-1 py-0 text-[22px]/[30px] font-semibold tracking-tight md:text-[22px]/[30px]'
-          )}
+          className={cn(PAGE_TEXT, 'type-item min-h-8 min-w-0 flex-1 py-0')}
           aria-label={t('ideas.titleLabel')}
         />
         <div className="flex shrink-0 gap-1">

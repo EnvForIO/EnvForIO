@@ -1831,7 +1831,11 @@ check_for_updates?: boolean;
 /**
  * The page the main window opens on. Missing in files saved before it existed.
  */
-start_page?: StartPage }
+start_page?: StartPage; 
+/**
+ * How large all text is, in every window. Missing in files saved before it existed.
+ */
+text_size?: TextSize }
 export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
 export type BackupKind = "daily" | "update" | "restore"
 /**
@@ -2295,6 +2299,7 @@ export type TemplatePhase = { name: string; daysBefore: number | null }
  * A piece of text; `hit` when it is what was looked for.
  */
 export type TextPart = { text: string; hit: boolean }
+export type TextSize = "small" | "default" | "large"
 export type TodayLine = { date: string; minutes: number; doneMinutes: number; capacity: number | null; projects: ProjectLine[] }
 export type UpdateCheck = { 
 /**

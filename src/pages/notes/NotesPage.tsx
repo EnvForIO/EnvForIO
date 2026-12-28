@@ -17,6 +17,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { folderOf } from '@/lib/note-path'
 import type { NotesNotice } from '@/lib/tauri-bindings'
+import { BarSlot } from '@/components/layout/BarSlot'
+import { Resizer } from '@/components/layout/Resizer'
+import { useWidth } from '@/hooks/use-width'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
 import { NoteSearchField } from './NoteSearchField'
@@ -66,6 +69,7 @@ function Workspace({
 }) {
   const { t } = useTranslation()
   const notePath = useUIStore(state => state.notePath)
+  const width = useWidth('noteTree')
   const [search, setSearch] = useState('')
   const searchField = useRef<HTMLInputElement>(null)
   const actions = useTreeActions()
@@ -89,9 +93,13 @@ function Workspace({
   }, [])
 
   return (
-    <div className="flex h-full">
-      <div className="flex w-60 shrink-0 flex-col gap-3 border-e pt-5">
-        <div className="flex items-center gap-1 px-2">
+    <div className="panes">
+      <BarSlot>
+        <div
+          data-tauri-drag-region
+          className="flex shrink-0 items-center gap-1 pe-1.5 ps-2"
+          style={{ width }}
+        >
           <FolderMenu actions={actions} />
           <Button
             size="icon-sm"
@@ -103,6 +111,8 @@ function Workspace({
             <SquarePenIcon />
           </Button>
         </div>
+      </BarSlot>
+      <div className="pane flex shrink-0 flex-col gap-2 pt-3" style={{ width }}>
         <NoteSearchField
           ref={searchField}
           search={search}
@@ -114,12 +124,10 @@ function Workspace({
           <NoteSearchResults search={search} isReading={isReading} />
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <Resizer column="noteTree" />
+      <div className="pane flex min-w-0 flex-1 flex-col">
         {problem !== null && (
-          <p
-            role="alert"
-            className="border-b px-8 py-2.5 text-[13px] text-soon"
-          >
+          <p role="alert" className="border-b px-8 py-2.5 text-ui text-soon">
             {t('notes.cannotRead')}: {problem}. {t('notes.cannotReadHint')}
           </p>
         )}

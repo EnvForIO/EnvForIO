@@ -13,7 +13,7 @@ import { useMachineLabel } from '../useMachineLabel'
 import { ME, UNKNOWN, type Card, type CardState } from './facts'
 
 const LOOK: Record<CardState, string> = {
-  mine: 'border-primary bg-primary text-primary-foreground',
+  mine: 'border-mine bg-mine text-mine-foreground',
   other: 'border-transparent bg-[var(--m-taken)]',
   held: 'border-dashed border-[var(--m-muted)] text-[var(--m-muted)]',
   free: 'border-[var(--m-free-line)] bg-[var(--m-free)]',
@@ -50,7 +50,7 @@ function CardBlock({ card, outlined }: { card: Card; outlined: boolean }) {
     <div
       title={about}
       className={cn(
-        'flex h-12 min-w-0 flex-col items-center justify-center rounded-[5px] border px-1 text-[11px] leading-tight tabular-nums',
+        'flex h-12 min-w-0 flex-col items-center justify-center rounded-[5px] border px-1 text-2xs leading-tight tabular-nums',
         LOOK[state],
         outlined && 'outline-2 outline-offset-1 outline-foreground'
       )}

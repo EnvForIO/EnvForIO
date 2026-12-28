@@ -13,7 +13,7 @@ export function MapLegend({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="pointer-events-none absolute start-6 bottom-3 flex max-w-[50%] rounded-md bg-background/75 px-2 py-1 flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="pointer-events-none absolute start-6 bottom-3 flex max-w-[50%] rounded-md bg-background/75 px-2 py-1 flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
       {years && (
         <span className="flex items-center gap-1.5 tabular-nums">
           {years.from}

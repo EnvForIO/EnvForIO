@@ -45,9 +45,7 @@ export function Overview({
     <div className="flex flex-col gap-3">
       <header className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">
-            {t('monitor.overviewTitle')}
-          </h1>
+          <h1 className="type-page">{t('monitor.overviewTitle')}</h1>
           <p className="text-xs text-[var(--m-muted)]">
             {t('monitor.summary', {
               online: online.length,

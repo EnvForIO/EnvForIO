@@ -32,13 +32,7 @@ export function ConnectZotero({
       )}
     >
       <div className="flex flex-col gap-1">
-        <h2
-          className={
-            wholePage
-              ? 'text-[22px]/[30px] font-semibold tracking-tight'
-              : 'text-sm font-semibold'
-          }
-        >
+        <h2 className={wholePage ? 'type-item' : 'text-sm font-semibold'}>
           {t('zotero.offer')}
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -73,7 +67,7 @@ export function ConnectZotero({
   if (!wholePage) return box
   // A little above the middle, where the eye expects it.
   return (
-    <div className="flex h-full items-center justify-center px-8 pb-[12vh]">
+    <div className="pane flex items-center justify-center px-8 pb-[12vh]">
       {box}
     </div>
   )

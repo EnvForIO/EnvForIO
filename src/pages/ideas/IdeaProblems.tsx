@@ -39,7 +39,7 @@ function Problem({ problem }: { problem: IdeaProblem }) {
           }
         >
           {problem.isSolved ? (
-            <CircleCheckIcon className="size-4 text-emerald-600" />
+            <CircleCheckIcon className="size-4 text-finished" />
           ) : (
             <CircleIcon className="size-4 text-soon" />
           )}

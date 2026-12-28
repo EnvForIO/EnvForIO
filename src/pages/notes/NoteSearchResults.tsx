@@ -62,7 +62,7 @@ export function NoteSearchResults({
               hit.path === notePath && 'bg-selected hover:bg-selected'
             )}
           >
-            <span className="block truncate text-[13px]">
+            <span className="block truncate text-ui">
               <Parts parts={hit.name} hitClass="font-semibold" />
             </span>
             {hit.line.length > 0 && (

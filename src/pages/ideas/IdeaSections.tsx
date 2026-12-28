@@ -32,14 +32,14 @@ export function IdeaSections({ idea }: { idea: Idea }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-x-4 border-b">
+      <div className="item-tabs">
         {tabs.map(tab => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSection(tab.id)}
             className={cn(
-              '-mb-px border-b-2 py-1.5 text-[13px] whitespace-nowrap',
+              'border-b-2 py-1.5 text-ui whitespace-nowrap',
               section === tab.id
                 ? 'border-primary font-medium'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -47,7 +47,9 @@ export function IdeaSections({ idea }: { idea: Idea }) {
           >
             {t(`ideas.section.${tab.id}`)}
             {tab.count !== undefined && (
-              <span className="ms-1 text-xs opacity-60">{tab.count}</span>
+              <span className="ms-1 text-xs font-normal text-muted-foreground">
+                {tab.count}
+              </span>
             )}
           </button>
         ))}

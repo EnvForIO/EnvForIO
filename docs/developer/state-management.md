@@ -62,7 +62,7 @@ The React Compiler is on (`vite.config.ts`), so don't add `useMemo`, `useCallbac
 
 ## Sidebars
 
-`MainWindow.tsx` renders the sidebars conditionally (`{leftSidebarVisible && <LeftSideBar />}`). Their content keeps its state in Zustand or TanStack Query, so unmounting loses nothing. If a panel ever holds state that must survive hiding (scroll position, unsaved input), hide it with CSS instead.
+The left sidebar is always there and folds to icons (`leftSidebarVisible`); `MainWindow.tsx` renders the details pane only while it is open. Its content keeps its state in Zustand or TanStack Query, so unmounting loses nothing. If a panel ever holds state that must survive hiding (scroll position, unsaved input), hide it with CSS instead.
 
 ## Adding a Store
 

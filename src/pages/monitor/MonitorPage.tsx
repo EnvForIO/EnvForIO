@@ -55,7 +55,7 @@ export function MonitorPage() {
   return (
     <div className="monitor h-full bg-[var(--m-canvas)]">
       <ScrollArea className="h-full">
-        <div className="px-6 py-5">
+        <div className="px-px pt-2 pb-4">
           {open ? (
             <Detail target={open} onBack={() => setOpenId(null)} />
           ) : (

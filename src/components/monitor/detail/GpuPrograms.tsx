@@ -19,7 +19,7 @@ export function GpuPrograms({ processes }: { processes: GpuProcess[] }) {
   const timed = sorted.some(p => p.runningSecs !== null)
 
   return (
-    <div className="flex flex-col gap-0.5 border-t border-[var(--m-line)] pt-2 text-[11px] tabular-nums">
+    <div className="flex flex-col gap-0.5 border-t border-[var(--m-line)] pt-2 text-2xs tabular-nums">
       {sorted.map(p => (
         <div key={p.pid} className="flex items-baseline gap-2">
           <span

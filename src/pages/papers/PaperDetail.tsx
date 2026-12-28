@@ -71,12 +71,10 @@ function Page({
 
   return (
     // Capped, so lines stay readable in a wide window.
-    <div className="flex max-w-3xl flex-col gap-3">
+    <div className="item-page flex flex-col gap-3">
       <div className="flex items-start gap-3">
         {fromZotero ? (
-          <h2 className="min-w-0 flex-1 text-[22px]/[30px] font-semibold tracking-tight">
-            {title}
-          </h2>
+          <h2 className="min-w-0 flex-1 type-item">{title}</h2>
         ) : (
           <TitleField title={paper.title} save={save} />
         )}

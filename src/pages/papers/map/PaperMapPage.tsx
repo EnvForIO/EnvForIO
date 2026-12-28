@@ -108,7 +108,7 @@ function Header({
       </Button>
       <div className="min-w-0 flex-1">
         <h1
-          className="truncate text-[15px]/5 font-semibold"
+          className="truncate font-title text-base/5 font-semibold"
           title={target.title}
         >
           {paper?.title || target.title}

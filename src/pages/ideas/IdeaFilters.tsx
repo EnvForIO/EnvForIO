@@ -1,50 +1,45 @@
 /**
- * Filter chips above the idea list: All, Pinned, Unfinished, each status and
- * each tag, with counts. A new tag can be typed at the end.
+ * What is in the two menus above the idea list: which ideas (all, pinned,
+ * unfinished or one status), and which tag, each with its count. The two
+ * work together. A new tag can be typed after the others.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCreateTag, useIdeaCounts, useTags } from '@/api/ideas'
-import type { IdeaFilter } from '@/lib/tauri-bindings'
 import { FilterChip } from '@/components/FilterChip'
-import { NO_FILTER, STATUS_COLOR, STATUSES } from './status'
 import { isEnter } from '@/lib/keys'
+import type { IdeaFilter } from '@/lib/tauri-bindings'
+import { NO_FILTER, STATUS_COLOR, STATUSES } from './status'
 
-export function IdeaFilters({
-  filter,
-  onChange,
-}: {
+interface Props {
   filter: IdeaFilter
-  onChange: (f: IdeaFilter) => void
-}) {
+  onChange: (filter: IdeaFilter) => void
+}
+
+export function StatusFilters({ filter, onChange }: Props) {
   const { t } = useTranslation()
   const { data: counts } = useIdeaCounts()
-  const { data: tags = [] } = useTags()
-  const createTag = useCreateTag()
-  const [newTag, setNewTag] = useState('')
   if (!counts) return null
-
-  const is = (f: Partial<IdeaFilter>) =>
-    JSON.stringify({ ...NO_FILTER, ...f }) === JSON.stringify(filter)
-  const tagCount = new Map(counts.byTag)
-
+  // The tag stays as it is.
+  const kind = { ...NO_FILTER, tagId: filter.tagId }
+  const isAll = !filter.pinned && !filter.unfinished && filter.status === null
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap gap-1.5">
       <FilterChip
-        active={is({})}
-        onClick={() => onChange(NO_FILTER)}
+        active={isAll}
+        onClick={() => onChange(kind)}
         label={t('ideas.all')}
         count={counts.all}
       />
       <FilterChip
-        active={is({ pinned: true })}
-        onClick={() => onChange({ ...NO_FILTER, pinned: true })}
+        active={filter.pinned}
+        onClick={() => onChange({ ...kind, pinned: true })}
         label={t('ideas.pinned')}
         count={counts.pinned}
       />
       <FilterChip
-        active={is({ unfinished: true })}
-        onClick={() => onChange({ ...NO_FILTER, unfinished: true })}
+        active={filter.unfinished}
+        onClick={() => onChange({ ...kind, unfinished: true })}
         label={t('ideas.unfinished')}
         count={counts.unfinished}
       />
@@ -52,17 +47,35 @@ export function IdeaFilters({
         <FilterChip
           key={status}
           active={filter.status === status}
-          onClick={() => onChange({ ...NO_FILTER, status })}
+          onClick={() => onChange({ ...kind, status })}
           color={STATUS_COLOR[status]}
           label={t(`ideas.status.${status}`)}
           count={counts.byStatus.find(([s]) => s === status)?.[1] ?? 0}
         />
       ))}
+    </div>
+  )
+}
+
+export function TagFilters({ filter, onChange }: Props) {
+  const { t } = useTranslation()
+  const { data: counts } = useIdeaCounts()
+  const { data: tags = [] } = useTags()
+  const createTag = useCreateTag()
+  const [newTag, setNewTag] = useState('')
+  const tagCount = new Map(counts?.byTag)
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
       {tags.map(tag => (
         <FilterChip
           key={tag.id}
           active={filter.tagId === tag.id}
-          onClick={() => onChange({ ...NO_FILTER, tagId: tag.id })}
+          onClick={() =>
+            onChange({
+              ...filter,
+              tagId: filter.tagId === tag.id ? null : tag.id,
+            })
+          }
           label={`#${tag.name}`}
           count={tagCount.get(tag.id) ?? 0}
         />
@@ -76,7 +89,8 @@ export function IdeaFilters({
           setNewTag('')
         }}
         placeholder={t('ideas.newTag')}
-        className="w-24 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+        aria-label={t('ideas.newTag')}
+        className="h-8 w-28 rounded-full bg-muted px-3 text-xs outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
       />
     </div>
   )
