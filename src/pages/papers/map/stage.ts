@@ -6,7 +6,7 @@
  * of a second), force-graph (a paper is dragged after 5 px, and the motion
  * runs only as long as needed) and sigma.js (a pan runs on a little).
  */
-import type { PaperMap } from '@/lib/tauri-bindings'
+import type { LibraryMap } from '@/lib/tauri-bindings'
 import {
   noCaptions,
   placeCaptions,
@@ -50,7 +50,7 @@ export interface StageEvents {
 }
 
 export interface Stage {
-  show: (map: PaperMap, isFast: boolean) => void
+  show: (map: LibraryMap, isFast: boolean) => void
   light: (id: string | null, selected: string | null) => void
   wait: (id: string | null) => void
   resize: (size: Size) => void
@@ -76,7 +76,7 @@ export function createStage(
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const { fontFamily: font } = getComputedStyle(canvas)
   let colours = readColours(canvas, ctx)
-  let map: PaperMap | null = null
+  let map: LibraryMap | null = null
   let size: Size | null = null
   let view: View = { k: 1, x: 0, y: 0 }
   let target = view
@@ -92,6 +92,7 @@ export function createStage(
   let request = 0
   let last = 0
   let curtain = 0 // frames before the first map opens
+  let isStill = false // since the last frame
   let isRest = true // the labels fit where the papers are now
 
   // -------------------------------------------------------------------------
@@ -117,7 +118,7 @@ export function createStage(
     }
     if (!isMoving && !drag && !isRest) {
       isRest = true
-      placeCaptions(captions, scene, target.k)
+      placeCaptions(captions, scene, target, size)
     }
     if (stepCaptions(captions, scene.lit, calm.matches ? 1 : dt))
       isMoving = true
@@ -125,6 +126,7 @@ export function createStage(
       waiting.turn += dt * 3.4
       isMoving = true
     }
+    isStill = !isMoving && !drag
     paint()
     request = isMoving ? requestAnimationFrame(frame) : 0
   }
@@ -151,6 +153,7 @@ export function createStage(
       font,
       selected,
       waiting,
+      isStill,
     })
     placeTip()
   }
@@ -181,7 +184,7 @@ export function createStage(
     const hasNewZoom = Math.abs(to.k / target.k - 1) > 0.001
     target = to
     pace = time
-    if (hasNewZoom) placeCaptions(captions, scene, target.k)
+    if (hasNewZoom) placeCaptions(captions, scene, target, size)
     wake()
   }
 
@@ -221,8 +224,7 @@ export function createStage(
       return
     }
     over = id
-    const paper = map?.content.near.find(n => n.paper.workId === id)?.paper
-    tip.textContent = paper?.title ?? map?.content.centre.title ?? ''
+    tip.textContent = map?.papers.find(p => p.id === id)?.title ?? ''
     onPoint(id)
     wake()
   }
@@ -315,10 +317,15 @@ export function createStage(
     go(to, ZOOM)
   }
 
-  const themes = new MutationObserver(() => {
+  const readAgain = () => {
     colours = readColours(canvas, ctx)
     wake()
-  })
+  }
+  const contrast = ['(prefers-contrast: more)', '(forced-colors: active)'].map(
+    query => matchMedia(query)
+  )
+  for (const query of contrast) query.addEventListener('change', readAgain)
+  const themes = new MutationObserver(readAgain)
   themes.observe(document.documentElement, { attributeFilter: ['class'] })
   canvas.style.cursor = 'grab'
   canvas.addEventListener('pointerdown', onDown)
@@ -334,8 +341,8 @@ export function createStage(
       const isFirst = scene.bodies.size === 0
       over = null
       start = drag = null
-      showMap(scene, next.content, next.owned, isFast)
-      setCaptions(captions, next.content, next.owned, (text, px, weight) => {
+      showMap(scene, next, isFast)
+      setCaptions(captions, next, (text, px, weight) => {
         ctx.font = `${weight} ${px}px ${font}`
         return ctx.measureText(text).width
       })
@@ -345,7 +352,7 @@ export function createStage(
         view = target
         curtain = 3
       }
-      placeCaptions(captions, scene, target.k)
+      placeCaptions(captions, scene, target, size)
       wake()
     },
     light(id, chosen) {
@@ -379,6 +386,8 @@ export function createStage(
       cancelAnimationFrame(request)
       clearTimeout(leaving)
       themes.disconnect()
+      for (const query of contrast)
+        query.removeEventListener('change', readAgain)
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)

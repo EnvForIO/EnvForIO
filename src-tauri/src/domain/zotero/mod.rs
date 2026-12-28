@@ -2,9 +2,11 @@
 //! that open one in Zotero. Reading its JSON is in `parse`, which paper is
 //! which item in `matching`.
 
+mod highlights;
 mod matching;
 mod parse;
 
+pub use highlights::{highlights, owner, Highlight};
 pub use matching::{pair, works, Ids};
 pub use parse::{collections, groups, items, strip_control};
 
@@ -101,6 +103,25 @@ pub fn item_link(key: &str) -> Option<String> {
 /// Opens an attachment in Zotero's reader; not only a PDF, despite the name.
 pub fn pdf_link(attachment_key: &str) -> Option<String> {
     Some(format!("zotero://open-pdf/{}", path(attachment_key)?))
+}
+
+/// Opens an attachment at a page (of the file, counted from 1) and at a
+/// highlight there: https://www.zotero.org/support/kb/item_uri
+/// A Zotero that does not know the part after the "?" opens the file.
+pub fn place_link(
+    attachment_key: &str,
+    page: Option<u32>,
+    annotation: Option<&str>,
+) -> Option<String> {
+    let annotation = annotation.filter(|key| is_key(key));
+    let page = page.map(|n| format!("page={n}"));
+    let annotation = annotation.map(|key| format!("annotation={key}"));
+    let places: Vec<String> = page.into_iter().chain(annotation).collect();
+    let link = pdf_link(attachment_key)?;
+    Some(match places.is_empty() {
+        true => link,
+        false => format!("{link}?{}", places.join("&")),
+    })
 }
 
 #[cfg(test)]

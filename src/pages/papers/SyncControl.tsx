@@ -7,6 +7,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EllipsisIcon, PlusIcon, RefreshCwIcon, UnplugIcon } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { useTextsRead } from '@/api/sentences'
 import { useDisconnectZotero, useSyncZotero } from '@/api/zotero'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +20,8 @@ import {
 import { cn } from '@/lib/utils'
 import { useLibraryStore, type SyncOutcome } from '@/store/library-store'
 import { syncedAt } from './format'
+import { fullMoment } from '@/lib/day-label'
+import { tip } from '@/lib/tip'
 
 /** "12 new, 3 updated, 1 removed", without what did not happen. */
 function changesText(outcome: SyncOutcome | null, t: TFunction): string | null {
@@ -48,11 +51,14 @@ export function SyncControl({
   const toggleBelow = useLibraryStore(state => state.toggleBelow)
   const changed = changesText(outcome, t)
   const adding = useRef(false)
+  const texts = useTextsRead(syncing)
 
   return (
     <div className="ms-auto flex shrink-0 items-center gap-2">
       <div className="text-end text-xs/4 text-muted-foreground tabular-nums">
-        <p>{t('zotero.lastSynced', { at: syncedAt(readAt) })}</p>
+        <p {...tip(fullMoment(Date.parse(readAt)))}>
+          {t('zotero.lastSynced', { at: syncedAt(readAt) })}
+        </p>
         <p role="status" className="text-foreground empty:hidden">
           {changed}
         </p>
@@ -65,7 +71,11 @@ export function SyncControl({
         title={t('zotero.syncHint')}
       >
         <RefreshCwIcon className={cn('size-3.5', syncing && 'animate-spin')} />
-        {syncing ? t('zotero.syncing') : t('zotero.sync')}
+        {syncing
+          ? texts
+            ? t('zotero.readingTexts', { ...texts })
+            : t('zotero.syncing')
+          : t('zotero.sync')}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

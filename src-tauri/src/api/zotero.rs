@@ -1,12 +1,13 @@
 //! Zotero commands; the work is in `service::zotero`. Zotero is only read,
 //! and the database lock is not held while it is asked.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 #[cfg(not(feature = "test-zotero"))]
 use tauri_plugin_opener::OpenerExt;
 
 use crate::config::AppState;
 use crate::domain::zotero::{item_link, pdf_link};
+use crate::entity::found::TextsRead;
 use crate::entity::paper::Paper;
 use crate::entity::zotero::{
     LibraryBibtex, LibraryFilter, ZoteroCollection, ZoteroItem, ZoteroItemDetail, ZoteroLibrary,
@@ -14,6 +15,9 @@ use crate::entity::zotero::{
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::zotero::{self, bibtex, fetch, mutation, query};
+
+/// Emitted while a sync reads the texts of the papers.
+const TEXTS_READ: &str = "zotero-texts-read";
 
 /// Whether a library is connected and when it was last read. Zotero is not asked.
 #[tauri::command]
@@ -27,15 +31,27 @@ pub fn zotero_status(state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
 /// Sync.
 #[tauri::command]
 #[specta::specta]
-pub async fn refresh_zotero(state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
-    zotero::refresh(|| state.db(), &state.zotero_disconnects, &fetch::address()).await
+pub async fn refresh_zotero(app: AppHandle, state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
+    let tell = |read: TextsRead| {
+        let _ = app.emit(TEXTS_READ, read); // only the progress on a button
+    };
+    zotero::refresh(
+        || state.db(),
+        &state.zotero_disconnects,
+        &fetch::address(),
+        &state.sentences,
+        tell,
+    )
+    .await
 }
 
 /// Forgets what was read. Papers in EnvForIO stay.
 #[tauri::command]
 #[specta::specta]
 pub fn disconnect_zotero(state: State<'_, AppState>) -> AppResult<()> {
-    mutation::disconnect(&mut state.db(), &state.zotero_disconnects)
+    mutation::disconnect(&mut state.db(), &state.zotero_disconnects)?;
+    state.sentences.clear();
+    Ok(())
 }
 
 #[tauri::command]
@@ -109,7 +125,7 @@ pub fn open_in_zotero(
 }
 
 #[cfg(not(feature = "test-zotero"))]
-fn open(app: &AppHandle, link: &str) -> AppResult<()> {
+pub(super) fn open(app: &AppHandle, link: &str) -> AppResult<()> {
     app.opener()
         .open_url(link, None::<&str>)
         .map_err(|_| AppError::invalid("cannot open Zotero")) // the error has the link in it
@@ -117,7 +133,7 @@ fn open(app: &AppHandle, link: &str) -> AppResult<()> {
 
 /// A test build must not start the user's Zotero.
 #[cfg(feature = "test-zotero")]
-fn open(_: &AppHandle, link: &str) -> AppResult<()> {
+pub(super) fn open(_: &AppHandle, link: &str) -> AppResult<()> {
     log::info!("test build, not opened: {link}");
     Ok(())
 }

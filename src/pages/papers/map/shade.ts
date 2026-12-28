@@ -30,7 +30,7 @@ function between(tone: number) {
 
 export function shadeOf(year: number | null, years: Years | null): string {
   const tone = toneOf(year, years)
-  if (tone === null) return 'var(--muted-foreground)'
+  if (tone === null) return 'var(--map-unknown)'
   const { step, share } = between(tone)
   return `color-mix(in srgb, var(${STEPS[step + 1]}) ${Math.round(share * 100)}%, var(${STEPS[step]}))`
 }
@@ -44,8 +44,9 @@ export interface Colours {
   steps: Rgb[]
   background: Rgb
   text: Rgb
-  muted: Rgb
+  unknown: Rgb // without a year
   accent: Rgb
+  lines: number // how strong lines and names are at least, 0..1
 }
 
 /** The theme's colours. NOTE: not to be read as written: the release build
@@ -64,8 +65,9 @@ export function readColours(
     steps: STEPS.map(read),
     background: read('--background'),
     text: read('--foreground'),
-    muted: read('--muted-foreground'),
+    unknown: read('--map-unknown'),
     accent: read('--map-centre'),
+    lines: Number(style.getPropertyValue('--map-lines')),
   }
 }
 
@@ -80,8 +82,8 @@ export const css = ([r, g, b]: Rgb, alpha = 1): string =>
 
 /** The same colour as `shadeOf`, for the canvas. */
 export function colourOf(tone: number | null, colours: Colours): Rgb {
-  if (tone === null) return colours.muted
+  if (tone === null) return colours.unknown
   const { step, share } = between(tone)
-  const from = colours.steps[step] ?? colours.muted
+  const from = colours.steps[step] ?? colours.unknown
   return mix(from, colours.steps[step + 1] ?? from, share)
 }

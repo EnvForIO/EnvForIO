@@ -1,7 +1,6 @@
 /**
- * The read-only parts of a paper's page: the abstract, folded to a few lines
- * so the reading notes stay in reach, and the ideas that use the paper, each
- * a link to it.
+ * The read-only parts of a paper's page: the abstract, folded to a few lines,
+ * and the ideas that use the paper, each a link to it.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,12 +29,12 @@ export function Abstract({ text }: { text: string }) {
   }, [open, text])
 
   return (
-    <section className="mt-2 flex flex-col items-start gap-1">
-      <h3 className="text-sm font-semibold">{t('papers.abstract')}</h3>
+    <section className="mt-4 flex flex-col items-start gap-1">
+      <h3>{t('papers.abstract')}</h3>
       <p
         ref={ref}
         className={cn(
-          'text-sm leading-relaxed whitespace-pre-line text-muted-foreground',
+          'reading leading-relaxed whitespace-pre-line',
           !open && 'line-clamp-3'
         )}
       >
@@ -61,14 +60,14 @@ export function UsedIn({ paperId }: { paperId: number }) {
   const openIdea = useUIStore(state => state.openIdea)
   if (ideas.length === 0) return null
   return (
-    <section className="mt-2 flex flex-col gap-1">
-      <h3 className="text-sm font-semibold">{t('papers.usedIn')}</h3>
+    <section className="mt-4 flex flex-col gap-1">
+      <h3>{t('papers.usedIn')}</h3>
       {ideas.map(idea => (
         <div key={idea.ideaId} className="flex items-baseline gap-3 text-sm">
           <span className="min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => openIdea(idea.ideaId)}
+              onClick={() => openIdea(idea.ideaId, 'papers')}
               className="text-start hover:underline"
             >
               {idea.title}

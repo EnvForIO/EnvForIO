@@ -6,6 +6,7 @@
 import { useTranslation } from 'react-i18next'
 import { ChevronRightIcon, CircleAlertIcon } from 'lucide-react'
 import type { ZoteroCollection, ZoteroLibrary } from '@/lib/tauri-bindings'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import {
   libraryKey,
@@ -39,7 +40,7 @@ function Line({
   return (
     <li
       className={cn(
-        'flex h-8 items-center rounded-md pe-2 text-ui hover:bg-foreground/[0.04]',
+        'flex h-8 items-center rounded-md pe-2 text-ui hover:bg-accent',
         active && 'bg-selected hover:bg-selected'
       )}
       style={{ paddingInlineStart: indent }}
@@ -49,7 +50,6 @@ function Line({
         type="button"
         onClick={onClick}
         aria-current={active}
-        title={label}
         className={cn(
           'flex h-full min-w-0 flex-1 items-center gap-2 text-start',
           !children && 'ps-2'
@@ -67,7 +67,12 @@ function Line({
           {label}
         </span>
         {note && (
-          <span role="img" aria-label={note} title={note} className="shrink-0">
+          <span
+            role="img"
+            aria-label={note}
+            {...tip(note)}
+            className="shrink-0"
+          >
             <CircleAlertIcon className="size-3.5 text-muted-foreground" />
           </span>
         )}
@@ -115,7 +120,7 @@ export function LibraryViews({
   const expanded = useLibraryStore(state => state.expanded)
   const count = (of: LibraryView) => inView(rows, of, new Set()).length
   const own = count({ kind: 'own' })
-  const withStatus = rows.some(row => row.paper !== null)
+  const withStatus = rows.some(row => row.paper?.status)
 
   return (
     <nav aria-label={t('library.views')} className="flex flex-col gap-3 pb-6">

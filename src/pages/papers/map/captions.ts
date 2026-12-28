@@ -3,9 +3,10 @@
  * fade in and out, slide when their place changes a little, and swap places
  * unseen when it changes a lot.
  */
-import type { MapContent, OwnedPaper } from '@/lib/tauri-bindings'
+import type { LibraryMap } from '@/lib/tauri-bindings'
 import type { Caption } from './draw'
 import { labelBelow, placeLabels, type TextSize } from './labels'
+import { controlsIn, type Size, type View } from './viewport'
 import { labelOf, labelOrder } from './model'
 import { after, type Scene } from './scene'
 
@@ -27,35 +28,36 @@ export const noCaptions = (): Captions => ({
 })
 
 const SIZE = 12 // px
+const LINE = 15 // px
 const FADE = 0.09 // s
 const SLIDE = 0.07 // s
 const NEARBY = 22 // px, a change of place that may be seen
 
 export function setCaptions(
   captions: Captions,
-  content: MapContent,
-  owned: OwnedPaper[],
+  map: LibraryMap,
   widthOf: (text: string, size: number, weight: number) => number
 ): void {
-  const { ids, always } = labelOrder(content, owned)
-  const papers = new Map(
-    [content.centre, ...content.near.map(n => n.paper)].map(p => [p.workId, p])
-  )
+  const { ids, always } = labelOrder(map)
+  const papers = new Map(map.papers.map(p => [p.id, p]))
   const all = new Map<string, Moving>()
-  ids.forEach((id, i) => {
+  ids.forEach(id => {
     const paper = papers.get(id)
     if (!paper) return
-    const text = labelOf(paper)
+    const lines = labelOf(paper)
     const old = captions.all.get(id)
     all.set(id, {
       id,
-      text,
+      lines,
+      line: LINE,
       size: SIZE,
-      weight: i === 0 ? 600 : 400,
-      strength: 0.9,
+      weight: id === map.centre ? 600 : 400,
+      strength: 1,
       room: {
-        width: widthOf(text, SIZE, 600), // as wide as when it is lit
-        height: SIZE * 1.25,
+        // As wide as when it is lit.
+        width: Math.max(0, ...lines.map(l => widthOf(l, SIZE, 600))),
+        height: lines.length * LINE,
+        line: LINE,
       },
       shown: old?.shown ?? 0,
       x: old?.x ?? 0,
@@ -68,24 +70,39 @@ export function setCaptions(
   captions.always = always
 }
 
-/** Finds places for the labels at zoom `k`, for papers where they will rest. */
+/** Finds places for the labels in a view, for papers where they will rest. */
 export function placeCaptions(
   { all, order, always }: Captions,
   scene: Scene,
-  k: number
+  view: View,
+  size: Size | null
 ): void {
-  const circles = order.flatMap(id => {
+  const { k } = view
+  // Those without a label are not written over either.
+  const rest = [...scene.bodies.keys()].filter(id => !all.has(id))
+  const circles = [...order, ...rest].flatMap(id => {
     const body = scene.bodies.get(id)
     if (!body) return []
     const { x, y } = scene.calmIn > 0 ? body.home : body
-    const marks = (body.ownership === 'none' ? 0 : 5) + (body.isCentre ? 6 : 0)
+    const marks = (body.hasNotes ? 5 : 0) + (body.isCentre ? 11 : 0)
     return { id, x: x * k, y: y * k, r: body.goal.r * Math.sqrt(k) + marks }
   })
   if (circles.length === 0) return
-  const none = { width: 0, height: 0 }
+  const none = { width: 0, height: 0, line: 0 }
   const roomOf = (id: string) => all.get(id)?.room ?? none
+  const at = new Map(circles.map(c => [c.id, c]))
+  const lines = scene.lines.flatMap(line => {
+    const [a, b] = [at.get(line.a), at.get(line.b)]
+    return a && b && !line.isLeaving ? { a, b } : []
+  })
   const labels = new Map(
-    placeLabels(circles, roomOf, always).map(l => [l.id, l])
+    placeLabels(
+      circles,
+      roomOf,
+      always,
+      lines,
+      size ? [controlsIn(view, size)] : []
+    ).map(l => [l.id, l])
   )
   for (const circle of circles) {
     const caption = all.get(circle.id)

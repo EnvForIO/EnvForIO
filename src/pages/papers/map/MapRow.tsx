@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { MapPaper } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { radiusOf } from './layout'
-import { bylineOf, type Ownership } from './model'
+import { bylineOf } from './model'
 import { OwnMark } from './OwnMark'
 
 function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
@@ -18,40 +18,36 @@ function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
 
 export function MapRow({
   paper,
-  detail,
   shade,
-  ownership,
   isLit,
   onSelect,
   onPoint,
 }: {
   paper: MapPaper
-  detail: string
   shade: string // of its year, as on the map
-  ownership: Ownership
   isLit: boolean
   onSelect: (id: string) => void
   onPoint: (id: string | null) => void
 }) {
   const { t } = useTranslation()
-  const dot = Math.min(13, 2 + radiusOf(paper.cited) * 0.55)
+  const dot = Math.min(13, 2 + radiusOf(paper.citedHere) * 0.55)
   return (
     <li>
       <button
         type="button"
-        data-row={paper.workId}
+        data-row={paper.id}
         onClick={() => {
           onPoint(null)
-          onSelect(paper.workId)
+          onSelect(paper.id)
         }}
-        onPointerEnter={() => onPoint(paper.workId)}
+        onPointerEnter={() => onPoint(paper.id)}
         onPointerLeave={() => onPoint(null)}
-        onFocus={() => onPoint(paper.workId)}
+        onFocus={() => onPoint(paper.id)}
         onBlur={() => onPoint(null)}
         onKeyDown={moveFocus}
         className={cn(
-          'flex w-full gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors duration-150 hover:bg-foreground/[0.05] motion-reduce:transition-none',
-          isLit && 'bg-foreground/[0.05]'
+          'flex w-full gap-2.5 rounded-lg px-2.5 py-2 text-start hover:bg-accent motion-reduce:transition-none',
+          isLit && 'bg-accent'
         )}
       >
         {/* The paper as it looks on the map. */}
@@ -59,7 +55,7 @@ export function MapRow({
           <span
             className={cn(
               'rounded-full',
-              ownership !== 'none' &&
+              paper.hasNotes &&
                 'outline-[1.5px] outline-offset-[1.5px] outline-foreground'
             )}
             style={{ background: shade, width: dot, height: dot }}
@@ -72,12 +68,13 @@ export function MapRow({
           <span className="truncate text-xs text-muted-foreground">
             {bylineOf(paper)}
           </span>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {detail}
-            {ownership !== 'none' && (
-              <span className="ms-auto flex items-center gap-1 text-foreground">
-                <OwnMark ownership={ownership} />
-                {t(`paperMap.own.${ownership}`)}
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground empty:hidden">
+            {paper.citedHere > 0 &&
+              t('paperMap.citedHere', { count: paper.citedHere })}
+            {paper.hasNotes && (
+              <span className="flex items-center gap-1 text-foreground not-first:ms-auto">
+                <OwnMark />
+                {t('paperMap.withNotes')}
               </span>
             )}
           </span>

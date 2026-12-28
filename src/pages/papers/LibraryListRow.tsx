@@ -1,10 +1,12 @@
 /**
- * One paper in the Library's list: title and byline on one line each (the
- * list counts on the height), then its reading status, how many ideas use
- * it, whether it has a PDF, and a mark if it is only in EnvForIO.
+ * One paper in the Library's list: the title on up to two lines and the
+ * byline (`row-tops.ts` counts on these sizes and insets), its reading status, how many ideas
+ * use it, whether it has your notes or a PDF, and a mark if it is only in
+ * EnvForIO.
  */
 import { useTranslation } from 'react-i18next'
-import { FileTextIcon, LightbulbIcon } from 'lucide-react'
+import { FileTextIcon, LightbulbIcon, SquarePenIcon } from 'lucide-react'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import { paperByline, READING_COLOR } from './format'
 import type { LibraryRow } from './library'
@@ -12,6 +14,7 @@ import type { LibraryRow } from './library'
 export function LibraryListRow({
   row,
   selected,
+  isCursor,
   onClick,
   onOpen,
   position,
@@ -20,6 +23,7 @@ export function LibraryListRow({
 }: {
   row: LibraryRow
   selected: boolean
+  isCursor: boolean // where the keyboard is
   onClick: (e: React.MouseEvent) => void
   onOpen: () => void
   position: number
@@ -27,7 +31,8 @@ export function LibraryListRow({
   style: React.CSSProperties
 }) {
   const { t } = useTranslation()
-  const status = row.paper && t(`papers.status.${row.paper.status}`)
+  const reading = row.paper?.status
+  const status = reading ? t(`papers.status.${reading}`) : undefined
   const ideas = row.paper?.ideaCount ?? 0
   return (
     // The keyboard is handled by the list, which keeps the focus.
@@ -41,21 +46,28 @@ export function LibraryListRow({
       onDoubleClick={onOpen}
       style={style}
       className={cn(
-        'absolute inset-x-0 flex flex-col justify-center gap-0.5 list-row select-none hover:bg-foreground/[0.04]',
-        selected && 'bg-selected hover:bg-selected'
+        'absolute inset-x-0 flex flex-col justify-center gap-0.5 list-row select-none hover:bg-accent',
+        selected && 'bg-selected hover:bg-selected',
+        isCursor &&
+          'outline-ring group-focus-visible/papers:outline-2 group-focus-visible/papers:-outline-offset-2'
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+      <div className="flex items-start gap-2">
+        <span
+          className={cn(
+            'line-clamp-2 min-w-0 flex-1 text-sm wrap-anywhere',
+            selected && 'font-medium'
+          )}
+        >
           {row.title || t('library.untitled')}
         </span>
-        {row.paper && status && (
+        {reading && (
           <span
             role="img"
             aria-label={status}
-            title={status}
-            className="size-2 shrink-0 rounded-full"
-            style={{ background: READING_COLOR[row.paper.status] }}
+            {...tip(status)}
+            className="mt-1.5 size-2 shrink-0 rounded-full"
+            style={{ background: READING_COLOR[reading] }}
           />
         )}
       </div>
@@ -72,10 +84,16 @@ export function LibraryListRow({
         {row.zoteroKey === null && (
           <span className="shrink-0">{t('library.own')}</span>
         )}
+        {row.paper?.notes && (
+          <SquarePenIcon
+            aria-label={t('library.hasNotes')}
+            className="size-3 shrink-0"
+          />
+        )}
         {row.hasPdf && (
           <FileTextIcon
             aria-label={t('library.hasPdf')}
-            className="size-3 shrink-0 opacity-60"
+            className="size-3 shrink-0"
           />
         )}
       </div>

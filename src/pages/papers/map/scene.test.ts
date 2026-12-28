@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { MapContent } from '@/lib/tauri-bindings'
+import type { LibraryMap } from '@/lib/tauri-bindings'
 import {
   emptyScene,
   finish,
@@ -10,27 +10,25 @@ import {
   showMap,
   step,
 } from './scene'
-import { paper } from './test-map'
+import { mapOf, paper } from './test-map'
 
-const map = (centre: string, around: string[]): MapContent => ({
-  centre: paper(centre),
-  near: around.map((id, i) => ({
-    paper: paper(id),
-    closeness: 1 - i / around.length,
-  })),
-  links: around.map((id, i) => ({
-    a: centre,
-    b: id,
-    weight: 0.9 - i * 0.1,
-  })),
-  earlier: [],
-  later: [],
-})
+const map = (centre: string, around: string[]): LibraryMap =>
+  mapOf(
+    [centre, ...around].map((id, i) =>
+      paper(id, { closeness: 1 - i / (around.length + 1) })
+    ),
+    around.map((id, i) => ({
+      a: centre,
+      b: id,
+      weight: 0.9 - i * 0.1,
+      cites: true,
+    }))
+  )
 const first = map('A', ['B', 'C', 'D', 'E'])
 
 function open(content = first) {
   const scene = emptyScene()
-  showMap(scene, content, [], false)
+  showMap(scene, content, false)
   return scene
 }
 /** Seconds until it rests, at 60 frames a second. */
@@ -75,7 +73,7 @@ it('keeps the papers of both maps moving, and fades the others', () => {
   const scene = open()
   finish(scene)
   const before = { ...body(scene, 'B') }
-  showMap(scene, map('B', ['A', 'X']), [], false)
+  showMap(scene, map('B', ['A', 'X']), false)
   expect(body(scene, 'B')).toMatchObject({ x: before.x, y: before.y, shown: 1 })
   expect(body(scene, 'C').isLeaving).toBe(true)
   expect(body(scene, 'X').shown).toBe(0)
@@ -90,10 +88,18 @@ it('dims what is not tied to the paper pointed at', () => {
   light(scene, 'B')
   rest(scene)
   expect([body(scene, 'A').light, body(scene, 'B').light]).toEqual([1, 1])
-  expect(body(scene, 'C').light).toBeLessThan(0.2)
+  expect(body(scene, 'C').light).toBeCloseTo(0.45) // still to be found
   light(scene, null)
   rest(scene)
   expect(body(scene, 'C').light).toBe(1)
+})
+
+it('leaves the others as they are for a paper tied to nothing', () => {
+  const scene = open(mapOf([paper('A'), paper('B')], [], false))
+  finish(scene)
+  light(scene, 'A')
+  rest(scene)
+  expect(body(scene, 'B').light).toBe(1)
 })
 
 it('finds the paper under the pointer', () => {
@@ -102,4 +108,21 @@ it('finds the paper under the pointer', () => {
   const { x, y } = body(scene, 'C')
   expect(paperAt(scene, x + 3, y, 1)?.id).toBe('C')
   expect(paperAt(scene, 5000, 0, 1)).toBeNull()
+})
+
+it('keeps papers without a line quiet beside those with one', () => {
+  const papers = [
+    paper('A'),
+    paper('B'),
+    paper('C'),
+    paper('D', { hasNotes: true }),
+  ]
+  const link = { a: 'A', b: 'B', weight: 0.5, cites: false }
+  const lightOf = (links: LibraryMap['links']) => {
+    const scene = open(mapOf(papers, links, false))
+    finish(scene)
+    return papers.map(p => body(scene, p.id).light)
+  }
+  expect(lightOf([link])).toEqual([1, 1, 0.45, 1])
+  expect(lightOf([])).toEqual([1, 1, 1, 1])
 })

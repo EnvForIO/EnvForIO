@@ -15,36 +15,50 @@ export interface Size {
   width: number
   height: number
   covered: number
+  bottom: number // px at the bottom that something lies over
 }
 
-const SMALLEST = 0.35
+const SMALLEST = 0.2
 const LARGEST = 4
 const FIT_LARGEST = 1.35 // a map of three papers does not fill the page
-export const SIDE = 64 // px kept free around the circles, for labels
-const TOP = 84 // under the title
-const BOTTOM = 64 // and for the legend
+// px kept free around the circles, for labels
+export const SIDE = 64
+export const ENDS = 40 // above and below
 
 const clamp = (k: number) => Math.min(LARGEST, Math.max(SMALLEST, k))
 
 /** All papers in view. */
-export function fit(placed: Placed[], { width, height, covered }: Size): View {
+export function fit(
+  placed: Placed[],
+  { width, height, covered, bottom: under }: Size
+): View {
   const left = Math.min(...placed.map(p => p.x - p.r))
   const right = Math.max(...placed.map(p => p.x + p.r))
   const top = Math.min(...placed.map(p => p.y - p.r))
   const bottom = Math.max(...placed.map(p => p.y + p.r))
   const free = width - covered
-  const freeHeight = height - TOP - BOTTOM
+  const freeHeight = height - under - 2 * ENDS
   const k = Math.min(
     clamp(
-      Math.min((free - 2 * SIDE) / (right - left), freeHeight / (bottom - top))
+      Math.min(
+        (free - 2 * (SIDE + 8)) / (right - left),
+        freeHeight / (bottom - top)
+      )
     ),
     FIT_LARGEST
   )
   return {
     k,
     x: free / 2 - ((left + right) / 2) * k,
-    y: TOP + freeHeight / 2 - ((top + bottom) / 2) * k,
+    y: ENDS + freeHeight / 2 - ((top + bottom) / 2) * k,
   }
+}
+
+/** Where the buttons of `MapControls` lie, as px from the map's origin. */
+export function controlsIn(view: View, { width, height, covered }: Size) {
+  const right = width - covered - view.x
+  const bottom = height - view.y
+  return { left: right - 40, right, top: bottom - 100, bottom }
 }
 
 /** Larger or smaller, with the point (x, y) of the screen staying put. */

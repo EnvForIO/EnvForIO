@@ -88,7 +88,7 @@ export function PaperPicker({
     onClick: () => void take(index),
     className: cn(
       'flex items-center gap-2 rounded-md px-2 py-1 text-sm',
-      index === at && 'bg-foreground/[0.06]'
+      index === at && 'bg-accent'
     ),
   })
 
@@ -116,10 +116,10 @@ export function PaperPicker({
         <div id="pick-list" role="listbox" aria-label={t('papers.title')}>
           {matches.map((row, i) => (
             <div key={row.id} {...option(i)}>
-              <span className="min-w-0 flex-1 truncate">
+              <span className="truncate">
                 {row.title || t('library.untitled')}
               </span>
-              <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">
+              <span className="ms-auto max-w-3/5 shrink-0 truncate text-xs text-muted-foreground">
                 {paperByline(row)}
               </span>
             </div>

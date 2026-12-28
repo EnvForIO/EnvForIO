@@ -1,7 +1,9 @@
 //! Reading a library from a small server that answers like Zotero 10.
 //! All papers are made up. Groups and files without details are in `groups`.
 
+mod citations;
 mod groups;
+mod texts;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -28,6 +30,9 @@ struct Library {
     items: Vec<Value>,
     raw: Option<String>, // sent instead, whatever is asked
     groups: Vec<Group>,
+    texts: Vec<(&'static str, &'static str)>, // of attachments
+    text_version: i64,
+    highlights: Vec<Value>,
 }
 
 #[derive(Clone)]
@@ -58,6 +63,7 @@ struct Zotero {
     asked: Arc<Mutex<Vec<String>>>, // the requests, in small letters
     during: Arc<Mutex<Option<During>>>,
     disconnects: Arc<AtomicU64>,
+    index: Index,
 }
 
 fn answer(library: &Library, request: &str) -> String {
@@ -94,7 +100,27 @@ fn answer(library: &Library, request: &str) -> String {
     if known.is_some_and(|k| k != 0 && version <= k) {
         return format!("HTTP/1.0 304 Not Modified\r\n{head}Content-Length: 0\r\n\r\n");
     }
-    let body = if request.contains("/items/top") {
+    if request.contains("/fulltext") {
+        // Each item is its own attachment here, see `with_text`.
+        let texts = &library.texts;
+        let body = match request.split("/items/").nth(1) {
+            None => json!(texts
+                .iter()
+                .map(|(k, _)| (k.to_string(), json!(library.text_version)))
+                .collect::<serde_json::Map<_, _>>()),
+            Some(rest) => {
+                let text = texts
+                    .iter()
+                    .find(|(k, _)| rest.starts_with(&k.to_lowercase()));
+                let text = text.map(|t| t.1).unwrap_or_default();
+                json!({ "content": text, "indexedPages": text.split('\u{c}').count() })
+            }
+        };
+        return format!("HTTP/1.0 200 OK\r\n{head}\r\n{body}");
+    }
+    let body = if request.contains("itemtype=annotation") {
+        Value::Array(library.highlights.clone())
+    } else if request.contains("/items/top") {
         Value::Array(items.clone())
     } else {
         json!([
@@ -116,10 +142,14 @@ impl Zotero {
                 items,
                 raw: None,
                 groups: Vec::new(),
+                texts: Vec::new(),
+                text_version: 1,
+                highlights: Vec::new(),
             })),
             asked: Arc::default(),
             during: Arc::default(),
             disconnects: Arc::default(),
+            index: Index::in_memory(),
         };
         let (library, asked) = (zotero.library.clone(), zotero.asked.clone());
         let during = zotero.during.clone();
@@ -152,6 +182,8 @@ impl Zotero {
             || db.lock().unwrap(),
             &self.disconnects,
             &self.base,
+            &self.index,
+            |_| {},
         ))
         .unwrap()
     }
@@ -166,8 +198,12 @@ impl Zotero {
         *self.during.lock().unwrap() = Some(Box::new(what));
     }
 
+    /// Since the last call, without those for texts and highlights: those
+    /// are counted in `texts`.
     fn requests(&self) -> usize {
-        std::mem::take(&mut *self.asked.lock().unwrap()).len()
+        let asked = std::mem::take(&mut *self.asked.lock().unwrap());
+        let is_text = |r: &&String| r.contains("/fulltext") || r.contains("annotation");
+        asked.iter().filter(|r| !is_text(r)).count()
     }
 }
 
@@ -344,7 +380,14 @@ fn every_failure_is_told_apart_and_keeps_the_last_reading() {
         .local_addr()
         .unwrap();
     let base = format!("http://{closed}");
-    let status = block_on(refresh(|| db.lock().unwrap(), &AtomicU64::new(0), &base)).unwrap();
+    let status = block_on(refresh(
+        || db.lock().unwrap(),
+        &AtomicU64::new(0),
+        &base,
+        &Index::in_memory(),
+        |_| {},
+    ))
+    .unwrap();
     assert_eq!(
         (status.state, status.read_at),
         (ZoteroState::Unreachable, first.read_at)
@@ -393,7 +436,7 @@ fn matched_papers_take_details_and_keep_what_is_the_users() {
     );
     assert_eq!(
         (matched.notes.as_str(), matched.status),
-        ("mine", ReadingStatus::Read)
+        ("mine", Some(ReadingStatus::Read))
     );
     let attached = papers::query::idea_papers(&db.lock().unwrap(), idea).unwrap();
     assert_eq!(
@@ -555,7 +598,7 @@ fn a_preprint_that_is_published_changes_whole() {
     assert_eq!(paper.arxiv_id.as_deref(), Some("2001.00001")); // gone there, not here
     assert_eq!(
         (paper.notes.as_str(), paper.status),
-        ("mine", ReadingStatus::Read)
+        ("mine", Some(ReadingStatus::Read))
     );
     assert_eq!(paper.created_at, kept.created_at);
 

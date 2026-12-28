@@ -11,9 +11,14 @@ import { usePaperCounts, usePapers } from '@/api/papers'
 import { FilterChip } from '@/components/FilterChip'
 import { ListDetail } from '@/components/ListDetail'
 import { Button } from '@/components/ui/button'
-import { useLibraryStore } from '@/store/library-store'
+import {
+  EVERYTHING,
+  useLibraryPart,
+  useLibraryStore,
+  type OwnShown,
+} from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
-import type { ReadingStatus } from '@/lib/tauri-bindings'
+import { neighbour } from '@/lib/neighbour'
 import { cn } from '@/lib/utils'
 import { AddPaperRow } from './AddPaperRow'
 import { ConnectZotero } from './ConnectZotero'
@@ -31,23 +36,16 @@ function savedNotNow(): boolean {
   }
 }
 
-interface Shown {
-  status: ReadingStatus | null
-  search: string
-  id: number | null // the selected paper
-}
-const EVERYTHING: Shown = { status: null, search: '', id: null }
-
 export function OwnPapers() {
   const { t } = useTranslation()
   // A linked paper goes before what was chosen here, also when the link is
   // followed while this page is open, and shows whatever the filters were.
   const linkedId = useUIStore(state => state.focusPaperId)
   const leaveLinked = useLibraryStore(state => state.leaveLinked)
-  const [chosen, setChosen] = useState<Shown>(EVERYTHING)
+  const [chosen, setChosen] = useLibraryPart('own')
   const shown = linkedId === null ? chosen : { ...EVERYTHING, id: linkedId }
   const { status, search, id: selected } = shown
-  const change = (next: Partial<Shown>) => {
+  const change = (next: Partial<OwnShown>) => {
     setChosen({ ...shown, ...next })
     leaveLinked()
   }
@@ -96,7 +94,7 @@ export function OwnPapers() {
           <Button
             size="sm"
             variant="ghost"
-            className="ms-auto text-muted-foreground"
+            className="ms-auto"
             onClick={() => offerZotero(true)}
           >
             {t('zotero.connectLong')}
@@ -117,7 +115,7 @@ export function OwnPapers() {
           <>
             {papers.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                {counts.all === 0 ? t('papers.empty') : t('library.noMatch')}
+                {counts.all === 0 ? t('papers.empty') : t('papers.noMatch')}
               </p>
             )}
             {papers.map(paper => (
@@ -140,11 +138,15 @@ export function OwnPapers() {
               id={selected}
               onDeleted={() => {
                 // Another paper may have been picked meanwhile.
-                setChosen(now =>
-                  now.id === selected ? { ...now, id: null } : now
+                const next = neighbour(
+                  papers.map(p => p.id),
+                  selected
                 )
-                if (useUIStore.getState().focusPaperId === selected)
-                  leaveLinked()
+                const isLinked = useUIStore.getState().focusPaperId === selected
+                setChosen(now =>
+                  isLinked || now.id === selected ? { ...now, id: next } : now
+                )
+                if (isLinked) leaveLinked()
               }}
             />
           )

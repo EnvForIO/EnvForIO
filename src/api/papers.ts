@@ -31,11 +31,12 @@ export const paperKeys = {
   one: (id: number) => ['papers', 'one', id] as const,
   counts: ['papers', 'counts'] as const,
   ideas: (id: number) => ['papers', 'ideas', id] as const,
+  last: ['papers', 'last'] as const,
 }
 
 export const NO_PAPER_FILTER: PaperFilter = { status: null, search: null }
 
-const lane = (id: number) => `paper ${id}`
+export const lane = (id: number) => `paper ${id}`
 
 // ---------------------------------------------------------------------------
 // What can be edited
@@ -125,6 +126,14 @@ export const paperQuery = (id: number) =>
 /** `id` is null for a Zotero item that is no paper here yet. */
 export const usePaper = (id: number | null) =>
   useQuery({ ...paperQuery(id ?? 0), enabled: id !== null })
+
+/** The paper whose notes were left last before today's work. */
+export const useLastPaper = () =>
+  useQuery({
+    queryKey: paperKeys.last,
+    queryFn: async () => unwrapResult(await commands.getLastPaper()),
+    staleTime: 0, // the day goes on
+  })
 
 export const usePaperCounts = () =>
   useQuery({

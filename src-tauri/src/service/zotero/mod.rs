@@ -7,13 +7,16 @@
 //! Zotero is asked only by `refresh`, and that runs only when the user
 //! clicks Connect or Sync: no timer, no start-up check, nothing else.
 //!
-//! Requests are in `fetch`, writes in `mutation`, reads in `query`.
+//! Requests are in `fetch`, the PDFs' texts in `texts`, who cites whom in
+//! `citations`, writes in `mutation`, reads in `query`.
 
 pub mod bibtex;
 mod changes;
+mod citations;
 pub mod fetch;
 pub mod mutation;
 pub mod query;
+mod texts;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::MutexGuard;
@@ -21,37 +24,53 @@ use std::sync::MutexGuard;
 use rusqlite::Connection;
 
 use crate::domain::day::now_timestamp;
+use crate::entity::found::TextsRead;
 use crate::entity::zotero::{ZoteroState, ZoteroStatus};
 use crate::errors::AppResult;
+use crate::service::find::index::Index;
 
 /// Reads the library if it changed; the first time, this connects. That
 /// Zotero is closed or switched off is a status, not an error, and leaves
 /// the last reading as it was. `lock` is not held during the requests;
-/// `disconnects` counts the disconnects, to notice one made during them.
+/// `disconnects` counts the disconnects, to notice one made during them;
+/// `tell` hears how far the texts of the papers are.
 pub async fn refresh<'a>(
     lock: impl Fn() -> MutexGuard<'a, Connection>,
     disconnects: &AtomicU64,
     base: &str,
+    index: &Index,
+    tell: impl Fn(TextsRead),
 ) -> AppResult<ZoteroStatus> {
     let (before, disconnected) = {
         let db = lock();
         (query::reading(&db)?, disconnects.load(Ordering::SeqCst))
     };
     let answer = fetch::read(base, before.as_ref()).await;
-    let mut db = lock();
-    let mut changes = None;
-    // Disconnected meanwhile: that wins, also over the very first reading.
-    if disconnects.load(Ordering::SeqCst) == disconnected {
+    let changes = {
+        let mut db = lock();
+        // Disconnected meanwhile: that wins, also over the very first reading.
+        if disconnects.load(Ordering::SeqCst) != disconnected {
+            return status(&db);
+        }
         match answer {
-            Ok(answer) => {
-                changes = mutation::store(&mut db, before.as_ref(), &answer, &now_timestamp())?;
-            }
+            Ok(answer) => mutation::store(&mut db, before.as_ref(), &answer, &now_timestamp())?,
             Err(state) => return query::status(&db, state),
+        }
+    };
+    let server_id = query::reading(&lock())?.map(|r| r.server_id);
+    if let Some(server_id) = server_id {
+        let goes_on = || disconnects.load(Ordering::SeqCst) == disconnected;
+        let updated = texts::update(&lock, index, base, &server_id, goes_on, tell).await;
+        // The library is read, and shown, whatever happens to its texts.
+        match updated {
+            Ok(true) => citations::update(&lock, index)?,
+            Ok(false) => {}
+            Err(e) => log::error!("texts not kept: {e}"),
         }
     }
     Ok(ZoteroStatus {
         changes,
-        ..status(&db)?
+        ..status(&lock())?
     })
 }
 

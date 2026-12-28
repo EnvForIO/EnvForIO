@@ -1,21 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import '@/i18n'
-import { commands, type PaperMap } from '@/lib/tauri-bindings'
+import { commands } from '@/lib/tauri-bindings'
+import { goBack, startHistory, useHistoryStore } from '@/lib/history/history'
+import { useLibraryStore } from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
 import { useMapStore } from './map-store'
+import { openInLibrary } from './open-in-library'
 import { PaperMapPage } from './PaperMapPage'
-import { paper } from './test-map'
+import { mapOf, paper } from './test-map'
 
 vi.mock('@/lib/tauri-bindings', async original => ({
   ...(await original()),
   commands: {
     getPaperMap: vi.fn(),
-    findPaperMatches: vi.fn(),
-    confirmPaperMatch: vi.fn(),
-    openInZotero: vi.fn(),
+    getZoteroItem: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
   },
 }))
 const nothing = vi.fn()
@@ -30,21 +31,15 @@ vi.stubGlobal(
 
 HTMLCanvasElement.prototype.getContext = () => null // not in jsdom
 
-const map: PaperMap = {
-  readAt: '2026-12-27T09:00:00Z',
-  content: {
-    centre: paper('W0', { title: 'The centre' }),
-    near: [
-      { paper: paper('W1', { title: 'Twin', year: 2010 }), closeness: 1 },
-      { paper: paper('W2', { title: 'Newer', year: 2024 }), closeness: 0.4 },
-    ],
-    links: [{ a: 'W0', b: 'W1', weight: 0.5 }],
-    earlier: [{ paper: paper('W8', { title: 'The root' }), count: 3 }],
-    later: [],
-  },
-  owned: [{ workId: 'W1', paperId: null, zoteroKey: 'KEY', hasNotes: false }],
-}
-const target = { workId: null, doi: '10.1234/a', arxivId: null, title: 'Mine' }
+const map = mapOf(
+  [
+    paper('AAAA1111', { title: 'The centre' }),
+    paper('BBBB1111', { title: 'Twin', year: 2010, hasNotes: true }),
+    paper('CCCC1111', { title: 'Newer', year: 2024, citedHere: 0 }),
+  ],
+  [{ a: 'AAAA1111', b: 'BBBB1111', weight: 0.5, cites: true }]
+)
+const target = { id: 'AAAA1111', title: 'The centre' }
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
 const answer = vi.mocked(commands.getPaperMap)
 
@@ -61,80 +56,66 @@ const titles = () =>
     .getAllByRole('listitem')
     .map(li => li.querySelector('.font-medium')?.textContent)
 
-beforeEach(() => {
+let stop: () => void = () => undefined
+beforeEach(async () => {
   vi.clearAllMocks()
-  useMapStore
-    .getState()
-    .open(target, () => useUIStore.getState().openPage('papers'))
+  answer.mockResolvedValue(ok(map))
+  useUIStore.setState({ page: null })
+  useHistoryStore.setState({ steps: [], at: 0 })
+  stop()
+  stop = startHistory()
+  openInLibrary(target.id)
+  await Promise.resolve()
+  useMapStore.getState().open(target)
 })
 
 it('does everything from the keyboard, without the picture', async () => {
-  answer.mockResolvedValue(ok(map))
   const user = show()
   const row = await screen.findByRole('button', { name: /Twin/ })
-  expect(row).toHaveTextContent('In your library')
+  expect(row).toHaveTextContent('With notes')
+  expect(row).toHaveTextContent('Cited by 1 of your papers')
   await user.click(screen.getByRole('button', { name: 'Year' }))
   expect(titles()).toEqual(['Newer', 'Twin'])
 
   act(() => screen.getByRole('button', { name: /Newer/ }).focus())
   await user.keyboard('{ArrowDown}{Enter}')
   expect(screen.getByRole('heading', { name: 'Twin' })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Open in Zotero' }))
-  expect(commands.openInZotero).toHaveBeenCalledWith('KEY', 'Item')
-
   await user.keyboard('{Escape}')
   await vi.waitFor(() =>
     expect(screen.getByRole('button', { name: /Twin/ })).toHaveFocus()
   )
-  await user.click(screen.getByRole('radio', { name: 'Earlier' }))
-  expect(screen.getByRole('listitem')).toHaveTextContent(
-    'Cited by 3 papers here'
-  )
+  await user.click(screen.getByRole('radio', { name: 'Cites 1' }))
+  expect(titles()).toEqual(['Twin'])
+  await user.click(screen.getByRole('radio', { name: 'Cited by 0' }))
+  expect(screen.queryByRole('listitem')).toBeNull()
 })
 
-it('centres on another paper and steps back', async () => {
-  answer.mockResolvedValue(ok(map))
+it('centres on another paper, steps back and returns to the Library', async () => {
   const user = show()
   await user.click(await screen.findByRole('button', { name: /Newer/ }))
-  await user.click(screen.getByRole('button', { name: 'Centre the map here' }))
-  expect(answer.mock.lastCall).toMatchObject([{ workId: 'W2' }, false])
-
-  await user.click(
-    screen.getByRole('button', { name: 'Back to the map before' })
+  await user.click(screen.getByRole('button', { name: 'Center the map here' }))
+  expect(answer.mock.lastCall).toEqual([{ item: 'CCCC1111' }])
+  await goBack()
+  await vi.waitFor(() =>
+    expect(answer.mock.lastCall).toEqual([{ item: 'AAAA1111' }])
   )
-  expect(useMapStore.getState().trail).toEqual([target])
-  await user.click(
-    await screen.findByRole('button', { name: 'Back to the paper' })
-  )
-  expect(useUIStore.getState().page).toBe('papers')
+  await goBack()
+  await vi.waitFor(() => expect(useUIStore.getState().page).toBe('papers'))
+  expect(useLibraryStore.getState().focusItemKey).toBe('AAAA1111')
 })
 
-it('asks which paper it is when the ids lead nowhere', async () => {
-  answer.mockResolvedValueOnce(ok(null)).mockResolvedValue(ok(map))
-  vi.mocked(commands.findPaperMatches).mockResolvedValue(
-    ok([paper('W5', { title: 'Mine too' })])
-  )
-  vi.mocked(commands.confirmPaperMatch).mockResolvedValue(ok(null))
-  const user = show()
-  await user.click(
-    await screen.findByRole('button', { name: 'This one: Mine too' })
-  )
-  expect(commands.confirmPaperMatch).toHaveBeenCalledWith(target, 'W5')
-  expect(
-    await screen.findByRole('button', { name: /Twin/ })
-  ).toBeInTheDocument()
+it('says so when nothing in the library is close to a paper', async () => {
+  answer.mockResolvedValue(ok(mapOf([paper('AAAA1111')])))
+  show()
+  expect(await screen.findByText('No map for this paper yet')).toBeVisible()
 })
 
-it('says when to try again, and asks only then', async () => {
-  const error = { type: 'Limited' as const, retry_at: Date.now() + 1000 }
-  answer.mockResolvedValue({ status: 'error', error })
+it('does not say none where citations were never read', async () => {
+  answer.mockResolvedValue(ok({ ...map, links: [], hasCitations: false }))
   const user = show()
-  const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent(/Try again after .*\d:\d\d/)
-  expect(answer).toHaveBeenCalledTimes(1)
-  answer.mockResolvedValue(ok(map))
-  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
-  expect(
-    await screen.findByRole('button', { name: /Twin/ })
-  ).toBeInTheDocument()
+  const row = await screen.findByRole('button', { name: /Newer/ })
+  expect(screen.getByText(/^Citations are not read yet/)).toBeVisible()
+  expect(screen.queryByText(/^Cite(s|d by) 0/)).toBeNull()
+  await user.click(row)
+  expect(screen.queryByText(/Not cited/)).toBeNull()
 })

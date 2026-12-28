@@ -140,6 +140,13 @@ fn only_keys_become_links() {
     ] {
         assert_eq!((item_link(bad), pdf_link(bad)), (None, None), "{bad}");
     }
+    let at = |page, mark| place_link("123/ABCD2345", page, mark).unwrap();
+    let pdf = "zotero://open-pdf/groups/123/items/ABCD2345";
+    assert_eq!(at(None, None), pdf);
+    assert_eq!(at(Some(4), None), format!("{pdf}?page=4"));
+    let both = at(Some(4), Some("HIGH2345"));
+    assert_eq!(both, format!("{pdf}?page=4&annotation=HIGH2345"));
+    assert_eq!(at(None, Some("x&y")), pdf);
 }
 
 fn ids(key: Option<&str>, doi: Option<&str>, arxiv: Option<&str>) -> Ids {

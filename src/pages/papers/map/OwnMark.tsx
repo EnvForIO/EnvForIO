@@ -1,8 +1,5 @@
-/** The ring of the user's own papers, as on the map, for lists and text. */
-import type { Ownership } from './model'
-
-export function OwnMark({ ownership }: { ownership: Ownership }) {
-  if (ownership === 'none') return null
+/** The ring of a paper with reading notes, as on the map, for lists and text. */
+export function OwnMark() {
   return (
     <svg
       aria-hidden="true"
@@ -10,16 +7,13 @@ export function OwnMark({ ownership }: { ownership: Ownership }) {
       className="size-3.5 shrink-0 text-foreground"
     >
       <circle
-        cx={6.5}
-        cy={7.5}
+        cx={7}
+        cy={7}
         r={5}
         fill="none"
         stroke="currentColor"
         strokeWidth={1.75}
       />
-      {ownership === 'notes' && (
-        <circle cx={10.5} cy={3.5} r={3} fill="currentColor" />
-      )}
     </svg>
   )
 }

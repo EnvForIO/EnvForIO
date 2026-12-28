@@ -1,80 +1,89 @@
 import { expect, it } from 'vitest'
 import {
-  bylineOf,
+  citations,
   labelOf,
   labelOrder,
-  ownershipOf,
   sorted,
+  targetOf,
   yearsOf,
 } from './model'
-import { paper } from './test-map'
+import { mapOf, paper } from './test-map'
 
-const near = [
-  { paper: paper('W1', { year: 2015, cited: 5 }), closeness: 1 },
-  { paper: paper('W2', { year: null, cited: 900 }), closeness: 0.5 },
-  { paper: paper('W3', { year: 2022, cited: 70 }), closeness: 0.2 },
+const papers = [
+  paper('A', { citedHere: 0, year: 2010 }),
+  paper('B', { citedHere: 9, year: null }),
+  paper('C', { citedHere: 3, year: 2024, hasNotes: true }),
 ]
-const ids = (list: typeof near) => list.map(n => n.paper.workId)
+const ids = (list: { id: string }[]) => list.map(p => p.id).join('')
 
-it('sorts by closeness, year or citations, unknown years last', () => {
-  expect(ids(sorted(near, 'closeness'))).toEqual(['W1', 'W2', 'W3'])
-  expect(ids(sorted(near, 'year'))).toEqual(['W3', 'W1', 'W2'])
-  expect(ids(sorted(near, 'cited'))).toEqual(['W2', 'W3', 'W1'])
+it('sorts by closeness, year and citations', () => {
+  expect(ids(sorted(papers, 'closeness'))).toBe('ABC')
+  expect(ids(sorted(papers, 'year'))).toBe('CAB')
+  expect(ids(sorted(papers, 'citedHere'))).toBe('BCA')
 })
 
-it('names papers, also incomplete ones', () => {
-  expect(labelOf(paper('W1'))).toBe('Lovelace, 2020')
-  expect(bylineOf(paper('W1'))).toBe('Lovelace et al., 2020, Leaves')
-  expect(labelOf(paper('W1', { authors: [], year: null }))).toBe('Paper W1')
+it.each([
+  ['nnU-Net: a self-configuring method for segmentation', ['nnU-Net']],
+  ['Graph attention networks', ['Graph attention networks']],
+  [
+    'Statistical-physics-based reconstruction in compressed sensing',
+    ['Statistical-physics-based', 'reconstruction…'],
+  ],
+  [
+    'Trust region policy optimisation in multi-agent reinforcement learning',
+    ['Trust region policy', 'optimisation…'],
+  ],
+  // What stands before this colon is no name, but half a sentence.
+  [
+    'Linear convergence of natural policy gradient methods with softmax: a proof',
+    ['Linear convergence of', 'natural policy gradient…'],
+  ],
+  [
+    '量子計算における誤り訂正符号の研究動向と今後の課題について',
+    ['量子計算における誤り訂正', '符号の研究動向と今後の課…'],
+  ],
+  ['', []],
+])('labels a paper by its title: %s', (title, lines) => {
+  expect(labelOf(paper('A', { title }))).toEqual(lines)
 })
 
-it('writes long and Chinese names so that they fit', () => {
-  const by = (name: string) => labelOf(paper('W1', { authors: [name] }))
-  expect(by('王 小明')).toBe('王 小明, 2020')
-  expect(by('Ada Wolfeschlegelsteinhausenberger')).toBe(
-    'Wolfeschlegelsteinh…, 2020'
+it('always labels the centre, papers with notes and the most cited', () => {
+  expect(labelOrder(mapOf(papers))).toEqual({ ids: ['A', 'C', 'B'], always: 3 })
+  const [, ...rest] = papers
+  const folder = mapOf(
+    [...rest, paper('D', { citedHere: 0 }), paper('E', { citedHere: 0 })],
+    [{ a: 'B', b: 'E', weight: 0.2, cites: false }],
+    false
   )
+  expect(labelOrder(folder)).toEqual({ ids: ['C', 'B', 'E'], always: 2 })
 })
 
-it('labels the centre, own papers and the most cited first', () => {
-  const many = Array.from({ length: 12 }, (_, i) => ({
-    paper: paper(`W${i + 1}`, { cited: i }),
-    closeness: 1,
-  }))
-  const content = {
-    centre: paper('W0'),
-    near: many,
-    links: [],
-    earlier: [],
-    later: [],
-  }
-  const own = { paperId: 1, zoteroKey: null, hasNotes: true }
-  const { ids, always } = labelOrder(content, [{ ...own, workId: 'W2' }])
-  expect(ids.slice(0, 3)).toEqual(['W0', 'W2', 'W12'])
-  expect([always, ids.length]).toEqual([10, 13])
-})
-
-it('knows own papers', () => {
-  const own = { paperId: 1, zoteroKey: null }
-  const owned = [
-    { ...own, workId: 'W1', hasNotes: false },
-    { ...own, workId: 'W2', hasNotes: true },
-  ]
-  expect(['W1', 'W2', 'W3'].map(id => ownershipOf(owned, id))).toEqual([
-    'library',
-    'notes',
-    'none',
+it('tells who cites a paper from whom it cites', () => {
+  const line = (a: string, b: string, cites: boolean) => ({
+    a,
+    b,
+    cites,
+    weight: 0.5,
+  })
+  const map = mapOf(papers, [
+    line('A', 'B', true),
+    line('C', 'A', true),
+    line('B', 'C', false),
   ])
+  const { cites, citedBy } = citations(map, 'A')
+  expect([ids(cites), ids(citedBy)]).toEqual(['B', 'C'])
+  expect(citations(map, 'B').cites).toEqual([])
 })
 
-it('spans the years of a map', () => {
-  const content = {
-    centre: paper('W0'),
-    near,
-    links: [],
-    earlier: [],
-    later: [],
-  }
-  const years = yearsOf(content)
-  expect(years).toEqual({ from: 2015, to: 2022 })
+it('names a row of the Library as the backend does', () => {
+  expect(targetOf('paper-12')).toEqual({ paper: 12 })
+  expect(targetOf('7/ABCD2345')).toEqual({ item: '7/ABCD2345' })
+})
+
+it('spans the years, without a single very old paper', () => {
+  const many = Array.from({ length: 30 }, (_, i) =>
+    paper(`${i}`, { year: i === 0 ? 1905 : 2000 + (i % 20) })
+  )
+  expect(yearsOf(many)).toEqual({ from: 2000, to: 2019 })
+  expect(yearsOf([paper('A', { year: null })])).toBeNull()
 })

@@ -20,13 +20,16 @@ import {
   unwrapResult,
   type LibraryBibtex,
   type PaperUpdate,
+  type ReadingStatus,
   type ZoteroItemDetail,
   type ZoteroTarget,
 } from '@/lib/tauri-bindings'
+import { mapKey } from '@/api/library-map'
 import { useLibraryStore } from '@/store/library-store'
 import { useInvalidatingMutation } from './mutation'
-import { errorText, paperKeys, paperQuery, savePaper } from './papers'
-import { tellFailed } from './saves'
+import { errorText, lane, paperKeys, paperQuery, savePaper } from './papers'
+import { inLane, tellFailed } from './saves'
+import { useTaskMutation } from './tasks'
 
 const zoteroKeys = {
   status: ['papers', 'zotero', 'status'] as const,
@@ -101,7 +104,10 @@ export async function syncZotero(client: QueryClient) {
     const status = unwrapResult(await commands.refreshZotero())
     // Before the outcome shows, so that the two never contradict each other.
     if (status.changes) await refetchLibrary(client)
+    // A sync can find citations although nothing in the library changed.
+    else await client.invalidateQueries({ queryKey: mapKey })
     const cancelled = status.state === 'NotConnected' // disconnected meanwhile
+    await client.invalidateQueries({ queryKey: ['sentences'] })
     endSync(cancelled ? null : { status, first: before.readAt === null })
   } catch (error) {
     endSync(null)
@@ -171,6 +177,38 @@ export function useSaveLibraryPaper({ paperId, zoteroKey }: LibraryRef) {
   }
   return save
 }
+
+/** The papers by their id, and those that are only in Zotero by their key. */
+const byId = (refs: LibraryRef[]) => ({
+  ids: refs.flatMap(ref => ref.paperId ?? []),
+  keys: refs.flatMap(ref =>
+    ref.paperId === null ? (ref.zoteroKey ?? []) : []
+  ),
+})
+
+/** One reading status, or none, for all of `refs`. */
+export function useSetPapersStatus() {
+  const client = useQueryClient()
+  return useInvalidatingMutation(
+    [paperKeys.all, ['ideas']],
+    async (a: { refs: LibraryRef[]; status: ReadingStatus | null }) => {
+      const { ids, keys } = byId(a.refs)
+      // A save under way writes the status it read before: let it end first.
+      await Promise.all(
+        ids.map(id => inLane(client, lane(id), () => Promise.resolve()))
+      )
+      unwrapResult(await commands.setPapersStatus(keys, ids, a.status))
+    }
+  )
+}
+
+/** Adds "Read: <title>" to My Day for each, unless it is there already.
+ *  Resolves to how many were added. */
+export const useReadToday = () =>
+  useTaskMutation(async (refs: LibraryRef[]) => {
+    const { ids, keys } = byId(refs)
+    return unwrapResult(await commands.readPapersToday(keys, ids))
+  })
 
 /** Links papers to an idea, those already linked excepted: they have a
  *  relation and a note that a second link would replace. */

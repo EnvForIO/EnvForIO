@@ -3,7 +3,7 @@
  * answers like its local interface, with 650 papers and 7 files without
  * details in 39 nested collections, and three groups: a large one, one that
  * has some of the same papers, and one that cannot be read. The known papers
- * are real, the rest is invented.
+ * are real, the rest is invented, also what they say (`fake-zotero-texts.js`).
  *
  *   node scripts/fake-zotero.js [port] [items]      default 23219 650
  *
@@ -17,6 +17,7 @@
  */
 import { createServer } from 'node:http'
 import { pathToFileURL, URL } from 'node:url'
+import { highlightsOf, textOf } from './fake-zotero-texts.js'
 
 // Always the same library: a small seeded generator (mulberry32).
 function random(seed) {
@@ -378,6 +379,29 @@ function serve(port, size) {
       response.writeHead(304, head)
       return void response.end()
     }
+    const reply = body => {
+      response.writeHead(200, { ...head, 'Content-Type': 'application/json' })
+      response.end(JSON.stringify(body))
+    }
+    const all = group?.items ?? items
+    const texts = all.flatMap((one, n) => {
+      const key = one.links?.attachment?.href.split('/').pop()
+      return key ? [{ key, n, one }] : []
+    })
+    if (url.pathname.endsWith('/fulltext')) {
+      const key = url.pathname.split('/items/')[1]?.split('/')[0]
+      if (!key) return reply(Object.fromEntries(texts.map(t => [t.key, 1])))
+      const found = texts.find(t => t.key === key)
+      if (!found) {
+        response.writeHead(404, head)
+        return void response.end('Not found')
+      }
+      const papers = all.filter(one => one.data.creators)
+      const text = textOf(found.one, found.n, papers, random(found.n + 1))
+      return void setTimeout(reply, state === 'slow' ? 400 : 20, text)
+    }
+    if (url.searchParams.get('itemType') === 'annotation')
+      return reply(highlightsOf(texts.slice(26, 90), group ? 7 : 42))
     const { items: papers, collections } = group ?? {
       items,
       collections: folders,

@@ -8,7 +8,9 @@ use std::time::Duration;
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
 
-use crate::domain::zotero::{collections, groups, items, strip_control, Collection, Item};
+use crate::domain::zotero::{
+    self, collections, groups, items, strip_control, Collection, Highlight, Item,
+};
 use crate::entity::zotero::{Reading, ZoteroState};
 use crate::service::net::{local_client, network};
 
@@ -66,7 +68,7 @@ struct Reply {
     response: Response,
 }
 
-fn client() -> Result<Client, ZoteroState> {
+pub(super) fn client() -> Result<Client, ZoteroState> {
     local_client().map_err(|_| ZoteroState::Unreachable)
 }
 
@@ -122,7 +124,14 @@ async fn get(
     })
 }
 
-async fn json(mut response: Response) -> Result<Value, ZoteroState> {
+async fn json(response: Response) -> Result<Value, ZoteroState> {
+    let mut json = as_sent(response).await?;
+    strip_control(&mut json);
+    Ok(json)
+}
+
+/// With the control characters, among them the form feeds that end pages.
+async fn as_sent(mut response: Response) -> Result<Value, ZoteroState> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
         if body.len() + chunk.len() > MAX_BYTES {
@@ -130,9 +139,7 @@ async fn json(mut response: Response) -> Result<Value, ZoteroState> {
         }
         body.extend_from_slice(&chunk);
     }
-    let mut json = serde_json::from_slice(&body).map_err(|_| ZoteroState::Unexpected)?;
-    strip_control(&mut json);
-    Ok(json)
+    serde_json::from_slice(&body).map_err(|_| ZoteroState::Unexpected)
 }
 
 /// One library, unless it is still as in `known` (a database and a version).
@@ -192,6 +199,125 @@ async fn group_list(
         return Err(ZoteroState::Unexpected);
     }
     groups(&json(reply.response).await?).ok_or(ZoteroState::Unexpected)
+}
+
+/// "PJHSEVMV" in My Library, "123/PJHSEVMV" in group 123: the address of its
+/// library and the key alone.
+fn place(base: &str, library: i64, key: &str) -> (String, String) {
+    let own = key.rsplit('/').next().unwrap_or(key).to_string();
+    match library {
+        0 => (format!("{base}/api/users/0"), own),
+        id => (format!("{base}/api/groups/{id}"), own),
+    }
+}
+
+/// The other way: a key as EnvForIO writes it.
+pub(super) fn in_library(library: i64, key: &str) -> String {
+    match library {
+        0 => key.to_string(),
+        id => format!("{id}/{key}"),
+    }
+}
+
+/// Which attachments of a library have a text, with the version of each.
+pub(super) async fn text_versions(
+    client: &Client,
+    base: &str,
+    library: i64,
+    server_id: &str,
+) -> Result<Vec<(String, i64)>, ZoteroState> {
+    let (address, _) = place(base, library, "");
+    let url = format!("{address}/fulltext?since=0");
+    let reply = get(client, url, None, READ_TIMEOUT).await?;
+    if reply.unchanged || reply.server_id != server_id {
+        return Err(ZoteroState::Unexpected);
+    }
+    let json = json(reply.response).await?;
+    let versions = json.as_object().ok_or(ZoteroState::Unexpected)?;
+    Ok(versions
+        .iter()
+        .filter_map(|(key, version)| Some((in_library(library, key), version.as_i64()?)))
+        .collect())
+}
+
+pub(super) struct Text {
+    pub content: String,    // a form feed after each page
+    pub pages: Option<u32>, // read; None for what has no pages
+}
+
+/// The text of an attachment as Zotero has it; None if it has none.
+pub(super) async fn text(
+    client: &Client,
+    base: &str,
+    library: i64,
+    attachment: &str,
+) -> Result<Option<Text>, ZoteroState> {
+    let (address, key) = place(base, library, attachment);
+    let url = format!("{address}/items/{key}/fulltext");
+    let reply = match get(client, url, None, READ_TIMEOUT).await {
+        // "Not found": Zotero dropped it a moment ago.
+        Err(ZoteroState::TooOld) => return Ok(None),
+        reply => reply?,
+    };
+    let json = as_sent(reply.response).await?;
+    let pages = json["indexedPages"].as_u64();
+    Ok(json["content"].as_str().map(|content| Text {
+        content: content.to_string(),
+        pages: pages.and_then(|n| u32::try_from(n).ok()),
+    }))
+}
+
+pub(super) struct Highlights {
+    pub version: i64, // of the library
+    pub highlights: Vec<Highlight>,
+    pub owner: Option<i64>, // whose My Library this is
+}
+
+/// All highlights and comments of a library; None if nothing in it changed
+/// since the version `known`.
+pub(super) async fn highlights(
+    client: &Client,
+    base: &str,
+    library: i64,
+    known: Option<i64>,
+) -> Result<Option<Highlights>, ZoteroState> {
+    let (address, _) = place(base, library, "");
+    let url = format!("{address}/items?itemType=annotation");
+    let reply = get(client, url, known, READ_TIMEOUT).await?;
+    if reply.unchanged {
+        return Ok(None);
+    }
+    let version = reply.version.ok_or(ZoteroState::Unexpected)?;
+    let json = json(reply.response).await?;
+    Ok(Some(Highlights {
+        version,
+        highlights: zotero::highlights(&json).ok_or(ZoteroState::Unexpected)?,
+        owner: zotero::owner(&json),
+    }))
+}
+
+/// Whose My Library this is, when its highlights did not say.
+pub(super) async fn owner(client: &Client, base: &str) -> Result<Option<i64>, ZoteroState> {
+    let url = format!("{base}/api/users/0/items/top?limit=1");
+    let reply = get(client, url, None, READ_TIMEOUT).await?;
+    Ok(zotero::owner(&json(reply.response).await?))
+}
+
+/// The item an attachment belongs to.
+pub(super) async fn parent(
+    client: &Client,
+    base: &str,
+    library: i64,
+    attachment: &str,
+) -> Result<Option<String>, ZoteroState> {
+    let (address, key) = place(base, library, attachment);
+    let reply = match get(client, format!("{address}/items/{key}"), None, READ_TIMEOUT).await {
+        Err(ZoteroState::TooOld) => return Ok(None), // "not found"
+        reply => reply?,
+    };
+    let json = json(reply.response).await?;
+    let parent = json["data"]["parentItem"].as_str();
+    Ok(parent.map(|key| in_library(library, key)))
 }
 
 /// Every library, without the contents of those still as in `known`. An

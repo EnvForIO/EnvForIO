@@ -8,10 +8,10 @@
  *   in a little nearer to the centre, so going back looks like the reverse.
  * - A dragged paper stays where it is put; its neighbours give way.
  */
-import type { MapContent, OwnedPaper } from '@/lib/tauri-bindings'
+import type { LibraryMap } from '@/lib/tauri-bindings'
 import { layoutMap, type Placed } from './layout'
 import { linesOf, type Line } from './lines'
-import { ownershipOf, yearsOf, type Ownership } from './model'
+import { yearsOf } from './model'
 import { toneOf } from './shade'
 
 export interface Body extends Placed {
@@ -21,13 +21,14 @@ export interface Body extends Placed {
   wait: number // s until it starts to move
   shown: number // 0..1, how much of it is there: size and opacity
   light: number // 0..1, less while others are pointed at
+  rest: number // its light while nothing is pointed at
   isLeaving: boolean
   isHeld: boolean // under the pointer
   isPinned: boolean // was put here
   tone: number | null // of its colour: 0 is the oldest paper, 1 the newest
   // Size and colour differ from map to map, so they travel as well.
   goal: { r: number; tone: number | null }
-  ownership: Ownership
+  hasNotes: boolean
   isCentre: boolean
 }
 
@@ -55,7 +56,7 @@ const LINE_PULL = 95
 const PUSH = 420 // between circles that touch
 const GAP = 7
 const STEP = 1 / 125 // s, short enough for the stiffest spring
-const DIM = 0.13
+const DIM = 0.45 // the others fade, but stay to be found again
 const LIGHT = 0.075 // s, soft enough not to flicker, short enough to follow
 const SHAPE = 0.14 // s, for size and colour
 const STAGGER = 0.24 // s between the first paper to start and the last
@@ -66,7 +67,7 @@ export interface Scene {
   mood: Mood
   calmIn: number // s until lines pull again after an opening
   lit: string | null
-  near: Set<string> | null // the lit paper and those tied to it
+  near: Set<string> | null // the lit paper and those tied to it, if any
 }
 
 export const emptyScene = (): Scene => ({
@@ -82,17 +83,13 @@ export const emptyScene = (): Scene => ({
 // Changing what is on it
 
 /** Shows a map: grown from nothing, or out of the one shown before. */
-export function showMap(
-  scene: Scene,
-  content: MapContent,
-  owned: OwnedPaper[],
-  isFast: boolean
-): void {
+export function showMap(scene: Scene, map: LibraryMap, isFast: boolean): void {
   const isFirst = scene.bodies.size === 0
-  const papers = [content.centre, ...content.near.map(n => n.paper)]
-  const places = layoutMap(content)
-  const ids = new Set(papers.map(p => p.workId))
-  const years = yearsOf(content)
+  const { papers } = map
+  const places = layoutMap(map)
+  const ids = new Set(papers.map(p => p.id))
+  const years = yearsOf(papers)
+  const tied = new Set(map.links.flatMap(link => [link.a, link.b]))
 
   for (const body of scene.bodies.values()) {
     if (ids.has(body.id)) continue
@@ -105,9 +102,12 @@ export function showMap(
     if (!place) return
     const { x, y, r } = place
     const tone = toneOf(paper.year, years)
-    const old = scene.bodies.get(paper.workId)
-    scene.bodies.set(paper.workId, {
-      id: paper.workId,
+    // Without a line, beside a map that has some: there, but quiet.
+    const isLoose = tied.size > 0 && !tied.has(paper.id) && !paper.hasNotes
+    const rest = isLoose && map.centre === null ? DIM : 1
+    const old = scene.bodies.get(paper.id)
+    scene.bodies.set(paper.id, {
+      id: paper.id,
       x: old?.x ?? (isFirst ? 0 : x * 0.8),
       y: old?.y ?? (isFirst ? 0 : y * 0.8),
       vx: old?.vx ?? 0,
@@ -120,18 +120,19 @@ export function showMap(
           ? 0
           : 0.12,
       shown: old?.shown ?? 0,
-      light: old?.light ?? 1,
+      light: old?.light ?? rest,
+      rest,
       isLeaving: false,
       isHeld: false,
       isPinned: false,
       tone: old?.tone ?? tone,
       goal: { r, tone },
-      ownership: ownershipOf(owned, paper.workId),
-      isCentre: i === 0,
+      hasNotes: paper.hasNotes,
+      isCentre: paper.id === map.centre,
     })
   })
   const before = new Map(scene.lines.map(l => [`${l.a} ${l.b}`, l]))
-  const lines = linesOf(content.links).map(line => {
+  const lines = linesOf(map.links).map(line => {
     const key = `${line.a} ${line.b}`
     const shown = before.get(key)?.shown ?? 0
     before.delete(key)
@@ -144,6 +145,9 @@ export function showMap(
   light(scene, null)
 }
 
+const lightOf = ({ lit, near }: Scene, { id, rest }: Body): number =>
+  id === lit ? 1 : near && !near.has(id) ? Math.min(DIM, rest) : rest
+
 export function light(scene: Scene, id: string | null): void {
   scene.lit = id !== null && scene.bodies.has(id) ? id : null
   scene.near = null
@@ -154,6 +158,8 @@ export function light(scene: Scene, id: string | null): void {
     if (a === scene.lit) scene.near.add(b)
     if (b === scene.lit) scene.near.add(a)
   }
+  // Tied to nothing: its ring says where it is, the rest need not fade.
+  if (scene.near.size === 1) scene.near = null
 }
 
 export function hold(scene: Scene, id: string, x: number, y: number): void {
@@ -199,7 +205,7 @@ export function step(scene: Scene, dt: number): boolean {
       continue
     }
     const shown = body.isLeaving ? 0 : 1
-    const light = scene.near && !scene.near.has(body.id) ? DIM : 1
+    const light = lightOf(scene, body)
     body.shown += (shown - body.shown) * after(dt, scene.mood.fade)
     body.light += (light - body.light) * after(dt, LIGHT)
     const { r, tone } = body.goal
@@ -262,18 +268,23 @@ function move(scene: Scene, dt: number): void {
       add(force.get(p), x, y)
       add(force.get(q), -x, -y)
     }
-    bodies.forEach((p, i) => {
-      for (const q of bodies.slice(i + 1)) {
+    // By place and not with slices: a folder can have 600 papers.
+    for (let i = 0; i < bodies.length; i++) {
+      const p = bodies[i] as Body
+      for (let j = i + 1; j < bodies.length; j++) {
+        const q = bodies[j] as Body
         const x = q.x - p.x
         const y = q.y - p.y
+        const reach = p.r + q.r + GAP
+        if (x > reach || -x > reach || y > reach || -y > reach) continue
         const distance = Math.hypot(x, y) || 1
-        const into = p.r + q.r + GAP - distance
+        const into = reach - distance
         if (into <= 0) continue
         const by = (PUSH * into) / distance
         add(force.get(p), -by * x, -by * y)
         add(force.get(q), by * x, by * y)
       }
-    })
+    }
   }
   for (const b of bodies) {
     if (b.wait > 0) {
@@ -304,7 +315,7 @@ export function finish(scene: Scene): void {
   for (const body of scene.bodies.values()) {
     body.wait = 0
     body.shown = body.isLeaving ? 0 : 1
-    body.light = scene.near && !scene.near.has(body.id) ? DIM : 1
+    body.light = lightOf(scene, body)
     body.r = body.goal.r
     body.tone = body.goal.tone
     if (body.isLeaving) scene.bodies.delete(body.id)

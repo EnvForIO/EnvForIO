@@ -10,6 +10,7 @@ import type * as Bindings from '@/lib/tauri-bindings'
 import { useLibraryStore } from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
 import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { findNoteEditor, writeNote } from '@/test/note-editor'
 import { PapersPage } from './PapersPage'
 
 const db = vi.hoisted(() => ({
@@ -75,6 +76,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
       }),
       listPaperIdeas: ok(() => []),
       listIdeas: ok(() => []),
+      listLinkingNotes: ok(() => []),
     },
   }
 })
@@ -136,8 +138,8 @@ beforeEach(() => {
   db.items = []
   db.connected = false
   localStorage.clear()
-  useLibraryStore.getState().leaveLinked()
-  useLibraryStore.setState({ view: { kind: 'all' }, syncing: false })
+  useUIStore.setState({ focusPaperId: null })
+  useLibraryStore.setState(useLibraryStore.getInitialState())
 })
 
 it('selects a linked paper without Zotero, also when the page is open', async () => {
@@ -178,23 +180,36 @@ it('selects a linked paper in the Zotero list, whatever it showed', async () => 
   await heading('Other')
 })
 
+it('is as it was after another page', async () => {
+  db.connected = true
+  db.items = [item('AAAA1111', 'Known'), item('BBBB1111', 'Other')]
+  const { unmount } = render(<Page />)
+  fireEvent.click(await screen.findByRole('option', { name: /Other/ }))
+  const field = () => screen.findByRole('textbox', { name: /^Search/ })
+  fireEvent.change(await field(), { target: { value: 'oth' } })
+  unmount()
+  render(<Page />)
+  await heading('Other')
+  expect(await field()).toHaveValue('oth')
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+})
+
 it('keeps notes being written when the item becomes a paper and syncs', async () => {
   db.connected = true
   db.items = [item('AAAA1111', 'Old title')]
   render(<Page />)
   fireEvent.click(await screen.findByRole('option', { name: /Old title/ }))
-  fireEvent.click(await screen.findByText(/Click to write reading notes/))
-  const notes = screen.getByPlaceholderText(/Markdown with LaTeX/)
-  fireEvent.change(notes, { target: { value: 'half a sent' } })
+  const notes = await findNoteEditor()
+  writeNote(notes, 'half a sent')
 
   // Linked to an idea from elsewhere, and renamed in Zotero.
   paper(50, 'New title', 'AAAA1111')
   db.items = [item('AAAA1111', 'New title')]
   fireEvent.click(screen.getByText('refetch'))
   await heading('New title')
-  expect(notes).toBeInTheDocument()
-  expect(notes).toHaveValue('half a sent')
-  fireEvent.blur(notes)
+  expect(await findNoteEditor()).toBe(notes)
+  expect(notes.state.doc.toString()).toBe('half a sent')
+  fireEvent.blur(notes.contentDOM)
   await waitFor(() =>
     expect(db.papers.get(50)).toMatchObject({
       title: 'New title',
