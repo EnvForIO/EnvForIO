@@ -118,15 +118,11 @@
   --m-line: var(--border);
   --m-muted: var(--muted-foreground);
   --m-track: var(--muted);
-  /* The Jobs view: a card in someone else's use, and a free one. */
-  --m-taken: color-mix(in oklab, var(--foreground) 14%, var(--card));
-  --m-free: color-mix(in oklab, var(--level-ok-fill) 22%, var(--card));
-  /* Held without computing: hatched. */
-  --m-held: repeating-linear-gradient(
-    -45deg,
-    var(--m-taken) 0 2px,
-    transparent 2px 6px
-  );
+  /* The Runs view: a card is the user's (the accent), someone else's (a tint
+     of it), held without computing, or free. */
+  --m-taken: color-mix(in oklab, var(--primary) 25%, var(--card));
+  --m-held: color-mix(in oklab, var(--level-warn-fill) 32%, var(--card));
+  --m-free: color-mix(in oklab, var(--level-ok-fill) 38%, var(--card));
 }
 /* In line with the text in the tiles below. */
 .monitor header {
