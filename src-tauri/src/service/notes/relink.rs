@@ -16,6 +16,7 @@ use super::editing::take_back;
 use super::files::{self, inside};
 use super::folder::{Body, Folder};
 use super::record::MoveRecord;
+use super::saving::{self, To};
 use super::swap::{self, Swapped};
 use super::{no_folder, State};
 use crate::domain::notes::links::find;
@@ -66,6 +67,11 @@ impl State {
             return Err(AppError::invalid(format!(
                 "{} has text that could not be saved yet, try again when it is",
                 s.path
+            )));
+        }
+        if folder.is_broken(from) {
+            return Err(AppError::invalid(format!(
+                "a save of {from} stopped halfway, try again when it is done"
             )));
         }
         let mut result = MovedNote {
@@ -304,6 +310,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
     let path = &update.path;
     let fail = |e| files::failed("update the links in", path, &e);
     let full = inside(&folder.root, path)?;
+    saving::mend(&folder.safety, &full, To::Old).map_err(fail)?;
     for _ in 0..4 {
         let mut now = fs::read(&full).map_err(fail)?;
         let mut text = update.text.clone();

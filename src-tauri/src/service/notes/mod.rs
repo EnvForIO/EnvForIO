@@ -41,6 +41,7 @@ use self::config::Config;
 use self::desk::Desk;
 use self::editing::Session;
 use self::folder::Folder;
+use self::saving::To;
 use self::signal::Signal;
 use crate::entity::note::{NotesFolder, NotesState};
 use crate::errors::{AppError, AppResult};
@@ -234,7 +235,7 @@ impl State {
         desk.clear();
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
-        saving::finish_left(&folder.safety, &folder.root);
+        folder.mend_all(To::New);
         self.folder = Some(folder);
         self.recover_drafts(app_data, desk);
         self.finish_move(app_data, desk);

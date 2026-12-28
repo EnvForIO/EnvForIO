@@ -3,11 +3,12 @@
 //! restoring a backup must not bring back an old one of either.
 
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::notes::text::version;
+use super::files::{read_patiently, sync_folder};
 
 const CONFIG: &str = "notes.json";
 const DRAFTS: &str = "note-drafts";
@@ -29,7 +30,7 @@ pub struct Config {
 
 impl Config {
     pub fn load(app_data: &Path) -> Self {
-        let read = fs::read(app_data.join(CONFIG)).ok();
+        let read = read_patiently(&app_data.join(CONFIG)).ok();
         read.and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     }
@@ -79,40 +80,51 @@ pub struct Draft {
 }
 
 impl Draft {
-    fn file(root: &str, path: &str) -> String {
-        format!(
-            "{:016x}.json",
-            version(format!("{root}\n{path}").as_bytes())
-        )
-    }
-
-    pub fn save(&self, app_data: &Path) -> std::io::Result<()> {
+    /// `name` is of this start and session only: a draft of last time that
+    /// could not be read must never be written over.
+    pub fn save(&self, app_data: &Path, name: &str) -> io::Result<()> {
         let folder = app_data.join(DRAFTS);
         fs::create_dir_all(&folder)?;
-        write_whole(&folder, &Self::file(&self.root, &self.path), self)
+        write_whole(&folder, name, self)
     }
 
-    pub fn forget(app_data: &Path, root: &str, path: &str) {
-        let _ = fs::remove_file(app_data.join(DRAFTS).join(Self::file(root, path)));
+    pub fn forget(app_data: &Path, name: &str) {
+        let _ = fs::remove_file(app_data.join(DRAFTS).join(name));
     }
 
-    /// Those left from last time for `root`. One that cannot be read stays
-    /// where it is.
-    pub fn left(app_data: &Path, root: &str) -> Vec<Self> {
-        let entries = fs::read_dir(app_data.join(DRAFTS)).into_iter().flatten();
-        entries
+    /// Those left from last time for `root`, with their names. One that
+    /// cannot be read stays where it is, for the next start.
+    pub fn left(app_data: &Path, root: &str) -> Vec<(String, Self)> {
+        let mut left = Vec::new();
+        for entry in fs::read_dir(app_data.join(DRAFTS))
+            .into_iter()
             .flatten()
-            .filter_map(|entry| fs::read(entry.path()).ok())
-            .filter_map(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
-            .filter(|draft| draft.root == root)
-            .collect()
+            .flatten()
+        {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let read = read_patiently(&entry.path());
+            let draft = read.and_then(|bytes| Ok(serde_json::from_slice::<Self>(&bytes)?));
+            match draft {
+                Ok(draft) if draft.root == root => left.push((name, draft)),
+                Ok(_) => {}
+                Err(e) => log::warn!("a draft cannot be read now: {e}"),
+            }
+        }
+        left
     }
 }
 
-fn write_whole(folder: &Path, name: &str, value: &impl Serialize) -> std::io::Result<()> {
+/// Flushed before it gets its name: after a power cut the file is the old or
+/// the new one, never half of one.
+pub(super) fn write_whole(folder: &Path, name: &str, value: &impl Serialize) -> io::Result<()> {
     let temporary: PathBuf = folder.join(format!("{name}.tmp"));
-    fs::write(&temporary, serde_json::to_vec(value)?)?;
-    fs::rename(&temporary, folder.join(name))
+    let mut file = fs::File::create(&temporary)?;
+    file.write_all(&serde_json::to_vec(value)?)?;
+    file.sync_all()?;
+    drop(file);
+    let path = folder.join(name);
+    fs::rename(&temporary, &path)?;
+    sync_folder(&path)
 }
 
 #[cfg(test)]
@@ -143,13 +155,13 @@ mod tests {
             common: None,
             text: "typed".into(),
         };
-        draft.save(data.path()).unwrap();
+        draft.save(data.path(), "1.json").unwrap();
         assert_eq!(
             Draft::left(data.path(), "/notes"),
-            std::slice::from_ref(&draft)
+            [("1.json".to_string(), draft)]
         );
         assert!(Draft::left(data.path(), "/other").is_empty());
-        Draft::forget(data.path(), "/notes", "a.md");
+        Draft::forget(data.path(), "1.json");
         assert!(Draft::left(data.path(), "/notes").is_empty());
     }
 }

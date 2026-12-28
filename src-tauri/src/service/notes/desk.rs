@@ -9,9 +9,9 @@
 
 use std::collections::HashMap;
 use std::mem;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::config::Draft;
 use super::signal::Signal;
@@ -22,8 +22,9 @@ const DRAFT_AFTER: Duration = Duration::from_millis(150); // since the first cha
 
 pub struct Desk {
     app_data: PathBuf,
+    start: u128, // in the names of drafts, so no two starts share one
     notes: Mutex<HashMap<u32, OnDesk>>, // by session
-    writing: Mutex<()>,                 // so an old draft is never written after a save removed it
+    writing: Mutex<()>, // so an old draft is never written after a save removed it
     pub drafts_due: Signal,
 }
 
@@ -38,6 +39,7 @@ pub struct OnDesk {
     /// The changes not collected for saving yet, by when they came.
     fresh: Option<Fresh>,
     behind: Option<Instant>, // since when the draft is
+    drafts: Vec<String>,     // the files that hold it: this start's, or last time's
     /// Links a rename changed in the file while the window shows the old ones.
     swaps: Vec<(String, String)>,
 }
@@ -59,7 +61,14 @@ impl OnDesk {
             unsaved: None,
             fresh: None,
             behind: None,
+            drafts: Vec::new(),
             swaps: Vec::new(),
+        }
+    }
+
+    fn forget_drafts(&mut self, app_data: &Path) {
+        for name in self.drafts.drain(..) {
+            Draft::forget(app_data, &name);
         }
     }
 
@@ -78,6 +87,9 @@ impl Desk {
     pub fn new(app_data: PathBuf) -> Self {
         Self {
             app_data,
+            start: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |time| time.as_nanos()),
             notes: Mutex::default(),
             writing: Mutex::default(),
             drafts_due: Signal::default(),
@@ -127,9 +139,10 @@ impl Desk {
     }
 
     /// Text from a draft of last time.
-    pub fn recovered(&self, session: u32, text: String, common: Option<String>) {
+    pub fn recovered(&self, session: u32, file: String, text: String, common: Option<String>) {
         let now = Instant::now();
         if let Some(note) = self.notes().get_mut(&session) {
+            note.drafts.push(file);
             note.unsaved = Some(text);
             note.common = common;
             note.fresh = Some(Fresh {
@@ -156,8 +169,6 @@ impl Desk {
         let Some(note) = notes.get_mut(&session) else {
             return;
         };
-        // The draft knows it by the path and version it had.
-        Draft::forget(&self.app_data, &note.root, &note.path);
         note.path = path.into();
         note.base = Some(base);
         note.saved = text.into();
@@ -165,6 +176,7 @@ impl Desk {
         if note.unsaved.as_deref() == Some(text) {
             note.unsaved = None;
             note.behind = None;
+            note.forget_drafts(&self.app_data);
         } else if note.unsaved.is_some() {
             note.behind = Some(Instant::now()); // typed on meanwhile
         }
@@ -174,7 +186,6 @@ impl Desk {
     pub fn moved(&self, session: u32, path: &str) {
         let _writing = self.writing();
         if let Some(note) = self.notes().get_mut(&session) {
-            Draft::forget(&self.app_data, &note.root, &note.path);
             note.path = path.into();
             note.behind = note.unsaved.as_ref().map(|_| Instant::now());
         }
@@ -209,8 +220,8 @@ impl Desk {
     /// The note is deleted: its text must not bring it back.
     pub fn discard(&self, session: u32) {
         let _writing = self.writing();
-        if let Some(note) = self.notes().remove(&session) {
-            Draft::forget(&self.app_data, &note.root, &note.path);
+        if let Some(mut note) = self.notes().remove(&session) {
+            note.forget_drafts(&self.app_data);
         }
     }
 
@@ -226,15 +237,25 @@ impl Desk {
     fn draft(&self, is_due: impl Fn(Instant) -> bool) {
         let _writing = self.writing();
         let mut due = Vec::new();
-        for note in self.notes().values_mut() {
+        for (session, note) in self.notes().iter_mut() {
             if note.behind.is_some_and(&is_due) {
                 note.behind = None;
-                due.extend(note.draft());
+                due.extend(note.draft().map(|draft| (*session, draft)));
             }
         }
-        for draft in due {
-            if let Err(e) = draft.save(&self.app_data) {
+        for (session, draft) in due {
+            let name = format!("{:x}-{session}.json", self.start);
+            if let Err(e) = draft.save(&self.app_data, &name) {
                 log::error!("no draft of a note: {e}");
+                continue;
+            }
+            // It holds all that was in the one of last time.
+            if let Some(note) = self.notes().get_mut(&session) {
+                let older = note.drafts.extract_if(.., |older| *older != name);
+                older.for_each(|older| Draft::forget(&self.app_data, &older));
+                if note.drafts.is_empty() {
+                    note.drafts.push(name);
+                }
             }
         }
     }

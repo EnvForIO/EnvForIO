@@ -166,6 +166,10 @@ mod tests {
             "\\[[Old]] and \\[x](Old.md) and [x\\](Old.md)",
             "`a\n[[Old]] b`",
             "%%[[Old]]%%",
+            "text <code>[[Old]] and [x](Old.md)</code> text",
+            "text <kbd>[[Old]]</kbd>, <code class=\"a\">*[[Old]]*</code>",
+            "never closed <code>[[Old]]",
+            "| a |\n| --- |\n| <code>[[Old]]</code> |",
         ] {
             assert_eq!(after(&paths, "Old.md", "New.md", "n.md", text), text);
         }
@@ -178,6 +182,7 @@ mod tests {
             "- ```\n  code\n  ```\n- [[Old]]\n\n[[Old]]",
             "- item\n  ```\n  code\n  ```\n\n[x](Old.md)",
             "> ```\n> code\n\n[[Old]]",
+            "<code>x</code> [[Old]]\n\n<code>open\n\n[[Old]]",
             "- a\n    - [[Old]]\n        - [[Old]]",
             "[x]: Old.md\n\n[[Old#a|b]] costs $5 or $6",
             "---\nup: \"[[Old]]\"\n---\n| [[Old\\|x]] |\n| --- |\n| ![[Old]] |",

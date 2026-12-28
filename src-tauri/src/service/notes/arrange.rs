@@ -11,6 +11,7 @@ use chrono::NaiveDate;
 
 use super::files::{self, inside, ASSETS};
 use super::folder::Folder;
+use super::saving::To;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::name::{check, unused};
 use crate::domain::notes::{daily, file_name, folder_of, is_within, join, note_name};
@@ -26,7 +27,9 @@ impl Notes {
         // One that cannot be saved (read-only, say) is kept and tried again;
         // it must not stand in the way of all others.
         state.save_all(&self.desk);
-        state.folder.as_mut().ok_or_else(no_folder)?.refresh()?;
+        let folder = state.folder.as_mut().ok_or_else(no_folder)?;
+        folder.mend_all(To::Old);
+        folder.refresh()?;
         let result = change(&mut state);
         // Also after a failure: part of it may have happened.
         if let Some(folder) = &mut state.folder {
@@ -150,6 +153,11 @@ impl Notes {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             known(vault, path)?;
+            if vault.is_broken(path) {
+                return Err(AppError::invalid(format!(
+                    "a save of {path} stopped halfway, try again when it is done"
+                )));
+            }
             let full = inside(&vault.root, path)?;
             recycle(&full).map_err(|e| {
                 AppError::invalid(format!("could not move {path} to the recycle bin: {e}"))

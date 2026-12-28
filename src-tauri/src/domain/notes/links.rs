@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::LazyLock;
 
-use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,6 +176,7 @@ impl Areas {
         let mut areas = Self::default();
         let definitions = parser.reference_definitions().iter();
         areas.definitions = definitions.map(|(_, def)| def.span.clone()).collect();
+        let mut code: Option<usize> = None; // where a <code> began
         for (event, range) in parser.into_offset_iter() {
             match event {
                 Event::Start(Tag::CodeBlock(_))
@@ -184,11 +185,23 @@ impl Areas {
                 | Event::DisplayMath(_) => areas.hidden.push(range),
                 Event::Start(Tag::HtmlBlock) | Event::InlineHtml(_) => {
                     let tag = text[range.clone()].trim_start().to_ascii_lowercase();
+                    let is = |names: &[&str]| names.iter().any(|name| tag.starts_with(name));
+                    if is(&["<code", "<kbd", "<samp"]) {
+                        code.get_or_insert(range.start);
+                    } else if is(&["</code", "</kbd", "</samp"]) {
+                        areas
+                            .hidden
+                            .extend(code.take().map(|start| start..range.end));
+                    }
                     let hides = ["<!--", "<pre", "<script", "<style", "<textarea"];
                     match hides.iter().any(|start| tag.starts_with(start)) {
                         true => areas.hidden.push(range),
                         false => areas.html.push(range),
                     }
+                }
+                // Never closed: who knows how far it goes.
+                Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableCell) => {
+                    areas.html.extend(code.take().map(|start| start..range.end));
                 }
                 Event::Start(Tag::MetadataBlock(_)) => areas.top = Some(range),
                 Event::Start(

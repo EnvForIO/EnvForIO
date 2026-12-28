@@ -14,6 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::files::{self, inside, shown, Listing, Stat};
+use super::saving::{self, To};
 use super::{News, Notes};
 use crate::domain::notes::links::{self, Found, Link};
 use crate::domain::notes::places::Places;
@@ -115,6 +116,42 @@ impl Folder {
         Ok(folder)
     }
 
+    /// Puts whole texts back where a save stopped halfway (`saving.rs`).
+    pub fn mend_all(&mut self, to: To) {
+        for copy in saving::mend_all(&self.safety, &self.root, to) {
+            self.tell_of_copy(&copy);
+        }
+    }
+
+    /// The same for one note, before it is read or written. Fails when it
+    /// still holds half a text.
+    pub fn mend(&mut self, path: &str) -> AppResult<()> {
+        let full = inside(&self.root, path)?;
+        match saving::mend(&self.safety, &full, To::Old) {
+            Ok(None) => Ok(()),
+            Ok(Some(name)) => {
+                self.tell_of_copy(&full.with_file_name(name));
+                Ok(())
+            }
+            Err(e) => Err(files::failed("save", path, &e)),
+        }
+    }
+
+    fn tell_of_copy(&mut self, copy: &Path) {
+        if let Ok(path) = copy.strip_prefix(&self.root) {
+            self.tell_of(vec![path.to_string_lossy().replace('\\', "/")]);
+        }
+    }
+
+    /// Whether a save of a note at `path`, or in it, stopped halfway.
+    pub fn is_broken(&self, path: &str) -> bool {
+        let Ok(full) = inside(&self.root, path) else {
+            return false;
+        };
+        let mut broken = saving::broken(&self.safety).into_iter();
+        broken.any(|file| file.starts_with(&full))
+    }
+
     fn tell_of(&mut self, surfaced: Vec<String>) {
         let notices = surfaced.into_iter();
         self.notices
@@ -141,11 +178,14 @@ impl Folder {
         let mut news = !self.is_read || !listing.surfaced.is_empty();
         self.tell_of(listing.surfaced);
         let mut notes = BTreeMap::new();
+        let broken = saving::broken(&self.safety);
         for (path, stat) in listing.notes {
             let entry = known.get(&path).cloned();
+            // Half of a text of ours is not what the note says.
+            let is_broken = broken.iter().any(|file| is_at(&self.root, file, &path));
             // Emptied a moment ago: a program is about to write it.
             let had_text = |entry: &&Entry| entry.body.as_ref().is_some_and(|b| b.version != EMPTY);
-            if stat.size == 0 && stat.is_fresh() {
+            if is_broken || (stat.size == 0 && stat.is_fresh()) {
                 if let Some(before) = self.notes.get(&path).filter(had_text) {
                     let mut entry = before.clone();
                     entry.is_read = false;
@@ -202,6 +242,12 @@ impl Folder {
             self.places = OnceLock::new();
         }
     }
+}
+
+fn is_at(root: &Path, file: &Path, path: &str) -> bool {
+    let parts = path.split('/').map(std::ffi::OsStr::new);
+    file.strip_prefix(root)
+        .is_ok_and(|file| file.iter().eq(parts))
 }
 
 /// Reads the notes in `listing` that are not in `known` as they are now.

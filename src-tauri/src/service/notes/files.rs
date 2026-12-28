@@ -181,6 +181,19 @@ fn remove_leftover(path: &Path, meta: &Metadata) {
     }
 }
 
+/// Reads a file of our own that a virus scanner may hold for a moment.
+pub fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
+    let mut read = fs::read(path);
+    for _ in 0..20 {
+        if !read.as_ref().is_err_and(is_busy) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+        read = fs::read(path);
+    }
+    read
+}
+
 /// Reads a file another program may be saving right now. VS Code first
 /// empties a file and then writes it: in between it is empty, or not there
 /// for programs that replace it. Waits for a second at most.
@@ -214,7 +227,7 @@ pub fn read_settled(path: &Path) -> io::Result<Vec<u8>> {
 /// Writes a new file. AlreadyExists when there is one.
 pub fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temporary = write_temporary(path, bytes)?;
-    let result = rename_new(&temporary, path);
+    let result = rename_new(&temporary, path).and_then(|()| sync_folder(path));
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
@@ -246,6 +259,15 @@ fn write_temporary(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     }
 }
 
+/// Makes sure that a rename of `path` is on the disk, not only its content.
+/// Windows writes that down by itself, in order.
+pub fn sync_folder(path: &Path) -> io::Result<()> {
+    match path.parent() {
+        Some(folder) if cfg!(unix) => File::open(folder)?.sync_all(),
+        _ => Ok(()),
+    }
+}
+
 /// Renames a file or folder; never replaces one. A change of case only is
 /// fine.
 pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
@@ -255,13 +277,13 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(windows)]
 fn rename_new_once(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+    use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_WRITE_THROUGH};
 
     let wide = |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
     let (from, to) = (wide(from), wide(to));
     // SAFETY: both are zero-terminated and live until the call returns.
     // Without MOVEFILE_REPLACE_EXISTING it fails when `to` exists.
-    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) } {
+    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_WRITE_THROUGH) } {
         0 => Err(io::Error::last_os_error()),
         _ => Ok(()),
     }

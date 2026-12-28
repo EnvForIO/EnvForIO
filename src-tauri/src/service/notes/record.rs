@@ -3,11 +3,13 @@
 //! between, `arrange::finish_move` goes on from it at the next start.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::config::write_whole;
+use super::files::read_patiently;
 use crate::domain::notes::text::version;
 
 const RECORDS: &str = "note-moves";
@@ -34,16 +36,12 @@ impl MoveRecord {
     pub fn save(&self, app_data: &Path) -> io::Result<()> {
         let path = Self::file(app_data, &self.root);
         fs::create_dir_all(app_data.join(RECORDS))?;
-        let temporary = path.with_extension("tmp");
-        let mut file = fs::File::create(&temporary)?;
-        file.write_all(&serde_json::to_vec(self)?)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(temporary, path)
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        write_whole(&app_data.join(RECORDS), &name, self)
     }
 
     pub fn left(app_data: &Path, root: &str) -> Option<Self> {
-        let bytes = fs::read(Self::file(app_data, root)).ok()?;
+        let bytes = read_patiently(&Self::file(app_data, root)).ok()?;
         serde_json::from_slice(&bytes).ok()
     }
 

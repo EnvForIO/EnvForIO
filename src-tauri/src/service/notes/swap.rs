@@ -19,6 +19,7 @@
 //! nothing is deleted that is not known to be the old or the new text. A file
 //! with hard links is written in place there too.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Read, Seek, Write};
@@ -31,8 +32,8 @@ use std::time::Duration;
 use chrono::Local;
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
-use super::files::rename_new;
-use super::saving::Saving;
+use super::files::{rename_new, sync_folder};
+use super::saving;
 use crate::domain::notes::name::of_version;
 use crate::domain::notes::note_name;
 use crate::domain::notes::text::version;
@@ -46,7 +47,7 @@ const PAUSE: Duration = Duration::from_millis(50);
 static IN_USE: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
 
 /// When this process began, so that a later one with its number is not it.
-pub static BEGAN: LazyLock<u64> = LazyLock::new(|| began(std::process::id()).unwrap_or(0));
+static BEGAN: LazyLock<u64> = LazyLock::new(|| began(std::process::id()).unwrap_or(0));
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Swapped {
@@ -77,20 +78,41 @@ pub fn replace(path: &Path, old: &[u8], bytes: &[u8], safety: &Path) -> io::Resu
         return Err(io::Error::other("the file is read-only"));
     }
     if cfg!(windows) || links_to(&meta) > 1 {
-        let saving = Saving::begin(safety, path, old, bytes)?;
-        let result = patiently(path, old, || write_in_place(path, old, bytes));
-        saving.end();
-        return result;
+        return in_place(path, old, bytes, safety);
     }
     let room = Room::make(path, old, bytes, &meta)?;
     let result = patiently(path, old, || {
-        exchange(path, &room.new, &room.old).map(|()| Swapped::Done)
+        exchange(path, &room.new, &room.old)?;
+        // On the disk before what is left of the old text goes.
+        sync_folder(path)?;
+        Ok(Swapped::Done)
     });
     let displaced = room.clear();
     match (result, displaced) {
         (Ok(Swapped::Done), Some(name)) => Ok(Swapped::Displaced(name)),
         (result, _) => result,
     }
+}
+
+/// With both texts on record until the file holds a whole one again.
+pub fn in_place(path: &Path, old: &[u8], bytes: &[u8], safety: &Path) -> io::Result<Swapped> {
+    saving::begin(safety, path, old, bytes)?;
+    let is_whole = Cell::new(true);
+    let result = patiently(path, old, || {
+        write_in_place(path, old, bytes).map_err(|failed| {
+            is_whole.set(failed.is_whole);
+            match failed.is_whole {
+                true => failed.error,
+                // Of no kind that is tried again: the file is no longer `old`,
+                // and would be taken for another program's.
+                false => io::Error::other(failed.error),
+            }
+        })
+    });
+    if is_whole.get() {
+        saving::end(safety, path);
+    }
+    result
 }
 
 /// Tries `write` again for a moment while another program has the file. Each
@@ -128,9 +150,26 @@ pub fn is_busy(e: &io::Error) -> bool {
         || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
 }
 
+/// A write in place that did not work.
+pub struct Failed {
+    pub error: io::Error,
+    /// The file holds the old text, all of it, and that is flushed.
+    pub is_whole: bool,
+}
+
+impl From<io::Error> for Failed {
+    fn from(error: io::Error) -> Self {
+        Self {
+            error,
+            is_whole: true, // nothing was written yet
+        }
+    }
+}
+
 /// Over the old text, without emptying the file first: a program that reads
-/// it now must not take it for an empty one.
-pub fn write_in_place(path: &Path, old: &[u8], bytes: &[u8]) -> io::Result<Swapped> {
+/// it now must not take it for an empty one. When it fails halfway, the old
+/// text is put back.
+pub fn write_in_place(path: &Path, old: &[u8], bytes: &[u8]) -> Result<Swapped, Failed> {
     let mut options = OpenOptions::new();
     options.read(true).write(true);
     #[cfg(windows)]
@@ -144,11 +183,38 @@ pub fn write_in_place(path: &Path, old: &[u8], bytes: &[u8]) -> io::Result<Swapp
     if now != old {
         return Ok(Swapped::Changed);
     }
+    match put(&mut file, bytes, false) {
+        Ok(()) => Ok(Swapped::Done),
+        Err(error) => {
+            log::warn!("a note could not be written to its end: {error}");
+            // Its room on the disk is still its own, also when that is full.
+            let is_whole = put(&mut file, old, true).is_ok();
+            Err(Failed { error, is_whole })
+        }
+    }
+}
+
+fn put(file: &mut File, bytes: &[u8], is_putting_back: bool) -> io::Result<()> {
     file.rewind()?;
+    #[cfg(test)]
+    if let Some((after, _)) = FAIL_AFTER
+        .get()
+        .filter(|(_, both)| *both || !is_putting_back)
+    {
+        file.write_all(&bytes[..after.min(bytes.len())])?;
+        return Err(io::ErrorKind::StorageFull.into());
+    }
+    let _ = is_putting_back;
     file.write_all(bytes)?;
     file.set_len(bytes.len() as u64)?;
-    file.sync_all()?;
-    Ok(Swapped::Done)
+    file.sync_all()
+}
+
+// For tests: every write stops after so many bytes; with `true` also the
+// one that puts the old text back.
+#[cfg(test)]
+thread_local! {
+    pub static FAIL_AFTER: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
 }
 
 // ---------------------------------------------------------------------------
@@ -210,7 +276,7 @@ fn in_use<T>(work: impl FnOnce(&mut HashSet<PathBuf>) -> T) -> T {
     work(all.get_or_insert_default())
 }
 
-pub fn began(pid: u32) -> Option<u64> {
+fn began(pid: u32) -> Option<u64> {
     let pid = Pid::from_u32(pid);
     let mut system = System::new().ok()?;
     system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
@@ -278,7 +344,7 @@ fn clear(folder: &Path) -> io::Result<Option<String>> {
         if is_known {
             fs::remove_file(file)?;
         } else {
-            displaced = Some(keep(file, beside)?);
+            displaced = Some(keep(file, beside, |to| rename_new(file, to))?);
         }
     }
     let _ = fs::remove_dir(folder.join(OLD));
@@ -286,18 +352,25 @@ fn clear(folder: &Path) -> io::Result<Option<String>> {
     Ok(displaced)
 }
 
-/// Makes a note of another program's text, beside the one it was in.
-fn keep(file: &Path, beside: &Path) -> io::Result<String> {
+/// Makes a note of another program's text, beside the one it was in: `make`
+/// puts it at the path given.
+pub fn keep(
+    file: &Path,
+    beside: &Path,
+    make: impl Fn(&Path) -> io::Result<()>,
+) -> io::Result<String> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let time = Local::now().format("%Y-%m-%d %H.%M").to_string();
+    let mut last = io::Error::other("no name worked");
     for name in [note_name(&name), "Recovered text"] {
         let taken = |name: &str| beside.join(format!("{name}.md")).exists();
         let name = format!("{}.md", of_version(name, "other", &time, taken));
-        if rename_new(file, &beside.join(&name)).is_ok() {
-            return Ok(name);
+        match make(&beside.join(&name)) {
+            Ok(()) => return Ok(name),
+            Err(e) => last = e,
         }
     }
-    Err(io::Error::other("no name worked"))
+    Err(last)
 }
 
 /// Where the system has no swap: two renames. A crash between them leaves

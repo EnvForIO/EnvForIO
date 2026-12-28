@@ -141,6 +141,7 @@ impl Notes {
                 ..
             } = &mut *state
             {
+                folder.mend(path)?;
                 for session in sessions.iter_mut().filter(|s| s.path == path) {
                     session.check_last_save(folder);
                     if session.save(folder, &self.desk).is_err() {
@@ -358,13 +359,13 @@ impl State {
     /// Text that did not reach its file last time goes there now, by the
     /// same rules: if the file changed, to a note of its own.
     pub(super) fn recover_drafts(&mut self, app_data: &Path, desk: &Desk) {
-        for draft in Draft::left(app_data, &self.root) {
+        for (file, draft) in Draft::left(app_data, &self.root) {
             log::info!("saving text left from last time");
             let saved = draft.common.clone().unwrap_or_default();
             let session = self.start(desk, &draft.path, draft.base, saved);
             session.common = draft.common.clone();
             let id = session.id;
-            desk.recovered(id, draft.text, draft.common);
+            desk.recovered(id, file, draft.text, draft.common);
         }
         self.collect(desk);
     }
@@ -510,6 +511,8 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
         return Err(AppError::invalid("the notes folder cannot be reached"));
     }
     let full = inside(&folder.root, path)?;
+    // Not to be taken for another program's: our own half of a text.
+    folder.mend(path)?;
     let done =
         |folder: &mut Folder, path: &str, bytes: &[u8], swapped: Option<(String, String)>| {
             folder.wrote(path, bytes);

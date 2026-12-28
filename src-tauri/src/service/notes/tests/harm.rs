@@ -6,7 +6,7 @@ use std::thread;
 
 use super::*;
 use crate::entity::note::NoteSaving;
-use crate::service::notes::swap::BEFORE_SWAP;
+use crate::service::notes::swap::{BEFORE_SWAP, FAIL_AFTER};
 
 /// Has `write` run as another program just before a note is swapped.
 fn meanwhile(write: impl FnMut(&Path) + 'static) {
@@ -194,7 +194,7 @@ fn text_reaches_a_draft_while_the_drive_hangs() {
     });
     let root = bench.shown();
     assert_eq!(
-        config::Draft::left(bench.data.path(), &root)[0].text,
+        config::Draft::left(bench.data.path(), &root)[0].1.text,
         "typed"
     );
 }
@@ -411,4 +411,86 @@ fn a_save_is_brought_back_also_for_the_text_opened_since() {
         "one mine\n\ntwo mine\n\nthree theirs too\n"
     );
     assert_eq!(bench.files().len(), 1);
+}
+
+#[test]
+fn a_save_that_stops_halfway_is_not_taken_for_a_change_by_others() {
+    let start = "one\ntwo\nthree\n".repeat(500);
+    for also_putting_back in [false, true] {
+        let mut bench = Bench::new(&[("n.md", &start), ("Old.md", ""), ("m.md", "[[Old]]")]);
+        let twin = tempfile::tempdir_in(bench.root().parent().unwrap()).unwrap();
+        // Written in place on every system.
+        fs::hard_link(bench.root().join("n.md"), twin.path().join("n.md")).unwrap();
+        let open = bench.notes.open("n.md").unwrap();
+        FAIL_AFTER.set(Some((3000, also_putting_back)));
+        let text = format!("mine\n{start}");
+        bench.notes.edit(open.session, text.clone()).unwrap();
+        bench.rest();
+        let status = bench.notes.status(open.session).unwrap();
+        assert_eq!(status.saving, NoteSaving::Failed);
+        // Still so at the next try, while the user types on, and looks.
+        let text = format!("{text}more\n");
+        bench.notes.edit(open.session, text.clone()).unwrap();
+        bench.notes.look();
+        bench.rest();
+        let status = bench.notes.status(open.session).unwrap();
+        assert_eq!(
+            (status.saving, status.other_version),
+            (NoteSaving::Failed, None)
+        );
+        assert_eq!(bench.notes.search("three").total, 1);
+        assert_eq!(bench.notes.open("n.md").unwrap().text, text);
+        assert!(bench.notes.rename("n.md", "x").is_err());
+        FAIL_AFTER.set(None);
+        if also_putting_back {
+            bench.notes.desk.draft_all();
+            bench.crash(); // the text of the draft and the record, in one
+        }
+        bench.rest();
+        assert_eq!(bench.read("n.md"), text);
+        assert_eq!(bench.files().len(), 3);
+        assert_eq!(
+            bench
+                .data
+                .path()
+                .join("note-saves")
+                .read_dir()
+                .unwrap()
+                .count(),
+            0
+        );
+    }
+}
+
+/// A virus scanner can hold a file just when EnvForIO starts.
+#[cfg(unix)]
+#[test]
+fn a_draft_that_cannot_be_read_now_is_not_lost() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut bench = Bench::new(&[("n.md", "old")]);
+    let open = bench.notes.open("n.md").unwrap();
+    bench
+        .notes
+        .edit(open.session, "old and first".into())
+        .unwrap();
+    bench.notes.desk.draft_all();
+    let drafts = || fs::read_dir(bench.data.path().join("note-drafts")).unwrap();
+    let draft = drafts().next().unwrap().unwrap().path();
+    let allow = |mode| fs::set_permissions(&draft, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    bench.notes = Notes::new(bench.data.path().into(), delete, |_| {});
+    bench.notes.look();
+    // Meanwhile the same note is typed in and saved.
+    let open = bench.notes.open("n.md").unwrap();
+    bench
+        .notes
+        .edit(open.session, "second, old".into())
+        .unwrap();
+    bench.notes.desk.draft_all();
+    bench.rest();
+    assert_eq!(bench.read("n.md"), "second, old");
+    allow(0o644);
+    bench.crash();
+    bench.rest();
+    assert!(holds(&bench, "old and first"), "{:?}", bench.files().keys());
 }
