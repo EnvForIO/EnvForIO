@@ -17,6 +17,10 @@ const SURFACE: Record<DuoStyle['material'], string> = {
   solid: 'var(--background)',
 }
 
+/** The system asks for solid surfaces: system-settings.css sees to the panel. */
+const SOLID =
+  '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)'
+
 const EFFECT: Partial<Record<DuoStyle['material'], Effect>> = {
   acrylic: Effect.Acrylic,
   mica: Effect.Mica,
@@ -47,7 +51,10 @@ export function useDuoStyle(): void {
 
     // NOTE: the system blur covers the whole window rectangle, not just the
     // rounded panel; Windows 11 may or may not round it. Needs a look on screen.
-    const effect = EFFECT[style.material]
+    // It would also stay in the corners round a panel that is solid by then.
+    const effect = matchMedia(SOLID).matches
+      ? undefined
+      : EFFECT[style.material]
     const window = getCurrentWindow()
     const applied = effect
       ? window.setEffects({ effects: [effect] })

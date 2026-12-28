@@ -18,6 +18,15 @@ fn clock(text: &str) -> Option<String> {
     (h < 24 && m < 60 && text.len() <= 5).then(|| format!("{h:02}:{m:02}"))
 }
 
+/// How long a slot is; None when it has no end after its start.
+pub fn minutes_between(start: &str, end: &str) -> Option<i64> {
+    let minutes = |text: &str| -> Option<i64> {
+        let (h, m) = text.split_once(':')?;
+        Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)
+    };
+    Some(minutes(end)? - minutes(start)?).filter(|length| *length > 0)
+}
+
 pub fn capture(text: &str) -> Captured {
     let text = text.trim();
     let plain = || Captured {

@@ -3,6 +3,8 @@
  * and a project picker.
  */
 import { useTranslation } from 'react-i18next'
+import { FILTER_SELECT } from '@/components/quiet-control'
+import { cn } from '@/lib/utils'
 import { useProjects } from '@/api/projects'
 import { Segmented } from '@/components/ui/segmented'
 import {
@@ -30,7 +32,7 @@ export function TaskFilters({
   const { data: projects = [] } = useProjects()
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="mb-2 flex flex-wrap items-center gap-2">
       <Segmented
         value={filter.status}
         options={STATUSES.map(status => ({
@@ -46,7 +48,10 @@ export function TaskFilters({
           onChange({ ...filter, project: v === ANY ? null : Number(v) })
         }
       >
-        <SelectTrigger size="sm" className="ml-auto w-48">
+        <SelectTrigger
+          size="sm"
+          className={cn(FILTER_SELECT, '-me-2 ml-auto max-w-64')}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

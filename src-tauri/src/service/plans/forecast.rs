@@ -30,7 +30,8 @@ const MIN_SAMPLES: i64 = 3;
 pub struct ForecastDay {
     pub date: String,
     pub minutes: i64,          // planned project work that day
-    pub capacity: Option<i64>, // available minutes; None = no limit
+    pub capacity: Option<i64>, // available minutes, after meetings; None = no limit
+    pub meetings: i64,         // minutes of them that were taken off
 }
 
 pub fn load_forecast(conn: &Connection, today: &str, days: i64) -> AppResult<Vec<ForecastDay>> {
@@ -50,6 +51,7 @@ pub fn load_forecast(conn: &Connection, today: &str, days: i64) -> AppResult<Vec
                     .map(|(_, m)| m)
                     .sum(),
                 capacity: capacity.on(day),
+                meetings: capacity.busy_on(day),
             }
         })
         .collect())

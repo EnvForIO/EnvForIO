@@ -1,14 +1,16 @@
 /**
  * The Todo Duo card, with two tabs: Todo (the todos of one day, today
- * until the month picks another, with an add box)
+ * until the month picks another, with an add box; today's are My Day's)
  * and Month (the calendar with busy days and deadlines). Drag it by the
  * header. The tab is remembered on this machine.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCreateDayTask, useDayTasks, useToday } from '@/api/tasks'
+import { DayText } from '@/components/DayText'
 import { cn } from '@/lib/utils'
-import { dateLabel } from '@/pages/tasks/dates'
+import { topTasks } from '@/pages/tasks/nest'
+import { CardEvents } from './CardEvents'
 import { CardMonth } from './CardMonth'
 import { CardRow } from './CardRow'
 import { selectDuoDay, useSelectedDuoDay } from './events'
@@ -29,7 +31,7 @@ export function Card() {
   const { t } = useTranslation()
   const today = useToday()
   const day = useSelectedDuoDay(today)
-  const { data: tasks = [] } = useDayTasks(day)
+  const tasks = topTasks(useDayTasks(day).data ?? [])
   const createTask = useCreateDayTask()
   const [draft, setDraft] = useState('')
   const [tab, setTab] = useState<Tab>(savedTab)
@@ -51,19 +53,19 @@ export function Card() {
   }
 
   return (
-    <div className="flex h-full flex-col rounded-2xl bg-[var(--duo-surface)] p-3 text-foreground shadow-lg">
+    <div className="duo-panel flex h-full flex-col rounded-2xl bg-[var(--duo-surface)] p-3 text-foreground shadow-lg">
       <header
         data-tauri-drag-region
         className="flex items-center gap-2 px-2 pb-2"
       >
         <span data-tauri-drag-region className="flex-1 truncate font-semibold">
-          {day === today ? t('duo.today') : day ? dateLabel(day) : ''}
+          {day && <DayText date={day} />}
         </span>
         {day !== today && today && (
           <button
             type="button"
             onClick={() => selectDuoDay(today)}
-            className="text-xs text-muted-foreground hover:underline"
+            className="text-xs text-primary hover:underline"
           >
             {t('duo.backToToday')}
           </button>
@@ -73,11 +75,12 @@ export function Card() {
             <button
               key={name}
               type="button"
+              aria-pressed={tab === name}
               onClick={() => switchTo(name)}
               className={cn(
                 'rounded px-2 py-0.5',
                 tab === name
-                  ? 'bg-[var(--duo-surface)] font-medium shadow-sm'
+                  ? 'segment-on bg-[var(--duo-surface)] font-medium shadow-sm'
                   : 'text-muted-foreground'
               )}
             >
@@ -93,10 +96,8 @@ export function Card() {
       ) : (
         <>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {tasks.length === 0 && (
-              <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                {t('duo.empty')}
-              </p>
+            {day && (
+              <CardEvents key={day} day={day} isEmpty={tasks.length === 0} />
             )}
             {day &&
               tasks.map(task => (

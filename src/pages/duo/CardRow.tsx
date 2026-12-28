@@ -1,6 +1,6 @@
 /**
- * One todo on the Todo Duo card: checkbox, title, flag, date tag.
- * Right-click opens the app's menu: rename, pin, flag, date, delete.
+ * One task on the Todo Duo card: its circle, title, date tag and star.
+ * Right-click opens the app's menu: rename, pin, star, date, delete.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,10 +8,9 @@ import {
   CalendarArrowUpIcon,
   CalendarClockIcon,
   CalendarXIcon,
-  CheckIcon,
-  FlagIcon,
   PencilIcon,
   PinIcon,
+  StarIcon,
   Trash2Icon,
 } from 'lucide-react'
 import {
@@ -28,9 +27,11 @@ import {
   useToday,
   useUpdateTask,
 } from '@/api/tasks'
+import { DayText } from '@/components/DayText'
+import { TaskCheck } from '@/components/TaskCheck'
 import type { Task, TaskUpdate } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
-import { dateLabel, formatDate, parseDate } from '@/pages/tasks/dates'
+import { formatDate, isOverdue, parseDate } from '@/pages/tasks/dates'
 import { isEnter } from '@/lib/keys'
 
 const tomorrowOf = (today: string) => {
@@ -63,23 +64,12 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>
-        <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-foreground/5 data-[state=open]:bg-foreground/5">
-          <button
-            type="button"
-            aria-label={done ? t('tasks.markOpen') : t('tasks.markDone')}
-            onClick={() => setDone.mutate({ id: task.id, done: !done })}
-            className={cn(
-              'grid size-4 shrink-0 place-items-center rounded-full border-2 border-foreground/40 transition-colors duration-100',
-              done && 'border-primary bg-primary'
-            )}
-          >
-            {done && (
-              <CheckIcon
-                className="size-2.5 text-primary-foreground"
-                strokeWidth={4}
-              />
-            )}
-          </button>
+        <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent data-[state=open]:bg-foreground/5">
+          <TaskCheck
+            title={task.title}
+            done={done}
+            onChange={now => setDone.mutate({ id: task.id, done: now })}
+          />
           {renaming ? (
             <input
               autoFocus
@@ -103,24 +93,28 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
             <PinIcon className="size-3 text-muted-foreground" />
           )}
           {task.dueDate !== null && task.dueDate !== day && (
-            <span className="rounded bg-foreground/10 px-1.5 text-2xs text-muted-foreground">
-              {task.dueDate === today
-                ? t('tasks.today')
-                : dateLabel(task.dueDate)}
-            </span>
+            <DayText
+              date={task.dueDate}
+              className={cn(
+                'shrink-0 rounded bg-foreground/10 px-1.5 text-2xs text-muted-foreground',
+                !done && isOverdue(task.dueDate, today) && 'text-destructive'
+              )}
+            />
           )}
           <button
             type="button"
             aria-label={
-              task.isImportant ? t('duo.menu.unflag') : t('duo.menu.flag')
+              task.isImportant
+                ? t('tasks.unmarkImportant')
+                : t('tasks.markImportant')
             }
             onClick={() => save({ isImportant: !task.isImportant })}
           >
-            <FlagIcon
+            <StarIcon
               className={cn(
                 'size-3.5',
                 task.isImportant
-                  ? 'fill-orange-500 text-orange-500'
+                  ? 'fill-primary text-primary'
                   : 'text-foreground/30'
               )}
             />
@@ -142,8 +136,10 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
         <ContextMenuItem
           onSelect={() => save({ isImportant: !task.isImportant })}
         >
-          <FlagIcon />
-          {task.isImportant ? t('duo.menu.unflag') : t('duo.menu.flag')}
+          <StarIcon />
+          {task.isImportant
+            ? t('tasks.unmarkImportant')
+            : t('tasks.markImportant')}
         </ContextMenuItem>
         {today && (
           <>

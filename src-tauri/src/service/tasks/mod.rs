@@ -1,7 +1,9 @@
 //! Tasks: the four built-in lists, their steps, and the rules for changing them.
-//! Reads are in `query`, writes in `mutation`.
+//! Reads are in `query`, writes in `mutation`, those to several in `many`.
 
+pub mod add;
 pub mod items;
+pub mod many;
 pub mod mutation;
 pub mod partial;
 pub mod query;
@@ -57,6 +59,50 @@ mod tests {
         // It does not follow the user into today; it waits to be planned again.
         let pool = super::schedule::unscheduled(&conn, TODAY).unwrap();
         assert_eq!(pool[0].id, old.id);
+    }
+
+    #[test]
+    fn my_day_keeps_what_was_finished_today() {
+        let conn = open_in_memory();
+        let today = crate::domain::day::today();
+        let late = mutation::create_due(&conn, "late review", "2026-01-05").unwrap();
+        let other = mutation::create(&conn, "not for today", TaskView::Tasks, &today).unwrap();
+        let old = mutation::create_due(&conn, "done long ago", "2026-01-05").unwrap();
+        mutation::set_done(&conn, late.id, true).unwrap();
+        mutation::set_done(&conn, other.id, true).unwrap();
+        conn.execute(
+            "UPDATE tasks SET done_at = '2026-01-06T10:00:00+00:00' WHERE id = ?1",
+            [old.id],
+        )
+        .unwrap();
+        assert_eq!(
+            titles(&query::list(&conn, TaskView::MyDay, &today).unwrap()),
+            ["not for today", "late review"]
+        );
+    }
+
+    #[test]
+    fn a_task_moves_to_a_project_with_its_subtasks() {
+        let mut conn = open_in_memory();
+        let input = crate::service::projects::mutation::ProjectInput {
+            name: "paper".into(),
+            color: "#3b82f6".into(),
+            start_date: None,
+            deadline: None,
+            buffer_days: 0,
+            is_archived: false,
+        };
+        let project = crate::service::projects::mutation::create(&mut conn, &input, "blank", None)
+            .unwrap()
+            .id;
+        let t = mutation::create(&conn, "figures", TaskView::Tasks, TODAY).unwrap();
+        let s = mutation::add_subtask(&conn, t.id, "plot a", &None).unwrap();
+        mutation::set_project(&conn, t.id, Some(project)).unwrap();
+        assert_eq!(query::get(&conn, s.id).unwrap().project_id, Some(project));
+        assert!(mutation::set_project(&conn, s.id, None).is_err());
+        assert!(mutation::set_project(&conn, t.id, Some(999)).is_err());
+        let t = mutation::set_project(&conn, t.id, None).unwrap();
+        assert_eq!(t.project_id, None);
     }
 
     #[test]
@@ -254,14 +300,47 @@ mod tests {
         };
         mutation::update(&conn, later.id, &edit).unwrap();
 
-        assert_eq!(titles(&query::list_day(&conn, TODAY).unwrap()), ["standup"]);
+        assert_eq!(
+            titles(&query::list_day(&conn, TODAY, TODAY).unwrap()),
+            ["standup"]
+        );
         for day in ["2026-11-21", "2026-11-23"] {
-            assert_eq!(titles(&query::list_day(&conn, day).unwrap()), ["review"]);
+            assert_eq!(
+                titles(&query::list_day(&conn, day, TODAY).unwrap()),
+                ["review"]
+            );
         }
-        assert!(query::list_day(&conn, "2026-11-22").unwrap().is_empty());
+        assert!(query::list_day(&conn, "2026-11-22", TODAY)
+            .unwrap()
+            .is_empty());
         let week = super::schedule::in_range(&conn, "2026-11-16", "2026-11-23").unwrap();
         assert_eq!(week.len(), 2); // "review" comes back once for its two days
         assert!(mutation::create_on_day(&conn, "x", "someday").is_err());
+    }
+
+    #[test]
+    fn today_is_the_same_list_everywhere_and_the_rest_is_to_plan() {
+        let conn = open_in_memory();
+        let late = mutation::create_due(&conn, "late", "2026-11-10").unwrap();
+        let parent = mutation::create(&conn, "figures", TaskView::MyDay, TODAY).unwrap();
+        mutation::add_subtask(&conn, parent.id, "plot", &None).unwrap();
+        mutation::create_due(&conn, "due later", "2026-11-30").unwrap();
+        mutation::create(&conn, "some day", TaskView::Tasks, TODAY).unwrap();
+        mutation::create_on_day(&conn, "missed", "2026-11-18").unwrap();
+
+        let my_day = query::list(&conn, TaskView::MyDay, TODAY).unwrap();
+        assert_eq!(query::list_day(&conn, TODAY, TODAY).unwrap(), my_day);
+        assert!(titles(&my_day).contains(&"late") && titles(&my_day).contains(&"plot"));
+        // What is on today is not to plan as well, overdue or not.
+        assert_eq!(
+            titles(&super::schedule::unscheduled(&conn, TODAY).unwrap()),
+            ["due later", "missed", "some day"]
+        );
+        // On another day an overdue task is only where it was due.
+        assert_eq!(
+            query::list_day(&conn, "2026-11-10", TODAY).unwrap()[0].id,
+            late.id
+        );
     }
 
     #[test]

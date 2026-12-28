@@ -1,4 +1,5 @@
 //! Typed estimates: "45m", "2h", "1h30m", "1.5h", or a bare number of minutes.
+//! `src/lib/read-minutes.ts` reads them the same way, to say at once when one is wrong.
 
 /// Minutes in a typed estimate, or None when it is not one.
 /// Rounds to whole minutes; zero and negative estimates are rejected.
@@ -33,21 +34,17 @@ fn positive(minutes: f64) -> Option<i64> {
 mod tests {
     use super::parse_minutes;
 
+    /// The frontend checks the same table (`src/lib/read-minutes.test.ts`).
     #[test]
-    fn accepts_common_forms() {
-        assert_eq!(parse_minutes("45"), Some(45));
-        assert_eq!(parse_minutes("45m"), Some(45));
-        assert_eq!(parse_minutes("2h"), Some(120));
-        assert_eq!(parse_minutes("1h30m"), Some(90));
-        assert_eq!(parse_minutes(" 1h 30m "), Some(90));
-        assert_eq!(parse_minutes("1.5h"), Some(90));
-        assert_eq!(parse_minutes("2H"), Some(120));
-    }
-
-    #[test]
-    fn rejects_nonsense_and_zero() {
-        for bad in ["", "m", "h", "abc", "0", "0m", "-5", "1x", "h30m3"] {
-            assert_eq!(parse_minutes(bad), None, "{bad:?}");
+    fn reads_and_refuses_the_table() {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("duration_cases.json")).unwrap();
+        for (typed, minutes) in cases["accepted"].as_object().unwrap() {
+            assert_eq!(parse_minutes(typed), minutes.as_i64(), "{typed:?}");
+        }
+        for typed in cases["refused"].as_array().unwrap() {
+            let typed = typed.as_str().unwrap();
+            assert_eq!(parse_minutes(typed), None, "{typed:?}");
         }
     }
 }

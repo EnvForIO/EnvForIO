@@ -1,7 +1,7 @@
 /**
  * How full a day is in the Todo Duo card's Month tab: the time of the tasks
  * scheduled on it against the time available. Shaded like the Monitor's
- * thresholds: calm blue while there is room, yellow when nearly full, red
+ * thresholds: the calm accent while there is room, yellow when nearly full, red
  * when over.
  */
 import type { DayMarks } from '@/lib/tauri-bindings'
@@ -21,10 +21,10 @@ export function busy(day: DayMarks): Busy {
 
 export const BUSY_COLOR: Record<Busy, string | undefined> = {
   free: undefined,
-  light: 'color-mix(in oklab, #0071e3 14%, transparent)',
-  busy: 'color-mix(in oklab, #0071e3 30%, transparent)',
-  full: 'color-mix(in oklab, #ffcc00 45%, transparent)',
-  over: 'color-mix(in oklab, #ff3b30 35%, transparent)',
+  light: 'color-mix(in oklab, var(--primary) 14%, transparent)',
+  busy: 'color-mix(in oklab, var(--primary) 30%, transparent)',
+  full: 'color-mix(in oklab, var(--level-warn-fill) 45%, transparent)',
+  over: 'color-mix(in oklab, var(--level-bad-fill) 35%, transparent)',
 }
 
 /** Kinds of items that are deadlines (dots on the day). */

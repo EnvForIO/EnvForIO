@@ -6,10 +6,12 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::query::{self, TaskView};
+use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::domain::time_parse::capture;
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
+use crate::service::projects;
 use crate::service::timer;
 use crate::service::validate::{check_date, clean_name as clean_title, estimate_minutes};
 
@@ -104,39 +106,78 @@ pub fn update(conn: &Connection, id: i64, update: &TaskUpdate) -> AppResult<Task
     query::get(conn, id)
 }
 
-/// Finishing a task finishes its open subtasks too, so no work is left
-/// planned under a task marked done. Reopening it leaves them as they are.
-pub fn set_done(conn: &Connection, id: i64, done: bool) -> AppResult<Task> {
-    // Finishing the task the timer is running on (or one of its subtasks)
-    // stops the timer and records its time.
-    if done {
-        if let Some(running) = timer::running(conn)? {
-            let on_subtask: bool = conn.query_row(
-                "SELECT count(*) > 0 FROM tasks WHERE id = ?1 AND parent_id = ?2",
-                params![running.task_id, id],
-                |r| r.get(0),
-            )?;
-            if running.task_id == id || on_subtask {
-                timer::stop(conn)?;
-            }
-        }
+/// Moves a task with its subtasks into a project (None = out of any), outside
+/// its modules. A subtask stays with its task, and a todo with its idea.
+pub fn set_project(conn: &Connection, id: i64, project: Option<i64>) -> AppResult<Task> {
+    let task = query::get(conn, id)?;
+    if task.parent_id.is_some() {
+        return Err(AppError::invalid(
+            "a subtask stays in the project of its task",
+        ));
     }
-    let now = now_timestamp();
-    let done_at = done.then_some(now.as_str());
+    if task.idea_id.is_some() {
+        return Err(AppError::invalid(
+            "a task of an idea stays in the project of the idea",
+        ));
+    }
+    if let Some(project) = project {
+        projects::query::get(conn, project)?;
+    }
+    conn.execute(
+        "UPDATE tasks SET project_id = ?2, module_id = NULL, updated_at = ?3
+         WHERE (id = ?1 OR parent_id = ?1) AND project_id IS NOT ?2",
+        params![id, project, now_timestamp()],
+    )?;
+    query::get(conn, id)
+}
+
+pub fn set_important(conn: &Connection, id: i64, important: bool) -> AppResult<Task> {
     let changed = conn.execute(
-        "UPDATE tasks SET done_at = ?2, updated_at = ?3 WHERE id = ?1",
-        params![id, done_at, now],
+        "UPDATE tasks SET is_important = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, important, now_timestamp()],
     )?;
     if changed == 0 {
         return Err(AppError::not_found("task", id));
     }
-    if done {
-        conn.execute(
-            "UPDATE tasks SET done_at = ?2, updated_at = ?2
-             WHERE parent_id = ?1 AND done_at IS NULL",
-            params![id, now],
+    query::get(conn, id)
+}
+
+/// Finishing a task finishes its open subtasks too, so no work is left
+/// planned under a task marked done. Reopening it leaves them as they are.
+pub fn set_done(conn: &Connection, id: i64, done: bool) -> AppResult<Task> {
+    together(conn, || {
+        // Finishing the task the timer is running on (or one of its subtasks)
+        // stops the timer and records its time.
+        if done {
+            if let Some(running) = timer::running(conn)? {
+                let on_subtask: bool = conn.query_row(
+                    "SELECT count(*) > 0 FROM tasks WHERE id = ?1 AND parent_id = ?2",
+                    params![running.task_id, id],
+                    |r| r.get(0),
+                )?;
+                if running.task_id == id || on_subtask {
+                    timer::stop(conn)?;
+                }
+            }
+        }
+        let now = now_timestamp();
+        let done_at = done.then_some(now.as_str());
+        let changed = conn.execute(
+            "UPDATE tasks SET done_at = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, done_at, now],
         )?;
-    }
+        if changed == 0 {
+            return Err(AppError::not_found("task", id));
+        }
+        if done {
+            conn.execute(
+                "UPDATE tasks SET done_at = ?2, updated_at = ?2
+                 WHERE parent_id = ?1 AND done_at IS NULL",
+                params![id, now],
+            )?;
+        }
+        Ok(())
+    })?;
     query::get(conn, id)
 }
 

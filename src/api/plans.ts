@@ -9,6 +9,7 @@ import {
   unwrapResult,
   type PlanningSettings,
 } from '@/lib/tauri-bindings'
+import { withShown } from '@/lib/user-colors'
 import { useTaskMutation } from './tasks'
 
 export const planKeys = {
@@ -23,10 +24,14 @@ export const planKeys = {
 export function useTodayLine() {
   return useQuery({
     queryKey: planKeys.todayLine,
-    queryFn: async () => unwrapResult(await commands.getTodayLine()),
+    queryFn: async () => {
+      const line = unwrapResult(await commands.getTodayLine())
+      return { ...line, projects: withShown(line.projects) }
+    },
   })
 }
 
+/** Yesterday's shortfall and the streak. */
 export function useCheckIns() {
   return useQuery({
     queryKey: planKeys.checkIns,

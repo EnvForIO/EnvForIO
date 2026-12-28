@@ -7,9 +7,12 @@ use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::task::Task;
 use crate::errors::AppResult;
+use crate::service::tasks::add::{self, NewTask};
 use crate::service::tasks::items::{self, ItemStatus};
+use crate::service::tasks::many::{self, TaskChange};
 use crate::service::tasks::mutation::{self, TaskStage, TaskUpdate};
 use crate::service::tasks::query::{self, DayCompletion, TaskView};
+use crate::service::undo::Undone;
 
 /// Today as EnvForIO counts it (from the day start, midnight by default), 'YYYY-MM-DD'.
 /// The UI uses it to show "My Day" and overdue dates without its own day logic.
@@ -25,12 +28,12 @@ pub fn list_tasks(state: State<'_, AppState>, view: TaskView) -> AppResult<Vec<T
     query::list(&state.db(), view, &today())
 }
 
+/// A new task from an add field, in a list or a project, with the day and
+/// the estimate read off its title.
 #[tauri::command]
 #[specta::specta]
-pub fn create_task(state: State<'_, AppState>, title: String, view: TaskView) -> AppResult<Task> {
-    state.creating("Add task", |db| {
-        mutation::create(db, &title, view, &today())
-    })
+pub fn add_task(state: State<'_, AppState>, task: NewTask) -> AppResult<Task> {
+    state.creating("Add task", |db| add::add(db, &task, &today()))
 }
 
 #[tauri::command]
@@ -53,17 +56,54 @@ pub fn set_task_stage(state: State<'_, AppState>, id: i64, stage: TaskStage) -> 
     state.changing("Move task", &[id], |db| mutation::set_stage(db, id, stage))
 }
 
+/// Moves a task to a project, or out of any with None.
 #[tauri::command]
 #[specta::specta]
-pub fn set_task_done(state: State<'_, AppState>, id: i64, done: bool) -> AppResult<Task> {
-    let label = if done { "Complete task" } else { "Reopen task" };
-    state.changing(label, &[id], |db| mutation::set_done(db, id, done))
+pub fn set_task_project(
+    state: State<'_, AppState>,
+    id: i64,
+    project_id: Option<i64>,
+) -> AppResult<Task> {
+    state.changing("Move task", &[id], |db| {
+        mutation::set_project(db, id, project_id)
+    })
+}
+
+/// Returns the change's id, for the Undo button of its toast.
+#[tauri::command]
+#[specta::specta]
+pub fn set_task_done(state: State<'_, AppState>, id: i64, done: bool) -> AppResult<Option<i64>> {
+    let label = if done { "Finish task" } else { "Reopen task" };
+    state.changing_with_undo(label, &[id], |db| mutation::set_done(db, id, done))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn delete_task(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     state.removing("Delete task", "tasks", id, |db| mutation::delete(db, id))
+}
+
+/// One change to several tasks, or to none when one fails. Returns the
+/// change's id, for Undo; None when nothing changed.
+#[tauri::command]
+#[specta::specta]
+pub fn change_tasks(
+    state: State<'_, AppState>,
+    ids: Vec<i64>,
+    change: TaskChange,
+) -> AppResult<Option<i64>> {
+    state.changing_with_undo(&change.label(ids.len()), &ids, |db| {
+        many::change(db, &ids, &change)
+    })
+}
+
+/// Deletes several tasks; one undo brings all of them back.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_tasks(state: State<'_, AppState>, ids: Vec<i64>) -> AppResult<i64> {
+    state.removing_tasks(&many::named("Delete", ids.len()), &ids, |db| {
+        many::delete(db, &ids)
+    })
 }
 
 /// A task's subtasks, open first. Ticking, editing and deleting one use the
@@ -95,7 +135,7 @@ pub fn add_subtask(
 #[tauri::command]
 #[specta::specta]
 pub fn list_day_tasks(state: State<'_, AppState>, date: String) -> AppResult<Vec<Task>> {
-    query::list_day(&state.db(), &date)
+    query::list_day(&state.db(), &date, &today())
 }
 
 /// A new task planned for `date` (the Todo Duo card, the calendar's day dialog).
@@ -134,12 +174,12 @@ pub fn list_items(
     items::list(&state.db(), status, project)
 }
 
-/// Undo one change (deleting something returns its id), or the most recent
-/// (None). Returns what was undone (e.g. "Delete task"), or None if there is
-/// nothing to undo.
+/// Undo one change (deleting something returns its id, and so does undoing,
+/// for Redo), or the most recent (None). Returns what was undone, or None if
+/// there is nothing to undo.
 #[tauri::command]
 #[specta::specta]
-pub fn undo(state: State<'_, AppState>, change: Option<i64>) -> AppResult<Option<String>> {
+pub fn undo(state: State<'_, AppState>, change: Option<i64>) -> AppResult<Option<Undone>> {
     let mut db = state.db();
     let mut stack = state.undo_stack();
     match change {
