@@ -5,10 +5,13 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import { useCreateTag, useIdeaCounts, useTags } from '@/api/ideas'
 import { FilterChip } from '@/components/FilterChip'
 import { isEnter } from '@/lib/keys'
 import type { IdeaFilter } from '@/lib/tauri-bindings'
+import { PLAIN_COLOR, stored } from '@/lib/user-colors'
 import { NO_FILTER, STATUS_COLOR, STATUSES } from './status'
 
 interface Props {
@@ -85,8 +88,17 @@ export function TagFilters({ filter, onChange }: Props) {
         onChange={e => setNewTag(e.target.value)}
         onKeyDown={e => {
           if (!isEnter(e) || newTag.trim() === '') return
-          createTag.mutate({ name: newTag, color: '#64748b' })
+          const name = newTag
           setNewTag('')
+          createTag.mutate(
+            { name, color: stored(PLAIN_COLOR) },
+            {
+              onError: error => {
+                setNewTag(now => now || name)
+                toast.error(errorText(error))
+              },
+            }
+          )
         }}
         placeholder={t('ideas.newTag')}
         aria-label={t('ideas.newTag')}

@@ -14,6 +14,8 @@ import {
   waitFor,
   waitForToastsToClose,
 } from '@/test/test-utils'
+import { findNoteEditor, writeNote } from '@/test/note-editor'
+import { useUIStore } from '@/store/ui-store'
 import { IdeasPage } from './IdeasPage'
 
 waitForToastsToClose()
@@ -84,6 +86,14 @@ vi.mock('@/lib/tauri-bindings', async original => {
       listProjects: () => late(() => []),
       listConferences: () => late(() => ({ conferences: [] })),
       listIdeaPapers: () => late(() => []),
+      listIdeaLogs: () => late(() => []),
+      listIdeaJobs: () => late(() => []),
+      listRunningJobs: () => late(() => []),
+      listPastJobs: () => late(() => []),
+      listIdeaProblems: () => late(() => []),
+      listIdeaTodos: () => late(() => []),
+      getProjectHealth: () => late(() => []),
+      listLinkingNotes: () => late(() => []),
       listIdeaSteps: () => late(() => []),
       listIdeaLinks: () => late(() => []),
       getToday: () => Promise.resolve('2026-12-27'),
@@ -106,13 +116,24 @@ const make = (id: number, title: string) =>
     stepCount: 0,
     stepsDone: 0,
     currentStep: null,
+    stepAt: null,
     openTodos: 0,
     openProblems: 0,
-    logCount: 0,
+    touchedAt: new Date().toISOString(),
+    isRunning: false,
+    lastRunAt: null,
   } as unknown as Idea)
 
 const settle = () => act(() => new Promise(done => setTimeout(done, 400)))
-const row = (name: string) => screen.findByRole('button', { name })
+const button = (name: string) => screen.findByRole('button', { name })
+/** In the list, where a line about it follows the title. */
+const row = (title: string) =>
+  screen.findByRole('button', { name: new RegExp(`^${title}`) })
+/** From the menu beside the title. */
+async function choose(name: string) {
+  fireEvent.keyDown(await button('More for this idea'), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name }))
+}
 const field = (name: string) =>
   screen.findByRole<HTMLInputElement>('textbox', { name })
 
@@ -128,6 +149,7 @@ beforeEach(async () => {
   db.ideas.clear()
   db.notes.clear()
   db.fail = false
+  useUIStore.setState({ ideaSection: null, focusIdeaId: null })
   make(1, 'First')
   make(2, 'Second')
   render(
@@ -157,18 +179,27 @@ describe('what is typed into an idea', () => {
     expect(db.ideas.get(1)?.description).toBe('long text')
   })
 
-  it('keeps notes when the tab changes', async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
-    fireEvent.click(await screen.findByText(/Click to write notes/))
-    const editor = await screen.findByPlaceholderText(/Markdown with LaTeX/)
-    fireEvent.change(editor, { target: { value: 'precious' } })
-    fireEvent.blur(editor)
-    fireEvent.click(screen.getByRole('button', { name: /^Todos/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
-    fireEvent.click(await screen.findByText('precious'))
-    fireEvent.blur(await screen.findByDisplayValue('precious'))
+  it('keeps notes when another idea is opened while writing', async () => {
+    writeNote(await findNoteEditor(), 'precious') // no blur, no rest
+    fireEvent.click(await row('Second'))
+    fireEvent.click(await row('First'))
+    await waitFor(async () =>
+      expect((await findNoteEditor()).state.doc.toString()).toBe('precious')
+    )
     await settle()
     expect(db.notes.get(1)).toBe('precious')
+    expect(db.notes.get(2)).toBeUndefined()
+  })
+
+  it('stays in the line of a part, where it was not added yet', async () => {
+    fireEvent.click(await button('Open question'))
+    const line = () => screen.findByRole('textbox', { name: /not know yet/ })
+    fireEvent.change(await line(), { target: { value: 'Why does it' } })
+    fireEvent.click(await row('Second'))
+    await settle()
+    expect(await button('Open question')).toBeVisible() // none here
+    fireEvent.click(await row('First'))
+    expect(await line()).toHaveValue('Why does it')
   })
 
   it('is saved while the title is empty, and the title comes back', async () => {
@@ -185,13 +216,13 @@ describe('what is typed into an idea', () => {
   it('stays, says so and can be tried again when saving fails', async () => {
     db.fail = true
     await type('Description', 'unlucky')
-    expect(await screen.findByText('Not saved: disk full')).toBeVisible()
+    expect(await screen.findByText('Not saved: Disk full')).toBeVisible()
     expect((await field('Description')).value).toBe('unlucky')
     db.fail = false
     fireEvent.click(screen.getByText('Try again'))
     await settle()
     expect(db.ideas.get(1)?.description).toBe('unlucky')
-    expect(screen.queryByText('Not saved: disk full')).toBeNull()
+    expect(screen.queryByText('Not saved: Disk full')).toBeNull()
   })
 
   it('is saved when the page goes away without a blur', async () => {
@@ -203,27 +234,49 @@ describe('what is typed into an idea', () => {
   })
 })
 
-it('keeps both of two changes made at once', async () => {
-  fireEvent.click(await row('#vision'))
-  fireEvent.click(await row('#health'))
-  fireEvent.click(await row('Pin'))
-  await type('Venue', 'MICCAI')
+it('finds ideas by words', async () => {
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Find ideas' }), {
+    target: { value: 'sec' },
+  })
+  expect(screen.queryByRole('button', { name: /^First/ })).toBeNull()
+  fireEvent.click(await row('Second'))
+  await settle()
+  expect(await field('Title')).toHaveValue('Second')
+})
+
+it('keeps changes made at once', async () => {
+  fireEvent.keyDown(await button('Detail'), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Tags' }))
+  fireEvent.click(await screen.findByRole('option', { name: '#vision' }))
+  fireEvent.click(screen.getByRole('option', { name: '#health' }))
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Add tag' }), {
+    key: 'Escape',
+  })
+  await choose('Pin to the top')
+  await type('Description', 'both')
   await settle()
   expect(db.ideas.get(1)).toMatchObject({
     tags: [{ id: 1 }, { id: 2 }],
     isPinned: true,
-    venue: 'MICCAI',
+    description: 'both',
   })
 })
 
 it('keeps the idea picked while another is being deleted', async () => {
   await settle()
-  fireEvent.click(await row('Delete idea'))
+  await choose('Delete idea')
   fireEvent.click(await row('Second'))
   await settle()
   expect((await field('Title')).value).toBe('Second')
   expect(db.ideas.has(1)).toBe(false)
   await waitFor(() => expect(screen.getByText('Undo')).toBeVisible())
+})
+
+it('goes on to the next idea after one is deleted', async () => {
+  await settle()
+  await choose('Delete idea')
+  await settle()
+  expect((await field('Title')).value).toBe('Second')
 })
 
 it('saves what was typed before the idea is deleted, so Undo has it', async () => {
@@ -234,7 +287,7 @@ it('saves what was typed before the idea is deleted, so Undo has it', async () =
     atDelete = db.ideas.get(id)?.description
     return remove(id)
   })
-  fireEvent.click(await row('Delete idea'))
+  await choose('Delete idea')
   await settle()
   expect(atDelete).toBe('last words')
   expect(screen.queryByText(/Not saved/)).toBeNull()

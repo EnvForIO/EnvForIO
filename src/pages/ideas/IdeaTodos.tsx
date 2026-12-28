@@ -1,102 +1,133 @@
 /**
- * Todos inside an idea: tick, remove, and add with an optional due date.
+ * Todos of an idea. They are ordinary tasks: a day and an estimate can be
+ * typed with them ("plot the weights fri 2h"), and a click opens one with all
+ * a task has. What is done is folded.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
-import {
-  useAddIdeaTodo,
-  useDeleteIdeaTodo,
-  useIdeaTodos,
-  useSetIdeaTodoDone,
-} from '@/api/ideas'
+import { useDeleteIdeaTodo } from '@/api/ideas'
 import { useToday } from '@/api/tasks'
-import { Checkbox } from '@/components/ui/checkbox'
-import { DatePicker } from '@/components/ui/date-picker'
-import { cn } from '@/lib/utils'
-import { dateLabel, formatDate, isOverdue } from '@/pages/tasks/dates'
+import { TaskCheck } from '@/components/TaskCheck'
+import { useGlide } from '@/hooks/use-glide'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
-import { isEnter } from '@/lib/keys'
+import { formatMinutes } from '@/lib/duration'
+import type { IdeaTodo } from '@/lib/tauri-bindings'
+import { tip } from '@/lib/tip'
+import { cn } from '@/lib/utils'
+import { dateWith, fullDate, isOverdue } from '@/pages/tasks/dates'
+import { TaskAddRow } from '@/pages/tasks/TaskAddRow'
+import { useSetDone } from '@/pages/tasks/useSetDone'
+import { useUIStore } from '@/store/ui-store'
+import { AddLine, Part, RemoveButton, Rest } from './Part'
+import { lineKey, type Line, split } from './parts'
 
-export function IdeaTodos({ ideaId }: { ideaId: number }) {
+const SHOWN = 8
+
+export function IdeaTodos({
+  ideaId,
+  todos,
+  line,
+}: {
+  ideaId: number
+  todos: IdeaTodo[] // open ones first
+  line: Line
+}) {
   const { t } = useTranslation()
-  const today = useToday()
-  const { data: todos = [] } = useIdeaTodos(ideaId)
-  const addTodo = useAddIdeaTodo()
-  const setDone = useSetIdeaTodoDone()
-  const deleteTodo = useDeleteIdeaTodo()
-  const offerUndo = useDeleteAndOfferUndo()
-  const [title, setTitle] = useState('')
-  const [due, setDue] = useState<Date | undefined>()
+  const list = useGlide<HTMLDivElement>(ideaId)
+  if (todos.length === 0 && line.focus === null) return null
 
-  const add = () => {
-    if (title.trim() === '') return
-    addTodo.mutate({ ideaId, title, dueDate: due ? formatDate(due) : null })
-    setTitle('')
-    setDue(undefined)
-  }
+  const open = todos.filter(todo => !todo.done)
+  const done = todos.filter(todo => todo.done)
+  const [shown, more] = split(open, SHOWN)
+  const row = (todo: IdeaTodo) => <Todo key={todo.id} todo={todo} />
 
   return (
-    <section className="flex flex-col gap-1">
-      {todos.map(todo => (
-        <div
-          key={todo.id}
-          className="group flex items-center gap-2 px-1 py-0.5"
-        >
-          <Checkbox
-            checked={todo.done}
-            onCheckedChange={c =>
-              setDone.mutate({ id: todo.id, done: c === true })
-            }
-            aria-label={todo.title}
+    <Part
+      name="todos"
+      title={t('ideas.section.todos')}
+      note={open.length > 0 ? String(open.length) : undefined}
+      onAdd={line.open}
+    >
+      {line.focus !== null && (
+        <AddLine focus={line.focus} onEmpty={line.close}>
+          <TaskAddRow
+            ideaId={ideaId}
+            keepAs={lineKey(ideaId, 'todos')}
+            readsEstimate
+            placeholder={t('ideas.addTodo')}
           />
-          <span
-            className={cn(
-              'flex-1 text-sm',
-              todo.done && 'text-muted-foreground line-through'
-            )}
-          >
-            {todo.title}
-          </span>
-          {todo.dueDate && (
-            <span
-              className={cn(
-                'text-xs text-muted-foreground',
-                !todo.done &&
-                  isOverdue(todo.dueDate, today) &&
-                  'text-destructive'
-              )}
-            >
-              {dateLabel(todo.dueDate)}
+        </AddLine>
+      )}
+      <div ref={list} className="flex flex-col">
+        {shown.map(row)}
+        {more.length > 0 && (
+          <Rest label={t('ideas.more', { count: more.length })}>
+            {more.map(row)}
+          </Rest>
+        )}
+        {done.length > 0 && (
+          <Rest label={t('ideas.todosDone', { count: done.length })}>
+            {done.map(row)}
+          </Rest>
+        )}
+      </div>
+    </Part>
+  )
+}
+
+function Todo({ todo }: { todo: IdeaTodo }) {
+  const { t } = useTranslation()
+  const today = useToday()
+  const setDone = useSetDone()
+  const remove = useDeleteIdeaTodo()
+  const offerUndo = useDeleteAndOfferUndo()
+  const selectTask = useUIStore(state => state.selectTask)
+  const isOpenBeside = useUIStore(state => state.selectedTaskId === todo.id)
+  const { title, done, dueDate, estimateMinutes } = todo
+  const date = dueDate ?? todo.scheduledDate
+  const isLate = !done && isOverdue(dueDate, today)
+
+  return (
+    <div data-glide={todo.id} className="group relative">
+      <div
+        className={cn(
+          '-mx-2 flex min-h-8 items-center gap-3 rounded-md px-2 hover:bg-accent',
+          isOpenBeside && 'bg-selected hover:bg-selected'
+        )}
+      >
+        <TaskCheck
+          title={title}
+          done={done}
+          isLarge
+          onChange={isDone => setDone(todo, isDone)}
+        />
+        <button
+          type="button"
+          onClick={() => selectTask(todo.id)}
+          className={cn(
+            'min-w-0 flex-1 self-stretch py-1.5 text-start text-ui',
+            done && 'text-muted-foreground line-through'
+          )}
+        >
+          <span className="line-clamp-2 break-words">{title}</span>
+        </button>
+        <span
+          {...tip(date ? fullDate(date) : undefined)}
+          className="flex shrink-0 gap-3 text-xs text-muted-foreground tabular-nums"
+        >
+          {estimateMinutes !== null && (
+            <span>{formatMinutes(estimateMinutes)}</span>
+          )}
+          {date && (
+            <span className={cn(isLate && 'text-destructive')}>
+              {dateWith(t, dueDate ? 'due' : 'doOn', date, today)}
             </span>
           )}
-          <button
-            type="button"
-            className="opacity-0 group-hover:opacity-100"
-            onClick={() =>
-              offerUndo(todo.title, deleteTodo.mutateAsync(todo.id))
-            }
-            aria-label={t('ideas.deleteTodo')}
-          >
-            <XIcon className="size-3" />
-          </button>
-        </div>
-      ))}
-      <div className="flex items-center gap-2">
-        <input
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          onKeyDown={e => isEnter(e) && add()}
-          placeholder={t('ideas.addTodo')}
-          className="flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
-        />
-        <DatePicker
-          value={due}
-          onChange={setDue}
-          placeholder={t('ideas.due')}
-          className="h-8 w-36"
-        />
+        </span>
       </div>
-    </section>
+      <RemoveButton
+        label={t('ideas.deleteTodo')}
+        onClick={() => offerUndo(title, remove.mutateAsync(todo.id))}
+      />
+    </div>
   )
 }

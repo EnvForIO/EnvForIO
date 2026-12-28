@@ -1,5 +1,5 @@
 /**
- * How each idea status and priority looks. Labels come from the locale
+ * How each idea status looks. Labels come from the locale
  * (`ideas.status.<Status>`, `ideas.priority.<n>`).
  */
 import type { IdeaFilter, IdeaStatus } from '@/lib/tauri-bindings'
@@ -15,18 +15,22 @@ export const STATUSES: IdeaStatus[] = [
   'Dropped',
 ]
 
+/** The work's stages are one scale of blue, that of the paper map; what is set aside
+ * is grey. */
 export const STATUS_COLOR: Record<IdeaStatus, string> = {
-  Spark: '#eab308',
-  Researching: '#06b6d4',
-  InProgress: '#3b82f6',
-  Writing: '#a855f7',
-  Submitted: '#f97316',
+  Spark: 'var(--map-unknown)',
+  Researching: 'var(--map-1)',
+  InProgress: 'var(--map-2)',
+  Writing: 'var(--map-3)',
+  Submitted: 'var(--map-4)',
   Done: 'var(--finished)',
-  OnHold: '#94a3b8',
-  Dropped: '#64748b',
+  OnHold: 'var(--data-sand)',
+  Dropped: 'var(--data-slate)',
 }
 
-export const PRIORITY_COLOR = ['', '#94a3b8', '#f59e0b', '#ef4444'] as const
+/** Its deadline is met or does not matter any more. */
+export const isPastDeadlines = (status: IdeaStatus) =>
+  status === 'Submitted' || status === 'Done' || status === 'Dropped'
 
 /** The filter that shows every idea. */
 export const NO_FILTER: IdeaFilter = {

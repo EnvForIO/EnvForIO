@@ -1,201 +1,188 @@
 /**
- * The parts of the research overview. Rows open their idea (Ideas page),
- * project (project page) or task (details pane).
+ * The parts of the research overview (the deadlines have their own file).
+ * Rows open their idea.
  */
 import { useTranslation } from 'react-i18next'
-import {
-  AlertTriangleIcon,
-  CalendarClockIcon,
-  FolderIcon,
-  LightbulbIcon,
-  ListTodoIcon,
-  SquareCheckIcon,
-  type LucideIcon,
-} from 'lucide-react'
+import { AlertTriangleIcon, ListTodoIcon, type LucideIcon } from 'lucide-react'
+import { useConferences } from '@/api/conferences'
 import type {
-  Deadline,
-  DeadlineKind,
   Idea,
   IdeaStatus,
   OpenProblem,
   OpenTodo,
 } from '@/lib/tauri-bindings'
+import { ProgressBar } from '@/components/ui/progress-bar'
+import { useNow } from '@/hooks/useNow'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
-import { STATUS_COLOR } from '@/pages/ideas/status'
-import { dateLabel, isOverdue } from '@/pages/tasks/dates'
+import { IdeaLine } from '@/pages/ideas/IdeaLine'
+import { NO_FILTER, STATUS_COLOR } from '@/pages/ideas/status'
+import { stepText } from '@/pages/ideas/steps'
+import { daysTo, fullDate, shortDate } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
 
-function Empty({ text }: { text: string }) {
+export function Empty({ text }: { text: string }) {
   return <p className="py-2 text-sm text-muted-foreground">{text}</p>
 }
 
-function Row({
+const SOON = 7 // days
+
+/** A day in a word or two; how far away it is, on hover. */
+function When({ date, today }: { date: string; today: string }) {
+  const { t } = useTranslation()
+  const days = daysTo(date, today)
+  const away =
+    days < 0
+      ? t('research.overdue', { count: -days })
+      : days > 1 && t('research.daysLeft', { count: days })
+  const full = [fullDate(date), away].filter(Boolean).join(', ')
+  return (
+    <time
+      dateTime={date}
+      aria-label={full}
+      {...tip(full)}
+      className={cn(
+        'shrink-0 text-xs/5 whitespace-nowrap tabular-nums',
+        days < 0
+          ? 'text-destructive'
+          : days <= SOON
+            ? 'font-medium text-soon'
+            : 'text-muted-foreground'
+      )}
+    >
+      {shortDate(date, today)}
+    </time>
+  )
+}
+
+/** What it is, below it what it belongs to, and when it is due. */
+export function Row({
   icon: Icon,
+  title,
+  detail,
+  date = null,
+  today,
   onClick,
-  children,
 }: {
   icon: LucideIcon
+  title: string
+  detail: string // may be empty
+  date?: string | null
+  today?: string
   onClick: () => void
-  children: React.ReactNode
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2 rounded-md px-2 py-1 text-start text-sm hover:bg-foreground/[0.04]"
+      className="flex gap-2 rounded-md px-2 py-1.5 text-start text-ui/5 hover:bg-accent"
     >
-      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-      {children}
+      <Icon className="mt-[3px] size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 wrap-anywhere">{title}</span>
+        {detail !== '' && (
+          <span className="block truncate text-xs text-muted-foreground">
+            {detail}
+          </span>
+        )}
+      </span>
+      {date && today && <When date={date} today={today} />}
     </button>
   )
 }
 
-/** One bar split by status, with a legend of the non-empty ones. */
-export function StatusBar({ byStatus }: { byStatus: [IdeaStatus, number][] }) {
+/** How many ideas have which status, in one line; a click lists those. */
+export function StatusLine({ byStatus }: { byStatus: [IdeaStatus, number][] }) {
   const { t } = useTranslation()
-  const shown = byStatus.filter(([, n]) => n > 0)
-  if (shown.length === 0) return <Empty text={t('research.noIdeas')} />
+  const show = (status: IdeaStatus) => {
+    const { setIdeas, openPage } = useUIStore.getState()
+    setIdeas({ ideaFilter: { ...NO_FILTER, status } })
+    openPage('ideas')
+  }
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex h-3 overflow-hidden rounded-full">
-        {shown.map(([status, n]) => (
-          <div
+    <nav
+      aria-label={t('research.pipeline')}
+      className="-mx-2 -mt-2 flex flex-wrap text-xs"
+    >
+      {byStatus
+        .filter(([, count]) => count > 0)
+        .map(([status, count]) => (
+          <button
             key={status}
-            style={{ flexGrow: n, background: STATUS_COLOR[status] }}
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        {shown.map(([status, n]) => (
-          <span key={status} className="flex items-center gap-1.5">
+            type="button"
+            onClick={() => show(status)}
+            className="flex h-7 items-center gap-1.5 rounded-md px-2 hover:bg-accent"
+          >
             <span
               className="size-2 rounded-full"
               style={{ background: STATUS_COLOR[status] }}
             />
             {t(`ideas.status.${status}`)}
-            <span className="text-muted-foreground">{n}</span>
-          </span>
+            <span className="text-muted-foreground tabular-nums">{count}</span>
+          </button>
         ))}
-      </div>
-    </div>
+    </nav>
   )
 }
 
-export function ActiveIdeas({ ideas }: { ideas: Idea[] }) {
+/** Each with where it is in its steps, once one is ticked; else with what the
+ *  list of ideas says of it. */
+export function ActiveIdeas({
+  ideas,
+  today,
+}: {
+  ideas: Idea[]
+  today: string | undefined
+}) {
   const { t } = useTranslation()
   const openIdea = useUIStore(state => state.openIdea)
+  const now = useNow()
+  const { data: known } = useConferences()
   if (ideas.length === 0) return <Empty text={t('research.noActive')} />
+  if (!today) return null
+  const around = { today, now, conferences: known?.conferences ?? [] }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="-mx-2 flex flex-col gap-1">
       {ideas.map(idea => {
-        const pct =
-          idea.stepCount === 0 ? 0 : (idea.stepsDone / idea.stepCount) * 100
+        const steps = stepText(idea, t)
         return (
           <button
             key={idea.id}
             type="button"
             onClick={() => openIdea(idea.id)}
-            className="flex flex-col gap-1 rounded-md px-2 py-1 text-start hover:bg-foreground/[0.04]"
+            className="flex gap-2 rounded-md px-2 py-1.5 text-start hover:bg-accent"
           >
-            <div className="flex items-center gap-2 text-sm">
+            {/* As wide as the icons of the other lists. */}
+            <span className="flex h-5 w-3.5 shrink-0 items-center justify-center">
               <span
-                className="size-2 shrink-0 rounded-full"
+                className="size-2 rounded-full"
                 style={{ background: STATUS_COLOR[idea.status] }}
+                {...tip(t(`ideas.status.${idea.status}`))}
               />
-              <span className="min-w-0 flex-1 truncate font-medium">
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="line-clamp-2 wrap-anywhere text-ui/5 font-medium">
                 {idea.title}
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {t('research.steps', {
-                  done: idea.stepsDone,
-                  total: idea.stepCount,
-                })}
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${pct}%`,
-                  background: STATUS_COLOR[idea.status],
-                }}
-              />
-            </div>
-            {idea.currentStep && (
-              <span className="truncate text-xs text-muted-foreground">
-                {idea.currentStep}
-              </span>
-            )}
+              {steps === null ? (
+                <IdeaLine idea={idea} around={around} />
+              ) : (
+                <>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {steps}
+                  </span>
+                  <ProgressBar
+                    value={(idea.stepsDone / idea.stepCount) * 100}
+                    label={idea.title}
+                    color={STATUS_COLOR[idea.status]}
+                    className="mt-1 w-full flex-none"
+                  />
+                </>
+              )}
+            </span>
           </button>
         )
       })}
-    </div>
-  )
-}
-
-const KIND_ICON: Record<DeadlineKind, LucideIcon> = {
-  Idea: LightbulbIcon,
-  Project: FolderIcon,
-  Task: SquareCheckIcon,
-  Conference: CalendarClockIcon, // an idea's target conference
-}
-
-function DaysLeft({ days }: { days: number }) {
-  const { t } = useTranslation()
-  const text =
-    days === 0
-      ? t('research.dueToday')
-      : days < 0
-        ? t('research.overdue', { count: -days })
-        : t('research.daysLeft', { count: days })
-  return (
-    <span
-      className={cn(
-        'shrink-0 text-xs',
-        days < 0
-          ? 'text-destructive'
-          : days <= 7
-            ? 'font-medium text-soon'
-            : 'text-muted-foreground'
-      )}
-    >
-      {text}
-    </span>
-  )
-}
-
-export function DeadlineList({ deadlines }: { deadlines: Deadline[] }) {
-  const { t } = useTranslation()
-  const openIdea = useUIStore(state => state.openIdea)
-  const selectProject = useUIStore(state => state.selectProject)
-  const selectTask = useUIStore(state => state.selectTask)
-  if (deadlines.length === 0) return <Empty text={t('research.noDeadlines')} />
-  const open = (d: Deadline) => {
-    // A target conference's id is its idea's.
-    if (d.kind === 'Idea' || d.kind === 'Conference') openIdea(d.id)
-    else if (d.kind === 'Project') selectProject(d.id)
-    else selectTask(d.id)
-  }
-  return (
-    <div className="flex flex-col">
-      {deadlines.map(d => (
-        <Row
-          key={`${d.kind}-${d.id}`}
-          icon={KIND_ICON[d.kind]}
-          onClick={() => open(d)}
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {d.title}
-            {d.detail !== '' && (
-              <span className="ms-2 text-muted-foreground">{d.detail}</span>
-            )}
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {dateLabel(d.date)}
-          </span>
-          <DaysLeft days={d.daysLeft} />
-        </Row>
-      ))}
     </div>
   )
 }
@@ -207,56 +194,36 @@ export function TodoList({
   todos: OpenTodo[]
   today: string | undefined
 }) {
-  const { t } = useTranslation()
   const openIdea = useUIStore(state => state.openIdea)
-  if (todos.length === 0) return <Empty text={t('research.noTodos')} />
   return (
-    <div className="flex flex-col">
+    <div className="-mx-2 flex flex-col">
       {todos.map(todo => (
         <Row
           key={todo.id}
           icon={ListTodoIcon}
-          onClick={() => openIdea(todo.ideaId)}
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {todo.title}
-            <span className="ms-2 text-muted-foreground">{todo.ideaTitle}</span>
-          </span>
-          {todo.dueDate && (
-            <span
-              className={cn(
-                'shrink-0 text-xs',
-                isOverdue(todo.dueDate, today)
-                  ? 'text-destructive'
-                  : 'text-muted-foreground'
-              )}
-            >
-              {dateLabel(todo.dueDate)}
-            </span>
-          )}
-        </Row>
+          title={todo.title}
+          detail={todo.ideaTitle}
+          date={todo.dueDate}
+          today={today}
+          onClick={() => openIdea(todo.ideaId, 'todos')}
+        />
       ))}
     </div>
   )
 }
 
 export function ProblemList({ problems }: { problems: OpenProblem[] }) {
-  const { t } = useTranslation()
   const openIdea = useUIStore(state => state.openIdea)
-  if (problems.length === 0) return <Empty text={t('research.noProblems')} />
   return (
-    <div className="flex flex-col">
+    <div className="-mx-2 flex flex-col">
       {problems.map(p => (
         <Row
           key={p.id}
           icon={AlertTriangleIcon}
-          onClick={() => openIdea(p.ideaId)}
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {p.problem}
-            <span className="ms-2 text-muted-foreground">{p.ideaTitle}</span>
-          </span>
-        </Row>
+          title={p.problem}
+          detail={p.ideaTitle}
+          onClick={() => openIdea(p.ideaId, 'problems')}
+        />
       ))}
     </div>
   )

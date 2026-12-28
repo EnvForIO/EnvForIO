@@ -21,7 +21,9 @@ pub struct IdeaTodo {
     pub id: i64,
     pub idea_id: i64,
     pub title: String,
+    pub scheduled_date: Option<String>,
     pub due_date: Option<String>,
+    pub estimate_minutes: Option<i64>,
     pub done: bool,
 }
 
@@ -73,7 +75,8 @@ pub fn notes(conn: &Connection, idea_id: i64) -> AppResult<String> {
 
 pub fn todos(conn: &Connection, idea_id: i64) -> AppResult<Vec<IdeaTodo>> {
     let mut stmt = conn.prepare(
-        "SELECT id, idea_id, title, due_date, done_at IS NOT NULL FROM tasks WHERE idea_id = ?1
+        "SELECT id, idea_id, title, scheduled_date, due_date, estimate_minutes,
+                done_at IS NOT NULL FROM tasks WHERE idea_id = ?1
          ORDER BY done_at IS NOT NULL, due_date IS NULL, due_date, sort_order, id",
     )?;
     let rows = stmt.query_map(params![idea_id], |r| {
@@ -81,8 +84,10 @@ pub fn todos(conn: &Connection, idea_id: i64) -> AppResult<Vec<IdeaTodo>> {
             id: r.get(0)?,
             idea_id: r.get(1)?,
             title: r.get(2)?,
-            due_date: r.get(3)?,
-            done: r.get(4)?,
+            scheduled_date: r.get(3)?,
+            due_date: r.get(4)?,
+            estimate_minutes: r.get(5)?,
+            done: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -228,10 +233,12 @@ mod tests {
         assert_eq!(logs(&conn, idea.id).unwrap()[0].date, "2026-11-20");
 
         let idea = query::get(&conn, idea.id).unwrap();
-        assert_eq!(
-            (idea.open_todos, idea.open_problems, idea.log_count),
-            (1, 0, 1)
-        );
+        assert_eq!((idea.open_todos, idea.open_problems), (1, 0));
+        // Working inside an idea counts as touching it.
+        conn.execute("UPDATE ideas SET updated_at = '2026-01-01T00:00:00Z'", [])
+            .unwrap();
+        let touched = query::get(&conn, idea.id).unwrap().touched_at;
+        assert!(touched.as_str() > "2026-01-01T00:00:00Z");
     }
 
     #[test]

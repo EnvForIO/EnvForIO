@@ -1,6 +1,6 @@
 //! The research overview: idea counts, ideas being worked on, upcoming
-//! deadlines from ideas, projects, tasks and ideas' target conferences,
-//! and the open todos and problems.
+//! deadlines from ideas, projects and ideas' target conferences, and the open
+//! todos and problems. A task shows only under its idea, as an open todo.
 
 use chrono::{Datelike, Days, Local, NaiveDate, TimeZone, Utc};
 use rusqlite::{params, Connection};
@@ -112,16 +112,21 @@ pub fn overview(conn: &Connection, today: &str) -> AppResult<ResearchOverview> {
         open_problems,
         to_read,
         active,
-        deadlines: deadlines(conn, today)?,
+        deadlines: deadlines(conn, today, OVERDUE_DAYS)?
+            .into_iter()
+            .filter(|d| d.kind != DeadlineKind::Task)
+            .take(LIST_DEADLINES)
+            .collect(),
         todos: todos(conn)?,
         problems: problems(conn)?,
     })
 }
 
-/// Idea, project and open-task deadlines from a month ago on, soonest first.
-fn deadlines(conn: &Connection, today: &str) -> AppResult<Vec<Deadline>> {
+/// Idea, project and open-task deadlines, from this many days ago on, soonest
+/// first.
+pub fn deadlines(conn: &Connection, today: &str, overdue_days: u64) -> AppResult<Vec<Deadline>> {
     let today = date(today)?;
-    let from = (today - Days::new(OVERDUE_DAYS)).to_string();
+    let from = (today - Days::new(overdue_days)).to_string();
     let mut stmt = conn.prepare(
         "SELECT 'Idea', id, title, venue, deadline FROM ideas
            WHERE deadline >= ?1 AND status NOT IN ('Submitted', 'Done', 'Dropped')
@@ -131,9 +136,10 @@ fn deadlines(conn: &Connection, today: &str) -> AppResult<Vec<Deadline>> {
          UNION ALL
          SELECT 'Task', t.id, t.title, coalesce(p.name, i.title, ''), t.due_date
            FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-                        LEFT JOIN ideas i ON i.id = t.idea_id
+                        LEFT JOIN tasks w ON w.id = t.parent_id
+                        LEFT JOIN ideas i ON i.id = coalesce(t.idea_id, w.idea_id)
            WHERE t.due_date >= ?1 AND t.done_at IS NULL
-         ORDER BY 5, 1, 2 LIMIT 40",
+         ORDER BY 5, 1, 2",
     )?;
     let rows = stmt.query_map(params![from], |r| {
         Ok((
@@ -168,7 +174,6 @@ fn deadlines(conn: &Connection, today: &str) -> AppResult<Vec<Deadline>> {
         Utc::now().timestamp_millis(),
     )?);
     list.sort_by(|a, b| a.date.cmp(&b.date).then(a.title.cmp(&b.title)));
-    list.truncate(LIST_DEADLINES);
     Ok(list)
 }
 

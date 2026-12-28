@@ -27,7 +27,10 @@ export function ResearchLayout({
   return (
     <>
       <BarSlot>
-        <h1 className="sr-only">{t('research.title')}</h1>
+        {/* The overview shows its title itself. */}
+        {tab !== 'research' && (
+          <h1 className="sr-only">{t('research.title')}</h1>
+        )}
         <div
           role="tablist"
           data-tauri-drag-region

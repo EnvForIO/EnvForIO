@@ -3,9 +3,32 @@
 use rusqlite::{params, Connection};
 
 use super::query;
+use crate::domain::day::now_timestamp;
 use crate::entity::idea::{IdeaLink, IdeaStep};
 use crate::errors::{AppError, AppResult};
 use crate::service::validate::clean_name;
+
+/// The research workflow offered to an idea without steps (as in Seedbank).
+pub const USUAL_STEPS: [&str; 8] = [
+    "Literature review",
+    "Hypothesis",
+    "Experiment design",
+    "Implementation",
+    "Analysis",
+    "Writing",
+    "Submission prep",
+    "Wrap-up",
+];
+
+/// Gives an idea the usual steps, after its own if it has some.
+pub fn add_usual_steps(conn: &mut Connection, idea_id: i64) -> AppResult<Vec<IdeaStep>> {
+    let tx = conn.transaction()?;
+    for step in USUAL_STEPS {
+        add_step(&tx, idea_id, step)?;
+    }
+    tx.commit()?;
+    query::steps(conn, idea_id)
+}
 
 pub fn add_step(conn: &Connection, idea_id: i64, title: &str) -> AppResult<Vec<IdeaStep>> {
     let title = clean_name(title)?;
@@ -35,6 +58,10 @@ pub fn set_step_done(
     conn.execute(
         "UPDATE idea_steps SET done_on = ?2 WHERE id = ?1",
         params![id, done.then_some(today)],
+    )?;
+    conn.execute(
+        "UPDATE ideas SET updated_at = ?2 WHERE id = ?1",
+        params![idea_id, now_timestamp()],
     )?;
     query::steps(conn, idea_id)
 }
