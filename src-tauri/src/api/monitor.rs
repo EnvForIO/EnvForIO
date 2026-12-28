@@ -26,6 +26,13 @@ pub fn monitor_latest(monitor: State<'_, Arc<Monitor>>) -> Vec<MachineSample> {
     monitor.latest()
 }
 
+/// Try the machines that do not answer again now.
+#[tauri::command]
+#[specta::specta]
+pub fn monitor_retry(monitor: State<'_, Arc<Monitor>>) {
+    monitor.retry();
+}
+
 /// What a machine on the overview is; None if it is not on the overview.
 #[tauri::command]
 #[specta::specta]

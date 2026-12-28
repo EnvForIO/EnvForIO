@@ -1,75 +1,99 @@
 /**
- * Links on an idea (Overleaf, a repo, a shared doc): open in the browser,
- * remove, or add "label + URL".
+ * Links of an idea (Overleaf, a repository, a shared document): open one in
+ * the browser, take it away, or add one by pasting it, with a name if wanted.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLinkIcon, XIcon } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useAddIdeaLink, useDeleteIdeaLink, useIdeaLinks } from '@/api/ideas'
+import { useAddIdeaLink, useDeleteIdeaLink } from '@/api/ideas'
+import { AddRow } from '@/components/AddRow'
+import { useKeptText } from '@/hooks/use-kept-text'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
-import { isEnter } from '@/lib/keys'
+import type { IdeaLink } from '@/lib/tauri-bindings'
+import { placeOf, readLink } from './link-text'
+import { AddLine, Part, RemoveButton, Rest } from './Part'
+import { lineKey, type Line, split } from './parts'
 
-export function IdeaLinks({ ideaId }: { ideaId: number }) {
+const SHOWN = 5
+
+export function IdeaLinks({
+  ideaId,
+  links,
+  line,
+}: {
+  ideaId: number
+  links: IdeaLink[]
+  line: Line
+}) {
   const { t } = useTranslation()
-  const { data: links = [] } = useIdeaLinks(ideaId)
   const addLink = useAddIdeaLink()
-  const deleteLink = useDeleteIdeaLink()
-  const offerUndo = useDeleteAndOfferUndo()
-  const [label, setLabel] = useState('')
-  const [url, setUrl] = useState('')
+  const [text, setText] = useKeptText(lineKey(ideaId, 'links'))
+  const [isWrong, setIsWrong] = useState(false)
+  if (links.length === 0 && line.focus === null) return null
+  const [shown, more] = split(links, SHOWN)
+  const row = (link: IdeaLink) => <LinkRow key={link.id} link={link} />
 
   const add = () => {
-    if (url.trim() === '') return
+    if (text.trim() === '') return
+    const link = readLink(text)
+    if (!link) return setIsWrong(true)
     addLink.mutate(
-      { ideaId, label, url },
-      { onSuccess: () => (setLabel(''), setUrl('')) }
+      { ideaId, ...link },
+      { onSuccess: () => setText(''), onError: () => setIsWrong(true) }
     )
   }
 
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="text-sm font-semibold">{t('ideas.links')}</h3>
-      {links.map(link => (
-        <div key={link.id} className="group flex items-center gap-2 text-sm">
-          <button
-            type="button"
-            onClick={() => void openUrl(link.url)}
-            className="flex min-w-0 items-center gap-1 truncate text-primary hover:underline"
-          >
-            <ExternalLinkIcon className="size-3 shrink-0" />
-            {link.label}
-          </button>
-          <button
-            type="button"
-            className="opacity-0 group-hover:opacity-100"
-            onClick={() =>
-              offerUndo(link.label, deleteLink.mutateAsync(link.id))
-            }
-            aria-label={t('ideas.deleteLink')}
-          >
-            <XIcon className="size-3" />
-          </button>
-        </div>
-      ))}
-      <div className="flex gap-2">
-        <input
-          value={label}
-          onChange={e => setLabel(e.target.value)}
-          placeholder={t('ideas.linkLabel')}
-          className="w-24 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-        <input
-          value={url}
-          onChange={e => setUrl(e.target.value)}
-          onKeyDown={e => isEnter(e) && add()}
-          placeholder={t('ideas.linkUrl')}
-          className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-      </div>
-      {addLink.error && (
-        <p className="text-xs text-destructive">{t('ideas.badLink')}</p>
+    <Part name="links" title={t('ideas.links')} onAdd={line.open}>
+      {line.focus !== null && (
+        <AddLine focus={line.focus} onEmpty={line.close}>
+          <AddRow
+            value={text}
+            onChange={next => (setText(next), setIsWrong(false))}
+            onAdd={add}
+            placeholder={t('ideas.linkUrl')}
+          />
+          {isWrong && (
+            <p role="alert" className="text-xs text-destructive">
+              {t('ideas.badLink')}
+            </p>
+          )}
+        </AddLine>
       )}
-    </section>
+      {shown.map(row)}
+      {more.length > 0 && (
+        <Rest label={t('ideas.more', { count: more.length })}>
+          {more.map(row)}
+        </Rest>
+      )}
+    </Part>
+  )
+}
+
+function LinkRow({ link }: { link: IdeaLink }) {
+  const { t } = useTranslation()
+  const remove = useDeleteIdeaLink()
+  const offerUndo = useDeleteAndOfferUndo()
+  return (
+    <div className="group relative py-1.5">
+      <button
+        type="button"
+        onClick={() => void openUrl(link.url)}
+        className="group/link flex w-full min-w-0 flex-col rounded-sm text-start"
+      >
+        <span className="line-clamp-2 w-full text-ui break-words group-hover/link:underline">
+          {link.label}
+        </span>
+        {link.label !== link.url && (
+          <span className="w-full truncate text-xs text-muted-foreground">
+            {placeOf(link.url)}
+          </span>
+        )}
+      </button>
+      <RemoveButton
+        label={t('ideas.deleteLink')}
+        onClick={() => offerUndo(link.label, remove.mutateAsync(link.id))}
+      />
+    </div>
   )
 }

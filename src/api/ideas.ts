@@ -12,7 +12,6 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { emit } from '@tauri-apps/api/event'
 import {
   commands,
   unwrapResult,
@@ -30,7 +29,7 @@ import {
   tellFailed,
   type Editable,
 } from './saves'
-import { TASKS_CHANGED } from './tasks'
+import { tellOtherWindows } from './tasks'
 
 export const ideaKeys = {
   all: ['ideas'] as const,
@@ -172,7 +171,7 @@ export const useIdeaLinks = (id: number) =>
 async function refetch(client: QueryClient) {
   await client.invalidateQueries({ queryKey: ideaKeys.all })
   await client.invalidateQueries({ queryKey: ['tasks'] })
-  await emit(TASKS_CHANGED)
+  await tellOtherWindows()
 }
 
 /** A write whose caller says what went wrong. */
@@ -247,15 +246,32 @@ export function useDeleteIdea() {
   })
 }
 
-export const useCreateTag = () =>
-  useIdeaMutation(async ({ name, color }: { name: string; color: string }) =>
-    unwrapResult(await commands.createTag(name, color))
-  )
+/** The new tag, or the one that has this name. */
+export function useCreateTag() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ name, color }: { name: string; color: string }) =>
+      unwrapResult(await commands.createTag(name, color)),
+    // At once, as `apply` above finds an idea's tags there.
+    onSuccess: tag =>
+      client.setQueryData<Tag[]>(ideaKeys.tags, (tags = []) =>
+        tags.some(t => t.id === tag.id) ? tags : [...tags, tag]
+      ),
+    // Not awaited: the next tag is being typed already.
+    onSettled: () => void refetch(client),
+  })
+}
 
 export const useAddIdeaStep = () =>
   useIdeaMutation(
     async ({ ideaId, title }: { ideaId: number; title: string }) =>
       unwrapResult(await commands.addIdeaStep(ideaId, title))
+  )
+
+/** The checklist offered to an idea that has none. */
+export const useAddUsualSteps = () =>
+  useIdeaMutation(async (ideaId: number) =>
+    unwrapResult(await commands.addUsualIdeaSteps(ideaId))
   )
 
 export const useSetIdeaStepDone = () =>
@@ -306,17 +322,6 @@ export const useIdeaTodos = (id: number) =>
     queryKey: ['ideas', 'todos', id] as const,
     queryFn: async () => unwrapResult(await commands.listIdeaTodos(id)),
   })
-
-export const useAddIdeaTodo = () =>
-  useIdeaMutation(
-    async (a: { ideaId: number; title: string; dueDate: string | null }) =>
-      unwrapResult(await commands.addIdeaTodo(a.ideaId, a.title, a.dueDate))
-  )
-
-export const useSetIdeaTodoDone = () =>
-  useIdeaMutation(async ({ id, done }: { id: number; done: boolean }) =>
-    unwrapResult(await commands.setIdeaTodoDone(id, done))
-  )
 
 export const useDeleteIdeaTodo = () =>
   useQuietIdeaMutation(async (id: number) =>

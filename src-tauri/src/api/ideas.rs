@@ -83,6 +83,12 @@ pub fn add_idea_step(
 
 #[tauri::command]
 #[specta::specta]
+pub fn add_usual_idea_steps(state: State<'_, AppState>, idea_id: i64) -> AppResult<Vec<IdeaStep>> {
+    parts::add_usual_steps(&mut state.db(), idea_id)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn set_idea_step_done(
     state: State<'_, AppState>,
     id: i64,
@@ -175,7 +181,7 @@ pub fn set_idea_todo_done(state: State<'_, AppState>, id: i64, done: bool) -> Ap
 #[tauri::command]
 #[specta::specta]
 pub fn delete_idea_todo(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
-    state.removing("Delete to-do", "tasks", id, |db| notes::delete_todo(db, id))
+    state.removing("Delete task", "tasks", id, |db| notes::delete_todo(db, id))
 }
 
 #[tauri::command]
@@ -208,7 +214,7 @@ pub fn update_idea_problem(
 #[tauri::command]
 #[specta::specta]
 pub fn delete_idea_problem(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
-    state.removing("Delete problem", "idea_problems", id, |db| {
+    state.removing("Delete question", "idea_problems", id, |db| {
         notes::delete_problem(db, id)
     })
 }

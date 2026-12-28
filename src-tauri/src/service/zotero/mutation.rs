@@ -114,6 +114,7 @@ pub fn disconnect(conn: &mut Connection, disconnects: &AtomicU64) -> AppResult<(
 fn clear(tx: &Connection) -> AppResult<()> {
     tx.execute_batch(
         "DELETE FROM zotero_state;
+         DELETE FROM zotero_citations;
          DELETE FROM zotero_item_collections;
          DELETE FROM zotero_collections;
          DELETE FROM zotero_items;
@@ -268,7 +269,8 @@ fn take_details(tx: &Connection) -> AppResult<()> {
 
 /// The paper of a Zotero item, made now if there is none: called when the
 /// item gets something of EnvForIO's own (a status, a note, an idea). One
-/// paper for all its copies, made from the first.
+/// paper for all its copies, made from the first. It has no status yet: being
+/// linked to an idea does not mean that it is to be read.
 pub fn keep(conn: &mut Connection, key: &str) -> AppResult<Paper> {
     let key = &query::first_copy(conn, key)?;
     let found = query::get(conn, key)?;
@@ -280,7 +282,7 @@ pub fn keep(conn: &mut Connection, key: &str) -> AppResult<Paper> {
             if meta.title.is_empty() {
                 meta.title = "Untitled".into(); // a paper must have a title
             }
-            papers::mutation::insert(&tx, &meta)?.id
+            papers::mutation::insert_as(&tx, &meta, None)?.id
         }
     };
     // Not if it is another item already (Zotero has this paper twice).

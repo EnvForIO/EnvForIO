@@ -4,8 +4,7 @@
  * the groups were never read. The list below stays as it is.
  */
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Banner } from '@/components/ui/banner'
 import type { ZoteroStatus } from '@/lib/tauri-bindings'
 import { useLibraryStore } from '@/store/library-store'
 import { SyncProblem } from './SyncProblem'
@@ -17,22 +16,14 @@ function Band({
   children: React.ReactNode
   onDismiss?: () => void
 }) {
-  const { t } = useTranslation()
   return (
-    <div className="flex items-start gap-3 rounded-md bg-muted px-3 py-2 text-sm">
+    <Banner
+      status={onDismiss ? 'warning' : 'info'}
+      onDismiss={onDismiss}
+      className="m-2 mb-0"
+    >
       {children}
-      {onDismiss && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="ms-auto"
-          aria-label={t('library.dismiss')}
-          onClick={onDismiss}
-        >
-          <XIcon className="size-4" />
-        </Button>
-      )}
-    </div>
+    </Banner>
   )
 }
 

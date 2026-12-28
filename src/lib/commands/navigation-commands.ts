@@ -1,12 +1,11 @@
 import { Sidebar, PanelRight, Settings } from 'lucide-react'
-import { useUIStore } from '@/store/ui-store'
+import { hasTasks, useUIStore } from '@/store/ui-store'
 import type { AppCommand } from './types'
 
 export const navigationCommands: AppCommand[] = [
   {
     id: 'show-left-sidebar',
     labelKey: 'commands.showLeftSidebar.label',
-    descriptionKey: 'commands.showLeftSidebar.description',
     icon: Sidebar,
     group: 'navigation',
     shortcut: 'CmdOrCtrl+1',
@@ -22,7 +21,6 @@ export const navigationCommands: AppCommand[] = [
   {
     id: 'hide-left-sidebar',
     labelKey: 'commands.hideLeftSidebar.label',
-    descriptionKey: 'commands.hideLeftSidebar.description',
     icon: Sidebar,
     group: 'navigation',
     shortcut: 'CmdOrCtrl+1',
@@ -38,7 +36,6 @@ export const navigationCommands: AppCommand[] = [
   {
     id: 'show-right-sidebar',
     labelKey: 'commands.showRightSidebar.label',
-    descriptionKey: 'commands.showRightSidebar.description',
     icon: PanelRight,
     group: 'navigation',
     shortcut: 'CmdOrCtrl+2',
@@ -48,13 +45,15 @@ export const navigationCommands: AppCommand[] = [
       useUIStore.getState().setRightSidebarVisible(true)
     },
 
-    isAvailable: () => !useUIStore.getState().rightSidebarVisible,
+    isAvailable: () => {
+      const { page, rightSidebarVisible } = useUIStore.getState()
+      return hasTasks(page) && !rightSidebarVisible
+    },
   },
 
   {
     id: 'hide-right-sidebar',
     labelKey: 'commands.hideRightSidebar.label',
-    descriptionKey: 'commands.hideRightSidebar.description',
     icon: PanelRight,
     group: 'navigation',
     shortcut: 'CmdOrCtrl+2',
@@ -70,7 +69,6 @@ export const navigationCommands: AppCommand[] = [
   {
     id: 'open-preferences',
     labelKey: 'commands.openPreferences.label',
-    descriptionKey: 'commands.openPreferences.description',
     icon: Settings,
     group: 'settings',
     shortcut: 'CmdOrCtrl+,',

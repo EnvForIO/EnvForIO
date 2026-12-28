@@ -1172,9 +1172,11 @@ dependencies = [
 name = "envforio"
 version = "0.1.1"
 dependencies = [
+ "aho-corasick",
  "chrono",
  "chrono-tz",
  "diffy",
+ "encoding_rs",
  "feed-rs",
  "html-escape",
  "log",

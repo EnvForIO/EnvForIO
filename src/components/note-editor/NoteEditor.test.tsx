@@ -44,3 +44,36 @@ it('gives each note its own text and history', async () => {
   expect(second.state.doc.toString()).toBe('Second')
   expect(undo(second)).toBe(false)
 })
+
+it('goes on after the words written last, or at the end without them', async () => {
+  const text = 'Falls to zero.\n\nThe end.'
+  const start = async (noteKey: string, startAfter: string) => {
+    const given = { ...props, noteKey, startAfter, initialText: text }
+    const { unmount } = render(<NoteEditor {...given} />)
+    const view = viewOf(await screen.findByRole('textbox', { name: 'Note' }))
+    const { head } = view.state.selection.main
+    unmount()
+    return head
+  }
+  expect(await start('c', 'Falls to')).toBe('Falls to'.length)
+  // Also in a note seen before, whose last place is another.
+  expect(await start('c', 'rewritten since')).toBe(text.length)
+})
+
+it('comes back to the last place only where it is asked to', async () => {
+  const start = async (keepsPlace: boolean) => {
+    const given = { ...props, noteKey: 'd', keepsPlace, initialText: 'Words' }
+    const { unmount } = render(<NoteEditor {...given} />)
+    const view = viewOf(await screen.findByRole('textbox', { name: 'Note' }))
+    const { head } = view.state.selection.main
+    const isFocused = view.hasFocus
+    act(() => view.dispatch({ selection: { anchor: 3 } }))
+    unmount()
+    return { head, isFocused }
+  }
+  const afresh = { head: 0, isFocused: false }
+  expect(await start(false)).toEqual(afresh)
+  expect(await start(false)).toEqual(afresh) // the notes of another paper
+  await start(true)
+  expect((await start(true)).head).toBe(3)
+})

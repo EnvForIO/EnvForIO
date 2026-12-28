@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import { openDailyNote, useNotesState } from '@/api/notes'
 import { formatShortcutForDisplay } from '@/lib/shortcut'
+import { tip } from '@/lib/tip'
 
 export function DailyNoteLink() {
   const { t } = useTranslation()
@@ -11,7 +12,11 @@ export function DailyNoteLink() {
     <button
       type="button"
       onClick={() => void openDailyNote()}
-      title={formatShortcutForDisplay('CmdOrCtrl+J')}
+      {...tip(
+        t('notes.todayHint', {
+          keys: formatShortcutForDisplay('CmdOrCtrl+J'),
+        })
+      )}
       className="ms-auto rounded-sm text-sm text-primary hover:underline"
     >
       {t('notes.today')}

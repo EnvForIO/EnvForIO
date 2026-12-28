@@ -1,47 +1,47 @@
 /** The selected paper of a map, with what one can do with it. */
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeftIcon,
+  ListIcon,
   BookOpenIcon,
-  ExternalLinkIcon,
   LibraryIcon,
   LocateFixedIcon,
 } from 'lucide-react'
-import { openUrl } from '@tauri-apps/plugin-opener'
-import { toast } from 'sonner'
-import { openInZotero } from '@/api/paper-map'
+import { usePaper } from '@/api/papers'
+import { openInZotero, useZoteroItem } from '@/api/zotero'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { Button } from '@/components/ui/button'
-import type { MapPaper, OwnedPaper } from '@/lib/tauri-bindings'
-import { useUIStore } from '@/store/ui-store'
+import type { MapPaper } from '@/lib/tauri-bindings'
 import { useMapStore } from './map-store'
-import { targetOf } from './model'
+import { paperIdOf } from './model'
 import { OwnMark } from './OwnMark'
+import { openInLibrary } from './open-in-library'
 
 const NAMED = 6 // authors; some papers have a thousand
 
 export function PaperCard({
   paper,
-  own,
   isCentre,
+  hasCitations,
   onClose,
 }: {
   paper: MapPaper
-  own: OwnedPaper | undefined
   isCentre: boolean
+  hasCitations: boolean // else nobody knows yet who cites it
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const centre = useMapStore(state => state.centre)
-  const openPaper = useUIStore(state => state.openPaper)
-  const { paperId, zoteroKey } = own ?? { paperId: null, zoteroKey: null }
+  const openMap = useMapStore(state => state.open)
+  const paperId = paperIdOf(paper.id)
+  const { data: own } = usePaper(paperId)
+  const { data: found } = useZoteroItem(paperId === null ? paper.id : null)
+  const summary = own?.summary ?? found?.summary
   const more = paper.authors.length - NAMED
   const authors = paper.authors.slice(0, NAMED).join(', ')
   return (
     <>
       <div className="px-2 pt-3">
         <Button size="sm" variant="ghost" autoFocus onClick={onClose}>
-          <ArrowLeftIcon className="size-4" />
+          <ListIcon className="size-4" />
           {t('paperMap.backToList')}
         </Button>
       </div>
@@ -55,62 +55,52 @@ export function PaperCard({
               </p>
             )}
             <p>{[paper.venue, paper.year].filter(Boolean).join(', ')}</p>
-            <p>{t('paperMap.cited', { count: paper.cited })}</p>
-            {own && (
+            {hasCitations && (
+              <p>{t('paperMap.citedHere', { count: paper.citedHere })}</p>
+            )}
+            {paper.hasNotes && (
               <p className="flex items-center gap-1.5 text-foreground">
-                <OwnMark ownership={own.hasNotes ? 'notes' : 'library'} />
-                {t(`paperMap.own.${own.hasNotes ? 'notes' : 'library'}`)}
+                <OwnMark />
+                {t('paperMap.withNotes')}
               </p>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
             {!isCentre && (
-              <Button size="sm" onClick={() => centre(targetOf(paper))}>
+              <Button size="sm" onClick={() => openMap(paper)}>
                 <LocateFixedIcon className="size-3.5" />
                 {t('paperMap.centreHere')}
+              </Button>
+            )}
+            {found?.item.hasPdf && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void openInZotero(paper.id, 'Pdf')}
+              >
+                <BookOpenIcon className="size-3.5" />
+                {t(`zotero.open.${found.item.fileType ?? 'Pdf'}`)}
               </Button>
             )}
             <Button
               size="sm"
               variant="outline"
-              onClick={() => void openUrl(paper.url)}
+              onClick={() => openInLibrary(paper.id)}
             >
-              <ExternalLinkIcon className="size-3.5" />
-              {t('paperMap.openPage')}
+              <LibraryIcon className="size-3.5" />
+              {t('paperMap.openInLibrary')}
             </Button>
-            {zoteroKey !== null && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  void openInZotero(zoteroKey).catch(() =>
-                    toast.error(t('paperMap.zoteroFailed'))
-                  )
-                }
-              >
-                <BookOpenIcon className="size-3.5" />
-                {t('paperMap.openInZotero')}
-              </Button>
-            )}
-            {paperId !== null && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => openPaper(paperId)}
-              >
-                <LibraryIcon className="size-3.5" />
-                {t('paperMap.openInLibrary')}
-              </Button>
-            )}
           </div>
-          <section>
-            <h3 className="mb-1 text-sm font-semibold">
-              {t('papers.abstract')}
-            </h3>
-            <p className="text-ui/5 text-pretty text-foreground/85">
-              {paper.summary || t('paperMap.noAbstract')}
-            </p>
-          </section>
+          {summary && (
+            <section>
+              <h3 className="mb-1 text-sm font-semibold">
+                {t('papers.abstract')}
+              </h3>
+              <p className="text-ui/5 text-pretty text-foreground/85">
+                {summary}
+              </p>
+            </section>
+          )}
         </article>
       </FitScrollArea>
     </>

@@ -139,7 +139,7 @@ describe('pictures from the web', () => {
       '|\n\n![d](assets/d.png)\n\n![a](https://a.org/1.png)\n\n![b](HTTP://b.org/2.png)'
     )
     expect(pictures()).toEqual([expect.stringContaining('assets/d.png')])
-    expect(document.body.textContent).toContain('Picture from a.org')
+    expect(document.body.textContent).toContain('Image from a.org')
   })
 
   it('load by host, and only in that note', async () => {
@@ -153,4 +153,13 @@ describe('pictures from the web', () => {
     openNote(text)
     expect(pictures()).toEqual([])
   })
+})
+
+it('follows a link in a drawn table', () => {
+  const openLink = vi.fn()
+  openNote('text|\n\n a | b \n---|---\n [[Method]] | c ', { openLink })
+  const link = document.querySelector('.note-table .note-link')
+  for (const type of ['mousedown', 'click'])
+    link?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
+  expect(openLink).toHaveBeenCalledWith('Method')
 })

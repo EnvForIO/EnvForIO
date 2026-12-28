@@ -1,9 +1,22 @@
-import { BugIcon, DownloadIcon, FolderOpenIcon } from 'lucide-react'
+import {
+  BugIcon,
+  DownloadIcon,
+  FolderOpenIcon,
+  KeyboardIcon,
+} from 'lucide-react'
 import type { AppCommand } from './types'
 import { openLogFolder, reportProblem } from '@/lib/feedback'
 import { checkForUpdates } from '@/lib/updates'
+import { useUIStore } from '@/store/ui-store'
 
 export const helpCommands: AppCommand[] = [
+  {
+    id: 'help-shortcuts',
+    labelKey: 'preferences.shortcuts',
+    icon: KeyboardIcon,
+    group: 'help',
+    execute: () => useUIStore.getState().openPreferencesAt('shortcuts'),
+  },
   {
     id: 'help-check-for-updates',
     labelKey: 'commands.checkForUpdates.label',

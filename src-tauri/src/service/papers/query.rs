@@ -70,7 +70,8 @@ pub fn find(conn: &Connection, paper: &PaperRef) -> AppResult<Option<Paper>> {
 }
 
 pub fn counts(conn: &Connection) -> AppResult<PaperCounts> {
-    let mut stmt = conn.prepare("SELECT status, count(*) FROM papers GROUP BY status")?;
+    let mut stmt = conn
+        .prepare("SELECT status, count(*) FROM papers WHERE status IS NOT NULL GROUP BY status")?;
     let found: Vec<(ReadingStatus, i64)> = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
@@ -79,7 +80,8 @@ pub fn counts(conn: &Connection) -> AppResult<PaperCounts> {
         .map(|&s| (s, found.iter().find(|f| f.0 == s).map_or(0, |f| f.1)))
         .collect();
     Ok(PaperCounts {
-        all: by_status.iter().map(|s| s.1).sum(),
+        // Also those without a status.
+        all: conn.query_row("SELECT count(*) FROM papers", [], |r| r.get(0))?,
         by_status,
     })
 }

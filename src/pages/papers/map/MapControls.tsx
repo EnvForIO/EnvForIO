@@ -27,7 +27,7 @@ export function MapControls({
       role="group"
       aria-label={label}
       style={{ insetInlineEnd: end + 8 }}
-      className="absolute bottom-3 flex flex-col rounded-md bg-background/75"
+      className="absolute bottom-1 flex map-over flex-col rounded-md"
     >
       {buttons.map(({ icon: Icon, text, run }) => (
         <Button

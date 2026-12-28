@@ -4,13 +4,14 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PlayIcon, SquareIcon } from 'lucide-react'
+import { PlayIcon } from 'lucide-react'
 import {
   useCompletePartially,
   useRunningTimer,
   useStartTimer,
   useStopTimer,
 } from '@/api/timer'
+import { StopIcon } from '@/components/StopIcon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatMinutes } from '@/lib/duration'
@@ -31,7 +32,7 @@ export function TimerSection({ task }: { task: Task }) {
 
   if (task.doneAt !== null) {
     return task.actualMinutes ? (
-      <p className="px-1 text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t('timer.actual', { minutes: formatMinutes(task.actualMinutes) })}
       </p>
     ) : null
@@ -45,15 +46,15 @@ export function TimerSection({ task }: { task: Task }) {
     )
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border p-2">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {running ? (
           <Button
             size="sm"
-            variant="destructive"
+            variant="outline"
             onClick={() => stopTimer.mutate(undefined)}
           >
-            <SquareIcon className="size-3.5 fill-current" />
+            <StopIcon />
             <Elapsed startedAt={timer.startedAt} />
           </Button>
         ) : (
@@ -66,13 +67,18 @@ export function TimerSection({ task }: { task: Task }) {
             {t('timer.start')}
           </Button>
         )}
-        <span className="flex-1 text-xs text-muted-foreground">
+        <span className="flex-1 text-xs whitespace-nowrap text-muted-foreground">
           {t('timer.actual', {
             minutes: formatMinutes(task.actualMinutes ?? 0),
           })}
         </span>
         {task.estimateMinutes !== null && !splitting && (
-          <Button size="sm" variant="ghost" onClick={() => setSplitting(true)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="-mx-2 px-2"
+            onClick={() => setSplitting(true)}
+          >
             {t('timer.didPart')}
           </Button>
         )}

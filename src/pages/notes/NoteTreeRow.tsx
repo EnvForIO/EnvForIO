@@ -42,14 +42,13 @@ export function NoteTreeRow({
       aria-selected={isShown}
       draggable={!isRenaming}
       onClick={isRenaming ? undefined : onActivate}
-      title={row.name}
       style={{
         top,
         height: height - 2,
         paddingInlineStart: 6 + row.depth * INDENT,
       }}
       className={cn(
-        'absolute inset-x-0 flex items-center gap-1 rounded-md pe-2 text-ui select-none hover:bg-foreground/[0.04]',
+        'absolute inset-x-0 flex items-center gap-1 rounded-md pe-2 text-ui select-none hover:bg-accent',
         isShown &&
           'bg-selected font-medium text-selected-text hover:bg-selected',
         isCurrent &&

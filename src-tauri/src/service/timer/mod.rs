@@ -6,6 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use specta::Type;
 
+use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::errors::{AppError, AppResult};
 use crate::service::tasks::query;
@@ -40,18 +41,21 @@ pub fn start(conn: &Connection, task_id: i64) -> AppResult<RunningTimer> {
     if task.done_at.is_some() {
         return Err(AppError::invalid("the task is already done"));
     }
-    stop(conn)?;
-    let now = now_timestamp();
-    conn.execute(
-        "INSERT INTO time_entries (task_id, started_at) VALUES (?1, ?2)",
-        params![task_id, now],
-    )?;
-    // Timing a task means working on it: "Doing" on its project's board.
-    conn.execute(
-        "UPDATE tasks SET started_at = coalesce(started_at, ?2) WHERE id = ?1",
-        params![task_id, now],
-    )?;
-    running(conn)?.ok_or_else(|| AppError::invalid("timer did not start"))
+    together(conn, || {
+        stop(conn)?;
+        let now = now_timestamp();
+        conn.execute(
+            "INSERT INTO time_entries (task_id, started_at) VALUES (?1, ?2)",
+            params![task_id, now],
+        )?;
+        // Timing a task means working on it: "Doing" on its project's board.
+        conn.execute(
+            "UPDATE tasks SET started_at = coalesce(started_at, ?2) WHERE id = ?1",
+            params![task_id, now],
+        )?;
+        Ok(())
+    })?;
+    running(conn)?.ok_or_else(|| AppError::invalid("the timer did not start. Try again."))
 }
 
 /// Stop the running session, if any, and credit its minutes to the task.
@@ -70,16 +74,18 @@ pub fn stop_at(conn: &Connection, end: &str) -> AppResult<i64> {
     let early = matches!((began, DateTime::parse_from_rfc3339(end)), (Ok(a), Ok(b)) if b < a);
     let end = if early { &timer.started_at } else { end };
     let minutes = minutes_between(&timer.started_at, end);
-    conn.execute(
-        "UPDATE time_entries SET ended_at = ?1 WHERE ended_at IS NULL",
-        params![end],
-    )?;
-    conn.execute(
-        "UPDATE tasks SET actual_minutes = coalesce(actual_minutes, 0) + ?2, updated_at = ?3
-         WHERE id = ?1",
-        params![timer.task_id, minutes, now_timestamp()],
-    )?;
-    Ok(minutes)
+    together(conn, || {
+        conn.execute(
+            "UPDATE time_entries SET ended_at = ?1 WHERE ended_at IS NULL",
+            params![end],
+        )?;
+        conn.execute(
+            "UPDATE tasks SET actual_minutes = coalesce(actual_minutes, 0) + ?2, updated_at = ?3
+             WHERE id = ?1",
+            params![timer.task_id, minutes, now_timestamp()],
+        )?;
+        Ok(minutes)
+    })
 }
 
 /// Whole minutes between two RFC 3339 timestamps, rounded to the nearest minute.
@@ -118,6 +124,20 @@ mod tests {
         stop(&conn).unwrap();
         assert!(running(&conn).unwrap().is_none());
         assert_eq!(stop(&conn).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_session_ends_with_its_minutes_or_not_at_all() {
+        let conn = open_in_memory();
+        let a = create(&conn, "write", TaskView::Tasks, "2026-11-20").unwrap();
+        start(&conn, a.id).unwrap();
+        conn.execute_batch(
+            "CREATE TRIGGER power_cut BEFORE UPDATE OF actual_minutes ON tasks
+             BEGIN SELECT raise(ABORT, 'off'); END",
+        )
+        .unwrap();
+        assert!(stop(&conn).is_err());
+        assert_eq!(running(&conn).unwrap().unwrap().task_id, a.id);
     }
 
     #[test]

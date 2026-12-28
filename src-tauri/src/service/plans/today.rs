@@ -5,11 +5,14 @@
 //! today's line; only changing the plan (estimates, dates, capacity) does.
 //! The first time a day's line is computed it is also stored in `daily_lines`.
 
+use chrono::NaiveDate;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use specta::Type;
 
+use super::hours::{self, TodayHours};
 use super::work::{parse_date, projects, work_at, Estimates};
+use crate::db::together;
 use crate::domain::safety_line::allocate;
 use crate::errors::{AppError, AppResult};
 use crate::service::capacity::CapacityTable;
@@ -29,25 +32,41 @@ pub struct ProjectLine {
 #[serde(rename_all = "camelCase")]
 pub struct TodayLine {
     pub date: String,
-    pub minutes: i64,
+    pub minutes: i64, // the projects' shares; the whole day is in `hours`
     pub done_minutes: i64,
-    pub capacity: Option<i64>, // today's available minutes; None = no limit
+    pub hours: TodayHours,
+    pub capacity: Option<i64>, // today's available minutes, after meetings; None = no limit
+    pub meetings: i64,         // minutes of them that were taken off
     pub projects: Vec<ProjectLine>,
 }
 
 pub fn today_line(conn: &Connection, today: &str) -> AppResult<TodayLine> {
     let day = parse_date(today).ok_or_else(|| AppError::invalid("not a date"))?;
-    let rows = projects(conn)?;
-    let estimates = Estimates::load(conn)?;
     let capacity = CapacityTable::load(conn)?;
-    let options = settings::load(conn)?.options();
-    let alloc = allocate(
-        day,
-        &work_at(&rows, &estimates, day),
-        &|d| capacity.on(d),
-        options,
-    );
+    let lines = lines(conn, day, &Estimates::load(conn)?, &capacity)?;
+    snapshot(conn, today, &lines)?;
+    Ok(TodayLine {
+        date: today.to_string(),
+        minutes: lines.iter().map(|p| p.minutes).sum(),
+        done_minutes: lines.iter().map(|p| p.done_minutes).sum(),
+        hours: hours::today_hours(conn, day, &lines, &capacity)?,
+        capacity: capacity.on(day),
+        meetings: capacity.busy_on(day),
+        projects: lines,
+    })
+}
 
+/// Each project's share of `day`, the largest first.
+pub(super) fn lines(
+    conn: &Connection,
+    day: NaiveDate,
+    estimates: &Estimates,
+    capacity: &CapacityTable,
+) -> AppResult<Vec<ProjectLine>> {
+    let rows = projects(conn)?;
+    let options = settings::load(conn)?.options();
+    let work = work_at(&rows, estimates, day);
+    let alloc = allocate(day, &work, &|d| capacity.on(d), options);
     let mut lines: Vec<ProjectLine> = rows
         .into_iter()
         .map(|p| ProjectLine {
@@ -64,15 +83,7 @@ pub fn today_line(conn: &Connection, today: &str) -> AppResult<TodayLine> {
             .cmp(&a.minutes)
             .then(a.project_id.cmp(&b.project_id))
     });
-
-    snapshot(conn, today, &lines)?;
-    Ok(TodayLine {
-        date: today.to_string(),
-        minutes: lines.iter().map(|p| p.minutes).sum(),
-        done_minutes: lines.iter().map(|p| p.done_minutes).sum(),
-        capacity: capacity.on(day),
-        projects: lines,
-    })
+    Ok(lines)
 }
 
 /// Store the day's line the first time it is seen; later calls leave it alone.
@@ -85,17 +96,19 @@ fn snapshot(conn: &Connection, date: &str, lines: &[ProjectLine]) -> AppResult<(
     if seen > 0 {
         return Ok(());
     }
-    conn.execute(
-        "INSERT INTO daily_lines (date, project_id, minutes) VALUES (?1, 0, 0)",
-        params![date],
-    )?;
-    for line in lines.iter().filter(|l| l.minutes > 0) {
+    together(conn, || {
         conn.execute(
-            "INSERT INTO daily_lines (date, project_id, minutes) VALUES (?1, ?2, ?3)",
-            params![date, line.project_id, line.minutes],
+            "INSERT INTO daily_lines (date, project_id, minutes) VALUES (?1, 0, 0)",
+            params![date],
         )?;
-    }
-    Ok(())
+        for line in lines.iter().filter(|l| l.minutes > 0) {
+            conn.execute(
+                "INSERT INTO daily_lines (date, project_id, minutes) VALUES (?1, ?2, ?3)",
+                params![date, line.project_id, line.minutes],
+            )?;
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]

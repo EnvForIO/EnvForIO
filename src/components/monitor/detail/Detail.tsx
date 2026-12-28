@@ -2,21 +2,30 @@
  * One machine in detail: back to the overview, its name, GPUs and status;
  * a tile per GPU with the programs on it; the GPU heatmap beside CPU and
  * storage. A machine that
- * cannot be read says why. It can be taken off the overview from here.
+ * cannot be read says why, and dims its last reading. It can be taken off
+ * the overview from here.
  */
+import { BarCrumbs } from '@/components/layout/BarCrumbs'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangleIcon, ChevronLeftIcon } from 'lucide-react'
+import { AlertTriangleIcon } from 'lucide-react'
 import { useMachineInfo, useRemoveMachine } from '@/api/monitor'
+import { CopyButton } from '@/components/CopyButton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { MonitorTarget } from '@/lib/tauri-bindings'
 import { useMonitorStore } from '@/store/monitor-store'
-import { gpuSummary, status, targetId } from '../machine'
-import { StatusPill } from '../parts'
+import { gpuSummary, targetId, troubles } from '../machine'
+import { fullMoment, inText, moment } from '@/lib/day-label'
+import { StatusPill, Tile } from '../parts'
+import { useReadings } from '../readings'
+import { whySilent } from '../silence'
+import { troubleText } from '../silence-text'
+import { TryAgain } from '../TryAgain'
 import { useMachineLabel } from '../useMachineLabel'
 import { GpuTile } from './GpuTile'
 import { Heatmap } from './Heatmap'
 import { CpuTile, StorageTile } from './SystemTiles'
+import { tip } from '@/lib/tip'
 
 const NO_HISTORY: never[] = []
 
@@ -45,6 +54,9 @@ export function Detail({
   const { data: info } = useMachineInfo(target)
   const remove = useRemoveMachine()
   const now = history.at(-1)
+  const [reading] = useReadings([target])
+  const isOld = !reading?.answered
+  const why = whySilent(error, target, t)
   const spec = [
     now && now.gpus.length > 0 ? gpuSummary(now.gpus) : null,
     info?.cpuBrand,
@@ -54,26 +66,38 @@ export function Detail({
     .join(', ')
 
   return (
-    <div className="flex flex-col gap-3">
-      <header className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-0.5 text-sm text-primary hover:underline"
-        >
-          <ChevronLeftIcon className="size-4" />
-          {t('monitor.allMachines')}
-        </button>
-        <div className="min-w-0">
-          <h1 className="truncate type-page">{label(target)}</h1>
-          <p className="truncate text-xs text-[var(--m-muted)]">{spec}</p>
+    <div className="flex flex-col gap-2">
+      <BarCrumbs
+        above={t('monitor.title')}
+        here={label(target)}
+        onUp={onBack}
+      />
+      <header className="page-head flex-wrap gap-x-3">
+        <div className="page-title">
+          <div className="group/name flex min-w-0 items-center gap-2">
+            <h1 className="truncate type-page">{label(target)}</h1>
+            {target.kind === 'ssh' && (
+              <CopyButton
+                value={target.host}
+                label={t('copy.host')}
+                className="opacity-0 group-hover/name:opacity-100 focus-visible:opacity-100"
+              />
+            )}
+          </div>
+          <p className="truncate text-ui text-[var(--m-muted)]">{spec}</p>
         </div>
         <div className="ms-auto flex items-center gap-2">
-          <StatusPill status={status(now, error)} />
+          <StatusPill
+            status={reading?.state ?? 'connecting'}
+            text={
+              now && reading?.state === 'attention'
+                ? `${t('monitor.status.attention')}: ${troubleText(troubles(now), t)}`
+                : undefined
+            }
+          />
           <Button
             size="sm"
             variant="ghost"
-            className="text-[var(--m-muted)]"
             onClick={() => remove.mutate(target, { onSuccess: onBack })}
           >
             {t('monitor.remove')}
@@ -82,29 +106,47 @@ export function Detail({
       </header>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-[10px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+        <Tile className="flex items-start gap-2.5 text-sm">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div className="flex flex-col gap-0.5">
             <span>{t('monitor.unreachable')}</span>
+            {why !== error && <span>{why}</span>}
             <code className="text-xs break-all text-muted-foreground">
               {error}
             </code>
           </div>
-        </div>
+          <span className="ms-auto flex shrink-0 items-center gap-2">
+            <TryAgain machines={[target]} />
+            <CopyButton value={error} label={t('copy.error')} />
+          </span>
+        </Tile>
       )}
 
       {!now ? (
         !error && (
-          <p className="text-sm text-[var(--m-muted)]">
+          <p className="px-(--page-pad) text-sm text-[var(--m-muted)]">
             {t('monitor.waiting')}
           </p>
         )
       ) : (
-        <>
+        <div
+          className={cn(
+            'flex flex-col gap-2',
+            isOld && '[--m-tile:transparent] grayscale'
+          )}
+        >
+          {isOld && (
+            <p
+              {...tip(fullMoment(now.atMs))}
+              className="self-start px-(--page-pad) text-sm"
+            >
+              {t('monitor.lastReading', { at: inText(moment(now.atMs)) })}
+            </p>
+          )}
           {now.gpus.length > 0 && (
             <div
               className={cn(
-                'grid gap-3',
+                'grid gap-2',
                 GPU_COLUMNS[now.gpus.length] ?? GPU_COLUMNS[4]
               )}
             >
@@ -113,14 +155,14 @@ export function Detail({
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Heatmap history={history} />
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               <CpuTile now={now} info={info} />
               <StorageTile now={now} />
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   )

@@ -1,10 +1,10 @@
 /**
- * The Library with Zotero connected: collections (can be folded away), the
- * list, and the selected paper. All of it is the copy of the last sync.
+ * The Library with Zotero connected: collections (folded away by hand, or
+ * where they have no room), the list, and the selected paper. All of it is the copy of the last sync.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PanelLeftIcon, SearchIcon, XIcon } from 'lucide-react'
+import { NetworkIcon, SearchIcon, XIcon } from 'lucide-react'
 import {
   useZoteroCollections,
   useZoteroItems,
@@ -16,17 +16,33 @@ import type { ZoteroStatus } from '@/lib/tauri-bindings'
 import { BarSlot } from '@/components/layout/BarSlot'
 import { Resizer } from '@/components/layout/Resizer'
 import { useWidth } from '@/hooks/use-width'
-import { useLibraryStore, type LibraryView } from '@/store/library-store'
+import { neighbour } from '@/lib/neighbour'
+import {
+  useLibraryPart,
+  useLibraryStore,
+  type LibraryView,
+} from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
 import { AddPaperRow } from './AddPaperRow'
 import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
 import { LibraryViews } from './LibraryViews'
+import { FolderMap } from './map/FolderMap'
+import { SortMenu } from './SortMenu'
 import { SyncControl } from './SyncControl'
 import { SyncMessage } from './SyncMessage'
-import { inView, search, type LibraryRow } from './library'
-import { NOTHING, only, select, type Selection } from './selection'
+import { useViewsRoom } from './use-views-room'
+import { ViewsToggle } from './ViewsToggle'
+import { inView, search, sorted, type LibraryRow } from './library'
+import { NOTHING, only, select, type Selection } from '@/lib/selection'
 import { useLibrary } from './use-library'
+import { focusList, usePaperKeys } from './use-paper-keys'
+
+/** What to do when a part of the library has no papers. */
+const emptyText = ({ kind }: LibraryView) =>
+  kind === 'status' || kind === 'own'
+    ? (`library.empty.${kind}` as const)
+    : 'library.empty.zotero'
 
 /** The row that a link elsewhere in the app opened, if any. */
 function linkedRow(rows: LibraryRow[], id: number | null, key: string | null) {
@@ -44,12 +60,16 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   const savedView = useLibraryStore(state => state.view)
   const columnOpen = useLibraryStore(state => state.columnOpen)
   const setView = useLibraryStore(state => state.setView)
-  const toggleColumn = useLibraryStore(state => state.toggleColumn)
+  const order = useLibraryStore(state => state.order)
+  const { measured, hasRoom } = useViewsRoom()
   const viewsWidth = useWidth('collections')
   const papersWidth = useWidth('papers')
-  const [typed, setTyped] = useState('')
+  const [typed, setTyped] = useLibraryPart('typed')
   const [adding, setAdding] = useState(false)
-  const [chosen, setChosen] = useState(NOTHING)
+  const [chosen, setChosen] = useLibraryPart('chosen')
+  // Also with a paper picked: then the map shows which one it is.
+  const [onMap, setOnMap] = useLibraryPart('onMap')
+  const reveal = useLibraryStore(state => state.reveal)
   const { rows, isLoading } = useLibrary()
   const includeBelow = useLibraryStore(state => state.includeBelow)
   const { data: libraries = [] } = useZoteroLibraries()
@@ -67,7 +87,7 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   const collection = view.kind === 'collection' ? view.key : null
   const { data: items = [] } = useZoteroItems(collection, includeBelow)
   const viewRows = inView(rows, view, new Set(items.map(i => i.key)))
-  const shown = search(viewRows, query)
+  const shown = sorted(search(viewRows, query), order)
 
   const selection = following ? (linked ? only(linked.id) : NOTHING) : chosen
 
@@ -94,11 +114,30 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   }
   const choose = (next: Selection) => change({ selection: next })
   const setQuery = (next: string) => change({ query: next })
-  const show = (next: LibraryView) => change({ view: next })
+  // Another folder shows its map, not the paper of the one before.
+  const show = (next: LibraryView) => {
+    setOnMap(false)
+    change({ view: next, selection: NOTHING })
+  }
   const everywhere = () => show({ kind: 'all' })
 
+  const chosenRows = rows.filter(row => selection.ids.includes(row.id))
+  const onLetter = usePaperKeys(chosenRows, () => setOnMap(false))
+  const isMap = viewRows.length > 0 && (onMap || selection.ids.length === 0)
+
+  const hasColumn = columnOpen && hasRoom
+  const views = (onView: (next: LibraryView) => void) => (
+    <LibraryViews
+      rows={rows}
+      libraries={libraries}
+      collections={collections}
+      view={view}
+      onView={onView}
+    />
+  )
+
   return (
-    <div className="panes">
+    <div className="panes" ref={measured}>
       <BarSlot>
         <div className="order-1 ms-auto pe-2">
           <SyncControl
@@ -107,21 +146,13 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
           />
         </div>
       </BarSlot>
-      {columnOpen && (
+      {hasColumn && (
         <>
           <FitScrollArea
             className="pane shrink-0"
             style={{ width: viewsWidth }}
           >
-            <div className="column-head">
-              <LibraryViews
-                rows={rows}
-                libraries={libraries}
-                collections={collections}
-                view={view}
-                onView={show}
-              />
-            </div>
+            <div className="column-head">{views(show)}</div>
           </FitScrollArea>
           <Resizer column="collections" />
         </>
@@ -131,17 +162,14 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
         style={{ width: papersWidth }}
       >
         <div className="column-head flex items-center gap-1.5">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="-ms-1.5"
-            aria-label={t('library.toggleViews')}
-            title={t('library.toggleViews')}
-            aria-pressed={columnOpen}
-            onClick={toggleColumn}
-          >
-            <PanelLeftIcon className="size-4" />
-          </Button>
+          <ViewsToggle hasRoom={hasRoom}>
+            {close =>
+              views(next => {
+                show(next)
+                close()
+              })
+            }
+          </ViewsToggle>
           <label className="flex h-8 field min-w-0 flex-1 gap-1.5">
             <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <input
@@ -153,7 +181,7 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
                 if (e.key === 'ArrowDown' && shown[0]) {
                   e.preventDefault()
                   choose(only(shown[0].id))
-                  document.getElementById('library-list')?.focus()
+                  focusList()
                 }
               }}
               placeholder={t('library.search')}
@@ -171,24 +199,43 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
             )}
           </label>
         </div>
-        <p className="flex gap-1.5 px-5 py-1.5 text-xs text-muted-foreground">
-          <span className="truncate font-medium text-foreground">
-            {viewName}
-          </span>
-          <span className="shrink-0 tabular-nums">
-            {query.trim() === ''
-              ? viewRows.length
-              : t('library.found', { n: shown.length, all: viewRows.length })}
-          </span>
-        </p>
+        <div className="flex items-center gap-1.5 px-5 py-1.5 text-xs text-muted-foreground">
+          {/* The column says both, if it is there. */}
+          {!hasColumn && (
+            <span className="truncate font-medium text-foreground">
+              {viewName}
+            </span>
+          )}
+          {(!hasColumn || query.trim() !== '') && (
+            <span className="shrink-0 tabular-nums">
+              {query.trim() === ''
+                ? viewRows.length
+                : t('library.found', { n: shown.length, all: viewRows.length })}
+            </span>
+          )}
+          {viewRows.length > 1 && !isMap && (
+            <button
+              type="button"
+              aria-label={t('library.toMap', { name: viewName })}
+              onClick={() => setOnMap(true)}
+              className="-my-1 flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-primary first:-ms-2 hover:bg-accent"
+            >
+              <NetworkIcon className="size-3.5" />
+              {/* No room for the word beside a name and what was found. */}
+              {(hasColumn || query.trim() === '') && t('paperMap.open')}
+            </button>
+          )}
+          <SortMenu />
+        </div>
         {shown.length > 0 ? (
           <LibraryList
-            // Starts at the top again for every search and view.
-            key={`${JSON.stringify(view)} ${query}`}
+            // Starts at the top again for every search, view and order.
+            key={`${JSON.stringify(view)} ${order} ${query}`}
+            name={`${JSON.stringify(view)} ${order} ${query}`}
             rows={shown}
             selection={selection}
             reveal={query === '' ? selection.cursor : null}
-            follow={linked?.id ?? null}
+            follow={linked?.id ?? (isMap ? selection.cursor : reveal)}
             onSelect={(id, mode) =>
               choose(
                 select(
@@ -203,11 +250,12 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
               choose({ ...selection, ids: shown.map(r => r.id) })
             }
             onClear={() => choose(NOTHING)}
+            onLetter={onLetter}
           />
         ) : (
           !isLoading && (
             <div className="px-2 py-6 text-sm text-muted-foreground">
-              <p>{query === '' ? t('library.empty') : t('library.noMatch')}</p>
+              <p>{t(query === '' ? emptyText(view) : 'library.noMatch')}</p>
               {query !== '' && view.kind !== 'all' && (
                 <Button
                   variant="link"
@@ -239,16 +287,39 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
             }}
           />
         )}
-        <FitScrollArea className="min-h-0 flex-1">
-          <div className="page-pad">
+        {isMap && (
+          <div className="min-h-0 flex-1">
+            <FolderMap
+              name={viewName}
+              rows={viewRows}
+              selected={selection.cursor}
+              onSelect={id => {
+                setOnMap(id !== null)
+                choose(id === null ? NOTHING : only(id))
+              }}
+              onOpen={() => setOnMap(false)}
+            />
+          </div>
+        )}
+        <FitScrollArea className={isMap ? 'hidden' : 'min-h-0 flex-1'}>
+          <div className="page-pad page-item">
             <div className="page-measure pb-10">
               <LibraryDetail
-                rows={rows.filter(row => selection.ids.includes(row.id))}
+                rows={chosenRows}
                 onGone={row => {
+                  const ids = shown.map(r => r.id)
+                  const next = neighbour(ids, row.id)
+                  const isLinked =
+                    useUIStore.getState().focusPaperId === row.paperId
                   // Another paper may have been picked meanwhile.
-                  setChosen(now => (now.ids.join() === row.id ? NOTHING : now))
-                  if (useUIStore.getState().focusPaperId === row.paperId)
-                    leaveLinked()
+                  setChosen(now =>
+                    !isLinked && now.ids.join() !== row.id
+                      ? now
+                      : next === null
+                        ? NOTHING
+                        : only(next)
+                  )
+                  if (isLinked) leaveLinked()
                 }}
               />
             </div>

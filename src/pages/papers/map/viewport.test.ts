@@ -5,7 +5,7 @@ const placed = [
   { id: 'a', x: -300, y: -200, r: 10 },
   { id: 'b', x: 300, y: 400, r: 10 },
 ]
-const size = { width: 1000, height: 700, covered: 300 }
+const size = { width: 1000, height: 700, covered: 300, bottom: 64 }
 const turn = { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false }
 
 it('fits every paper in view', () => {
@@ -13,8 +13,8 @@ it('fits every paper in view', () => {
   for (const p of placed) {
     expect(p.x * view.k + view.x).toBeGreaterThan(40)
     expect(p.x * view.k + view.x).toBeLessThan(660)
-    expect(p.y * view.k + view.y).toBeGreaterThan(84)
-    expect(p.y * view.k + view.y).toBeLessThan(640)
+    expect(p.y * view.k + view.y).toBeGreaterThan(39)
+    expect(p.y * view.k + view.y).toBeLessThan(600)
   }
   expect(fit(placed.slice(0, 1), size).k).toBe(1.35)
 })
@@ -24,7 +24,7 @@ it('zooms around the pointer, within limits', () => {
   const near = zoomAt(view, 2, 150, 120)
   expect(near).toEqual({ k: 2, x: -50, y: -80 })
   expect(zoomAt(view, 100, 0, 0).k).toBe(4)
-  expect(zoomAt(view, 0.001, 0, 0).k).toBe(0.35)
+  expect(zoomAt(view, 0.001, 0, 0).k).toBe(0.2)
 })
 
 it('zooms with a wheel or a pinch and moves with two fingers', () => {

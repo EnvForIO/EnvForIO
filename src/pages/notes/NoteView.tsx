@@ -1,5 +1,7 @@
 /**
- * One note: its folder, its title, the text, and who links to it. The text
+ * One note: its folder, its title, the text, and who links to it. The title is
+ * left out when the text begins with the same words (`own-title.ts`); the name
+ * in the bar or F2 brings it back to be changed. The text
  * is handed to Rust with every change and saved there; this only says how
  * that went.
  */
@@ -23,34 +25,99 @@ import { folderOf, noteName } from '@/lib/note-path'
 import type { NoteStatus } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { BarSlot } from '@/components/layout/BarSlot'
+import { useScaled } from '@/hooks/use-scaled'
+import { useWidth } from '@/hooks/use-width'
+import { WIDTHS } from '@/store/layout-store'
 import { useUIStore } from '@/store/ui-store'
 import { LinkedFrom } from './LinkedFrom'
 import { NoteTitle } from './NoteTitle'
 import { followLink } from './follow-link'
+import { saysItsName } from './own-title'
+import { LinkCard } from './LinkCard'
 import { followMove } from './useTreeActions'
+import { tip } from '@/lib/tip'
 
-// As wide as the text in the editor, so all of it shares one edge. At the
-// left, so the text does not jump between notes with and without links.
+// As wide as the text in the editor, so all of it shares one edge: see
+// `.note-pane` in pages.css.
 const COLUMN = 'note-column'
 
 export function NoteView({ path }: { path: string }) {
+  const { t } = useTranslation()
   const { data: note, error, isPlaceholderData } = useOpenNote(path)
   const text = useRef<HTMLDivElement>(null)
+  const linked = useWidth('linkedFrom')
+  const linkedFirst = useScaled(WIDTHS.linkedFrom.first)
   useEffect(() => closeEditor, [])
   // Only what was typed in can be news as "Saved".
   const [typedIn, setTypedIn] = useState<number | null>(null) // a session
+  const folder = folderOf(path).split('/').filter(Boolean).join(' / ')
+  const isNew = useUIStore(state => state.noteFocus === 'title')
+  const [renaming, setRenaming] = useState<string | null>(null) // a path
+  const isRenaming = renaming === path
+  // `note` may still be the one before: then its own name counts, as its text
+  // is what is shown.
+  const isSaid = note && saysItsName(note.text, noteName(note.path))
+  const showsTitle = isNew || isRenaming || !!error || isSaid === false
+
+  const head = useRef<HTMLElement>(null)
+  const rename = () => {
+    const field = head.current?.querySelector('textarea')
+    if (!field) return setRenaming(path)
+    field.focus()
+    field.select()
+  }
+  const toText = () =>
+    text.current
+      ?.querySelector<HTMLElement>('[contenteditable="true"]')
+      ?.focus()
+
+  // Only the text scrolls, so the wheel does that beside it too, except over
+  // links that need it themselves.
+  const onWheel = (e: React.WheelEvent) => {
+    const scroller = text.current?.querySelector('.cm-scroller')
+    const at = e.target as Element
+    if (!scroller || scroller.contains(at)) return
+    const links = at.closest('.linked-from')
+    if (links && links.scrollHeight > links.clientHeight) return
+    scroller.scrollTop += e.deltaY
+  }
+
   return (
-    <div className="@container min-h-0 flex-1">
+    <div
+      className="note-pane @container min-h-0 flex-1"
+      style={
+        {
+          '--linked': `${linked}px`,
+          '--linked-first': `${linkedFirst}px`,
+        } as React.CSSProperties
+      }
+      onWheel={onWheel}
+      onKeyDown={e => {
+        if (e.key !== 'F2') return
+        e.preventDefault()
+        rename()
+      }}
+    >
       <BarSlot>
         <div
           data-tauri-drag-region
           className="order-1 flex min-w-0 flex-1 items-baseline gap-3 ps-6 pe-3 text-xs text-muted-foreground"
         >
-          <span data-tauri-drag-region className="truncate">
-            {[
-              ...folderOf(path).split('/').filter(Boolean),
-              noteName(path),
-            ].join(' / ')}
+          <span data-tauri-drag-region className="flex min-w-0 whitespace-pre">
+            {folder && (
+              <span data-tauri-drag-region className="shrink-[4] truncate">
+                {folder}
+              </span>
+            )}
+            {folder && ' / '}
+            <button
+              type="button"
+              {...tip(t('notes.rename'), 'F2')}
+              onClick={rename}
+              className="truncate rounded-sm hover:text-foreground hover:underline"
+            >
+              {noteName(path)}
+            </button>
           </span>
           {note && note.session === typedIn && (
             <SavedSign session={note.session} />
@@ -59,23 +126,21 @@ export function NoteView({ path }: { path: string }) {
       </BarSlot>
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header
-            className={cn(COLUMN, 'pt-[calc(var(--page-top)+0.125rem)] pb-2')}
-          >
-            <NoteTitle
-              key={path}
-              path={path}
-              onDone={() =>
-                text.current
-                  ?.querySelector<HTMLElement>('[contenteditable="true"]')
-                  ?.focus()
-              }
-            />
+          <header ref={head} className={cn(COLUMN, 'pt-(--page-top) pb-2')}>
+            {showsTitle && (
+              <NoteTitle
+                key={path}
+                path={path}
+                isAsked={isNew || isRenaming}
+                onDone={toText}
+                onLeft={() => setRenaming(null)}
+              />
+            )}
             {note && <Troubles session={note.session} />}
           </header>
           <div
             ref={text}
-            className="min-h-0 flex-1 [&_.cm-content]:ms-0! [&_.cm-scroller]:[scrollbar-width:thin]"
+            className="min-h-0 flex-1 [&_.cm-scroller]:[scrollbar-width:thin]"
           >
             {error ? (
               <p className={cn(COLUMN, 'text-sm text-muted-foreground')}>
@@ -131,6 +196,7 @@ function Text({
   return (
     <NoteEditor
       noteKey={note.key}
+      keepsPlace
       initialText={note.text}
       outside={note.outside}
       onChange={text => {
@@ -139,9 +205,11 @@ function Text({
       }}
       suggestLinks={query => suggestNoteLinks(path, query)}
       openLink={target => void followLink(path, target)}
+      previewLink={target => <LinkCard from={path} target={target} />}
       saveImage={file => saveNoteImage(path, file)}
       imageUrl={image => noteImageUrl(path, image)}
       autoFocus={focus === 'text'}
+      startAfter={typeof focus === 'object' ? focus?.after : null}
     />
   )
 }
@@ -154,7 +222,7 @@ function SavedSign({ session }: { session: number }) {
     <span
       role="status"
       className={cn(
-        'shrink-0 transition-opacity duration-300',
+        'shrink-0 transition-opacity duration-200',
         status?.saving !== 'Saved' && 'opacity-0'
       )}
     >

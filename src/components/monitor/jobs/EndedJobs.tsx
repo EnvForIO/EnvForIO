@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useDismissEndedJobs } from '@/api/jobs'
 import { Button } from '@/components/ui/button'
 import type { JobRecord, MonitorTarget } from '@/lib/tauri-bindings'
-import { EndedJob } from './EndedJob'
+import { EndedRun } from './EndedRun'
 
 export function EndedJobs({
   jobs,
@@ -24,20 +24,15 @@ export function EndedJobs({
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-xs"
+            className="h-6 px-2 text-xs text-muted-foreground"
             onClick={() => dismiss.mutate(jobs.map(j => j.id))}
           >
             {t('monitor.jobs.clearAll')}
           </Button>
         )}
       </div>
-      {jobs.map((job, i) => (
-        <EndedJob
-          key={job.id}
-          job={job}
-          next={(jobs[i + 1] ?? jobs[i - 1])?.id}
-          onOpen={onOpen}
-        />
+      {jobs.map(job => (
+        <EndedRun key={job.id} job={job} onOpen={onOpen} />
       ))}
     </>
   )

@@ -3,9 +3,10 @@
  * and a stop button. Clicking the title opens the task.
  */
 import { useTranslation } from 'react-i18next'
-import { SquareIcon } from 'lucide-react'
 import { useRunningTimer, useStopTimer } from '@/api/timer'
+import { StopIcon } from '@/components/StopIcon'
 import { useUIStore } from '@/store/ui-store'
+import { IconButton } from '@/components/IconButton'
 import { Elapsed } from './Elapsed'
 
 export function SidebarTimer() {
@@ -16,7 +17,7 @@ export function SidebarTimer() {
   if (!timer) return null
 
   return (
-    <div className="flex items-center justify-center gap-2 border-t px-2 py-2.5 text-ui text-foreground">
+    <div className="flex items-center justify-center gap-2 px-2 py-2.5 text-ui text-foreground">
       <span className="size-2 rounded-full bg-destructive motion-safe:animate-pulse" />
       <button
         type="button"
@@ -28,14 +29,12 @@ export function SidebarTimer() {
       <span className="nav-label shrink-0">
         <Elapsed startedAt={timer.startedAt} />
       </span>
-      <button
-        type="button"
+      <IconButton
+        label={t('timer.stop')}
         onClick={() => stopTimer.mutate(undefined)}
-        aria-label={t('timer.stop')}
-        title={t('timer.stop')}
       >
-        <SquareIcon className="size-3.5 fill-current" />
-      </button>
+        <StopIcon />
+      </IconButton>
     </div>
   )
 }

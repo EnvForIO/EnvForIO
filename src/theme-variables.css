@@ -2,6 +2,10 @@
  * The one set of design tokens, for every window. Described in
  * docs/developer/envforio-design.md under "Look".
  *
+ * Radii, control sizes and shadows follow Astryx, Meta's design system (MIT).
+ * The colours are our own, "Petrol": one accent, a cool ground, and the same
+ * family for states and data. They are all in the two blocks below.
+ *
  * Sizes are in rem, and the text size chosen in Preferences is the size of
  * the root: type, rows, spacing and icons follow it together.
  */
@@ -30,6 +34,7 @@
   --color-chart-1: var(--primary);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-soon: var(--soon);
@@ -45,126 +50,221 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-pressed: var(--pressed);
+  --color-danger: var(--danger);
+  --color-inverted: var(--inverted);
+  --color-inverted-foreground: var(--inverted-foreground);
+  --color-info-muted: var(--info-muted);
+  --color-success-muted: var(--success-muted);
+  --color-warning-muted: var(--warning-muted);
+  --color-error-muted: var(--error-muted);
+  --color-neutral: var(--neutral); /* the fill of a quiet button */
+  /* Apart, so a palette can have another shade for text than for a fill. */
+  --text-color-primary: var(--link);
+  --radius-xs: 0.25rem; /* ticks, chips, marks */
+  --radius-sm: 0.25rem;
+  --radius-md: var(--radius); /* controls, rows */
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 3px); /* cards, dialogs, menus */
-  --radius-2xl: calc(var(--radius) + 7px);
+  --radius-xl: 0.75rem; /* blocks, dialogs, menus */
+  --radius-2xl: 0.75rem;
 }
 
 @theme {
-  /* Not 500: YaHei has only regular and bold and gives the regular below
-     550, so Chinese would lose the emphasis. Segoe looks the same in both. */
-  --font-weight-medium: 550;
-  --text-2xs: 0.75rem;
-  --text-2xs--line-height: 1.35;
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.45;
-  --text-ui: 0.875rem;
-  --text-ui--line-height: 1.45;
+  /* 400 and 600 only. YaHei has just regular and bold, and gives the
+     regular below 550. */
+  --font-weight-medium: 600;
+  --font-weight-bold: 600;
+  /* 13.5, 14.5, 17 and 24 on lines of whole px, so rows and icons stay on
+     the screen's grid. Rank by weight and colour first, then by size. */
+  --text-2xs: 0.84375rem;
+  --text-2xs--line-height: 1.125rem;
+  --text-xs: 0.84375rem;
+  --text-xs--line-height: 1.25rem;
+  --text-ui: 0.90625rem;
+  --text-ui--line-height: 1.25rem;
   --text-sm: 0.90625rem;
-  --text-sm--line-height: 1.5;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.5;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.90625rem;
+  --text-base--line-height: 1.25rem;
   --text-lg: 1.0625rem;
-  --text-lg--line-height: 1.45;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.0625rem;
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.5rem;
+  --text-3xl--line-height: 2rem;
+
+  /* Three heights: on the page (none), over it, over everything. */
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 1px 1px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-md: var(--float);
+  --shadow-lg: var(--float);
+  --shadow-xl: var(--float-high);
+
+  /* Everything that moves decelerates; leaving is a little quicker. */
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* tw-animate-css reads these where a menu or dialog opens and closes. */
+:where([data-state='open'], [data-state='delayed-open']) {
+  --tw-animation-duration: 200ms;
+  --tw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+:where([data-state='closed']) {
+  --tw-animation-duration: 140ms;
 }
 
 /* The text size of Preferences, see lib/text-size.ts. */
+:root {
+  font-size: 100%; /* 16px: 1/16rem is a whole px */
+}
 :root[data-text='small'] {
-  font-size: 93%;
+  font-size: 93.75%; /* 15px */
 }
 :root[data-text='large'] {
-  font-size: 112%;
+  font-size: 112.5%; /* 18px */
 }
 
-/* White cards on a tinted frame, teal for what can be done and what is
-   chosen, red only for what is late or failed. */
+/* White blocks on a cool ground, one petrol for what can be done, what is
+   chosen and what is the user's own. Late, due soon and finished also serve
+   the Monitor; a word always stands beside them. */
 :root {
-  --radius: 0.5625rem;
+  --radius: 0.5rem;
 
-  --frame: #ebefee; /* the window behind the cards */
+  --frame: #e8eeef; /* the window behind the blocks */
   --background: #ffffff;
-  --foreground: #20262a;
+  --foreground: #1e2729;
   --card: #ffffff;
   --popover: #ffffff;
-  --muted: #f1f4f3;
-  --muted-foreground: #586468;
-  --accent: #eff3f2; /* what the pointer or a menu is on */
-  --border: #e3e8e6;
-  --input: #c8d0ce;
-  --primary: #0f6b63;
+  --muted: #f1f4f5; /* a field, a track */
+  --muted-foreground: #546265;
+  --accent: color-mix(in srgb, var(--foreground) 5%, transparent); /* hover */
+  --pressed: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --neutral: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --field: color-mix(
+    in srgb,
+    var(--foreground) 6%,
+    transparent
+  ); /* where something can be typed */
+  --border: #e2e7e8;
+  --border-strong: #cad3d5;
+  --input: #7d8c8f; /* the edge of a field: 3:1 */
+  --primary: #025d6b;
   --primary-foreground: #ffffff;
-  --ring: #0f6b63;
-  --selected: #e5efec;
-  --selected-text: #0c4a44;
-  --nav-text: #3b464a;
-  --destructive: #c50f1f;
-  --soon: #964208; /* due soon or needs a look; red is for late */
-  --finished: #55a630; /* read, done, worked: a leaf green, far from teal */
-  /* The user's own jobs and GPUs. Blue, as teal is too near the green of a
-     free one. */
-  --mine: #1f66b5;
-  --mine-foreground: #ffffff;
+  --link: var(--primary); /* the accent as text */
+  --ring: var(--primary);
+  --selected: #dde9eb;
+  --selected-text: #004650;
+  /* On the ground the pale tint would not be seen. */
+  --selected-ground: color-mix(in srgb, var(--primary) 13%, transparent);
+  --nav-text: var(--foreground);
+  --destructive: #ab1621;
+  --soon: #955502; /* due soon or needs a look; red is for late */
+  --finished: #2f8543; /* read, done, worked */
+  --mine: var(--primary); /* the user's own jobs and GPUs */
+  --mine-foreground: var(--primary-foreground);
+  --backdrop: rgb(16 22 23 / 0.4);
+  --float: 0 1px 3px rgb(16 22 23 / 0.14), 0 6px 20px rgb(16 22 23 / 0.13);
+  --glass: 92%; /* how solid a .glass surface is */
+  --float-high: 0 2px 2px rgb(0 0 0 / 0.1), 0 8px 24px rgb(0 0 0 / 0.1);
 
-  /* A page's own colour, on its icon only. */
-  --hue-MyDay: #b57100;
-  --hue-Important: #c94a3b;
-  --hue-Tasks: #2f6fc0;
-  --hue-calendar: #b5487a;
-  --hue-research: #7f57bd;
-  --hue-notes: #0f7f74;
-  --hue-reader: #bd6420;
-  --hue-monitor: #2a8a4c;
-  --hue-stats: #4a68c4;
+  /* How a reading is doing: as text, and as a fill behind or beside it. */
+  --level-ok: var(--finished);
+  --level-warn: var(--soon);
+  --level-bad: var(--destructive);
+  --level-idle: #e3f4e6;
+  --level-ok-fill: #5dad70;
+  --level-warn-fill: #dea645;
+  --level-bad-fill: #d24c49;
 
-  /* A paper map: its shades from the oldest paper to the newest, the ring
-     of its centre, and the mark of the user's own papers. */
+  /* Notices: a pale fill under text in the page's own ink. */
+  --info-muted: var(--selected);
+  --success-muted: color-mix(in srgb, var(--finished) 13%, transparent);
+  --warning-muted: color-mix(in srgb, var(--level-warn-fill) 22%, transparent);
+  --error-muted: color-mix(in srgb, var(--destructive) 10%, transparent);
+  --danger: #ab1621; /* the fill of a button that deletes */
+  /* A toast and a tooltip stand out as the opposite of the page. */
+  --inverted: #1e2729;
+  --inverted-foreground: #ffffff;
+  --inverted-link: #9fcdd7;
+  --inverted-error: #ab1621;
+
+  /* What the user colours: projects, calendars, papers. lib/user-colors.ts
+     turns a stored colour into one of these. */
+  --data-blue: #346db2;
+  --data-violet: #9378cf;
+  --data-orchid: #a35991;
+  --data-terracotta: #a55f44;
+  --data-sand: #9d8548;
+  --data-leaf: #5a8143;
+  --data-jade: #268769;
+  --data-slate: #65787f;
+
+  /* A paper map: its shades from the oldest paper to the newest, and its
+     marks (the chosen paper's ring, the lines lit). Those are in the ink of
+     the text: petrol is too near the blues to be told apart. */
   --map-1: #9dc8f7;
   --map-2: #6c98ce;
   --map-3: #3d6aa6;
   --map-4: #0e3d7e;
-  --map-centre: #0f6cbd;
+  --map-unknown: #b3bbc0;
+  --map-centre: #1e2729;
+  --map-lines: 0; /* how strong its lines and names are at least, 0..1 */
 }
 
 .dark {
-  --frame: #131716;
-  --background: #1f2423;
-  --foreground: #e0e6e4;
-  --card: #1f2423;
-  --popover: #2a302f;
-  --muted: #29302e;
-  --muted-foreground: #9ba8a4;
-  --accent: #333b39;
-  --border: #303836;
-  --input: #46504d;
-  --primary: #6fc9bd;
-  --primary-foreground: #06201c;
-  --ring: #6fc9bd;
-  --selected: #2a3a37;
-  --selected-text: #d5f2ed;
-  --nav-text: #b3bebb;
-  --destructive: #f1707b;
-  --soon: #fbbf24;
-  --finished: #8fcf5e;
-  --mine: #6aaef2;
-  --mine-foreground: #06182b;
+  --frame: #0d1213;
+  --background: #1e2628;
+  --foreground: #dee4e6;
+  --card: #1e2628;
+  --popover: #2a3436;
+  --muted: #283134;
+  --muted-foreground: #9facaf;
+  --accent: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --pressed: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --neutral: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --field: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --border: #323c3e;
+  --border-strong: #444f52;
+  --input: #728083;
+  --primary: #9fcdd7;
+  --primary-foreground: #001f25;
+  --selected: #303f43;
+  --selected-text: #d2eef4;
+  --selected-ground: color-mix(in srgb, var(--primary) 20%, transparent);
+  --destructive: #ec7b79;
+  --soon: #f6ca70;
+  --finished: #83d08e;
+  --backdrop: rgb(0 0 0 / 0.55);
+  --float: 0 1px 2px rgb(0 0 0 / 0.2), 0 2px 12px rgb(0 0 0 / 0.3);
+  --glass: 94%;
+  --float-high: 0 2px 2px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.4);
 
-  --hue-MyDay: #e0ab4e;
-  --hue-Important: #e98a7e;
-  --hue-Tasks: #82b1ec;
-  --hue-calendar: #e08fb4;
-  --hue-research: #bb9deb;
-  --hue-notes: #6fc9bd;
-  --hue-reader: #e5a06c;
-  --hue-monitor: #78cb95;
-  --hue-stats: #9db1f0;
+  --level-idle: #283b2c;
+  --level-ok-fill: #4a925c;
+  --level-warn-fill: #cc9c42;
+  --level-bad-fill: #c34f4b;
+
+  --inverted: #dee4e6;
+  --inverted-foreground: #1e2628;
+  --inverted-link: #025d6b;
+
+  --data-blue: #5788c7;
+  --data-violet: #a996e2;
+  --data-orchid: #af6ca0;
+  --data-terracotta: #c98064;
+  --data-sand: #9a844b;
+  --data-leaf: #7aa364;
+  --data-jade: #4ea989;
+  --data-slate: #8599a0;
 
   --map-1: #1757ac;
   --map-2: #5686c8;
   --map-3: #90b4e3;
   --map-4: #cce3fd;
-  --map-centre: #479ef5;
+  --map-unknown: #59636a;
+  --map-centre: #dee4e6;
 }
 
 /* Scrollbars without arrows; they are quiet until used. */
@@ -187,4 +287,13 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+}
+
+/* Line icons in one weight; only the smallest keep the full one, and an icon
+   that was given its own weight keeps that. */
+:where(svg.lucide[stroke-width='2']) {
+  stroke-width: 1.75;
+}
+:where(svg.lucide.size-3, svg.lucide.size-2\.5) {
+  stroke-width: 2;
 }

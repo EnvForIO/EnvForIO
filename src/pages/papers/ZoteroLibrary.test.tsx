@@ -20,6 +20,7 @@ import {
 import { Toaster } from '@/components/ui/sonner'
 import { useLibraryStore } from '@/store/library-store'
 import { IdeaPapers } from '@/pages/ideas/IdeaPapers'
+import { findNoteEditor, writeNote } from '@/test/note-editor'
 import { PapersPage } from './PapersPage'
 
 waitForToastsToClose()
@@ -82,9 +83,22 @@ vi.mock('@/lib/tauri-bindings', async original => {
       listIdeas: ok([]),
       listIdeaPapers: ok([]),
       linkPaper: ok(null),
+      createIdea: ok({ id: 12, title: 'Roots' }),
+      setPapersStatus: ok(null),
+      readPapersToday: ok(1),
+      listLinkingNotes: ok([]),
     },
   }
 })
+
+/** From the menu beside a paper's buttons, not the one beside Sync. */
+async function choose(name: string | RegExp) {
+  await screen.findByRole('button', { name: 'Read today' })
+  const more = screen.getAllByRole('button', { name: 'More' }).at(-1)
+  if (!more) throw new Error('No menu there')
+  fireEvent.keyDown(more, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name }))
+}
 
 const library = (id: number, name: string, itemCount: number) => ({
   id,
@@ -126,7 +140,7 @@ beforeEach(() => {
     }
   )
   Element.prototype.scrollIntoView = vi.fn()
-  useLibraryStore.setState({ syncing: false, outcome: null })
+  useLibraryStore.setState(useLibraryStore.getInitialState())
   vi.mocked(commands.listLibrary).mockResolvedValue({
     status: 'ok',
     data: [item],
@@ -220,7 +234,7 @@ describe('the library', () => {
     fireEvent.click(screen.getByText('and 190 more'))
     expect(screen.getByText(/Author150/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open PDF' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Show in Zotero' }))
+    await choose('Show in Zotero')
     expect(vi.mocked(commands.openInZotero).mock.calls).toEqual([
       ['AAAA1111', 'Pdf'],
       ['AAAA1111', 'Item'],
@@ -231,10 +245,9 @@ describe('the library', () => {
   it('makes a paper of an item that gets notes', async () => {
     render(<PapersPage />)
     fireEvent.click(await screen.findByRole('option', { name: /Roots/ }))
-    fireEvent.click(await screen.findByText(/Click to write reading notes/))
-    const box = document.querySelector('textarea') as HTMLTextAreaElement
-    fireEvent.change(box, { target: { value: 'Read this' } })
-    fireEvent.blur(box)
+    const notes = await findNoteEditor()
+    writeNote(notes, 'Read this')
+    fireEvent.blur(notes.contentDOM)
     await waitFor(() => expect(commands.updatePaper).toHaveBeenCalledOnce())
     expect(commands.keepZoteroItem).toHaveBeenCalledWith('AAAA1111')
     expect(vi.mocked(commands.updatePaper).mock.lastCall).toMatchObject([
@@ -245,7 +258,13 @@ describe('the library', () => {
 })
 
 it('links a paper to an idea by a few letters, without asking Zotero', async () => {
-  render(<IdeaPapers ideaId={4} />)
+  render(
+    <IdeaPapers
+      ideaId={4}
+      papers={[]}
+      line={{ focus: 1, open: vi.fn(), close: vi.fn() }}
+    />
+  )
   const input = screen.getByRole('combobox', { name: /a few letters/ })
   await waitFor(() => expect(commands.listLibrary).toHaveBeenCalled())
   fireEvent.change(input, { target: { value: 'roo' } })
@@ -266,7 +285,7 @@ it('links to an idea from the list, and leaves a link that is there alone', asyn
   render(<PapersPage />)
   fireEvent.click(await screen.findByRole('option', { name: /Roots/ }))
   const link = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Link to idea' }))
+    await choose(/^Add to idea/)
     fireEvent.click(await screen.findByRole('option', { name: 'Trees' }))
   }
   await link()
@@ -280,6 +299,68 @@ it('links to an idea from the list, and leaves a link that is there alone', asyn
   await link()
   await waitFor(() => expect(commands.listIdeaPapers).toHaveBeenCalledTimes(2))
   expect(commands.linkPaper).toHaveBeenCalledOnce()
+})
+
+it('acts on the selected paper by a letter', async () => {
+  vi.mocked(commands.listIdeaPapers).mockResolvedValue({
+    status: 'ok',
+    data: [],
+  })
+  render(<PapersPage />)
+  fireEvent.click(await screen.findByRole('option', { name: /Roots/ }))
+  const list = screen.getByRole('listbox', { name: 'Library' })
+  fireEvent.keyDown(list, { key: 's', ctrlKey: true })
+  expect(commands.setPapersStatus).not.toHaveBeenCalled()
+  fireEvent.keyDown(list, { key: 's' })
+  await waitFor(() =>
+    expect(commands.setPapersStatus).toHaveBeenCalledWith(
+      ['AAAA1111'],
+      [],
+      'ToRead'
+    )
+  )
+  fireEvent.keyDown(list, { key: 'b' })
+  expect(commands.libraryBibtex).toHaveBeenCalledWith(['AAAA1111'], [])
+  fireEvent.keyDown(list, { key: 'i' })
+  fireEvent.click(await screen.findByText('New idea from this paper'))
+  await waitFor(() =>
+    expect(commands.linkPaper).toHaveBeenCalledWith(12, 9, 'Reference', '')
+  )
+  expect(commands.createIdea).toHaveBeenCalledWith('Roots')
+})
+
+it('makes a new idea on Enter when none has the typed name', async () => {
+  vi.mocked(commands.listIdeas).mockResolvedValue({
+    status: 'ok',
+    data: [
+      { id: 4, title: 'Trees', description: '', venue: '', tags: [] },
+    ] as unknown as Bindings.Idea[],
+  })
+  render(<PapersPage />)
+  fireEvent.click(await screen.findByRole('option', { name: /Roots/ }))
+  await choose(/^Add to idea/)
+  const input = await screen.findByPlaceholderText('Find an idea')
+  await screen.findByRole('option', { name: 'Trees' })
+  fireEvent.change(input, { target: { value: 'tre' } })
+  // The paper in the list is selected too.
+  const lit = () => screen.getAllByRole('option', { selected: true }).at(-1)
+  await waitFor(() => expect(lit()).toHaveTextContent('Trees'))
+  fireEvent.change(input, { target: { value: 'Palpation' } })
+  await waitFor(() => expect(lit()).toHaveTextContent('New idea "Palpation"'))
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() =>
+    expect(commands.createIdea).toHaveBeenCalledWith('Palpation')
+  )
+})
+
+it('plans to read a paper today', async () => {
+  render(<PapersPage />)
+  fireEvent.click(await screen.findByRole('option', { name: /Roots/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Read today' }))
+  await waitFor(() =>
+    expect(commands.readPapersToday).toHaveBeenCalledWith(['AAAA1111'], [])
+  )
+  expect(commands.keepZoteroItem).not.toHaveBeenCalled()
 })
 
 describe('groups and files without details', () => {
@@ -306,7 +387,7 @@ describe('groups and files without details', () => {
     render(<PapersPage />)
     await screen.findByRole('option', { name: /Only in the lab/ })
     expect(screen.getAllByRole('option')).toHaveLength(3)
-    fireEvent.click(await screen.findByTitle('Lab'))
+    fireEvent.click(await screen.findByRole('button', { name: /^Lab/ }))
     expect(screen.getAllByRole('option')).toHaveLength(2)
     expect(screen.getByRole('option', { name: /Roots/ })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /could not read/ })).toBeVisible()
@@ -346,7 +427,7 @@ describe('groups and files without details', () => {
     fireEvent.click(screen.getByRole('option', { name: /Roots/ }), {
       ctrlKey: true,
     })
-    fireEvent.click(await screen.findByRole('button', { name: /BibTeX/ }))
+    await choose(/^Copy BibTeX/)
     expect(await screen.findByText(/^1 left out/)).toBeInTheDocument()
     expect(commands.libraryBibtex).toHaveBeenCalledWith(
       ['AAAA1111', 'FILE1111'],

@@ -2,6 +2,11 @@
 //!
 //! `None` means "no limit" (the user never set it): the day is a work day
 //! and the safety line may put any amount on it. `Some(0)` is a rest day.
+//!
+//! Meetings of the calendars that count as busy are taken off here
+//! (`CapacityTable`), so whatever asks how much time a day has agrees.
+
+mod busy;
 
 use std::collections::HashMap;
 
@@ -89,6 +94,7 @@ pub fn set_override(conn: &Connection, date: &str, minutes: Option<i64>) -> AppR
 pub struct CapacityTable {
     week: [Option<i64>; 7],
     overrides: HashMap<NaiveDate, i64>,
+    busy: HashMap<NaiveDate, i64>, // minutes of meetings
 }
 
 impl CapacityTable {
@@ -102,10 +108,27 @@ impl CapacityTable {
         Ok(Self {
             week: week(conn)?.0,
             overrides,
+            busy: busy::minutes(conn)?,
         })
     }
 
+    /// The minutes there are for work on a day, after its meetings.
     pub fn on(&self, date: NaiveDate) -> Option<i64> {
+        let busy = self.busy.get(&date).copied().unwrap_or(0);
+        self.before_meetings(date)
+            .map(|minutes| (minutes - busy).max(0))
+    }
+
+    /// The minutes of meetings that `on` took off a day; 0 where there was
+    /// nothing to take them off.
+    pub fn busy_on(&self, date: NaiveDate) -> i64 {
+        match self.before_meetings(date) {
+            None | Some(0) => 0,
+            Some(_) => self.busy.get(&date).copied().unwrap_or(0),
+        }
+    }
+
+    fn before_meetings(&self, date: NaiveDate) -> Option<i64> {
         self.overrides
             .get(&date)
             .copied()
@@ -140,5 +163,45 @@ mod tests {
         );
         assert!(set_weekday(&conn, 7, Some(10)).is_err());
         assert!(set_override(&conn, "2026-11-21", Some(-5)).is_err());
+    }
+
+    #[test]
+    fn meetings_of_busy_calendars_take_time_off_the_day() {
+        use crate::domain::day::starts;
+        let conn = open_in_memory();
+        let day = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap(); // a Friday
+        let at = |hour: i64| starts(day).timestamp_millis() + hour * 3_600_000;
+        conn.execute_batch(&format!(
+            "INSERT INTO calendars (id, name, url, color) VALUES (1, 'Work', 'x', '#0071e3');
+             INSERT INTO calendar_events (calendar_id, title, start_ms, end_ms, all_day, is_free, key)
+             VALUES (1, 'Meeting', {0}, {1}, 0, 0, 'm'), (1, 'Review', {0}, {1}, 0, 0, 'r'),
+                    (1, 'Lunch', {1}, {2}, 0, 1, 'l'), (1, 'Trip', {0}, {2}, 1, 0, 't')",
+            at(9),
+            at(11),
+            at(12)
+        ))
+        .unwrap();
+        set_weekday(&conn, 4, Some(240)).unwrap();
+        let on = |day| {
+            let table = CapacityTable::load(&conn).unwrap();
+            (table.on(day), table.busy_on(day))
+        };
+        assert_eq!(on(day), (Some(240), 0)); // off until it is switched on
+        conn.execute("UPDATE calendars SET is_busy = 1", [])
+            .unwrap();
+        assert_eq!(on(day), (Some(120), 120)); // two at once count once
+        set_override(&conn, "2026-11-20", Some(60)).unwrap();
+        assert_eq!(on(day), (Some(0), 120));
+        set_override(&conn, "2026-11-20", Some(0)).unwrap();
+        assert_eq!(on(day), (Some(0), 0)); // a rest day either way
+        set_override(&conn, "2026-11-20", None).unwrap();
+
+        // Made into planned tasks, they have a time of their own.
+        conn.execute_batch(
+            "INSERT INTO tasks (title, event_key, scheduled_date, sort_order, created_at, updated_at)
+             VALUES ('a', 'm', '2026-11-20', 1, '', ''), ('b', 'r', '2026-11-20', 2, '', '')",
+        )
+        .unwrap();
+        assert_eq!(on(day), (Some(240), 0));
     }
 }

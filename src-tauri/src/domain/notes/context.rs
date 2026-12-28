@@ -46,10 +46,9 @@ fn shown<'a>(text: &'a str, link: &Link) -> &'a str {
     }
 }
 
-/// `text` as a reader sees it: links by their label.
-pub fn readable(text: &str) -> String {
-    let links = super::links::parse(text);
-    plain(text, &links, 0..text.len())
+/// `text` as a reader sees it: `links`, all of its links, by their label.
+pub fn readable(text: &str, links: &[Link]) -> String {
+    plain(text, links, 0..text.len())
 }
 
 fn plain(text: &str, links: &[Link], range: Range<usize>) -> String {

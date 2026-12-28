@@ -3,20 +3,27 @@
 //! batch to every window: a window says so when it shows readings and again
 //! when it stops (closed, hidden or minimized).
 //!
-//! With no watchers it reads, once a minute, only the machines with alerts
-//! on and a job of the user's still running; the other sources are paused
-//! (remote sessions close). With none of those either, it sleeps until a
-//! watcher arrives. Jobs found to have ended go out as `jobs-ended`; the
-//! main window turns them into notifications.
+//! With no watchers it reads, once a minute, only the machines somebody
+//! waits for (`wanted`): those with alerts on and a job of the user's still
+//! running, and those of a request for free cards. One that is both is read
+//! once. The other sources are paused (remote sessions close). With none of
+//! those either, it sleeps until a watcher arrives. When jobs are found to
+//! have ended, those of machines with alerts on go out as `jobs-ended`; the
+//! main window turns them into notifications and, also when there is none to
+//! tell of, reads the jobs again. The end of a request for free cards goes
+//! out as `card-request-over`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use chrono::Local;
+use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::config::AppState;
+use crate::domain::free_cards::CardWatch;
 use crate::entity::job::JobRecord;
 use crate::entity::monitor::{MachineInfo, MachineSample, MonitorTarget};
 use crate::errors::AppResult;
@@ -26,6 +33,7 @@ use crate::service::machines;
 
 pub const SAMPLES_EVENT: &str = "monitor-samples";
 pub const JOBS_ENDED: &str = "jobs-ended";
+pub const CARD_REQUEST_OVER: &str = "card-request-over";
 const INTERVAL: Duration = Duration::from_secs(1);
 /// With no watchers: seconds between a machine's readings, and how often
 /// the thread looks whether one has come.
@@ -79,6 +87,13 @@ impl Monitor {
             .map(|(_, s)| s.info())
     }
 
+    /// Tries the machines that do not answer now, not at their next turn.
+    pub fn retry(&self) {
+        for (_, source) in self.sources.lock().unwrap().iter_mut() {
+            source.retry();
+        }
+    }
+
     /// The last batch, so a window that just opened has something to show.
     pub fn latest(&self) -> Vec<MachineSample> {
         self.latest.lock().unwrap().clone()
@@ -127,26 +142,52 @@ impl Monitor {
     }
 }
 
-/// Takes the batch's new readings of machines with alerts on into the job
-/// records. `read` holds each machine's last reading taken in: a source
-/// gives the same one until the next arrives.
+/// The machines to read while no window shows them.
+fn wanted(db: &Connection) -> AppResult<HashSet<MonitorTarget>> {
+    let mut machines: HashSet<_> = machines::alerts::busy(db)?.into_iter().collect();
+    machines.extend(machines::card_request::servers(db)?);
+    Ok(machines)
+}
+
+/// Takes the batch's new readings into the job records. Some when jobs have
+/// ended: those to tell the user of. `read` holds each machine's last reading
+/// taken in: a source gives the same one until the next arrives.
 fn follow_jobs(
     state: &AppState,
     batch: &[MachineSample],
     read: &mut HashMap<MonitorTarget, u64>,
-) -> AppResult<Vec<JobRecord>> {
+) -> AppResult<Option<Vec<JobRecord>>> {
     let db = state.db();
     let alerts = machines::alerts::list(&db)?;
     let my_names = machines::me::list(&db)?;
-    let mut ended = Vec::new();
+    let mut told = None;
     for MachineSample { target, sample } in batch {
-        if alerts.contains(target)
-            && read.insert(target.clone(), sample.at_ms) != Some(sample.at_ms)
-        {
-            ended.extend(machines::jobs::follow(&db, target, sample, &my_names)?);
+        if read.insert(target.clone(), sample.at_ms) == Some(sample.at_ms) {
+            continue;
+        }
+        let tells = alerts.contains(target);
+        let ended = machines::jobs::follow(&db, target, sample, &my_names, tells)?;
+        if !ended.is_empty() {
+            let told = told.get_or_insert_with(Vec::new);
+            told.extend(ended.into_iter().filter(|_| tells));
         }
     }
-    Ok(ended)
+    Ok(told)
+}
+
+/// Looks for the cards of the request in new readings, and says so when it is
+/// over.
+fn follow_request<R: Runtime>(app: &AppHandle<R>, cards: &mut CardWatch, batch: &[MachineSample]) {
+    let now = Local::now().timestamp_millis();
+    let state = app.state::<AppState>();
+    let over = machines::card_request::follow(&state.db(), cards, batch, now);
+    match over {
+        Ok(Some(request)) => {
+            let _ = app.emit(CARD_REQUEST_OVER, &request);
+        }
+        Ok(None) => {}
+        Err(e) => log::warn!("could not look for free cards: {e}"),
+    }
 }
 
 pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
@@ -163,6 +204,10 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
         .name("monitor".into())
         .spawn(move || {
             let mut read = HashMap::new();
+            let mut cards = CardWatch::default();
+            // A request that ran out while EnvForIO was closed: no server is
+            // to be read for it.
+            follow_request(&app, &mut cards, &[]);
             loop {
                 let batch = if monitor.is_watched() {
                     let batch = monitor.sample(1, |_| true);
@@ -172,21 +217,21 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
                     monitor.latest.lock().unwrap().clone_from(&batch);
                     batch
                 } else {
-                    let busy = machines::alerts::busy(&app.state::<AppState>().db());
-                    let busy = busy.unwrap_or_default();
-                    if busy.is_empty() {
+                    let wanted = wanted(&app.state::<AppState>().db()).unwrap_or_default();
+                    if wanted.is_empty() {
                         monitor.wait_for_watchers();
                         continue;
                     }
-                    monitor.sample(SLOW, |target| busy.contains(target))
+                    monitor.sample(SLOW, |target| wanted.contains(target))
                 };
                 match follow_jobs(&app.state::<AppState>(), &batch, &mut read) {
-                    Ok(ended) if !ended.is_empty() => {
-                        let _ = app.emit(JOBS_ENDED, &ended);
+                    Ok(Some(told)) => {
+                        let _ = app.emit(JOBS_ENDED, &told);
                     }
-                    Ok(_) => {}
+                    Ok(None) => {}
                     Err(e) => log::warn!("could not follow jobs: {e}"),
                 }
+                follow_request(&app, &mut cards, &batch);
                 if monitor.is_watched() {
                     thread::sleep(INTERVAL);
                 } else {
@@ -195,4 +240,78 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
             }
         })
         .expect("spawn the monitor thread");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_in_memory;
+    use crate::entity::card_request::CardWish;
+    use crate::entity::monitor::Sample;
+
+    /// Writes down what is asked of it.
+    struct Fake(Arc<Mutex<Vec<String>>>);
+
+    impl MonitorSource for Fake {
+        fn info(&mut self) -> MachineInfo {
+            MachineInfo::default()
+        }
+        fn sample(&mut self) -> Option<Sample> {
+            self.0.lock().unwrap().push("read".into());
+            Some(Sample::default())
+        }
+        fn every(&mut self, seconds: u64) {
+            self.0.lock().unwrap().push(format!("every {seconds}"));
+        }
+        fn pause(&mut self) {
+            self.0.lock().unwrap().push("closed".into());
+        }
+    }
+
+    #[test]
+    fn unwatched_it_reads_only_the_servers_of_the_request_and_then_lets_go() {
+        let db = open_in_memory();
+        let ssh = |host: &str| MonitorTarget::Ssh { host: host.into() };
+        let hosts = [ssh("asked"), ssh("other")];
+        let logs = hosts.clone().map(|_| Arc::new(Mutex::new(Vec::new())));
+        let mut sources: Sources = Vec::new();
+        for (host, log) in hosts.iter().zip(&logs) {
+            machines::add(&db, host).unwrap();
+            sources.push((host.clone(), Box::new(Fake(log.clone()))));
+        }
+        let monitor = Monitor {
+            sources: Mutex::new(sources),
+            watchers: Mutex::new(HashSet::new()),
+            wake: Condvar::new(),
+            latest: Mutex::new(Vec::new()),
+        };
+        let pass = || {
+            let wanted = wanted(&db).unwrap();
+            monitor.sample(SLOW, |target| wanted.contains(target));
+            logs.each_ref()
+                .map(|log| std::mem::take(&mut *log.lock().unwrap()))
+        };
+
+        let wish = CardWish {
+            count: 2,
+            memory_gb: None,
+            servers: vec![ssh("asked")],
+        };
+        // With alerts on as well, it is still read once.
+        machines::alerts::set(&db, &ssh("asked"), true).unwrap();
+        db.execute(
+            "INSERT INTO jobs (machine_kind, machine_name, pid, name, gpus, started_at,
+                               last_seen_at)
+             VALUES ('ssh', 'asked', 1, 'a.py', '0', 0, 0)",
+            [],
+        )
+        .unwrap();
+        machines::card_request::ask(&db, wish, None, 0).unwrap();
+        assert_eq!(pass(), [vec!["every 60", "read"], vec!["closed"]]);
+
+        db.execute("DELETE FROM jobs", []).unwrap();
+        assert_eq!(pass(), [vec!["every 60", "read"], vec!["closed"]]);
+        machines::card_request::end(&db).unwrap();
+        assert_eq!(pass(), [vec!["closed"], vec!["closed"]]);
+    }
 }

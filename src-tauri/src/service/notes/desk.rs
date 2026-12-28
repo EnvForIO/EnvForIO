@@ -117,7 +117,7 @@ impl Desk {
         let mut notes = self.notes();
         let note = notes
             .get_mut(&session)
-            .ok_or_else(|| AppError::invalid("this note is not open any more"))?;
+            .ok_or_else(|| AppError::invalid("this note is no longer open"))?;
         let text = match note.swaps.is_empty() {
             true => text,
             false => swap_targets(&text, &note.swaps),

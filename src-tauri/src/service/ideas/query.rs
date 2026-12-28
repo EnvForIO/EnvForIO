@@ -44,10 +44,37 @@ fn tags_by_idea(conn: &Connection) -> AppResult<HashMap<i64, Vec<Tag>>> {
     Ok(map)
 }
 
-fn with_tags(conn: &Connection, mut ideas: Vec<Idea>) -> AppResult<Vec<Idea>> {
+/// Each idea's steps in order: the title and whether it is ticked.
+fn steps_by_idea(conn: &Connection) -> AppResult<HashMap<i64, Vec<(String, bool)>>> {
+    let mut stmt = conn.prepare(
+        "SELECT idea_id, title, done_on IS NOT NULL FROM idea_steps ORDER BY sort_order, id",
+    )?;
+    let mut map: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
+    for row in stmt.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))? {
+        let (idea, step) = row?;
+        map.entry(idea).or_default().push(step);
+    }
+    Ok(map)
+}
+
+/// The place of the current step, see `Idea::current_step`.
+fn current(steps: &[(String, bool)]) -> Option<usize> {
+    let last = steps.iter().rposition(|(_, done)| *done)?;
+    (last + 1 < steps.len()).then_some(last + 1)
+}
+
+fn with_parts(conn: &Connection, mut ideas: Vec<Idea>) -> AppResult<Vec<Idea>> {
     let mut tags = tags_by_idea(conn)?;
+    let mut steps = steps_by_idea(conn)?;
     for idea in &mut ideas {
         idea.tags = tags.remove(&idea.id).unwrap_or_default();
+        let steps = steps.remove(&idea.id).unwrap_or_default();
+        idea.step_count = steps.len() as i64;
+        idea.steps_done = steps.iter().filter(|(_, done)| *done).count() as i64;
+        if let Some(at) = current(&steps) {
+            idea.current_step = Some(steps[at].0.clone());
+            idea.step_at = Some(at as i64 + 1);
+        }
     }
     Ok(ideas)
 }
@@ -76,7 +103,7 @@ pub fn list(conn: &Connection, filter: &IdeaFilter) -> AppResult<Vec<Idea>> {
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params![filter.status, filter.tag_id], Idea::from_row)?;
-    with_tags(conn, rows.collect::<Result<_, _>>()?)
+    with_parts(conn, rows.collect::<Result<_, _>>()?)
 }
 
 pub fn get(conn: &Connection, id: i64) -> AppResult<Idea> {
@@ -85,7 +112,7 @@ pub fn get(conn: &Connection, id: i64) -> AppResult<Idea> {
         .query_row(&sql, params![id], Idea::from_row)
         .optional()?
         .ok_or_else(|| AppError::not_found("idea", id))?;
-    Ok(with_tags(conn, vec![idea])?.remove(0))
+    Ok(with_parts(conn, vec![idea])?.remove(0))
 }
 
 /// Counts for the filter chips.

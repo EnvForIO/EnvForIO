@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import { useCommandContext } from '@/hooks/use-command-context'
 import { executeCommand } from '@/lib/commands'
@@ -10,6 +12,7 @@ import { WindowsIcons } from './WindowControlIcons'
  * Positioned on the RIGHT side of the title bar, following Windows conventions.
  */
 export function WindowsWindowControls() {
+  const { t } = useTranslation()
   const context = useCommandContext()
   const [isMaximized, setIsMaximized] = useState(false)
 
@@ -83,7 +86,7 @@ export function WindowsWindowControls() {
 
   // Base button styles for Windows controls
   const buttonClass =
-    'flex h-8 w-12 items-center justify-center transition-colors'
+    'flex h-8 w-12 items-center justify-center transition-colors focus-visible:-outline-offset-2!'
 
   return (
     <div className="flex">
@@ -92,8 +95,8 @@ export function WindowsWindowControls() {
         type="button"
         onClick={handleMinimize}
         className={cn(buttonClass, 'hover:bg-foreground/10')}
-        title="Minimize"
-        aria-label="Minimize window"
+        {...tip(t('commands.windowMinimize.label'))}
+        aria-label={t('commands.windowMinimize.label')}
       >
         <WindowsIcons.minimize />
       </button>
@@ -103,8 +106,8 @@ export function WindowsWindowControls() {
         type="button"
         onClick={handleMaximizeToggle}
         className={cn(buttonClass, 'hover:bg-foreground/10')}
-        title={isMaximized ? 'Restore' : 'Maximize'}
-        aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+        {...tip(t('commands.windowToggleMaximize.label'))}
+        aria-label={t('commands.windowToggleMaximize.label')}
       >
         {isMaximized ? <WindowsIcons.restore /> : <WindowsIcons.maximize />}
       </button>
@@ -113,12 +116,9 @@ export function WindowsWindowControls() {
       <button
         type="button"
         onClick={handleClose}
-        className={cn(
-          buttonClass,
-          'hover:bg-destructive hover:text-destructive-foreground'
-        )}
-        title="Close"
-        aria-label="Close window"
+        className={cn(buttonClass, 'hover:bg-danger hover:text-white')}
+        {...tip(t('commands.windowClose.label'))}
+        aria-label={t('commands.windowClose.label')}
       >
         <WindowsIcons.close />
       </button>

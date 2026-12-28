@@ -3,8 +3,10 @@
 //! ideas. Network in `fetch`. PDFs stay in the user's reference manager.
 
 pub mod fetch;
+pub mod last;
 pub mod mutation;
 pub mod query;
+pub mod reading;
 
 #[cfg(test)]
 mod tests {
@@ -34,7 +36,7 @@ mod tests {
         let again = mutation::insert(&conn, &meta("Other title", Some("10.1/x"))).unwrap();
         assert_eq!(a.id, again.id);
         assert_eq!(a.authors, vec!["Ada Lovelace", "Charles Babbage"]);
-        assert_eq!(a.status, ReadingStatus::ToRead);
+        assert_eq!(a.status, Some(ReadingStatus::ToRead));
         mutation::insert(&conn, &meta("By hand", None)).unwrap();
 
         let search = PaperFilter {
@@ -51,7 +53,7 @@ mod tests {
                 authors: vec!["Ada Lovelace".into(), " ".into()],
                 year: Some(1843),
                 venue: String::new(),
-                status: ReadingStatus::Read,
+                status: Some(ReadingStatus::Read),
                 notes: "$x^2$".into(),
             },
         )
@@ -68,6 +70,33 @@ mod tests {
         assert!(query::bibtex(&conn, a.id)
             .unwrap()
             .starts_with("@article{lovelace1843notes,"));
+    }
+
+    #[test]
+    fn the_first_notes_say_that_it_is_being_read() {
+        let conn = open_in_memory();
+        let paper = mutation::insert_as(&conn, &meta("Leaves", None), None).unwrap();
+        assert_eq!(paper.status, None);
+        assert_eq!(query::counts(&conn).unwrap().all, 1);
+
+        let save = |status, notes: &str| {
+            let update = PaperUpdate {
+                title: "Leaves".into(),
+                authors: Vec::new(),
+                year: None,
+                venue: String::new(),
+                status,
+                notes: notes.into(),
+            };
+            mutation::update(&conn, paper.id, &update).unwrap().status
+        };
+        assert_eq!(save(None, ""), None);
+        assert_eq!(save(None, "a"), Some(ReadingStatus::Reading));
+        // Taken away by hand it stays away, and one that is there stays.
+        assert_eq!(save(None, "ab"), None);
+        save(Some(ReadingStatus::Read), "");
+        let read = Some(ReadingStatus::Read);
+        assert_eq!(save(read, "a"), read);
     }
 
     #[test]

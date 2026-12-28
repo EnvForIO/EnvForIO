@@ -223,6 +223,11 @@ fn planned<'a>(
 
 impl Estimates {
     pub fn load(conn: &Connection) -> AppResult<Self> {
+        Self::load_if(conn, &[], NaiveDate::MIN)
+    }
+
+    /// As it would be with the tasks `moved` planned for the day `to`.
+    pub fn load_if(conn: &Connection, moved: &[i64], to: NaiveDate) -> AppResult<Self> {
         let mut stmt = conn.prepare(
             "SELECT t.project_id, t.module_id, t.estimate_minutes, t.done_at, m.end_date IS NOT NULL,
                     t.due_date, t.scheduled_date, t.id, t.parent_id
@@ -232,6 +237,8 @@ impl Estimates {
         let date = |s: Option<String>| s.as_deref().and_then(parse_date);
         let tasks: Vec<TaskRow> = stmt
             .query_map([], |r| {
+                let id = r.get(7)?;
+                let on = date(r.get(6)?);
                 Ok(TaskRow {
                     project: r.get(0)?,
                     module: r.get(1)?,
@@ -240,9 +247,9 @@ impl Estimates {
                     phase: r.get::<_, Option<bool>>(4)?.unwrap_or(false),
                     due: Due {
                         due: date(r.get(5)?),
-                        on: date(r.get(6)?),
+                        on: if moved.contains(&id) { Some(to) } else { on },
                     },
-                    id: r.get(7)?,
+                    id,
                     parent: r.get(8)?,
                 })
             })?
@@ -393,7 +400,7 @@ impl Estimates {
 /// day; a task due before the unit's target gets a window ending on its due
 /// date (200 minutes due tomorrow are done by tomorrow, not spread to the
 /// deadline); the rest share the unit's window. A planned day that has
-/// passed unfinished no longer counts, as in "To schedule".
+/// passed unfinished no longer counts, as in "To plan".
 fn split_by_due(
     estimates: &Estimates,
     p: &ProjectRow,

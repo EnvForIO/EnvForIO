@@ -6,9 +6,10 @@ Commands are plain objects registered once and run from the command palette (Ctr
 | ---------------------------------- | ----------------------------------------------------------- |
 | `types.ts`                         | `AppCommand`, `CommandContext`                              |
 | `registry.ts`                      | `registerCommands`, `getAllCommands`, `executeCommand`      |
+| `match.ts`                         | How well a name matches the typed words                     |
 | `index.ts`                         | `initializeCommandSystem()`, called once from `src/App.tsx` |
 | `page-commands.ts`                 | The sidebar's pages and Research's tabs                     |
-| `project-commands.ts`              | One command per project, registered by `CommandPalette`     |
+| `project-commands.ts`              | One command per project                                     |
 | `navigation-commands.ts`           | Sidebars, preferences                                       |
 | `window-commands.ts`               | Close, minimize, maximize, fullscreen                       |
 | `help-commands.ts`                 | Check for updates, report a problem, open log folder        |
@@ -46,15 +47,19 @@ Commands are plain objects registered once and run from the command palette (Ctr
 
 ## Commands That Change
 
-`registerCommands` returns a function that takes the commands out again, so commands built from data register in an effect, as `CommandPalette` does for projects. Their label is the user's own text: put it in `labelValues` and use a key that only holds the value (`"commands.openProject.label": "{{name}}"`).
+`registerCommands` returns a function that takes the commands out again, so commands built from data register in an effect, as `use-changing-commands.ts` does for projects, the timer and the themes. Their label is the user's own text: put it in `labelValues` and use a key that only holds the value (`"commands.openProject.label": "{{name}}"`).
 
 ## Searching
 
 `getAllCommands` keeps the commands whose name or description has every typed word, in any order, and sorts them: the exact name, names that start with the search, names with words that start with it, names that contain it, then matches that need the description.
 
+The palette (`src/components/command-palette`) also finds things: papers, ideas, tasks, runs and notes in `use-things.ts`, the best five of each. To add a kind, return another `Group` there, with the `rankOf` of its best row: the group with the best rank comes first. `about` on a row is what the right side shows of it.
+
+Sentences (`use-sentences.ts`, Rust in `service/find`) have the rank `SENTENCES`: always below what is found by name, as they come a moment later and must not push anything away, and above the rows that add something. Enter pressed before they are there waits for them.
+
 ## Groups
 
-`group` sets the palette heading, translated from `commands.group.<name>`. Keys exist for `pages`, `projects`, `navigation`, `settings`, `window`, `help` and `other`. The commands in `window-commands.ts` set no group, so they show under `other`.
+`group` sets the palette heading, translated from `commands.group.<name>`. Keys exist for `pages`, `projects`, `navigation`, `settings`, `timer`, `window`, `help` and `other`. The commands in `window-commands.ts` set no group, so they show under `other`.
 
 ## Menus
 

@@ -30,7 +30,7 @@ export function FolderMenu({ actions }: { actions: TreeActions }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         title={state.folder.path}
-        className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-md px-2 hover:bg-foreground/[0.04] data-[state=open]:bg-foreground/[0.04]"
+        className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-md px-2 hover:bg-accent data-[state=open]:bg-accent"
       >
         <h1 className="truncate text-sm font-semibold">{state.folder.name}</h1>
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />

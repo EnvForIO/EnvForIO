@@ -14,6 +14,7 @@ import {
   waitFor,
   waitForToastsToClose,
 } from '@/test/test-utils'
+import { findNoteEditor, writeNote } from '@/test/note-editor'
 import { PaperDetail } from './PaperDetail'
 
 waitForToastsToClose()
@@ -46,7 +47,15 @@ vi.mock('@/lib/tauri-bindings', async original => {
       getPaper: vi.fn(),
       updatePaper: vi.fn(),
       deletePaper: ok(42),
-      undo: ok('Delete paper'),
+      undo: ok({
+        what: 'Delete paper',
+        outcome: 'Back',
+        titles: [],
+        note: null,
+        isRedo: false,
+        back: 43,
+      }),
+      listLinkingNotes: ok([]),
       listPaperIdeas: ok([
         { ideaId: 7, title: 'Pseudo labels', relation: 'Baseline' },
       ]),
@@ -103,14 +112,14 @@ describe('PaperDetail', () => {
     const venue = await screen.findByRole('textbox', { name: 'Venue' })
     fireEvent.change(venue, { target: { value: 'MedIA' } })
     fireEvent.blur(venue)
-    expect(await screen.findByText(/locked/)).toBeInTheDocument()
+    expect(await screen.findByText(/Locked/)).toBeInTheDocument()
   })
 
   it('says so when the year is not one, and keeps it to be corrected', async () => {
     const year = await screen.findByRole('textbox', { name: 'Year' })
     fireEvent.change(year, { target: { value: '20x1' } })
     fireEvent.blur(year)
-    expect(await screen.findByText(/"20x1" is not a year/)).toBeInTheDocument()
+    expect(await screen.findByText(/Not a year/)).toBeInTheDocument()
     expect(year).toHaveValue('20x1')
     expect(commands.updatePaper).not.toHaveBeenCalled()
   })
@@ -130,10 +139,9 @@ describe('PaperDetail', () => {
     fireEvent.change(title, { target: { value: '' } })
     fireEvent.blur(title)
     fireEvent.blur(venue)
-    fireEvent.click(screen.getByText(/Click to write reading notes/))
-    const notes = screen.getByPlaceholderText(/Markdown with LaTeX/)
-    fireEvent.change(notes, { target: { value: 'my notes' } })
-    fireEvent.blur(notes)
+    const notes = await findNoteEditor()
+    writeNote(notes, 'my notes')
+    fireEvent.blur(notes.contentDOM)
     await waitFor(() =>
       expect(stored).toMatchObject({
         title: 'nnU-Net',

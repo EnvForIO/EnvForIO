@@ -59,8 +59,16 @@ describe('the machines in one line', () => {
   })
 
   it('tells the time of what it says, and none when nothing was read', () => {
-    expect(glance({ ...nothing, running: [job] })?.at).toBe(900)
+    const followed = { ...nothing, alerts: [lab], running: [job] }
+    expect(glance(followed)?.at).toBe(900)
     expect(glance({ ...nothing, ended: [job] })?.at).toBeNull()
+  })
+
+  it('counts a job with a title once, and not from its record alone', () => {
+    const noted = { ...nothing, running: [job] }
+    expect(glance(noted)).toBeNull()
+    const history = { 'ssh:lab': [sample(500)] }
+    expect(glance({ ...noted, history })?.running).toBe(1)
   })
 
   it('leaves out a machine it cannot read', () => {

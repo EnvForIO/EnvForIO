@@ -18,11 +18,12 @@ vi.mock('@tauri-apps/api/window', () => ({
 }))
 
 const ok = { status: 'ok', data: null }
-const createTask = vi.fn().mockResolvedValue(ok)
+const addTask = vi.fn().mockResolvedValue(ok)
 const createIdea = vi.fn().mockResolvedValue(ok)
 Object.assign(commands, {
-  createTask,
+  addTask,
   createIdea,
+  getToday: vi.fn().mockResolvedValue('2026-01-05'), // a Monday
   dismissQuickPane: vi.fn().mockResolvedValue(ok),
 })
 
@@ -31,9 +32,19 @@ beforeEach(() => {
   render(<QuickPaneApp />)
 })
 
-it('adds a task unless told otherwise', async () => {
-  await userEvent.type(screen.getByRole('textbox'), 'Call Ann{Enter}')
-  expect(createTask).toHaveBeenCalledWith('Call Ann', 'MyDay')
+it('adds a task unless told otherwise, and reads its day and estimate', async () => {
+  await userEvent.type(
+    screen.getByRole('textbox'),
+    'Send draft due fri 2h{Enter}'
+  )
+  expect(addTask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'Send draft',
+      view: 'MyDay',
+      dueDate: '2026-01-09',
+      estimate: '2h',
+    })
+  )
   expect(createIdea).not.toHaveBeenCalled()
 })
 
@@ -43,7 +54,7 @@ it('switches to an idea with Tab, mid-sentence, and tells other windows', async 
   expect(screen.getByRole('radio', { name: 'Idea' })).toBeChecked()
   await userEvent.keyboard(' attention{Enter}')
   expect(createIdea).toHaveBeenCalledWith('Sparse attention')
-  expect(createTask).not.toHaveBeenCalled()
+  expect(addTask).not.toHaveBeenCalled()
   expect(emit).toHaveBeenCalledWith('tasks-changed')
 })
 
@@ -68,9 +79,9 @@ it.each([
   ['refuses', () => ({ status: 'error', error: { message: 'disk is full' } })],
   ['fails', () => Promise.reject(new Error('disk is full'))],
 ])('stays open and says why when saving %s', async (_, answer) => {
-  createTask.mockImplementationOnce(answer)
+  addTask.mockImplementationOnce(answer)
   await userEvent.type(screen.getByRole('textbox'), 'Call Ann{Enter}')
-  expect(screen.getByRole('alert')).toHaveTextContent('disk is full')
+  expect(screen.getByRole('alert')).toHaveTextContent('Disk is full')
   expect(screen.getByRole('textbox')).toHaveValue('Call Ann')
   expect(commands.dismissQuickPane).not.toHaveBeenCalled()
 

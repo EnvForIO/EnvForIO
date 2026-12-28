@@ -7,17 +7,18 @@ import { create } from 'zustand'
 export type Column =
   'sidebar' | 'noteTree' | 'collections' | 'papers' | 'ideas' | 'linkedFrom'
 
-/** px at the default text size: at first, and the least and most. */
+/** px at a root of 16px: at first, and the least and most. `share`:
+ * at first as much of the window's width as this, within the limits. */
 export const WIDTHS: Record<
   Column,
-  { first: number; limits: [number, number] }
+  { first: number; limits: [number, number]; share?: number }
 > = {
-  sidebar: { first: 228, limits: [180, 340] },
-  noteTree: { first: 224, limits: [172, 380] },
-  collections: { first: 184, limits: [148, 300] },
-  papers: { first: 336, limits: [256, 520] },
-  ideas: { first: 316, limits: [252, 480] },
-  linkedFrom: { first: 224, limits: [184, 340] },
+  sidebar: { first: 236, limits: [180, 340] },
+  noteTree: { first: 272, limits: [180, 400] },
+  collections: { first: 216, limits: [160, 320] },
+  papers: { first: 380, limits: [300, 480], share: 0.28 },
+  ideas: { first: 340, limits: [280, 480], share: 0.25 },
+  linkedFrom: { first: 248, limits: [184, 340] },
 }
 
 const KEY = 'column-widths'

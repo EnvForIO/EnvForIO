@@ -6,7 +6,7 @@ use crate::config::AppState;
 use crate::entity::project::{Module, Project};
 use crate::entity::task::Task;
 use crate::errors::AppResult;
-use crate::service::projects::mutation::{self, PhaseInput, ProjectInput};
+use crate::service::projects::mutation::{self, PhaseEnd, PhaseInput, ProjectInput};
 use crate::service::projects::query;
 use crate::service::projects::templates::{ProjectTemplate, TEMPLATES};
 
@@ -33,14 +33,21 @@ pub fn create_project(
     mutation::create(&mut state.db(), &input, &template, Some(&phases))
 }
 
+/// Saves a project, and new ends for the `phases` that move with its
+/// deadline. Returns the change's id, for Undo; None when nothing changed.
 #[tauri::command]
 #[specta::specta]
 pub fn update_project(
     state: State<'_, AppState>,
     id: i64,
     input: ProjectInput,
-) -> AppResult<Project> {
-    mutation::update(&state.db(), id, &input)
+    phases: Vec<PhaseEnd>,
+) -> AppResult<Option<i64>> {
+    let mut rows = vec![("projects", id)];
+    rows.extend(phases.iter().map(|phase| ("modules", phase.id)));
+    state.editing("Edit project", &rows, |db| {
+        mutation::update(db, id, &input, &phases)
+    })
 }
 
 #[tauri::command]
@@ -82,7 +89,7 @@ pub fn set_module_phase(
 #[tauri::command]
 #[specta::specta]
 pub fn delete_module(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
-    state.removing("Delete module", "modules", id, |db| {
+    state.removing("Delete phase", "modules", id, |db| {
         mutation::delete_module(db, id)
     })
 }
@@ -91,18 +98,4 @@ pub fn delete_module(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
 #[specta::specta]
 pub fn list_project_tasks(state: State<'_, AppState>, project_id: i64) -> AppResult<Vec<Task>> {
     query::tasks(&state.db(), project_id)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn add_project_task(
-    state: State<'_, AppState>,
-    project_id: i64,
-    module_id: Option<i64>,
-    title: String,
-    estimate: Option<String>,
-) -> AppResult<Task> {
-    state.creating("Add task", |db| {
-        mutation::add_task(db, project_id, module_id, &title, &estimate)
-    })
 }

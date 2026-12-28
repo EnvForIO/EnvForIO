@@ -22,7 +22,7 @@ it('restores the chosen backup only after asking', async () => {
   fireEvent.click(daily as HTMLElement)
   expect(commands.restoreBackup).not.toHaveBeenCalled()
   const dialog = screen.getByRole('alertdialog')
-  expect(dialog).toHaveTextContent('saved as a backup first')
+  expect(dialog).toHaveTextContent('backed up first')
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
   await waitFor(() =>
     expect(commands.restoreBackup).toHaveBeenCalledWith('daily_a.db')

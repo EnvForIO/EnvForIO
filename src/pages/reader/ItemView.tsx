@@ -9,22 +9,21 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import { useAddFeedItemToTodos, useSetFeedItemRead } from '@/api/feeds'
 import { errorText } from '@/api/papers'
+import { DayText } from '@/components/DayText'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { formatDate } from '@/lib/day-label'
 import type { FeedItem } from '@/lib/tauri-bindings'
-import { longDate } from './dates'
 
 export function ItemView({ item }: { item: FeedItem }) {
   const { t } = useTranslation()
   const addToTodos = useAddFeedItemToTodos()
   const setRead = useSetFeedItemRead()
-  const byline = [item.feedTitle, item.author, longDate(item.dateMs)]
-    .filter(Boolean)
-    .join(', ')
+  const byline = [item.feedTitle, item.author].filter(Boolean).join(', ')
 
   return (
     <ScrollArea className="h-full">
-      <article className="mx-auto flex max-w-2xl flex-col gap-4 px-6 py-5">
+      <article className="page-item page-col flex flex-col gap-4 pt-(--page-top) pb-10">
         {item.image && (
           <img
             src={item.image}
@@ -33,8 +32,14 @@ export function ItemView({ item }: { item: FeedItem }) {
           />
         )}
         <header className="flex flex-col gap-1">
-          <h2 className="text-xl leading-snug font-semibold">{item.title}</h2>
-          <p className="text-sm text-muted-foreground">{byline}</p>
+          <h2 className="type-item">{item.title}</h2>
+          <p className="text-sm text-muted-foreground">
+            {byline}{' '}
+            <DayText
+              date={formatDate(new Date(item.dateMs))}
+              className="ms-1 whitespace-nowrap"
+            />
+          </p>
         </header>
         <div className="flex flex-wrap gap-2">
           {item.link && (
@@ -73,7 +78,7 @@ export function ItemView({ item }: { item: FeedItem }) {
           </p>
         ) : (
           item.summary.split('\n\n').map((para, i) => (
-            <p key={i} className="leading-relaxed select-text">
+            <p key={i} className="reading leading-relaxed select-text">
               {para}
             </p>
           ))

@@ -6,7 +6,7 @@ import { HighlightStyle } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
 
 export const noteHighlight = HighlightStyle.define([
-  { tag: t.strong, fontWeight: '650' },
+  { tag: t.strong, fontWeight: '600' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: t.processingInstruction, color: 'var(--muted-foreground)' },

@@ -8,8 +8,9 @@ import type {
   ZoteroCollection,
   ZoteroItem,
 } from '@/lib/tauri-bindings'
-import type { LibraryView } from '@/store/library-store'
+import type { LibraryOrder, LibraryView } from '@/store/library-store'
 import type { LibraryRef } from '@/api/zotero'
+import { family } from './format'
 
 export interface LibraryRow extends LibraryRef {
   id: string
@@ -27,7 +28,7 @@ export interface LibraryRow extends LibraryRef {
 }
 
 /** Small letters without accents, so "muller" finds "Müller". */
-function plain(text: string): string {
+export function plain(text: string): string {
   const small = text.toLowerCase()
   // Most text is ASCII; normalizing 5,000 papers with long author lists is not free.
   return /^[\x20-\x7e]*$/.test(small)
@@ -120,11 +121,38 @@ export function inView(
   }
 }
 
+export const wordsOf = (query: string) =>
+  plain(query).split(/\s+/).filter(Boolean)
+
 /** The rows that have every word somewhere. */
 export function search(rows: LibraryRow[], query: string): LibraryRow[] {
-  const words = plain(query).split(/\s+/).filter(Boolean)
+  const words = wordsOf(query)
   if (words.length === 0) return rows
   return rows.filter(row => words.every(word => row.text.includes(word)))
+}
+
+const inOrder = new Intl.Collator(undefined, {
+  sensitivity: 'base',
+  ignorePunctuation: true,
+  numeric: true,
+}).compare
+
+/** The rows, which come last added first, in another order. What has no year
+ *  or author goes last. */
+export function sorted(rows: LibraryRow[], order: LibraryOrder): LibraryRow[] {
+  if (order === 'added') return rows
+  if (order === 'year')
+    return [...rows].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
+  const name = (row: LibraryRow) =>
+    order === 'title' ? row.title : family(row.authors[0] ?? '')
+  return rows
+    .map(row => ({ row, name: name(row) }))
+    .sort((a, b) =>
+      a.name === '' || b.name === ''
+        ? Number(a.name === '') - Number(b.name === '')
+        : inOrder(a.name, b.name)
+    )
+    .map(r => r.row)
 }
 
 /** The few best matches for picking one: a title that starts so, then any title. */

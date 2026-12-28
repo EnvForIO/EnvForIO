@@ -49,7 +49,11 @@ function useMachineChange(
   return useMutation({
     mutationFn: async (target: MonitorTarget) =>
       unwrapResult(await run(target)),
-    onSuccess: list => queryClient.setQueryData(keys.machines, list),
+    onSuccess: list => {
+      queryClient.setQueryData(keys.machines, list)
+      // A request for free GPUs loses a server that was taken away.
+      void queryClient.invalidateQueries({ queryKey: ['card-request'] })
+    },
   })
 }
 

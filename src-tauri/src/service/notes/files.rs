@@ -48,13 +48,15 @@ impl Stat {
 
 pub fn failed(what: &str, path: &str, e: &io::Error) -> AppError {
     let why = match e.kind() {
-        io::ErrorKind::PermissionDenied => "it is not allowed, or another program has it open",
-        io::ErrorKind::NotFound => "it is not there any more",
-        io::ErrorKind::AlreadyExists => "there is one of that name already",
+        io::ErrorKind::PermissionDenied => {
+            "another program has it open, or EnvForIO may not change it"
+        }
+        io::ErrorKind::NotFound => "it is gone",
+        io::ErrorKind::AlreadyExists => "that name is already used",
         io::ErrorKind::StorageFull => "the disk is full",
-        _ => return AppError::invalid(format!("could not {what} {path}: {e}")),
+        _ => return AppError::invalid(format!("could not {what} \"{path}\": {e}")),
     };
-    AppError::invalid(format!("could not {what} {path}: {why}"))
+    AppError::invalid(format!("could not {what} \"{path}\": {why}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -70,13 +72,13 @@ pub fn inside(root: &Path, path: &str) -> AppResult<PathBuf> {
         let odd = part.is_empty() || part == "." || part == "..";
         if odd || (cfg!(windows) && part.contains(['\\', ':'])) || part.contains('\0') {
             return Err(AppError::invalid(format!(
-                "{path} is not in the notes folder"
+                "\"{path}\" is not in the notes folder"
             )));
         }
         full.push(part); // the whole path stays verbatim, also a long one
         if fs::symlink_metadata(&full).is_ok_and(|meta| meta.file_type().is_symlink()) {
             return Err(AppError::invalid(format!(
-                "{path} leads out of the notes folder"
+                "\"{path}\" leads out of the notes folder"
             )));
         }
     }
@@ -129,7 +131,7 @@ pub fn list(root: &Path) -> AppResult<Listing> {
             count += 1;
             if count > MOST_FILES {
                 return Err(AppError::invalid(
-                    "this folder holds more than 200,000 files, choose one with only your notes",
+                    "this folder holds more than 200,000 files, so pick one with only your notes",
                 ));
             }
             let Ok(name) = entry.file_name().into_string() else {

@@ -6,12 +6,17 @@ import { isNotFound } from '@/api/error-text'
 const retry = (failures: number, error: unknown) =>
   failures < 1 && !isNotFound(error)
 
+// Everything asked for is on this computer. By default nothing is read or saved
+// while there is no network: pages stay empty, and a task typed is lost.
+const networkMode = 'always'
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Don't refetch on window focus in desktop app
       refetchOnWindowFocus: false,
       retry,
+      networkMode,
       // Cache data for 5 minutes
       staleTime: 1000 * 60 * 5,
       // Keep data in cache for 10 minutes
@@ -19,6 +24,7 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       retry,
+      networkMode,
     },
   },
 })

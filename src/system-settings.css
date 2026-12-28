@@ -1,0 +1,320 @@
+/*
+ * What the system asks for, in every window: solid surfaces (macOS "Reduce
+ * transparency", Windows "Transparency effects" off), more contrast (macOS
+ * "Increase contrast") and the colours of a Windows contrast theme. After
+ * theme-variables.css; see "When the system asks for more" in docs/developer/envforio-design.md.
+ *
+ * NOTE: the web view of macOS does not know prefers-reduced-transparency. So
+ * a surface is solid unless the system is known to allow more (.glass in
+ * frame.css), and only what is no ground for text is asked about here.
+ */
+
+/* Solid surfaces. ---------------------------------------------------------- */
+
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active) {
+  :root {
+    --backdrop: transparent; /* no veil over the page; the edge below instead */
+    --duo-surface: var(
+      --background
+    ) !important; /* useDuoStyle sets it on the element */
+  }
+  :is([role='dialog'], [role='alertdialog']) {
+    outline: 1px solid var(--input);
+  }
+}
+
+/* More contrast: text 7:1, edges and marks 3:1. A contrast theme takes the
+   colours of marks from here too, all others from the system, see below. ---- */
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --foreground: #0a1112;
+    --muted-foreground: #334043;
+    --muted: #f4f6f7;
+    --border: #4c5c5f; /* darker than 3:1 asks: a 1px line can fall between two */
+    --border-strong: #1e2b2e;
+    --input: #1e2b2e;
+    --primary: #00424e;
+    --selected: #cfe2e6;
+    --selected-text: #002b32;
+    --selected-ground: #c3dbe0;
+    --destructive: #850914;
+    --danger: #850914;
+    --soon: #603400;
+    --finished: #155025;
+    --level-ok-fill: #2f8543;
+    --level-warn-fill: #a56a08;
+    --level-bad-fill: #b02a2a;
+    --level-idle: #ffffff;
+    --inverted: #0a1112;
+    --inverted-error: #850914;
+    --inverted-link: #bfe6ee;
+
+    --data-blue: #1d4c88;
+    --data-violet: #5d3fa3;
+    --data-orchid: #7a2f69;
+    --data-terracotta: #7c371d;
+    --data-sand: #67531a;
+    --data-leaf: #365b21;
+    --data-jade: #0b5a43;
+    --data-slate: #435459;
+
+    --map-1: #5c90cd;
+    --map-2: #3b6eae;
+    --map-3: #1f4e8c;
+    --map-4: #05295c;
+    --map-unknown: #7a8487;
+    --map-centre: #0a1112;
+    --map-lines: 0.9;
+  }
+  .dark {
+    --frame: #000000;
+    --background: #0d1213;
+    --foreground: #ffffff;
+    --card: #0d1213;
+    --popover: #151c1e;
+    --muted: #1a2224;
+    --muted-foreground: #cbd5d7;
+    --border: #a2b1b4;
+    --border-strong: #cbd5d7;
+    --input: #b9c7ca;
+    --primary: #c4e8ef;
+    --primary-foreground: #00161b;
+    --selected: #23383d;
+    --selected-text: #e6f9fd;
+    --selected-ground: #1d3338;
+    --destructive: #ffb0ad;
+    --soon: #ffdc94;
+    --finished: #a6e6ae;
+    --level-ok-fill: #62b476;
+    --level-warn-fill: #dcac52;
+    --level-bad-fill: #e87571;
+    --level-idle: #0d1213;
+    --inverted: #ffffff;
+    --inverted-foreground: #0a1112;
+    --inverted-link: #00424e;
+
+    --data-blue: #9cc0f0;
+    --data-violet: #c9bbf5;
+    --data-orchid: #e2a9d6;
+    --data-terracotta: #f0b29b;
+    --data-sand: #dcc689;
+    --data-leaf: #aed69b;
+    --data-jade: #8fdcc0;
+    --data-slate: #b9c9cf;
+
+    --map-1: #4a80c8;
+    --map-2: #77a5dd;
+    --map-3: #a9cbf2;
+    --map-4: #e2effe;
+    --map-unknown: #7f8b91;
+    --map-centre: #ffffff;
+  }
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  /* A bit more than a pixel, which on a screen without scaling can fall
+     between two and be half as strong. */
+  :is(.pane, .monitor-tile, .app-details) {
+    box-shadow: 0 0 0 1.5px var(--border);
+  }
+  /* Edges: of the controls that show theirs under the pointer, of fields
+     that are a pale fill, of tracks and of blocks known by their colour. */
+  .border-transparent:not(label) {
+    border-color: var(--input);
+  }
+  :is(.field, .column-head > .add-row, .track, [role='radiogroup'].bg-neutral) {
+    outline: 1px solid var(--input);
+    outline-offset: -1px;
+  }
+  .field:focus-within {
+    outline: 2px solid var(--ring);
+  }
+  body [style*='background']:not(:empty) {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+  [data-slot='switch-thumb'] {
+    background: var(--background);
+  }
+  /* Blocks of a heat map, which begin at white. */
+  .heat {
+    border: 1px solid var(--border-strong);
+  }
+  /* A field that is only its text. */
+  :is(input:not([type='checkbox'], [type='radio']), textarea):not(
+    .border,
+    .field *,
+    .add-row *,
+    [cmdk-input]
+  ) {
+    outline: 1px solid var(--input);
+    outline-offset: 2px;
+  }
+
+  /* What floats has only its shadow elsewhere. */
+  :is(
+    [data-radix-popper-content-wrapper] > *,
+    [data-gpu-card],
+    [data-selection-bar],
+    .glass,
+    .note-live-tooltip,
+    .note-suggestions
+  ) {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+  /* On a desktop of any colour. */
+  .duo-panel {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+
+  /* What is chosen has an edge, not only a tint. */
+  .bg-selected,
+  .nav-item-on,
+  .task-row-on::before {
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  .segment-on,
+  [role='radiogroup'] label:has(:checked) {
+    background: var(--primary) !important;
+    color: var(--primary-foreground);
+  }
+  :is(
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio']
+  ):focus,
+  [role='option']:is(:focus, [data-selected='true']) {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  /* Known without colour: links, and what is late or failed. */
+  :is(.hover\:underline, .markdown a, .note-link) {
+    text-decoration-line: underline;
+    text-underline-offset: 3px;
+  }
+  .text-destructive {
+    font-weight: 600;
+  }
+
+  svg:is(.opacity-50, .text-foreground\/55) {
+    opacity: 1;
+    color: var(--muted-foreground);
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--input);
+  }
+}
+
+/* A contrast theme: the system's own colours, and none of our shadows,
+   washes and gradients. What is chosen or the main button takes Highlight;
+   a box without text is there for its colour and keeps it. ----------------- */
+
+@media (forced-colors: active) {
+  :root,
+  .dark {
+    --frame: Canvas;
+    --background: Canvas;
+    --card: Canvas;
+    --popover: Canvas;
+    --muted: Canvas;
+    --danger: Canvas;
+    --inverted: Canvas;
+    --inverted-error: Canvas;
+    --foreground: CanvasText;
+    --muted-foreground: CanvasText;
+    --border: CanvasText;
+    --border-strong: CanvasText;
+    --input: CanvasText;
+    --primary: Highlight;
+    --primary-foreground: HighlightText;
+    --link: LinkText;
+    --ring: Highlight;
+    --selected: Highlight;
+    --selected-text: HighlightText;
+    --selected-ground: Highlight;
+  }
+
+  :is(div, span):empty {
+    forced-color-adjust: none;
+  }
+  /* The colours to pick from: only the chosen one has a ring. */
+  label.border-transparent:not(:has(:checked)) {
+    border-color: Canvas;
+  }
+
+  /* Edges that are a shadow elsewhere, or that only a fill showed. */
+  :is(
+    .pane,
+    .monitor-tile,
+    .app-details,
+    .bg-danger,
+    [data-sonner-toast][data-styled]
+  ) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  :is(button, [role='button'], [role='option'], [role='treeitem']):hover {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  /* Tailwind draws this one here, on every row of a menu. */
+  .outline-hidden:not(:focus, [data-selected='true']) {
+    outline: none;
+  }
+
+  :is(
+    .bg-selected,
+    .nav-item-on,
+    .task-row-on,
+    .bg-primary:not(:empty),
+    [role='menuitem']:focus,
+    [role='option']:is(:focus, [data-selected='true']),
+    [role='radiogroup'] label:has(:checked),
+    .segment-on
+  ) {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  :is(
+    [role='menuitem']:focus,
+    [role='option']:is(:focus, [data-selected='true'])
+  ) {
+    background: Highlight;
+  }
+  :is(
+      .bg-selected,
+      .nav-item-on,
+      .task-row-on,
+      [role='menuitem']:focus,
+      [role='option']:is(:focus, [data-selected='true'])
+    )
+    *:not(.bg-primary) {
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+
+  /* A dot in a chosen row, on whatever colour Highlight is. */
+  :is(.bg-selected, .nav-item-on, .task-row-on) :empty {
+    outline: 1px solid HighlightText;
+  }
+
+  :is(
+    :disabled,
+    [aria-disabled='true'],
+    [data-disabled]:not([data-disabled='false'])
+  ) {
+    opacity: 1;
+    color: GrayText;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-color: Canvas;
+  }
+}

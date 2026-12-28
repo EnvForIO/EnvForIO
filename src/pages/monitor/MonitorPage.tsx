@@ -1,19 +1,22 @@
 /**
  * The Monitor page. Two views of the machines the user added: Jobs (whose
  * each GPU is: the user's jobs, free cards, who is using them) and Machines
- * (a coarse tile each, coloured by load: Apple's clean white look with
- * Datadog / DCGM content). A machine clicked in either opens its detail.
+ * (a coarse tile each, coloured by load: with Datadog / DCGM content). A machine clicked in either opens its detail.
  * The view is remembered on this PC. Readings flow only while this page is
  * open and the window is visible.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMachines, useMonitorFeed } from '@/api/monitor'
+import { errorText } from '@/api/papers'
+import { FitScrollArea } from '@/components/FitScrollArea'
 import { Detail } from '@/components/monitor/detail/Detail'
 import { Jobs } from '@/components/monitor/jobs/Jobs'
+import { PastRuns } from '@/components/monitor/jobs/PastRuns'
 import { targetId } from '@/components/monitor/machine'
+import { NoMachines } from '@/components/monitor/NoMachines'
 import { Overview } from '@/components/monitor/overview/Overview'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { EmptyState } from '@/components/ui/empty'
 import { Segmented } from '@/components/ui/segmented'
 import { useJobStore } from '@/store/job-store'
 
@@ -31,16 +34,19 @@ function savedView(): View {
 export function MonitorPage() {
   useMonitorFeed()
   const { t } = useTranslation()
-  const { data: machines = [] } = useMachines()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const { data: machines, error } = useMachines()
+  const openId = useJobStore(state => state.openMachine)
+  const setOpenId = useJobStore(state => state.setOpenMachine)
   const [view, setView] = useState<View>(savedView)
-  const toJob = useJobStore(state => state.landOn !== null)
-  // A notification leads to an ended job, which is on Jobs.
-  if (toJob && (openId !== null || view !== 'jobs')) {
-    setOpenId(null)
-    setView('jobs')
-  }
-  const open = machines.find(m => targetId(m) === openId)
+  const toJobs = useJobStore(
+    state => state.landOn !== null || state.landOnCards
+  )
+  const asked = useJobStore(state => state.asked)
+  const pastOpen = useJobStore(state => state.pastOpen)
+  // A notification leads to an ended run or free GPUs, a link to a past run:
+  // all on Runs.
+  if ((toJobs || pastOpen) && view !== 'jobs') setView('jobs')
+  const open = machines?.find(m => targetId(m) === openId)
 
   const switchTo = (next: View) => {
     setView(next)
@@ -52,12 +58,27 @@ export function MonitorPage() {
   }
   const Shown = view === 'jobs' ? Jobs : Overview
 
+  // One white block, as every page that has nothing yet.
+  if (machines?.length === 0 && !open && !pastOpen) return <NoMachines />
+  // Not "no machines": they are not known.
+  if (machines === undefined && error)
+    return (
+      <div className="pane">
+        <EmptyState title={errorText(error)} />
+      </div>
+    )
+
   return (
     <div className="monitor h-full bg-[var(--m-canvas)]">
-      <ScrollArea className="h-full">
-        <div className="px-px pt-2 pb-4">
+      <FitScrollArea className="h-full">
+        <div className="pt-(--page-top) pb-4">
           {open ? (
             <Detail target={open} onBack={() => setOpenId(null)} />
+          ) : machines === undefined ? null : machines.length === 0 ? (
+            <PastRuns
+              key={asked}
+              onBack={() => useJobStore.getState().setPastOpen(false)}
+            />
           ) : (
             <Shown
               machines={machines}
@@ -71,13 +92,12 @@ export function MonitorPage() {
                   ]}
                   onChange={switchTo}
                   label={t('monitor.view.label')}
-                  className="bg-[var(--m-line)]" // the usual track is the canvas's grey
                 />
               }
             />
           )}
         </div>
-      </ScrollArea>
+      </FitScrollArea>
     </div>
   )
 }

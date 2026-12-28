@@ -5,10 +5,11 @@ import {
   duration,
   ghz,
   level,
-  pctColor,
   percent,
   rate,
   share,
+  storeFill,
+  tempColor,
   tempLevel,
 } from './format'
 
@@ -49,6 +50,12 @@ describe('monitor format', () => {
       'warn',
       'bad',
     ])
-    expect(pctColor(95)).toBe(LEVEL_COLOR.bad)
+  })
+
+  it('a figure is red only when something is wrong', () => {
+    expect(tempColor(84)).toBe('var(--foreground)')
+    expect(tempColor(85)).toBe(LEVEL_COLOR.bad)
+    expect(storeFill(94, false)).toBe('var(--level-warn-fill)')
+    expect(storeFill(94, true)).toBe('var(--level-bad-fill)')
   })
 })

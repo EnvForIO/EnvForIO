@@ -5,7 +5,7 @@
  *
  * Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SquarePenIcon } from 'lucide-react'
 import {
@@ -20,6 +20,7 @@ import type { NotesNotice } from '@/lib/tauri-bindings'
 import { BarSlot } from '@/components/layout/BarSlot'
 import { Resizer } from '@/components/layout/Resizer'
 import { useWidth } from '@/hooks/use-width'
+import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
 import { NoteSearchField } from './NoteSearchField'
@@ -29,6 +30,8 @@ import { NotesNotices } from './NotesNotices'
 import { NoteView } from './NoteView'
 import { NotesWelcome } from './NotesWelcome'
 import { useTreeActions } from './useTreeActions'
+import { Banner } from '@/components/ui/banner'
+import { EmptyState } from '@/components/ui/empty'
 
 export function NotesPage() {
   const { data: state } = useNotesState()
@@ -70,7 +73,8 @@ function Workspace({
   const { t } = useTranslation()
   const notePath = useUIStore(state => state.notePath)
   const width = useWidth('noteTree')
-  const [search, setSearch] = useState('')
+  const search = useNotesStore(state => state.search)
+  const setSearch = useNotesStore(state => state.setSearch)
   const searchField = useRef<HTMLInputElement>(null)
   const actions = useTreeActions()
   const newNote = () => void startNote(folderOf(notePath ?? ''))
@@ -98,7 +102,8 @@ function Workspace({
         <div
           data-tauri-drag-region
           className="flex shrink-0 items-center gap-1 pe-1.5 ps-2"
-          style={{ width }}
+          // Its edge is that of the column below: less the arrows before it.
+          style={{ width: `calc(${width}px - 4rem)` }}
         >
           <FolderMenu actions={actions} />
           <Button
@@ -112,7 +117,7 @@ function Workspace({
           </Button>
         </div>
       </BarSlot>
-      <div className="pane flex shrink-0 flex-col gap-2 pt-3" style={{ width }}>
+      <div className="pane flex shrink-0 flex-col gap-2 pt-2" style={{ width }}>
         <NoteSearchField
           ref={searchField}
           search={search}
@@ -127,19 +132,18 @@ function Workspace({
       <Resizer column="noteTree" />
       <div className="pane flex min-w-0 flex-1 flex-col">
         {problem !== null && (
-          <p role="alert" className="border-b px-8 py-2.5 text-ui text-soon">
+          <Banner status="error" className="m-2 mb-0">
             {t('notes.cannotRead')}: {problem}. {t('notes.cannotReadHint')}
-          </p>
+          </Banner>
         )}
         <NotesNotices notices={notices} />
         {notePath === null ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-24">
-            <p className="text-sm text-muted-foreground">{t('notes.pick')}</p>
+          <EmptyState title={t('notes.pick')} description={t('notes.pickHint')}>
             <Button size="sm" variant="outline" onClick={newNote}>
               <SquarePenIcon />
               {t('notes.new')}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <NoteView path={notePath} />
         )}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { emit } from '@tauri-apps/api/event'
+import { followTheme } from '@/lib/theme-class'
 import { ThemeProviderContext, type Theme } from '@/lib/theme-context'
 import { usePreferences } from '@/services/preferences'
 
@@ -33,25 +34,7 @@ export function ThemeProvider({
     }
   }, [preferences?.theme])
 
-  useEffect(() => {
-    const root = window.document.documentElement
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const applyTheme = (isDark: boolean) => {
-      root.classList.remove('light', 'dark')
-      root.classList.add(isDark ? 'dark' : 'light')
-    }
-
-    if (theme === 'system') {
-      applyTheme(mediaQuery.matches)
-
-      const handleChange = (e: MediaQueryListEvent) => applyTheme(e.matches)
-      mediaQuery.addEventListener('change', handleChange)
-      return () => mediaQuery.removeEventListener('change', handleChange)
-    }
-
-    applyTheme(theme === 'dark')
-  }, [theme])
+  useEffect(() => followTheme(theme), [theme])
 
   const value = {
     theme,

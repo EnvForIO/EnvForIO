@@ -5,6 +5,7 @@
  * Used by the new-project dialog's conference picker, a conference
  * project's page and an idea's target venue.
  */
+import { dayAndTime } from '@/lib/day-label'
 import type { Conference, Edition, Stage } from '@/lib/tauri-bindings'
 
 export interface Round {
@@ -52,26 +53,13 @@ export const urgency = (ms: number): Urgency =>
   ms < 7 * DAY ? 'urgent' : ms < 30 * DAY ? 'close' : 'calm'
 
 export const URGENCY_COLOR: Record<Urgency, string> = {
-  urgent: '#ff3b30',
-  close: '#e6a700',
+  urgent: 'var(--destructive)',
+  close: 'var(--soon)',
   calm: 'var(--muted-foreground)',
 }
 
-/** "Thu, May 15, 19:59" in local time, with the year when it is not this
- * year's; the same day format as everywhere else (`dayLabel`). */
-export function when(ms: number, now: number): string {
-  const date = new Date(ms)
-  const sameYear = date.getFullYear() === new Date(now).getFullYear()
-  return date.toLocaleString('en', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: sameYear ? undefined : 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-}
+/** "Tomorrow, 19:59", "May 15, 19:59" in local time. */
+export const when = (ms: number, now: number): string => dayAndTime(ms, now)
 
 /**
  * The conference an idea's venue names: its title or ccfddl key, any case

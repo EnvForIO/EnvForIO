@@ -6,17 +6,19 @@
 
 use std::collections::HashSet;
 
+use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::domain::day;
 use crate::entity::task::{Task, TASK_COLUMNS};
 use crate::errors::{AppError, AppResult};
 
 /// The built-in lists in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum TaskView {
-    MyDay,     // on today (see ON_DAY), plus what is overdue
+    MyDay,     // on today (see ON_DAY), plus what is overdue or was finished today
     Important, // flagged
     Tasks,     // everything not in a project (the task pool)
 }
@@ -28,8 +30,11 @@ const ORDER: &str = "ORDER BY t.is_pinned DESC, (t.done_at IS NOT NULL), t.sort_
 //
 // One rule for every view: a task is on a day
 // when it is planned for that day (`scheduled_date`) or due that day
-// (`due_date`). It can be on two days: planned Monday, due Friday. My Day,
-// the Todo Duo card, the heatmap, the calendar and stats all read it here.
+// (`due_date`). It can be on two days: planned Monday, due Friday.
+//
+// Today has more: what is overdue and what was finished today. That list is
+// `list(MyDay)`, and My Day, the sidebar, the tray, mini mode and the calendar
+// all show and count it, so they never give different numbers.
 
 /// "On day ?1". Needs the `tasks` table aliased as `t`.
 pub const ON_DAY: &str = "(t.scheduled_date = ?1 OR t.due_date = ?1)";
@@ -39,8 +44,15 @@ pub const IN_DAYS: &str = "(t.scheduled_date BETWEEN ?1 AND ?2 OR t.due_date BET
 
 pub fn list(conn: &Connection, view: TaskView, today: &str) -> AppResult<Vec<Task>> {
     // Today also keeps what is overdue and still open, so a missed deadline
-    // cannot slip out of sight.
-    let my_day = format!("({ON_DAY} OR (t.due_date < ?1 AND t.done_at IS NULL))");
+    // cannot slip out of sight, and whatever was finished today, so ticking
+    // such a task moves it to Completed instead of making it vanish.
+    let date = NaiveDate::parse_from_str(today, "%Y-%m-%d")
+        .map_err(|_| AppError::invalid(format!("not a date: {today}")))?;
+    let (from, to) = day::bounds(date);
+    let my_day = format!(
+        "({ON_DAY} OR (t.due_date < ?1 AND t.done_at IS NULL)
+          OR (t.done_at >= '{from}' AND t.done_at < '{to}'))"
+    );
     let filter = match view {
         TaskView::MyDay => my_day.as_str(),
         TaskView::Important => "t.is_important = 1 AND ?1 IS NOT NULL",
@@ -64,7 +76,11 @@ pub struct DayCompletion {
     pub done: i64,
 }
 
-pub fn list_day(conn: &Connection, date: &str) -> AppResult<Vec<Task>> {
+/// The tasks on `date`; today's are My Day's.
+pub fn list_day(conn: &Connection, date: &str, today: &str) -> AppResult<Vec<Task>> {
+    if date == today {
+        return list(conn, TaskView::MyDay, today);
+    }
     let sql = format!("SELECT {TASK_COLUMNS} FROM tasks t WHERE {ON_DAY} {ORDER}");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params![date], Task::from_row)?;

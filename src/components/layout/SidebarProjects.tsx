@@ -15,16 +15,19 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import type { Project } from '@/lib/tauri-bindings'
+import { tip } from '@/lib/tip'
 import { navCountClass, navItemClass } from './nav-item'
 import { DeleteProjectDialog } from '@/pages/projects/DeleteProjectDialog'
 import { ProjectDialog } from '@/pages/projects/ProjectDialog'
 import { useUIStore } from '@/store/ui-store'
+import { IconButton } from '@/components/IconButton'
 
 export function SidebarProjects() {
   const { t } = useTranslation()
   const { data: projects = [] } = useProjects()
   const selectedProjectId = useUIStore(state => state.selectedProjectId)
   const selectProject = useUIStore(state => state.selectProject)
+  const isOpen = useUIStore(state => state.leftSidebarVisible)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState<Project | null>(null)
@@ -33,14 +36,13 @@ export function SidebarProjects() {
     <div className="nav-group nav-projects">
       <div className="nav-heading">
         {t('projects.title')}
-        <button
-          type="button"
+        <IconButton
+          label={t('projects.new')}
           onClick={() => setCreating(true)}
-          aria-label={t('projects.new')}
-          className="rounded p-0.5 hover:bg-foreground/5 hover:text-foreground"
+          className="rounded p-0.5 focus-visible:-outline-offset-2! hover:bg-accent hover:text-foreground"
         >
           <PlusIcon className="size-4" />
-        </button>
+        </IconButton>
       </div>
       {projects
         .filter(p => !p.isArchived)
@@ -53,7 +55,8 @@ export function SidebarProjects() {
                 type="button"
                 onClick={() => selectProject(project.id)}
                 className={navItemClass(selectedProjectId === project.id)}
-                title={project.name}
+                aria-label={isOpen ? undefined : project.name}
+                {...tip(isOpen ? undefined : project.name)}
               >
                 <span
                   className="nav-dot"

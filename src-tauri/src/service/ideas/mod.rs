@@ -14,6 +14,7 @@ mod tests {
     use crate::db::open_in_memory;
     use crate::entity::idea::IdeaStatus;
     use crate::service::ideas::query::IdeaFilter;
+    use rusqlite::Connection;
 
     fn edit(title: &str, status: IdeaStatus, tags: Vec<i64>) -> IdeaUpdate {
         IdeaUpdate {
@@ -29,26 +30,31 @@ mod tests {
     }
 
     #[test]
-    fn a_new_idea_has_the_eight_steps_and_progress_follows_them() {
+    fn the_current_step_follows_the_last_ticked_one() {
         let mut conn = open_in_memory();
-        let idea = mutation::create(&mut conn, "leaf stomata and heat").unwrap();
-        assert_eq!(
-            (idea.status, idea.step_count, idea.steps_done),
-            (IdeaStatus::Spark, 8, 0)
-        );
-        assert_eq!(idea.current_step.as_deref(), Some("Literature review"));
+        let id = mutation::create(&mut conn, "leaf stomata and heat")
+            .unwrap()
+            .id;
+        let at = |conn: &Connection| {
+            let idea = query::get(conn, id).unwrap();
+            (idea.steps_done, idea.step_at, idea.current_step)
+        };
+        assert!(query::steps(&conn, id).unwrap().is_empty()); // offered, not given
 
-        let steps = query::steps(&conn, idea.id).unwrap();
-        parts::set_step_done(&conn, steps[0].id, true, "2026-11-20").unwrap();
-        let idea = query::get(&conn, idea.id).unwrap();
-        assert_eq!(
-            (idea.steps_done, idea.current_step.as_deref()),
-            (1, Some("Hypothesis"))
-        );
-        assert_eq!(
-            query::steps(&conn, idea.id).unwrap()[0].done_on.as_deref(),
-            Some("2026-11-20")
-        );
+        let steps = parts::add_usual_steps(&mut conn, id).unwrap();
+        assert_eq!(steps.len(), 8);
+        assert_eq!(at(&conn), (0, None, None)); // nobody has said where it is
+
+        let tick = |conn: &Connection, step: usize, done| {
+            parts::set_step_done(conn, steps[step].id, done, "2026-11-20").unwrap()
+        };
+        let now = tick(&conn, 4, true); // the four before it were passed over
+        assert_eq!(now[4].done_on.as_deref(), Some("2026-11-20"));
+        assert_eq!(at(&conn), (1, Some(6), Some("Writing".into())));
+        tick(&conn, 7, true);
+        assert_eq!(at(&conn), (2, None, None));
+        parts::add_step(&conn, id, "Talk").unwrap();
+        assert_eq!(at(&conn), (2, Some(9), Some("Talk".into())));
     }
 
     #[test]
@@ -95,6 +101,19 @@ mod tests {
         assert!(mutation::update(&mut conn, a.id, &bad).is_err());
         mutation::delete(&conn, a.id).unwrap();
         assert!(query::get(&conn, a.id).is_err());
+    }
+
+    #[test]
+    fn a_new_idea_comes_first_unless_a_pin_or_priority_says_otherwise() {
+        let mut conn = open_in_memory();
+        let flagged = mutation::create(&mut conn, "flagged").unwrap();
+        let high = edit("flagged", IdeaStatus::Spark, vec![]);
+        mutation::update(&mut conn, flagged.id, &high).unwrap();
+        mutation::create(&mut conn, "first").unwrap();
+        mutation::create(&mut conn, "second").unwrap();
+        let ideas = query::list(&conn, &IdeaFilter::default()).unwrap();
+        let titles: Vec<_> = ideas.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, ["flagged", "second", "first"]);
     }
 
     #[test]

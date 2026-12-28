@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useTheme } from '@/hooks/use-theme'
+import { useThemeChoice } from '@/hooks/use-theme-choice'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
 import { availableLanguages } from '@/i18n'
@@ -25,19 +25,9 @@ const languageNames: Record<string, string> = {
 
 export function AppearancePane() {
   const { t, i18n } = useTranslation()
-  const { theme, setTheme } = useTheme()
+  const { theme, chooseTheme } = useThemeChoice()
   const { data: preferences } = usePreferences()
   const savePreferences = useSavePreferences()
-
-  const handleThemeChange = (value: 'light' | 'dark' | 'system') => {
-    // Update the theme provider immediately for instant UI feedback
-    setTheme(value)
-
-    // Persist the theme preference to disk, preserving other preferences
-    if (preferences) {
-      savePreferences.mutate({ ...preferences, theme: value })
-    }
-  }
 
   const handleLanguageChange = async (value: string) => {
     const language = value === 'system' ? null : value
@@ -71,12 +61,9 @@ export function AppearancePane() {
   const currentLanguageValue = preferences?.language ?? 'system'
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-8">
       <SettingsSection>
-        <SettingsField
-          label={t('preferences.appearance.language')}
-          description={t('preferences.appearance.languageDescription')}
-        >
+        <SettingsField label={t('preferences.appearance.language')}>
           <Select
             value={currentLanguageValue}
             onValueChange={handleLanguageChange}
@@ -97,13 +84,10 @@ export function AppearancePane() {
             </SelectContent>
           </Select>
         </SettingsField>
-        <SettingsField
-          label={t('preferences.appearance.colorTheme')}
-          description={t('preferences.appearance.colorThemeDescription')}
-        >
+        <SettingsField label={t('preferences.appearance.colorTheme')}>
           <Select
             value={theme}
-            onValueChange={handleThemeChange}
+            onValueChange={chooseTheme}
             disabled={savePreferences.isPending}
           >
             <SelectTrigger>

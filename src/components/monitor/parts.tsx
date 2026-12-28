@@ -1,7 +1,6 @@
 /**
- * The Monitor page's small parts, in its Apple-clean look (colours from
- * the `.monitor` variables in App.css): a white tile, a rounded meter and
- * a status pill.
+ * The Monitor page's small parts (colours from the `.monitor` variables in
+ * App.css): a white tile, a meter and a status with its dot.
  */
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -17,7 +16,7 @@ export function Tile({
   return (
     <div
       className={cn(
-        'min-w-0 rounded-[10px] border border-[var(--m-line)] bg-[var(--m-tile)] px-3.5 py-3',
+        'monitor-tile min-w-0 rounded-xl bg-[var(--m-tile)] px-(--page-pad) py-4',
         className
       )}
     >
@@ -29,9 +28,9 @@ export function Tile({
 /** A thin rounded bar, 0..100, in the given colour. */
 export function Meter({ value, color }: { value: number; color: string }) {
   return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--m-track)]">
+    <div className="track h-1.5 overflow-hidden rounded-full bg-[var(--m-track)]">
       <div
-        className="h-full rounded-full transition-colors duration-500"
+        className="h-full rounded-full transition-colors duration-200"
         style={{
           width: `${Math.min(100, Math.max(0, value))}%`,
           background: color,
@@ -51,9 +50,9 @@ export function StatusPill({
 }) {
   const { t } = useTranslation()
   return (
-    <span className="flex items-center gap-1.5 rounded-full border border-[var(--m-line)] bg-[var(--m-tile)] px-3 py-1 text-xs">
+    <span className="flex items-center gap-1.5 px-2 text-ui">
       <span
-        className="size-2 rounded-full transition-colors duration-500"
+        className="size-2 rounded-full transition-colors duration-200"
         style={{ background: statusColor(status) }}
       />
       {text ?? t(`monitor.status.${status}`)}

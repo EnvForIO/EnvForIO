@@ -22,6 +22,7 @@ import i18n from '@/i18n/config'
 import {
   commands,
   unwrapResult,
+  type LinkTarget,
   type MovedNote,
   type NoteStatus,
   type OpenNote,
@@ -39,8 +40,13 @@ const noteKeys = {
   // What a saved text changes:
   written: ['notes', 'written'] as const,
   status: (session: number) => ['notes', 'written', 'status', session] as const,
-  linking: (path: string) => ['notes', 'written', 'linking', path] as const,
+  linking: (to: LinkTarget) => ['notes', 'written', 'linking', to] as const,
+  last: ['notes', 'written', 'last'] as const,
   search: (search: string) => ['notes', 'written', 'search', search] as const,
+  behind: (from: string, target: string) =>
+    ['notes', 'written', 'behind', from, target] as const,
+  peek: (path: string, heading: string | null) =>
+    ['notes', 'written', 'peek', path, heading] as const,
 }
 
 /** Reads again what Rust says has changed. Call once, in the main window. */
@@ -94,7 +100,7 @@ export function editNote(
 }
 
 /** Runs a command once Rust has everything typed before it. */
-async function afterTyping<T>(run: () => Promise<T>): Promise<T> {
+export async function afterTyping<T>(run: () => Promise<T>): Promise<T> {
   while (sending) await sending
   return run()
 }
@@ -203,10 +209,19 @@ export const useNoteStatus = (session: number) =>
     retry: false,
   })
 
-export const useLinkingNotes = (path: string) =>
+/** The note left last before today's work; see `left.rs`. */
+export const useLastNote = () =>
   useQuery({
-    queryKey: noteKeys.linking(path),
-    queryFn: () => commands.listLinkingNotes(path),
+    queryKey: noteKeys.last,
+    queryFn: async () => unwrapResult(await commands.getLastNote()),
+    staleTime: 0, // the day goes on
+  })
+
+/** The notes that link to a note, idea, project or paper. */
+export const useLinkingNotes = (to: LinkTarget) =>
+  useQuery({
+    queryKey: noteKeys.linking(to),
+    queryFn: async () => unwrapResult(await commands.listLinkingNotes(to)),
   })
 
 /** Notes with every word of `search`; keeps the last ones while typing. */
@@ -217,6 +232,28 @@ export const useNoteSearch = (search: string) =>
     enabled: search.trim() !== '',
     placeholderData: keepPreviousData,
     gcTime: 10_000, // one entry per letter typed
+  })
+
+const PEEK_FOR = 30_000 // ms; any change of a note reads it again
+
+/** Where a link leads, for the card on it. Looks only; see `followLink`. */
+export const useLinkBehind = (from: string, target: string) =>
+  useQuery({
+    queryKey: noteKeys.behind(from, target),
+    queryFn: () => followNoteLink(from, target),
+    staleTime: PEEK_FOR,
+    gcTime: PEEK_FOR,
+    retry: false,
+  })
+
+/** The beginning of a note, or of the part under a heading, to read only. */
+export const useNotePeek = (path: string, heading: string | null) =>
+  useQuery({
+    queryKey: noteKeys.peek(path, heading),
+    queryFn: async () => unwrapResult(await commands.peekNote(path, heading)),
+    staleTime: PEEK_FOR,
+    gcTime: PEEK_FOR,
+    retry: false,
   })
 
 /** An image as an address the window can load, given its path in a note. */
@@ -291,8 +328,12 @@ export const dismissNoteNotices = () => commands.dismissNoteNotices()
 export const setNotesPageOpen = (open: boolean) =>
   commands.setNotesPageOpen(open)
 
-/** Opens today's note, or the Notes page when there is no folder yet. */
+/** Opens today's note, or the Notes page when there is no folder yet. A new
+ *  one starts with the line My Day has for today. */
 export async function openDailyNote(): Promise<void> {
+  // That line may be in the middle of being typed: leaving it saves it.
+  if (document.activeElement instanceof HTMLInputElement)
+    document.activeElement.blur()
   const { openPage, openNote } = useUIStore.getState()
   try {
     const { folder } = await commands.getNotesState()

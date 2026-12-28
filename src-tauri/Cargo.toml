@@ -39,6 +39,8 @@ tauri-plugin-os = "2"
 tauri-plugin-global-shortcut = "2"
 log = "0.4"
 regex = "1"
+# Finding every title of the library in a full text in one pass.
+aho-corasick = "1"
 # Paper lookups (Crossref, arXiv). native-tls is SChannel on
 # Windows, so cross-compiling needs no C crypto library.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "system-proxy", "gzip"] }
@@ -51,6 +53,8 @@ rusqlite = { version = "0.43", features = ["bundled", "backup"] }
 serde_yaml_ng = "0.10"
 rrule = "0.14"
 chrono-tz = "0.10"
+# Calendar files in GBK or Western European; feed-rs brings it along anyway.
+encoding_rs = "0.8"
 feed-rs = "3.1"
 html-escape = "0.3"
 url = "2"

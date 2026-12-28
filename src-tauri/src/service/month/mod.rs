@@ -3,9 +3,9 @@
 //! due; a conference project's deadline and abstract task are among them),
 //! how full the day is (time of the tasks scheduled on it against its
 //! available time), and the list for the day: those deadlines and the
-//! scheduled tasks.
+//! scheduled tasks. Today lists what My Day lists, overdue tasks too.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::NaiveDate;
 use rusqlite::{params, Connection};
@@ -14,6 +14,7 @@ use specta::Type;
 
 use crate::errors::AppResult;
 use crate::service::capacity::CapacityTable;
+use crate::service::tasks::query::{self, TaskView};
 
 /// Tasks outside a project.
 const TASK_COLOR: &str = "#8e8e93";
@@ -32,6 +33,7 @@ pub struct DayItem {
     pub title: String,
     pub color: String,
     pub done: bool,
+    pub due: Option<String>, // of a task that is due: the day, which may have passed
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -51,7 +53,7 @@ fn date(s: &str) -> Option<NaiveDate> {
 }
 
 /// One entry per day from `from` to `to` (inclusive), in order.
-pub fn marks(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayMarks>> {
+pub fn marks(conn: &Connection, from: &str, to: &str, today: &str) -> AppResult<Vec<DayMarks>> {
     let (Some(first), Some(last)) = (date(from), date(to)) else {
         return Ok(Vec::new());
     };
@@ -95,16 +97,17 @@ pub fn marks(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayMarks>
                 title,
                 color,
                 done: false,
+                due: None,
             },
         );
     }
 
     let mut stmt = conn.prepare(
         "SELECT t.title, p.color, t.due_date FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-         WHERE t.done_at IS NULL AND t.due_date BETWEEN ?1 AND ?2
+         WHERE t.done_at IS NULL AND t.due_date BETWEEN ?1 AND ?2 AND t.due_date <> ?3
          ORDER BY t.due_date, t.sort_order",
     )?;
-    for row in stmt.query_map(params![from, to], |r| {
+    for row in stmt.query_map(params![from, to, today], |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, Option<String>>(1)?,
@@ -120,6 +123,7 @@ pub fn marks(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayMarks>
                 title,
                 color,
                 done: false,
+                due: Some(day.clone()),
             },
         );
     }
@@ -127,10 +131,10 @@ pub fn marks(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayMarks>
     let mut stmt = conn.prepare(
         "SELECT t.title, p.color, t.scheduled_date, t.estimate_minutes, t.done_at IS NOT NULL
          FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-         WHERE t.scheduled_date BETWEEN ?1 AND ?2
+         WHERE t.scheduled_date BETWEEN ?1 AND ?2 AND t.scheduled_date <> ?3
          ORDER BY t.scheduled_date, t.start_time IS NULL, t.start_time, t.sort_order",
     )?;
-    let rows = stmt.query_map(params![from, to], |r| {
+    let rows = stmt.query_map(params![from, to, today], |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, Option<String>>(1)?,
@@ -148,10 +152,54 @@ pub fn marks(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayMarks>
                 title,
                 color: color.unwrap_or_else(|| TASK_COLOR.into()),
                 done,
+                due: None,
             });
         }
     }
+    if let Some(d) = days.get_mut(today) {
+        add_today(conn, d)?;
+    }
     Ok(days.into_values().collect())
+}
+
+/// Today's tasks, each once: what is due by now, then the rest.
+fn add_today(conn: &Connection, day: &mut DayMarks) -> AppResult<()> {
+    let mut stmt = conn.prepare("SELECT id, color FROM projects")?;
+    let colors: HashMap<i64, String> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let tasks = query::list(conn, TaskView::MyDay, &day.date)?;
+    let is_listed = |id: i64| tasks.iter().any(|t| t.id == id);
+    let mut rest = Vec::new();
+    for task in &tasks {
+        if task.parent_id.is_some_and(is_listed) {
+            continue; // with its parent
+        }
+        let parts = tasks.iter().filter(|s| s.parent_id == Some(task.id));
+        let of_parts: i64 = parts.filter_map(|s| s.estimate_minutes).sum();
+        day.planned_minutes += task.estimate_minutes.unwrap_or(0).max(of_parts);
+        let done = task.done_at.is_some();
+        let is_due = !done && task.due_date.as_ref().is_some_and(|due| *due <= day.date);
+        let color = task.project_id.and_then(|id| colors.get(&id)).cloned();
+        let item = DayItem {
+            kind: if is_due {
+                DayItemKind::TaskDue
+            } else {
+                DayItemKind::Scheduled
+            },
+            title: task.title.clone(),
+            color: color.unwrap_or_else(|| TASK_COLOR.into()),
+            done,
+            due: task.due_date.clone().filter(|_| is_due),
+        };
+        if is_due {
+            day.items.push(item);
+        } else {
+            rest.push(item);
+        }
+    }
+    day.items.append(&mut rest);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -188,7 +236,7 @@ mod tests {
         )
         .unwrap();
 
-        let days = marks(&conn, "2026-11-23", "2026-11-25").unwrap();
+        let days = marks(&conn, "2026-11-23", "2026-11-25", "2026-11-20").unwrap();
         assert_eq!(days.len(), 3);
         let monday = &days[0];
         assert_eq!(
@@ -199,5 +247,12 @@ mod tests {
         let kinds: Vec<_> = days[1].items.iter().map(|i| i.kind).collect();
         assert_eq!(kinds, [DayItemKind::ProjectDeadline, DayItemKind::TaskDue]);
         assert!(days[2].items.is_empty());
+
+        // Two days later the open ones: one overdue is on today, the other,
+        // planned for a day that passed, waits to be planned again.
+        let days = marks(&conn, "2026-11-23", "2026-11-25", "2026-11-25").unwrap();
+        let today: Vec<_> = days[2].items.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(today, ["send draft"]);
+        assert_eq!(days[2].items[0].due.as_deref(), Some("2026-11-24"));
     }
 }

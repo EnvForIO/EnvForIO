@@ -7,13 +7,18 @@
 
 pub mod context;
 pub mod daily;
+pub mod last_words;
 pub mod links;
 pub mod merge;
 pub mod moves;
 pub mod name;
+pub mod number;
+pub mod peek;
 pub mod places;
 pub mod search;
 pub mod text;
+pub mod week;
+pub mod week_draft;
 
 /// The folder of a path, "" at the top.
 pub fn folder_of(path: &str) -> &str {

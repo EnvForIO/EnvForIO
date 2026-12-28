@@ -78,6 +78,7 @@ export class TableWidget extends WidgetType {
   }
 
   override ignoreEvent(event: Event): boolean {
-    return event.type !== 'mousedown'
+    // A press opens the source, or a link; its click then follows the link.
+    return event.type !== 'mousedown' && event.type !== 'click'
   }
 }

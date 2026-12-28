@@ -65,7 +65,7 @@ pub struct Paper {
     pub arxiv_id: Option<String>,
     pub url: String,
     pub summary: String,
-    pub status: ReadingStatus,
+    pub status: Option<ReadingStatus>,
     pub notes: String,
     pub idea_count: i64,
     pub created_at: String,

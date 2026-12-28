@@ -21,7 +21,7 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - `AppState::open` (`src-tauri/src/config.rs`) runs in `setup()` before any window can call a command. It calls `db::open` (`src-tauri/src/db/mod.rs`), which turns on WAL and foreign keys and runs pending migrations, and keeps the one connection behind a `Mutex`.
 - Commands reach it with `state.db()`. SQL lives only in `src-tauri/src/service/`; row types and their readers are in `src-tauri/src/entity/`.
 - Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`. They compare the tasks before and after, and undo puts back only the columns the change altered (`service/undo/edited.rs`).
-- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered. It returns the change's id: let the command return it and pass the promise to `useDeleteAndOfferUndo`, so the toast undoes that change.
+- Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered. It returns the change's id: let the command return it and pass the promise to `useDeleteAndOfferUndo`, so the toast undoes that change. For several rows of one table there is `UndoStack::remove_all`: one undo brings all back.
 - An id does not identify a row for good: SQLite gives the highest id out again after a delete. `service/undo/rows.rs` compares `created_at` too. A new table whose rows can be deleted should have that column.
 - Undo fails, and says why, rather than overwrite or delete what came after the change. A change that failed stays on the stack; the next Ctrl+Z goes on with the one before it.
 
@@ -32,6 +32,8 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - To change the schema, add the next numbered file and append it to `MIGRATIONS`. Never edit a migration that has shipped.
 
 ### Backups
+
+`sentences.db`, beside the database, is an index of the papers' texts and highlights (`service/find/index.rs`, SQLite's FTS5) for finding sentences in Ctrl+K. It holds nothing that a sync cannot read again, so it is not in the backups, has no migrations, and is deleted and begun anew when it is damaged, of another version (`VERSION`) or of another Zotero. Raise `VERSION` when words or sentences are cut differently. What the user wrote is not in it: that is read from the database and the notes for each search (`service/find/written.rs`).
 
 `db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept; `backup::problem` tells Preferences when it fails or is late), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window. A timer that ran when the copy was made is stopped at that time.
 
@@ -55,7 +57,7 @@ Notes are the exception to "SQLite is the single source of truth": the user's fi
 - **Changes outside**: a thread (`desktop/notes.rs`) lists the folder every 2 seconds while the Notes page shows, every 30 otherwise, and at once when the window gets the focus. It spends at most 2% of its time on it. No file watcher: those miss changes on network and cloud drives.
 - **Renaming** (`relink.rs`, `domain/notes/moves.rs`) rewrites only link targets that would now lead elsewhere. pulldown-cmark says what is code, a formula, a comment or HTML; what only may be a link (`Found::unsure`) is left, and the note is named. The rename is put on record in `note-moves/` first (`record.rs`), and a start after a crash finishes it. Links are read as Obsidian reads them (`places.rs`). A session whose file got new links has them swapped into what the window still sends.
 - **Panics** end the app (`panic = "abort"`), so `no_text_is_too_odd` feeds odd texts to everything that reads a note.
-- **Links to other things** are `[[idea:<key>|title]]`, `[[project:<key>|title]]` and `[[paper:<DOI, arXiv:id, zotero:key or zotero:group/key or key>|title]]`; the key is when it was added, as `20261227-101502-123` UTC. `service/notes/refs.rs` says why.
+- **Links to other things** are `[[idea:<key>|title]]`, `[[project:<key>|title]]`, `[[paper:<DOI, arXiv:id, zotero:key or zotero:group/key or key>|title]]`, and `[[run:<when it started>-<process>|number or title]]`; the key is when it was added, as `20261227-101502-123` UTC. `service/notes/refs.rs` and `run_refs.rs` say why.
 - **Images** load from `note-image://localhost/<path as written>?from=<note>` (`http://note-image.localhost` on Windows), which gives out images in the notes folder only, to the main window only.
 - **Tests**: `service/notes/tests/random.rs` runs random operations and compares every byte of every file after each. `notes_random_long` does so for a minute or two, `notes_speed` measures with 5,000 notes; both are `--ignored`.
 

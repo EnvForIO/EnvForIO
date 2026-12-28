@@ -1,99 +1,122 @@
 /**
- * The research checklist inside an idea: tick steps (the date is kept),
- * remove them, add more. Shows "Current: step (3/8)".
+ * The checklist of an idea, opened from its line of facts: tick a step (the
+ * day is kept), delete one, add one. Without any it offers the usual ones. Once the writing is done it offers to
+ * set the status that comes after it.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
 import {
   useAddIdeaStep,
+  useAddUsualSteps,
   useDeleteIdeaStep,
-  useIdeaSteps,
+  useSaveIdea,
   useSetIdeaStepDone,
 } from '@/api/ideas'
+import { AddRow } from '@/components/AddRow'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { cn } from '@/lib/utils'
-import { dateLabel } from '@/pages/tasks/dates'
+import { useGlide } from '@/hooks/use-glide'
+import { useKeptText } from '@/hooks/use-kept-text'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
-import { isEnter } from '@/lib/keys'
+import { notice } from '@/lib/notice'
+import type { Idea, IdeaStatus, IdeaStep } from '@/lib/tauri-bindings'
+import { cn } from '@/lib/utils'
+import { DayText } from '@/components/DayText'
+import { RemoveButton } from './Part'
+import { USUAL_STEPS } from './steps'
 
-export function IdeaSteps({ ideaId }: { ideaId: number }) {
+/** Before the paper is sent off. */
+const BEFORE: IdeaStatus[] = ['Spark', 'Researching', 'InProgress', 'Writing']
+const WRITING = 'writing' // the step's name among the usual ones
+
+export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
   const { t } = useTranslation()
-  const { data: steps = [] } = useIdeaSteps(ideaId)
   const setDone = useSetIdeaStepDone()
   const deleteStep = useDeleteIdeaStep()
-  const offerUndo = useDeleteAndOfferUndo()
   const addStep = useAddIdeaStep()
-  const [draft, setDraft] = useState('')
+  const save = useSaveIdea(idea.id)
+  const offerUndo = useDeleteAndOfferUndo()
+  const [text, setText] = useKeptText(`steps ${idea.id}`)
+  const list = useGlide<HTMLDivElement>(idea.id)
+  const addUsual = useAddUsualSteps()
 
-  const done = steps.filter(s => s.doneOn !== null).length
-  const current = steps.find(s => s.doneOn === null)
+  const tick = async (step: IdeaStep, done: boolean) => {
+    await setDone.mutateAsync({ id: step.id, done })
+    const isWriting = step.title.trim().toLowerCase() === WRITING
+    if (!done || !isWriting || !BEFORE.includes(idea.status)) return
+    notice(t('ideas.writingDone'), {
+      id: `idea-status-${idea.id}`,
+      action: {
+        label: t('ideas.setSubmitted'),
+        onClick: () => void save({ status: 'Submitted' }),
+      },
+    })
+  }
 
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="flex items-baseline justify-between text-sm font-semibold">
-        {t('ideas.progress')}
-        <span className="text-xs font-normal text-muted-foreground">
-          {current
-            ? t('ideas.current', {
-                step: current.title,
-                done,
-                total: steps.length,
-              })
-            : t('ideas.allStepsDone')}
-        </span>
-      </h3>
-      {steps.map(step => (
+    <div ref={list} className="flex max-w-md flex-col">
+      {steps.length === 0 && (
+        <div className="flex flex-col items-start gap-2 pt-1 pb-2">
+          <p className="text-ui text-muted-foreground">
+            {USUAL_STEPS.join(', ')}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => addUsual.mutate(idea.id)}
+          >
+            {t('ideas.useUsualSteps')}
+          </Button>
+        </div>
+      )}
+      {steps.map((step, i) => (
         <div
           key={step.id}
-          className={cn(
-            'group flex items-center gap-2 rounded-md px-2 -mx-2 py-1',
-            step.id === current?.id && 'bg-foreground/[0.04]'
-          )}
+          data-glide={step.id}
+          className="group relative flex min-h-8 items-center gap-3"
         >
           <Checkbox
             checked={step.doneOn !== null}
             onCheckedChange={checked =>
-              setDone.mutate({ id: step.id, done: checked === true })
+              // Said by the mutation when it fails.
+              void tick(step, checked === true).catch(() => undefined)
             }
             aria-label={step.title}
           />
           <span
             className={cn(
-              'flex-1 text-sm',
-              step.doneOn && 'text-muted-foreground'
+              'min-w-0 flex-1 text-ui break-words',
+              step.doneOn && 'text-muted-foreground',
+              i + 1 === idea.stepAt && 'font-medium'
             )}
           >
             {step.title}
           </span>
           {step.doneOn && (
-            <span className="text-xs text-muted-foreground">
-              {dateLabel(step.doneOn)}
-            </span>
+            <DayText
+              date={step.doneOn}
+              className="text-xs text-muted-foreground"
+            />
           )}
-          <button
-            type="button"
-            className="opacity-0 group-hover:opacity-100"
+          <RemoveButton
+            label={t('ideas.deleteStep')}
             onClick={() =>
               offerUndo(step.title, deleteStep.mutateAsync(step.id))
             }
-            aria-label={t('ideas.deleteStep')}
-          >
-            <XIcon className="size-3" />
-          </button>
+          />
         </div>
       ))}
-      <input
-        value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => {
-          if (!isEnter(e) || draft.trim() === '') return
-          addStep.mutate({ ideaId, title: draft })
-          setDraft('')
-        }}
-        placeholder={t('ideas.addStep')}
-        className="mt-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
-      />
-    </section>
+      <div className="quiet-add">
+        <AddRow
+          value={text}
+          onChange={setText}
+          onAdd={() => {
+            if (text.trim() === '') return
+            addStep.mutate({ ideaId: idea.id, title: text })
+            setText('')
+          }}
+          placeholder={t('ideas.addStep')}
+        />
+      </div>
+    </div>
   )
 }

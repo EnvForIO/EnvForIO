@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { documentDir } from '@tauri-apps/api/path'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import type { NotesFolder } from '@/lib/tauri-bindings'
 import {
@@ -11,42 +12,42 @@ import {
   createFolder,
   switchFolder,
 } from './folders'
+import { tip } from '@/lib/tip'
 
 export function NotesWelcome({ recent }: { recent: NotesFolder[] }) {
   const { t } = useTranslation()
   const [creating, setCreating] = useState(false)
   return (
-    <div className="pane flex items-center justify-center px-8 pb-16">
-      <div className="flex w-full max-w-md flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <h1 className="type-page">{t('notes.welcome')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t('notes.welcomeText')}
-          </p>
+    <div className="pane">
+      <EmptyState
+        title={t('notes.welcome')}
+        description={t('notes.welcomeText')}
+      >
+        <div className="flex max-w-90 flex-col items-center gap-4">
+          {creating ? (
+            <NewFolder onCancel={() => setCreating(false)} />
+          ) : (
+            <div className="flex gap-2">
+              <Button onClick={() => void chooseFolder()}>
+                {t('notes.openFolder')}
+              </Button>
+              <Button variant="outline" onClick={() => setCreating(true)}>
+                {t('notes.createFolder')}
+              </Button>
+            </div>
+          )}
+          {recent.map(folder => (
+            <button
+              key={folder.path}
+              type="button"
+              className="max-w-full truncate text-sm text-primary hover:underline"
+              onClick={() => void switchFolder(folder.path)}
+            >
+              {folder.path}
+            </button>
+          ))}
         </div>
-        {creating ? (
-          <NewFolder onCancel={() => setCreating(false)} />
-        ) : (
-          <div className="flex gap-2">
-            <Button onClick={() => void chooseFolder()}>
-              {t('notes.openFolder')}
-            </Button>
-            <Button variant="outline" onClick={() => setCreating(true)}>
-              {t('notes.createFolder')}
-            </Button>
-          </div>
-        )}
-        {recent.map(folder => (
-          <button
-            key={folder.path}
-            type="button"
-            className="truncate text-start text-sm text-primary hover:underline"
-            onClick={() => void switchFolder(folder.path)}
-          >
-            {folder.path}
-          </button>
-        ))}
-      </div>
+      </EmptyState>
     </div>
   )
 }
@@ -62,7 +63,7 @@ function NewFolder({ onCancel }: { onCancel: () => void }) {
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex w-90 max-w-full flex-col gap-3 text-start"
       onSubmit={e => {
         e.preventDefault()
         void createFolder(parent, name)
@@ -77,7 +78,7 @@ function NewFolder({ onCancel }: { onCancel: () => void }) {
       />
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="shrink-0">{t('notes.folderIn')}</span>
-        <span className="min-w-0 truncate text-foreground" title={parent}>
+        <span className="min-w-0 truncate text-foreground" {...tip(parent)}>
           {parent}
         </span>
         <button

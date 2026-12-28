@@ -5,6 +5,7 @@ import { errorText } from '@/api/papers'
 import i18n from '@/i18n/config'
 import { folderOf, noteName } from '@/lib/note-path'
 import { commands, unwrapResult } from '@/lib/tauri-bindings'
+import { useJobStore } from '@/store/job-store'
 import { useUIStore } from '@/store/ui-store'
 
 export async function followLink(from: string, link: string): Promise<void> {
@@ -20,6 +21,8 @@ export async function followLink(from: string, link: string): Promise<void> {
         return ui.selectProject(target.id)
       case 'Paper':
         return ui.openPaper(target.id)
+      case 'Run':
+        return useJobStore.getState().showRun(target.id)
       case 'ZoteroItem': {
         // Kept in EnvForIO from now on, as when it is linked to an idea.
         const paper = await commands.keepZoteroItem(target.key)

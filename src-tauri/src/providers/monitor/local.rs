@@ -76,7 +76,8 @@ impl LocalSource {
             let Some(proc) = self.system.process(Pid::from_u32(p.pid)) else {
                 continue;
             };
-            p.running_secs = Some(proc.run_time());
+            // Windows does not tell of its own programs: 0 would be since 1970.
+            p.running_secs = (proc.start_time() > 0).then(|| proc.run_time());
             p.user = proc
                 .user_id()
                 .and_then(|id| users.get_user_by_id(id))

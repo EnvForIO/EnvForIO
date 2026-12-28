@@ -1,32 +1,27 @@
 /**
- * Which map is open, the maps before it (for the back step), and where the
- * first one was opened from.
+ * Which paper's map is open, and the paper selected on it. The way back is
+ * the app's own (`lib/history`).
  */
 import { create } from 'zustand'
-import type { PaperMapTarget } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 
-interface MapState {
-  trail: PaperMapTarget[] // the last one is open
-  leave: () => void
-  open: (target: PaperMapTarget, leave: () => void) => void
-  centre: (target: PaperMapTarget) => void
-  back: () => void
+export interface MapOf {
+  id: string // as in the Library's list
+  title: string
 }
 
-export const useMapStore = create<MapState>()((set, get) => ({
-  trail: [],
-  leave: () => useUIStore.getState().openPage('papers'),
+interface MapState {
+  paper: MapOf | null
+  /** `on`: the centre of its map. Selected only as long as that map shows. */
+  picked: { on: string | null; id: string } | null
+  open: (paper: MapOf) => void
+}
 
-  /** Opens the map page. `leave` goes back to where the user came from. */
-  open: (target, leave) => {
-    set({ trail: [target], leave })
+export const useMapStore = create<MapState>()(set => ({
+  paper: null,
+  picked: null,
+  open: ({ id, title }) => {
+    set({ paper: { id, title } })
     useUIStore.getState().openPage('paperMap')
-  },
-  centre: target => set(state => ({ trail: [...state.trail, target] })),
-  back: () => {
-    const { trail, leave } = get()
-    if (trail.length > 1) set({ trail: trail.slice(0, -1) })
-    else leave()
   },
 }))

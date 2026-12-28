@@ -1,15 +1,21 @@
 /**
- * The title and authors on a paper's page: text areas that read as text for
- * a paper added by hand, plain text for one whose details are Zotero's.
+ * The title, the authors and where a paper was published, at the top of its
+ * page: fields that read as text for a paper added by hand, plain text for
+ * one whose details are Zotero's.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PAGE_TEXT } from '@/components/quiet-control'
+import { FieldInput } from '@/components/FieldInput'
+import { PAGE_TEXT, QUIET_CONTROL } from '@/components/quiet-control'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useDraft } from '@/hooks/use-draft'
+import { checkYear } from '@/lib/checks'
 import { isEnter } from '@/lib/keys'
 import type { PaperUpdate } from '@/lib/tauri-bindings'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
+import type { ShownPaper } from './shown'
 
 export type Save = (change: Partial<PaperUpdate>) => Promise<boolean>
 
@@ -65,28 +71,80 @@ export function AuthorsField({
   )
 }
 
+const PLACE_FIELD = cn(
+  QUIET_CONTROL,
+  'field-sizing-content w-auto max-w-full text-muted-foreground'
+)
+
+/** The venue and the year, on one line. */
+export function PlaceFields({
+  paper,
+  save,
+}: {
+  paper: ShownPaper
+  save: Save
+}) {
+  const { t } = useTranslation()
+  const venue = useDraft(paper.venue, text => save({ venue: text }))
+  const year = useDraft(
+    paper.year?.toString() ?? '',
+    text => save({ year: text.trim() === '' ? null : Number(text) }),
+    checkYear
+  )
+  return (
+    <div className="-mx-2 -mt-4 flex flex-wrap items-start">
+      <Input
+        value={venue.value}
+        onChange={e => venue.change(e.target.value)}
+        onBlur={venue.commit}
+        placeholder={t('papers.venuePlaceholder')}
+        aria-label={t('papers.venue')}
+        className={PLACE_FIELD}
+      />
+      <FieldInput
+        field={year}
+        inputMode="numeric"
+        placeholder={t('papers.yearPlaceholder')}
+        aria-label={t('papers.year')}
+        className={PLACE_FIELD}
+        boxClassName="w-auto"
+        noteClassName="px-2 pb-1.5"
+      />
+    </div>
+  )
+}
+
 const FEW = 10 // authors; a collaboration can have hundreds
 
-export function ZoteroAuthors({ names }: { names: string[] }) {
+/** The authors, below them the venue and the year. */
+export function ZoteroByline({ paper }: { paper: ShownPaper }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
-  if (names.length === 0) return null
+  const { authors: names, venue, year } = paper
+  const place = [venue, year].filter(Boolean).join(', ')
+  if (names.length === 0 && place === '') return null
   const hidden = names.length - FEW
   return (
-    <p className="-mt-1.5 py-1 text-sm text-muted-foreground">
-      {(all ? names : names.slice(0, FEW)).join('; ')}
-      {!all && hidden > 0 && (
-        <>
-          {' '}
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            className="text-primary hover:underline"
-          >
-            {t('library.andMore', { n: hidden })}
-          </button>
-        </>
-      )}
-    </p>
+    <div
+      {...tip(t('library.fromZotero'))}
+      className="-mt-1.5 self-start py-1 text-sm text-muted-foreground"
+    >
+      <p>
+        {(all ? names : names.slice(0, FEW)).join('; ')}
+        {!all && hidden > 0 && (
+          <>
+            {' '}
+            <button
+              type="button"
+              onClick={() => setAll(true)}
+              className="text-primary hover:underline"
+            >
+              {t('library.andMore', { n: hidden })}
+            </button>
+          </>
+        )}
+      </p>
+      {place !== '' && <p>{place}</p>}
+    </div>
   )
 }

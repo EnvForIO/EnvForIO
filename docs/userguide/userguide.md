@@ -4,110 +4,161 @@ EnvForIO is a desktop app for researchers. It covers tasks, planning back from d
 
 ## Getting around
 
-The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the command palette.
+The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the search.
+
+**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, papers, maps, notes and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
+
+**Nothing is lost by looking elsewhere**: while EnvForIO runs, Research opens the tab you left; Library keeps its folder, search, selection and scroll position; Ideas its idea, filter and scroll position; and each note its scroll position and cursor.
+
+**Ctrl+K finds everything** by its name: pages, projects, papers (all of Zotero and your own), ideas, tasks, past runs (by title, result, script, machine or idea), notes and commands; and below them sentences by their words, see the next part. Before you type, it lists the last five things you opened, then the commands. Type any words, in any order: the author and a word of the title will do. The kind with the best match is on top; Enter opens the first row in its place, and Up and Down go to another. The right side shows what is chosen: a paper's abstract, how a note begins, the passage around a sentence. The last two rows add what you typed as a task for today or as an idea; Ctrl+Enter adds the task at once, whatever was found. Commands include starting and stopping the timer and changing the theme.
+
+**Find the sentence**: "Who said the threshold hurts small organs?" Press Ctrl+K and type the words you remember. You see the sentences themselves:
+
+- **You highlighted**: your highlights in Zotero, with the page as printed and your comment.
+- **You wrote**: notes, reading notes, ideas, comments in Zotero, and what your runs showed. What you write is found as soon as it is saved.
+- **In your papers**: the texts of the PDFs in your Zotero library, as of the last sync (the date is at the foot).
+
+Enter opens the place: the PDF in Zotero at its page, or the note at the words. Ctrl+C copies the sentence with its citation. Alt+Up and Alt+Down go from group to group.
+
+- All words must be in one sentence, in any order; close together and in your order comes first. Endings do not matter ("threshold" finds "thresholds", "remove" finds "removing"), and small words such as "who" or "the" do not count. Put words in quotation marks to find them exactly so. When no sentence has all of the words, you see those that have all but one, and it says so.
+- "PDF page 4" is the fourth page of the file. A journal prints another number on it: only your highlights know that one, and then it says "page 1203".
+- "Cited in" is a line in a paper's list of references, not something that paper says.
+- Sentences are cut from the text of a PDF. One that goes on over the end of a page is shown in two parts, and in tables, formulas and scans the text can be broken. Look at the page before you quote.
+- It searches for words, on this computer; no AI, and nothing is sent anywhere. The first **Sync** after the update reads all texts from Zotero, which takes up to a minute for several hundred papers; later ones read only what is new. They are kept in a file beside your data (about 100 MB for 800 papers), which is not part of the backups: a sync makes it again. **Disconnect Zotero** deletes it.
 
 The button at the top of the sidebar folds it to a row of icons. Drag the gap beside the sidebar, or between two columns in Ideas, Library and Notes, to make them wider or narrower; a double click there brings the first width back. EnvForIO remembers the widths on this PC.
 
-Preferences → Appearance has the colour theme and the **Text size**: Small, Default or Large, for all windows.
+Settings → Appearance has the theme and the **Text size**: Small, Default or Large, for all windows.
 
-Clicking a task opens its details on the right. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add task**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Preferences → General → **Launch at login** starts EnvForIO hidden in the tray when you sign in, and **Open EnvForIO on** picks the page it starts with (My Day unless you change it).
+Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
 
-| Shortcut     | Action                                                                        |
-| ------------ | ----------------------------------------------------------------------------- |
-| Ctrl+K       | Command palette: open a page, project or note by name, or run a command       |
-| Ctrl+,       | Preferences                                                                   |
-| Ctrl+1       | Fold the left sidebar to icons, or open it                                    |
-| Ctrl+2       | Show or hide the details pane                                                 |
-| Ctrl+J       | Today's note                                                                  |
-| Ctrl+Z       | Undo the last task change or deletion (outside text boxes)                    |
-| Ctrl+Shift+. | Quick pane: write a task or an idea from anywhere (changeable in Preferences) |
+| Shortcut     | Action                                                                       |
+| ------------ | ---------------------------------------------------------------------------- |
+| Ctrl+K       | Search: find anything or a sentence, add a task or an idea, or run a command |
+| Alt+Left     | Back; also the mouse's back button                                           |
+| Alt+Right    | Forward; also the mouse's forward button                                     |
+| Ctrl+,       | Settings                                                                     |
+| Ctrl+1       | Fold the left sidebar to icons, or open it                                   |
+| Ctrl+2       | Show or hide the task details, on pages with tasks                           |
+| Ctrl+J       | Today's note                                                                 |
+| Ctrl+Z       | Undo the last task change or deletion (outside text boxes)                   |
+| Alt+T        | Go to the messages at the bottom; Tab to a button, Escape dismisses one      |
+| Ctrl+Shift+. | Quick add: write a task or an idea from anywhere (changeable in Settings)    |
+
+Settings → Keyboard shortcuts lists these and the keys of the single pages.
+
+**Tips**: rest the pointer on a button, or go to it with Tab, to see what it does and its key. Rest it on a text that is cut off to read all of it.
+
+**Messages** with a button such as Undo, or about something that ended, wait while EnvForIO is not the window in front or the pointer is on them. After you come back there are at least three seconds left.
+
+**Fields** say under themselves what they cannot read, such as `2 hrs maybe` as an estimate, and keep your text. Escape brings back what was saved.
 
 Right-clicking empty space does nothing. In text boxes, or on selected text, right-click still gives cut, copy and paste.
 
 ## Tasks
 
-- **My Day**: what you are doing today. It holds the tasks planned for today, the tasks due today, and overdue tasks that are still open. At the top are a line about your servers, if you added any (jobs running and ended, GPUs free, and when that was last read; click it to open Monitor), today's safety line and a line of note for the day. At the bottom, **To schedule** lists open tasks with no day to do them on.
-- **Two dates per task**: **Do on** is the day you plan to work on it, **Due** is its deadline. A task shows on both days everywhere: My Day, Todo Duo, the calendar and the heatmap. "Add to My Day" sets **Do on** to today. A task you planned for a day and did not finish goes back to **To schedule** the next day; it does not move to today by itself.
-- **Important**: flagged tasks.
+- **My Day**: what you are doing today. It holds the tasks planned for today, the tasks due today, overdue tasks that are still open, and what you finished today (under **Done**). The sidebar, the tray menu, mini mode and today on the calendar show this same list with the same number; a subtask counts with its task. At the top is a line of note for the day. The calendar shows that line on the day too, and if you use Notes, a new **Today's note** starts with it. At the bottom are the open tasks with no day to do them on, soonest due first, each with **Today** and **Tomorrow**: **Planned earlier, not done** (with **Move all to today**) and, folded, **To plan**.
+- **Since Friday 18:20**, above the tasks: what happened since you last worked in EnvForIO. It shows runs that ended and wait for an answer, each on one line that opens to be answered when you click it, and conference deadlines that moved, with **Use the new deadline**. The last time you worked is your last click, key or scroll in the main window before a break of at least four hours that went into another day; a break on the same day changes nothing, and nothing older than a week is shown. Of more than two runs the others are behind **3 more**. **Clear** takes all of it off My Day; the runs still wait for their answer in Monitor. Beside it is a line about your servers, if you added any (runs to answer, runs in progress, GPUs free, GPUs you wait for, and when that was last read); click it to open Monitor. With nothing new, only that line is there.
+- **Where you stopped**: the note and the paper's reading notes you last wrote in before today, with the last words. A click opens them there. Notes changed by another program, Obsidian for example, count too and open at their end. It is gone once you opened them today, wrote in another one, or a week has passed.
+- **Today**: one number for the day, for example **4h 35m of 6h**. It counts each project's share of the safety line and every other task in My Day with an estimate or a time, finished ones too. When it is more than your available time, it says by how much and offers to move what can wait to your next work day, for example **Move 2 tasks (5h) to tomorrow**, starting from the end of the list. Which tasks these are shows when you point at it, and under **Why?**. It never offers an important task, one that is due by that day or one with a time of day, and nothing moves until you click; **Undo** brings it back.
+- **Today's events**: the events of your calendars today, above the tasks. What is over is behind **2 over**, and of many the next three are shown. Click one for its details. An event you made a task is only in the list.
+- **Today's hours**, beside My Day in a wide window: the day's time from top to bottom with a block for each project's share and each other task in the list that has an estimate or a time, overdue ones too. Tasks too short to carry a name are one block; click it to list them. Below, it says how many tasks have no estimate; click to open the first.
+- **Two dates per task**: **Do on** is the day you plan to work on it, **Due** is its deadline. A task shows on both days everywhere: My Day, mini mode, the calendar and the heatmap. "Add to My Day" sets **Do on** to today. A task you planned for a day and did not finish is under **Planned earlier, not done** the next day; it does not move to today by itself.
+- **Important**: tasks marked with the star.
 - **Tasks**: every task that is not in a project. Filters at the top narrow it down:
-  - **All** (the default), **With deadline** (open tasks with a due date, soonest first) or **Done** (most recent first).
+  - **All** (the default), **With due date** (open tasks with a due date, soonest first) or **Done** (most recent first).
   - The project picker: **Not in a project** (the default), **All projects**, or one project.
-- **Order**: drag a task up or down to reorder My Day, Important, Tasks (under **All**) or a project module. **With deadline** and **Done** are sorted by date. Ctrl+Z undoes it.
-- **Quick capture**: start a title with a time and it becomes the task's time slot. Examples: `14:00-15:00 group meeting`, `9:30 call`.
-- **Quick pane**: Ctrl+Shift+. opens a small box over any app. Type a task and press Enter to add it to My Day. Press Tab, while typing or before, to save an idea instead; it goes to Research, Ideas. The box starts on Task, unless text you have not saved is still in it. If saving fails, it stays open and says why.
-- **Details pane**: title, subtasks, timer, My Day, flag, pin, the Do on and Due dates, estimate (`45m`, `1h30m`, `1.5h`) and note. A task that came from an idea shows **Todo of idea …**; click it to open the idea.
+- **Order**: drag a task up or down to reorder My Day, Important, Tasks (under **All**) or a phase of a project. **With due date** and **Done** are sorted by date. Ctrl+Z undoes it.
+- **Dates in lists** read Today, Tomorrow, Yesterday, a weekday within the next week, then `Jan 12`; the year is there only when a day is more than about half a year away. Hover for the full date. Every date button opens a field to type a day, with **Today**, **Tomorrow**, **Next Monday** and **Clear** and a calendar under it.
+- **Typing a date**: `fri`, `tomorrow`, `next week`, `+3`, `2w`, `15`, `jan 15` or `jan 15 2027`. On the button, just start typing. The line below says how it is read; Enter sets it, Escape leaves the date as it was. `1/2` is not read, as it could be either month. Down goes into the calendar.
+- **Typing a task**: start a title with a time and it becomes the task's time slot. Examples: `14:00-15:00 group meeting`, `9:30 call`.
+  - A day at the end plans the task: `call Ann tomorrow`, `plot figures fri`, `book room jan 15`. With `due` or `by` before it, it is the deadline: `send draft due fri`. An estimate at the end works too: `write intro 1h30m`.
+  - What was read shows as chips while you type. Click a chip to keep its words in the title. `slides for tomorrow` or `every fri` are left alone.
+- **Keyboard**: Tab goes to a list once, to the row used last. Up and Down move, Left and Right fold and unfold subtasks, Enter opens the task, Space ticks it, T plans it for today, S stars it, Delete deletes it and goes on to the next. In the estimate, Up and Down change it by 15 minutes, with Shift by an hour. Escape in the details closes them and goes back to the row.
+- **Several tasks**: Ctrl+click adds a task to those picked, Shift+click all up to it; Shift+Up and Shift+Down, and Ctrl+A for all on the page, do it by key. The bar at the bottom then plans them for today, tomorrow or another day, moves them to a project, ticks or deletes them. T, S, Space, Delete and the right-click menu are for all of them, too. One Undo takes it back. Escape picks none.
+- **Quick add**: Ctrl+Shift+. opens a small box over any app. Type a task and press Enter to add it to My Day. Press Tab, while typing or before, to save an idea instead; it goes to Research, Ideas. The box starts on Task, unless text you have not saved is still in it. If saving fails, it stays open and says why.
+- **Details pane**: three icons for My Day, important and pin, the title (click to edit it), its project, the Do on and Due dates, estimate (`45m`, `1h30m`, `1.5h`), note, subtasks and timer. The note can have formulas and `[[` links. Pick another project to move the task there with its subtasks; a subtask stays with its task, and a task of an idea with the idea's project. A task that came from an idea shows **Task of idea …**; click it to open the idea at its tasks.
 - **Subtasks**: break a task into smaller ones under **Subtasks** in the details pane, with an optional estimate. A subtask is a full task: click it to give it its own Do on and Due dates, estimate or timer, and **Subtask of …** takes you back to the parent. Subtasks go one level deep, and have no pin: they keep their place under the parent.
   - In lists they sit under their parent, indented; the chevron folds them. A subtask that is in a list without its parent (planned for today, say, in My Day) shows the parent's name.
   - Finishing the parent finishes its open subtasks. Deleting it deletes them.
-  - **Time**: the parent's estimate is a budget, like a phase's. Subtasks with an estimate count their own; those without share what is left of the parent's. A subtask with no dates of its own follows the parent's, and is not listed in **To schedule** (its parent is). A parent with no estimate counts its subtasks' total.
-- **Timer**: the play button on a task row starts it (starting another stops the first). Stopping adds the time to the task. **Did part of it** finishes the part you did and moves the rest to the next work day.
-- **Task menu**: right-click a task (in a list, a project or its board) to open it, add it to My Day, flag, pin or finish it, or delete it (with its subtasks).
-- **Undo**: Ctrl+Z undoes the last change. The Undo button that appears after deleting something brings back that very thing: a task, an idea, a step, link, todo, problem or log entry of an idea, a paper or a project module. An idea comes back with its steps, notes, log, todos and papers. Undo keeps the last 50 changes until EnvForIO closes.
+  - **Time**: the parent's estimate is a budget, like a phase's. Subtasks with an estimate count their own; those without share what is left of the parent's. A subtask with no dates of its own follows the parent's, and is not listed in **To plan** (its parent is). A parent with no estimate counts its subtasks' total.
+- **Timer**: the play button on a task row starts it (starting another stops the first). Stopping adds the time to the task. **Finish part of it** finishes the part you did and moves the rest to the next work day.
+- **Task menu**: right-click a task (in a list, a project or its board) to open it, plan it for today, tomorrow or next week (Monday), mark it as important, pin or finish it, or delete it (with its subtasks).
+- **Undo**: Ctrl+Z undoes the last change. Finishing a task shows a short message with an Undo button too. The Undo button that appears after deleting something brings back that very thing: a task, an idea, a step, link, task, problem or log entry of an idea, a paper or a phase of a project. An idea comes back with its steps, notes, log, tasks and papers. The button stays for ten seconds. The message names what was undone, as it may be on another page, and has a **Redo** button. While a menu or a dialog is open Ctrl+Z does nothing. A project's saved changes can be undone, too, a moved deadline together with its phases. Undo keeps the last 50 changes until EnvForIO closes.
   - Undo never removes work done after the change: subtasks, recorded time and later edits stay. If a new task has been used since, undo leaves it; delete it instead.
   - If a change cannot be undone, EnvForIO says why, and the next Ctrl+Z goes on with the change before it.
   - A deleted paper that you have added again comes back without the DOI or arXiv id the new one has; the message says so.
   - A deleted task whose timer was running comes back with the timer stopped and its time up to the deletion recorded.
 
-## Todo Duo (mini mode)
+## Mini mode
 
-The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small sticky: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
+The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small window: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
 
 The card has two tabs:
 
-- **Todo**: the day's tasks, with an add box that plans the new task for that day.
+- **Tasks**: the day's tasks (today's are those of My Day), with an add box that plans the new task for that day, and above them its events from your calendars; those that are over are behind **2 over**. Click an event to open the day in the main window.
 - **Month**: the month calendar.
-  - **Shading**: how full each day is, comparing the time of the tasks scheduled on it with the time you have that day. Blue means room left, yellow nearly full, red over (or work planned on a rest day).
+  - **Shading**: how full each day is, comparing the time of the tasks planned for it with the time you have that day. Blue-green means room left, yellow nearly full, red over (or work planned on a rest day).
   - **Dots**: deadlines that day (projects and tasks due, so a conference project's deadline and abstract too).
-  - **Click** a day to list it below and to set the Todo tab to it.
+  - **Click** a day to list it below and to set the Tasks tab to it.
   - **Double-click** a day to open the main calendar there.
 
-Preferences → Appearance sets the sticky's material, font and text size; its text also follows the text size of the whole app.
+Settings → Appearance sets its background, font and text size; its text also follows the text size of the whole app.
 
 ## Projects and the safety line
 
 - **Project menu**: right-click a project in the sidebar to open, edit or delete it. Deleting asks first and removes the project's tasks too.
-- **New project** (the + next to Projects): template, name, colour, start date, deadline, **Finish early** days, and the project's phases.
+- **New project** (the + next to Projects): template, name, color (a new one starts with a color no open project has), start date, deadline, **Finish early** days, and the project's phases.
   - **Conference paper**: type the conference's name and pick one of its open rounds. The list comes from ccfddl's open list of computer-science conference deadlines (CCF ranks included); it is downloaded the first time and again when it is a week old. Picking a round sets the name and the deadline (the paper deadline, in your local time), and the abstract deadline becomes a task. A conference that is not on the list: leave it out and set the deadline yourself.
   - **Journal paper**: the same phases; the deadline is optional.
   - **Proposal (开题)**: literature review until −30 days, proposal until −7, presentation until the deadline.
-  - **Grant** and **Thesis**: start with their modules, without dates.
+  - **Grant** and **Thesis**: start with their phases, without dates.
   - **Blank**: starts empty.
-- **Phases**: a module with an end date is a phase. A paper's phases are experiments until 21 days before the deadline, writing until 7 days before, and revise and submit until the deadline. The dialog shows them with their dates; change, add or remove them before creating. On the project page, each module has its end date and budget next to its name.
+- **Phases**: a project's tasks are grouped in phases, which can have an end date and a budget. A paper's phases are experiments until 21 days before the deadline, writing until 7 days before, and revise and submit until the deadline. The dialog shows them with their dates; change, add or remove them before creating. On the project page, each phase has one line such as **14h 45m of 40h, ends Jan 6**: the time planned in it, its budget and its end. Click the budget or the end to change it. Ones not set, and the row to add a task, show when you point at the phase; an empty phase always has that row. When you change the project's deadline, the dialog offers to move the phases that are not over by the same days and shows where each would go; without that tick they stay. A phase that ends after the deadline says so.
   - The safety line plans a phase's tasks between the end of the phase before it and its own end, so experiments are not spread over the writing weeks.
   - A **budget** (e.g. `40h`) is the time you expect the phase to take. Its tasks without an estimate share what the estimated ones leave of it, and a phase with no tasks yet counts its whole budget until it ends. So you can plan before every task is estimated.
-- **Project page**: dates, progress, today's share of the safety line and a health badge. A conference project also shows its round: a countdown to the paper deadline, the abstract and paper deadlines in your local time (the conference's own time zone on hover) and the website. If ccfddl later moves the deadline, the page says so; **Use the new deadline** updates the project (it never changes by itself). The switch at the top right toggles between two views:
-  - **Health**: the worst phase decides it, and the badge says which ("needs 12h a day for phase Method, ending Sun, Nov 22"). **On track**, **Tight** (needs over 80% of your available time), **Behind** (needs more than your available time or more than 24 hours a day, or a phase ended with work left), **Overdue** (past the deadline), **Done**, **Not estimated** (no tasks, or open tasks without estimates or budgets), or **Daily time not set** (EnvForIO cannot judge until you set your available time; **Set daily time** opens it).
-  - **List**: tasks grouped by module, each with an add row that takes a title and an estimate. **Add a module** is at the bottom.
+- **Project page**: under the name, one line with how it is doing, the deadline with the days left, and how many tasks are done. **Details** opens the work left, what that needs a day and the day to finish by; point at one to see what it is based on. The pencil edits the project; **Export** and **Delete** are in the **...** menu. A project linked to an idea has a line that leads back to it. For a conference project, **Details** also shows its round: a countdown to the paper deadline, the abstract and paper deadlines in your local time (the conference's own time zone on hover) and the website. If ccfddl later moves the deadline, the page says so; **Use the new deadline** updates the project (it never changes by itself), and offers to move its phases. The switch at the top right toggles between two views:
+  - **Health**: the worst phase decides it; which one, **Needed** in Details says when you point at it. **On track**, **Tight** (needs over 80% of your available time), **Behind** (needs more than your available time or more than 24 hours a day, or a phase ended with work left), **Overdue** (past the deadline), **Done**, **No estimates** (no tasks, or open tasks without estimates or budgets), or **Available time not set** (EnvForIO cannot judge until you set it; **Set available time** opens it).
+  - **List**: tasks grouped by phase, each with an add row that takes a title and an estimate. **Add a phase** is at the bottom.
   - **Board**: To do / Doing / Done. Drag cards between the columns. Starting a task's timer moves it to Doing. Moving a card to Done completes it, and moving a card back to To do stops its timer.
-- **Available time**: set per weekday in Preferences → Planning (0 = rest day). On the calendar, right-click a day to change it for that date only.
+- **Available time**: set per weekday in Settings → Planning, like `6h` or `7h 30m` (0 = rest day). On the calendar, right-click a day to change it for that date only.
 - **Safety line**: each morning EnvForIO works out how much of each project's estimated work to do today, so that each phase finishes by its end and the rest by the plan date (the deadline minus the finish-early days). It spreads the work over your work days.
   - A task's own dates come first: a task with **Do on** today or later is asked for on that day, and a task **Due** before its phase or project ends is planned up to its due date. A **Do on** day that passed with the task unfinished no longer counts.
-  - My Day shows the line, your streak, yesterday's shortfall and a 14-day load forecast with each day's hours. When today asks more than your available time (or more than 24 hours), the line turns red and lists the projects and phases causing it.
+  - It is part of the number for **Today** on My Day. **Why?** opens the tasks that can wait, the projects that are behind (**Next tasks** lists what to do next in one, each with **Today**), yesterday's shortfall and your streak, and how full the next 14 days are. What a project needs a day, and until when, is under **Details** on its page.
   - Phases that end on the same day share their days.
   - Estimates are adjusted by how long tasks really take once you have timed a few.
-  - Preferences → Planning sets the day start, levelling, and "earliest deadline first". A new day starts at midnight; if you often work past midnight, set the day start later (04:00, say) and that late work counts for the day before.
+  - Settings → Planning sets the day start, **Even out the days** and **Earliest deadline first**. A new day starts at midnight; if you often work past midnight, set the day start later (04:00, say) and that late work counts for the day before.
 
 ## Calendar
 
-- **Views**: month or week, with **To schedule** on the right.
-- **Scheduling**: drag a task onto a day to plan it for that day, or back onto **To schedule** to take its day away. A task also shows on its due day, with a due marker.
+- **Views**: **5 weeks** (this week and the four after it; the arrows move week by week), **Month** or **Week**. EnvForIO remembers the last one. A week with more in it is taller. **To plan** is on the right, the same tasks as at the bottom of My Day; in a small window it is folded to a strip, click it to open it.
+- **Planning**: drag a task onto a day to plan it for that day, or back onto **To plan** to take its day away. A task also shows on its due day, with a due mark: red when it is overdue, amber when it is due within two days. Overdue tasks are on today as well. Hover over a task for its full title and estimate.
 - **Busy days** show what has room, what is done last. **+3 more** opens the whole day; its tasks can be dragged from there too.
 - **Day dialog**: double-click or right-click a day to add a task, write the day's note, or set its available time.
-- **Export**: writes the month or week on screen as CSV (for Excel) or ICS. Project pages export the same way.
-- **Calendars**: subscribes to read-only calendars from ICS links, such as Outlook / Office 365 or a course timetable.
-  - In Outlook, go to Settings → Calendar → Shared calendars → **Publish a calendar**, then copy the ICS link.
-  - Events show in their calendar's colour above the tasks; hover for the time and place.
-  - Calendars are downloaded when EnvForIO starts and every hour. Each one can be hidden, removed, or refreshed now.
-  - The links stay on your computer.
+- **Export**: lists the tasks of the weeks or month on screen, to save as a spreadsheet (CSV, for Excel) or a calendar file (ICS). Tasks without a day are not in the calendar file. Project pages export the same way.
+- **Week** shows the hours of each day, 8 to 20 at first; scroll for the rest. What has no time is on top of the day, and a line shows the present time. Drag a task to another time or day, drag one in from **To plan**, or drag it to the top to take its time away. With a task picked by keyboard, Shift and the arrow keys move it by 15 minutes or a day. Things at the same time stand side by side.
+- **Calendars**: read-only calendars from outside, from a link or a file. The button above the calendar lists them. The switch shows or hides one; its **...** menu has the rest. **Remove**, or **Delete** for one from a file, can be undone.
+  - **Links**: paste an ICS link (https:// or webcal://), give it a name and click **Subscribe**. Subscriptions are downloaded when EnvForIO starts and every hour, or with **Refresh now**. In Outlook, go to Settings, Calendar, Shared calendars, **Publish a calendar**, then copy the ICS link. The links stay on your computer.
+  - **Files**: click **Import file...**, drop one or more .ics files on the calendar, or paste a file's path or its text into the field. You see first what is in it: how many events, from when to when, the next few, and what could not be read and why. Nothing is kept until you click **Import**.
+  - **As a calendar** keeps all events as a calendar of its own. The file is not needed after that. When you import a newer version of it, EnvForIO finds the calendar and replaces its events, so nothing doubles. **Import again...** in its menu does the same with any file.
+  - **As tasks** makes tasks of the events you pick, planned for their day with their time and length. To-dos in the file become tasks with their due date. One **Undo** takes all of them back. An event that is a task already says so; pick it again to move the task to the event's new time.
+  - Files from Outlook, Google, Apple, course timetables and conference sites work, in UTF-8, UTF-16 or GBK, up to 30 MB. Times are shown in your time zone.
+- **Events**: click one for its time (also in its own time zone when that differs), place, description and calendar. Links open in your browser when you click them. **Open meeting link** is there for Teams, Zoom, Google Meet, Webex and Tencent Meeting. **Make a task** plans a task at the event's time; its note says where it comes from. The calendar then shows the task instead of the event, unless you move the task to another day.
+- **Counts as busy time**: in a calendar's **...** menu, and asked when you import a file. What its events take between 08:00 and 20:00 is taken off the day's available time, for the safety line, the number for **Today**, the forecast and the health of projects. My Day then says, for example, **after 2h of meetings**. Meetings at the same time count once. All-day events, events marked as free, hidden calendars, and events that you made a task do not count. It does nothing on days without an available time.
+- **Going to a day**: type it in Ctrl+K, for example `jan 15` or `next week`. Ctrl+K also finds coming events by title and place.
 
 ## Stats
 
+A period in which nothing was done says so; days to come are left empty.
+
 - **Stats**: week, month or year, covering:
-  - tasks done, time tracked, completion rate and active days
+  - tasks done, time tracked, the share of the work planned for days that are over that you finished, and active days
   - a trend chart
   - time per project
-  - your weekly rhythm
-  - the completion heatmap and project progress
+  - tasks done by weekday
+  - the share of tasks done each day over the last 12 months, and project progress
+
+  In Week view, **Draft week note** writes a note for the group meeting (see Notes).
 
   In Year view, **Year in review** saves a share card as an image.
 
@@ -116,39 +167,51 @@ Preferences → Appearance sets the sticky's material, font and text size; its t
 One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
 
 - **Overview**: these sections:
-  - counts of unfinished ideas, open todos, open problems and papers to read
-  - ideas by status, and the ideas in progress
-  - upcoming deadlines from ideas, projects, tasks, and ideas' target conferences (the next open round; once that edition has a project, the project's deadline stands for it)
-  - open todos and problems
+  - how many unfinished ideas, open tasks in ideas, open problems and papers to read there are; what there is none of is left out
+  - how many ideas have which status; a click lists them. Below, the active ideas (Researching, In progress or Writing), each with its step once you ticked one, else with its deadline and last run
+  - upcoming deadlines of ideas, projects and ideas' target conferences (the next open round; once that edition has a project, the project's deadline stands for it). The next eight show; **Show all** lists the rest
+  - open tasks in ideas, with their due dates, and open problems, when there are any. Other tasks are in Tasks and My Day
+  - without any idea yet, a button to write down the first one
 
-  **Export JSON** saves all ideas and papers to one file.
+  **Export JSON**, in the **...** menu at the top right, saves all ideas and papers to one file.
 
 - **Ideas**: each idea has a status (Spark → Researching → In progress → Writing → Submitted → Done, or On hold or Dropped), a priority, a pin, tags, a target venue and a deadline.
-  - **Filters**: the two menus above the list, **All** (every idea, pinned, unfinished or one status) and **Tag**. They work together; the cross beside a tag shows all tags again. New tags are made in the tag menu.
-  - **Inside an idea**: the title, a description and its properties, which you edit by clicking them. The pin at the top right keeps an idea first in the list. Below are the tabs:
-    - **Progress**: an 8-step checklist and links.
-    - **Todos**: tasks with optional due dates. They are real tasks, so they show in My Day, Tasks (with deadline, all projects), the calendar and the heatmap.
-    - **Notes**: Markdown with LaTeX.
-    - **Problems**: each with its solution.
-    - **Log**: dated entries, and the results of runs you connected to the idea (see Monitor).
-    - **Papers**: papers from the library attached to the idea. Click a title to open the paper in the Library.
-  - **Project link**: link an idea to a project and its todos become that project's tasks, so they count toward its safety line once estimated.
+  - **Filters**: the two menus above the list, **All** (every idea, pinned, unfinished or one status) and **Tag**. They work together; the cross beside a tag shows all tags again. New tags are made there or on an idea. The field between them finds ideas by words from the title, description, venue and tags. A new idea comes first, after pinned ones and those with a higher priority.
+  - **Tags on an idea**: **Add tag** finds a tag while you type; Enter or a comma adds it, or makes a new one when there is none with that name. The list stays open for the next. The cross on a tag takes it off.
+  - **The list** says one thing under each title: the deadline, then a run that is going or has just ended, or the number of open questions; without any of these, when the idea was touched last.
+  - **An idea is one page**: the title, one line of facts, the idea in a few sentences, then its parts. In a wide window papers, linked notes and links stand beside the text, in a narrow one below it. A part with nothing in it is only a word with a plus (**+ Task**, **+ Open question**, **+ Result**, **+ Paper**, **+ Link**); click it and type. A part that has something has a plus beside its heading. Enter adds, and the line stays for the next one. What you typed and did not add yet is still there when you come back to the idea.
+    - **Facts**: status, priority, venue and deadline, project, tags. Click one to change it; **+ Detail** adds what is not set. **Pin to the top** and **Delete idea** are in the **...** menu.
+    - **Steps**: a checklist, if you want one: **+ Detail**, **Steps** offers the usual eight, from Literature review to Wrap-up, or type your own. Once one is ticked, the facts say where the idea is: the first open step after the last ticked one, so you can pass over what does not apply. Click it to open the list. When you tick **Writing**, EnvForIO offers to set the status to Submitted.
+    - **Results**: the runs that belong to the idea, with what they showed, whether they worked and how long they ran, and your own dated entries among them. Runs still going come first; one whose script last ran for this idea is there too, and **Add** makes it the idea's. Click a run to answer "What did it show?", give it a title, or add a link to its page; a click elsewhere closes it. The plus takes a sentence, or a run that belongs to no idea yet.
+    - **Open questions**: what you do not know yet. **Answer** opens a field for it; **Answered** (Ctrl+Enter) or the icon in front closes the question.
+    - **Tasks**: type a day and an estimate with them ("plot the weights fri 2h"). They are real tasks, so they show in My Day, Tasks (with due date, all projects), the calendar and the heatmap. Click one to see all of it.
+    - **Notes**: written as on the Notes page, with formulas and `[[` links, but without pictures. They are saved while you write. Escape goes back to the list.
+    - **Papers**: each with how it relates to the idea (click that to change it), how far you read it, and the first words of your reading notes. Point at one and click **Say why** to note why it matters here. The title opens the paper in the Library.
+    - **Linked from**: the notes that link to this idea. A paper in the Library has the same list at its end.
+    - **Links**: paste an address, with a name if you like ("https://... camera ready").
+    - A long list shows the latest few; the rest is one click away ("12 older", "5 done").
+  - **Project link**: link an idea to a project and its tasks belong to that project too, so they count toward its safety line once estimated.
   - **Target conference**: if the idea's venue is a conference on ccfddl's list (for example MICCAI), the idea shows its next deadline. **Plan submission** opens the new-project dialog for that round; the project it makes is linked to the idea. This is also how to keep an eye on a conference you have not committed to yet.
 - **Library**: your Zotero library, once you click **Connect**. EnvForIO only reads; nothing in Zotero changes.
   - **Before connecting**: Zotero 10 or newer must be open, with **Settings > Advanced > Miscellaneous > Allow other applications on this computer to communicate with Zotero** ticked. If something is missing, the page says what to do.
   - **Sync**: EnvForIO reads My Library and all your group libraries, and only when you click **Connect** or **Sync** (or pick "Sync with Zotero" in Ctrl+K), never by itself. The time of the last sync is beside the button, and afterwards what changed. In between you see the last copy, also when Zotero is closed.
-  - **Finding papers**: on the left My Library and each of your group libraries, with their collections and the same numbers as in Zotero (the button beside the search hides that column). To include the collections inside a collection, turn on **Show items from subcollections** in the **...** menu. A paper in several libraries is once in **All papers**, with one status and one set of notes. There is a search over title, authors, venue and year.
-  - **Reading**: **Open PDF** and **Show in Zotero** open the paper there. So does a double click or Enter.
-  - **Your part**: give a paper a reading status or notes, or link it to an idea. Papers that are not in Zotero stay in the list, marked "Only in EnvForIO".
+  - **Finding papers**: on the left My Library and each of your group libraries, with their collections and the same numbers as in Zotero (the button beside the search hides that column; in a narrow window it is folded, and the button opens it over the list). To include the collections inside a collection, turn on **Show items from subcollections** in the **...** menu. A paper in several libraries is once in **All papers**, with one status and one set of notes. There is a search over title, authors, venue and year, and beside the number of papers a menu to sort them by date added, year, author or title.
+  - **A paper's page**: title, authors and where it was published, the buttons, then your reading status and notes. Below them are the abstract, the ideas and notes that use the paper, and its links. What comes from Zotero is changed there, then synced.
+  - **Reading**: **Open PDF** opens the paper in Zotero, as does a double click or Enter. The **...** menu beside it has **Show in Zotero**, **Add to idea** and **Copy BibTeX**.
+  - **Your part**: give a paper a reading status or notes, or add it to an idea, also a new one made from the paper. Notes are written as on the Notes page (formulas, `[[` links, no images) and saved while you write. The first notes on a paper without a status set it to Reading; adding it to an idea sets no status. Papers that are not in Zotero stay in the list, marked "Only in EnvForIO".
+  - **Read today**: adds the task "Read: ..." to My Day, with a link back to the paper in its note.
+  - **Several papers**: select them with Ctrl or Shift to set their status, read them today, add them to an idea or copy their BibTeX.
+  - **Keys in the list** (with Zotero connected): **N** writes notes (Escape goes back), **S** sets the next status, **I** adds to an idea, **B** copies BibTeX.
+  - **DOI and arXiv**: click to open the paper's page; the button beside it copies the address.
   - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses Zotero's citation key if there is one.
   - **Files without details**: a PDF, book or saved page you dropped into Zotero is in the list too, marked "No details in Zotero yet". It cannot be cited until Zotero has its details.
   - **Without Zotero**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. With Zotero connected this is in the **...** menu, together with **Disconnect Zotero**.
-- **Map** on a paper shows the field around it: the paper in the centre and up to 36 related ones. Papers are close when they cite the same works or are cited together. A larger circle is cited more, a darker one is newer (lighter in the dark theme). A ring marks papers in your library or in Zotero, a dot on the ring the ones with notes.
-  - Point at a paper to light up the ones it is tied to. Click it for its abstract, its page and its Zotero item. **Centre the map here** draws the map of that paper; the arrow at the top goes back.
-  - Zoom with the wheel or a pinch, and move the map by dragging or with two fingers. The button in the corner shows all of it again.
-  - The list beside the map has the same papers, by closeness, year or citations; the arrow keys move through it. **Earlier** lists works many of these build on, **Later** those that cite many of these.
-  - The data comes from [OpenAlex](https://openalex.org), an open catalogue. Only the DOI, arXiv id or title of the paper is sent, and only when you open its map for the first time or update it. The map is then kept on this computer and opens without a connection. OpenAlex allows a number of free requests a day for each network, enough for more than 100 new maps.
-  - A paper that cannot be found by DOI or arXiv id is looked up by its title, and you say which one it is.
+- **Maps** show how your own papers belong together. They are made on this computer, without a connection.
+  - Pick a folder, a library or **All papers**, and the right side shows its papers as a map. A line joins two papers when one cites the other, a fainter one when they are about the same thing. A larger circle is cited by more of your papers, a darker one is newer (lighter in the dark theme). A ring marks papers with reading notes. Papers tied to nothing stand in rows below, small and pale. Of more than 600 papers the map shows those with the most ties.
+  - Click a paper to pick it, in the list too, and to see shortly what it is; **Details** opens its page. From a paper's page, **Map of ...** leads back, as Alt+Left does. Click beside the papers to pick none.
+  - **Map** on a paper, or **Center the map here**, shows the papers of your whole library closest to it, with lists of those it cites and those that cite it. Until a sync has read the citations, it says so instead.
+  - Point at a paper, or pick it, to light up the ones it is tied to; the others fade but stay readable. Drag a paper to move it. Zoom with the wheel or a pinch, and move the map by dragging or with two fingers. The button in the corner shows all of it again.
+  - Who cites whom is found in the texts Zotero keeps of your PDFs, at each sync that brings something new. A paper without a PDF can be cited by others but cites none itself. Titles shorter than about three words are not recognized.
 
 ## Notes
 
@@ -157,12 +220,16 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 - **The tree** shows folders and notes. Click a note to open it. Right-click for a new note or folder, renaming, deleting and showing it in the file manager. Drag to move. Other files are not shown, and neither are folders named `assets`.
 - **Saving** is automatic, when you pause. "Saved" shows at the top right of the note. If a file cannot be saved (its drive was pulled out, it is read-only), EnvForIO says so, keeps your text, also after closing, and tries again.
 - **Other programs** can have the same files open, such as VS Code, Obsidian, Git or a cloud drive. Their changes appear after a few seconds, and the cursor stays where it is. If you write in both at once, both changes end up in the note. Only when both changed the same place does your text go on in a new note named "... (your version ...)", while the other version stays where it was.
-- **Links**: type `[[` and pick a note, idea, paper or project. Click a link to go there; a link to a note that does not exist yet creates it. At the right, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
-- **Images**: paste or drop one. It is saved in `assets` at the top of the folder. A picture from the web loads only when you click **Load picture**, because loading it tells its site that you read the note. That then counts for pictures from the same site while the note is open.
-- **Search** above the tree looks through all notes as you type, and Ctrl+K finds notes too. A note must have every word, in any order.
-- **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
+- **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to go there; a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, or press F2, to rename it. Beside the text, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+- **A number that leads to its run**: type `[[` and the beginning of a number, such as `[[72`, and the runs with it in their result are offered; the link shows the number. Words from a run's title, result, script or idea find it too, and then the link shows its title. The text after the `|` in a link is yours to change; the link stays with its run. A click opens the run in Past runs. This works in reading notes and in the notes on ideas and tasks as well.
+- **Marked text**: `==like this==` is shown as if marked with a pen.
+- **Code** between ` ``` ` lines has **Copy** at its top right.
+- **Images**: paste or drop one. It is saved in `assets` at the top of the folder. An image from the web loads only when you click **Load image**, because loading it tells its site that you read the note. That then counts for images from the same site while the note is open.
+- **Search** above the tree looks through all notes as you type and shows the notes; Ctrl+K shows the sentences. A note must have every word, in any order. A link counts as the text you see, not the address behind it.
+- **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. A new or empty one starts with your line for today from My Day; one that has a text is never changed, and the line stays on My Day. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
+- **The week's note**: **Draft this week's note** or **Draft last week's note** in Ctrl+K, or **Draft week note** on Stats for the week shown there, writes a note for the group meeting as `Weekly/2026-W53.md` (Monday to Sunday, by ISO week). It has the week's runs with what they showed by idea, those not answered yet, finished tasks by project or idea, papers you marked as read or took notes on, open questions, and what is due in the two weeks after. Tasks that belong to no project or idea stay out. Parts with nothing in them are left out, and days start when yours do. It is a plain note to edit. If there is one already it is opened as it is; when something is new since, a message offers to add it at the end.
 - **Deleting** moves to the recycle bin. Where there is none, as on some network drives, EnvForIO does not delete.
-- **Backups** in Preferences do not include notes, and restoring one does not change them. Keep the folder in Git or a cloud drive.
+- **Backups** in Settings do not include notes, and restoring one does not change them. Keep the folder in Git or a cloud drive.
 - Files that are not UTF-8 text are listed but not opened, and links in them are not updated.
 
 | In the notes tree | Action                         |
@@ -177,17 +244,18 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 
 Formulas go between `$` signs in a line, or between `$$` on lines of their own. Plain LaTeX works as you know it; the shortcuts are extra, and Ctrl+Z takes one back. Inside a formula:
 
-| In a formula    | Gives                                                                             |
-| --------------- | --------------------------------------------------------------------------------- |
-| `;a` `;b` `;G`  | α β Γ, and so on for every Greek letter; `;R` is ℝ                                |
-| `a/b` with `//` | `a//` makes a fraction with a on top                                              |
-| `x_ij` `10^-3`  | The braces come by themselves; a space ends the script                            |
-| `xsr` `xhat`    | x squared, x with a hat; also `inv` `bar` `vec` `dot`                             |
-| `sum` `int`     | Sum, integral; also `prod` `lim` `sqrt` `norm` `abs`                              |
-| `oo` `part`     | ∞ ∂; also `del` `inn` `<=` `->` `~=`, and `xx` for × and `!=` for ≠ after a space |
-| `pmat` `cases`  | Matrix, cases; also `bmat` and `ali` for aligned lines                            |
-| Tab, Shift+Tab  | The next or previous empty place; in a list, indent or not                        |
-| Ctrl+Enter      | In the text: open the link at the cursor                                          |
+| In a formula     | Gives                                                                             |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `;a` `;b` `;G`   | α β Γ, and so on for every Greek letter; `;R` is ℝ                                |
+| `a/b` with `//`  | `a//` makes a fraction with a on top                                              |
+| `x_ij` `10^-3`   | The braces come by themselves; a space ends the script                            |
+| `xsr` `xhat`     | x squared, x with a hat; also `inv` `bar` `vec` `dot`                             |
+| `sum` `int`      | Sum, integral; also `prod` `lim` `sqrt` `norm` `abs`                              |
+| `oo` `part`      | ∞ ∂; also `del` `inn` `<=` `->` `~=`, and `xx` for × and `!=` for ≠ after a space |
+| `pmat` `cases`   | Matrix, cases; also `bmat` and `ali` for aligned lines                            |
+| Tab, Shift+Tab   | The next or previous empty place; in a list, indent or not                        |
+| Ctrl+Enter       | In the text: open the link at the cursor                                          |
+| Ctrl+Shift+Space | In the text: show what is behind the link at the cursor                           |
 
 ## Reader
 
@@ -196,54 +264,66 @@ Paste the address of an RSS or Atom feed, or just a site (for example `quantamag
 - **Article list**: articles appear newest first with cover images. Show All or Unread, and mark everything read.
 - **Reading an article**: opening an article shows its summary and marks it read. Buttons:
   - **Open in browser**: reads the full article.
-  - **Add to todos**: creates the task "Read: …" with the link in its note.
+  - **Add to tasks**: creates the task "Read: …" with the link in its note.
   - **Mark as unread**: puts it back in the unread list.
+- **In a narrow window** the feeds are folded away; the button at the top left of the articles shows or hides them, at any width.
 - **Feed menu**: right-click a feed to mark it read or remove it.
 
 ## Monitor
 
-The switch at the top right picks one of two views; EnvForIO remembers the last one.
+The switch at the top right picks one of two views; EnvForIO remembers the last one. The line under the title counts only the machines that have answered and says how many have not. Until a machine answers, its last reading is shown dimmed, with its time, and its GPUs are not counted as free.
 
-- **Jobs**: whose each GPU is.
-  - **My jobs**: your programs, with their machine, GPUs, running time and memory. A run on several GPUs is one row. Your programs are those of the account you sign in to the server with; only the script's name is shown, never its arguments.
-  - **Alerts** (top right of My jobs) sends a Windows notification when one of your jobs ends. It is off until you tick a server there.
-    - Only jobs EnvForIO has seen are followed, so open Monitor once after starting one. EnvForIO then checks the server once a minute while it is in the tray, over one SSH connection, and stops when none of your jobs is left there.
-    - The notification comes one to two minutes after the end. It cannot tell a finished job from a crashed one, and runs under a minute are not reported.
-    - If the connection was lost or EnvForIO was closed when a job ended, you are told at the next reading, with the times it ended between.
-    - Ended jobs stay under **Ended** until you answer or clear them.
-    - Clicking the notification while it is on screen opens EnvForIO at that job. Later, from the notification centre, Windows does not pass the click on.
-  - **What a run showed**: under an ended job, type a sentence and press Enter. The job leaves the list and is kept in **Past runs** with your answer. On the way you can mark it **Worked**, **Failed** or **Unclear** and connect it to an idea, whose Log then shows it. The cross clears a job without an answer.
-    - **What is it testing?** under a running job takes a note for later; it is there when the job ends. This needs alerts on for that server.
-  - **Past runs** (top right of My jobs): every ended job, newest first, by day. Search by script, server, idea or your own words, change anything you wrote, or add a link to the run's page (on W&B, for example). Deleting an idea keeps its runs.
-  - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds.
+- **Runs**: whose each GPU is, and how your runs are doing. A run is one start of a script of yours.
+  - **My runs**: your programs, with what each is testing, their machine, GPUs, running time and memory. A run on several GPUs is one row. Your programs are those of the account you sign in to the server with; only the script's name is shown, never its arguments.
+  - **Alerts** (top right of My runs) sends a Windows notification when one of your runs ends. It is off until you tick a server there. While you have runs on a server without alerts, one line below them offers to turn them on; **Not now** ends that for good.
+    - Only runs EnvForIO has seen are followed, so open Monitor once after starting one. EnvForIO then checks the server once a minute while it is in the tray, over one SSH connection, and stops when none of your runs is left there.
+    - The notification comes one to two minutes after the end. It cannot tell a finished run from a crashed one, but says when a run was unusually short. Runs under a minute without a title are not reported.
+    - If the connection was lost or EnvForIO was closed when a run ended, you are told at the next reading, with the times it ended between.
+    - Ended runs stay under **Ended** until you answer or clear them.
+    - Clicking the notification while it is on screen opens EnvForIO at that run. Later, from the notification center, Windows does not pass the click on.
+  - **Add a title**, beside a run's name when you point at it, opens a field below it for what the run is testing: write "Per-class threshold, seed 3" and it is called that everywhere, with its script in small print. This works on every server, with alerts or without, while it goes on or after it ended; the pencil beside a title changes it. Without a title a run is called by its script and when it started; EnvForIO never keeps a command's arguments, as they can hold keys.
+    - Without alerts, a run with a title is followed only while Monitor is open. When it is found to have ended, it is listed under **Ended**, but there is no notification.
+  - **What a run showed**: under an ended run, type a sentence and press Enter or **Save**. The run leaves the list and is kept in **Past runs** with your answer. On the way you can mark it **Worked**, **Failed** or **Unclear** and add it to an idea, whose Results then show it. The cross clears a run without an answer.
+    - **Suggested idea**: a run is offered the idea of its script's last run on the same server. Saving the answer adds the run to it, **Add** does so at once, **Pick another** chooses another idea, and the cross takes the suggestion away. Nothing is added before that. The folder a script runs in is not known, so two scripts of the same name on a server count as one.
+    - **Unusually short**: a run that took less than a quarter of what its script usually takes is marked, with the usual time, once there are at least three earlier runs to compare with (the last ten count). It may have finished or not: that is not known.
+  - **Past runs** (top right of My runs): every ended run, newest first, by day, each with its title and what it showed. Click one to change anything you wrote, or to add a link to its page (on W&B, for example). **Copy link** gives a link to paste into any note, and **Linked from** lists the notes that have one. Show only those **Not answered**, those that **Worked**, **Failed** or are **Unclear**, or those of one idea; search by title, result, script, server, idea or link. Deleting an idea keeps its runs.
+  - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds. The line under the page's title counts every GPU once, on both views: **in use** (yours, or computing for someone), **held but idle** (its memory is taken but it has not computed for 10 seconds, so it is not free) and **free**.
+    - **Tell me when GPUs are free**: say how many you need, if you like how much memory each, and on which servers. EnvForIO then looks at those servers once a minute, also from the tray, and sends one Windows notification when one server has them all free. Clicking it while it is on screen opens Monitor with those GPUs outlined; the line above the free GPUs says which they are for a day, or until you put it away.
+    - GPUs have to stay free for two minutes to count, so that the short pause between two runs of somebody else does not call you. If they are free already, the form says so and there is nothing to wait for.
+    - Nothing is reserved: somebody else can still take them first.
+    - There is one request at a time. It shows what it waits for and which servers do not answer, with **Change** and **Cancel**, and My Day's line about your servers mentions it. It survives a restart, and ends after 24 hours without a notification; Monitor then says so. While EnvForIO is closed or the PC sleeps, nothing is looked at.
+    - A card counts with the size it is sold with: 24 GB finds a card that reports 22.5 GB.
   - **Who is using them**: GPUs and memory per person. Click one to outline their GPUs below. If a name is you as well (root in a container, a shared account), click it and choose **… is also me**.
-  - **Every GPU**, coloured by whose it is: blue is yours, grey someone else's, green free. A dashed one has its memory taken but has not computed for 10 seconds.
+  - **Every GPU**, colored by whose it is: dark blue-green is yours, gray someone else's, green free. A hatched one has its memory taken but has not computed for 10 seconds. Point at one to see its use, memory, temperature and power, and who runs programs on it, with how much memory and for how long. Only your own programs show their name. By keyboard, Tab goes to a machine's GPUs, Left and Right through them, and Enter opens the machine. The blocks of the Machines view say the same.
   - This PC's programs are not listed, because Windows counts every desktop program that draws with the GPU. WSL does not tell which programs use the GPU, so those are not listed either.
-- **Machines**: one tile per machine, coloured by load. Start with This PC and add machines by hand with **Add machine**: a running WSL distribution, or a host from your SSH config (`%USERPROFILE%\.ssh\config`).
-  - Each tile shows the machine's status, its GPUs as coloured blocks, CPU, memory and the hottest GPU.
-  - A machine that can't be reached is greyed out, with when it was last seen.
+- **Machines**: one tile per machine, colored by load. Start with This PC and add machines by hand with **Add machine**: a running WSL distribution, or a host from your SSH config (`%USERPROFILE%\.ssh\config`).
+  - Each tile shows the machine's status, its GPUs as colored blocks, CPU, memory and the hottest GPU.
+  - **Busy** is no warning: a GPU at full load does what it is there for. **Needs attention** is for trouble only, and the tile says which: a GPU at 85 °C or more, memory 95 % full, or a drive 95 % full with less than 100 GB left.
+  - A machine that can't be reached is grayed out, with the reason, what to do about it, and when it was last seen. EnvForIO tries again every 10 seconds; **Try again** (also on Runs) does it now.
   - Right-click a tile to open it or remove it.
 - **Detail** (click a machine in either view):
-  - one tile per GPU: use, temperature, a minute's curve, VRAM and power, and the programs running on it (user, PID, VRAM, running time)
+  - one tile per GPU: use, temperature, a minute's curve, VRAM and power, and the programs running on it: whose each is (**You** with your script for your own), its VRAM and running time. Point at a name for its process ID (PID), click it to copy that
   - a GPU heatmap of the last minute
   - CPU threads, memory and drives
-- **Colours**: green means fine, yellow from 70 %, red from 90 %. GPU temperature turns yellow at 70 °C and red at 85 °C.
+- **Colors** of the blocks, curves and bars show the load: green is low, yellow from 70 %, red from 90 %. A figure is red only for what **Needs attention**: temperature, memory or a drive, whose bar turns red with it.
 - **SSH and other users' programs**:
   - SSH uses Windows' own `ssh.exe` with your keys and never asks for or stores passwords. Nothing is installed on the server.
   - On servers that hide other users' processes, their users come from the lab's gpustat cache (`/var/lib/lab-gpustat-cache`) when the server has one. Otherwise they show as **Other user**.
 
-## Preferences
+## Settings
 
-- **General**: the quick pane shortcut (if another program already uses it, this says so), the page EnvForIO opens on, launch at login, and Help:
+- **Keyboard shortcuts**: all of them in one list, and the shortcut of Quick add, which you can change. If another program already uses it, this says so.
+- **General**: the page EnvForIO opens on, whether EnvForIO starts at sign-in, and Help:
   - **Check for updates** asks GitHub whether a newer EnvForIO is published and, if so, offers its download page. **Also check when EnvForIO starts** (off by default) does the same quietly at start-up and only speaks up when there is a new version. EnvForIO never downloads or installs anything itself: run the new installer over the old version, and your data is kept.
   - **Report a problem** opens a bug report on GitHub in your browser, with EnvForIO's version, your Windows version and where the log file is already filled in. Nothing is sent until you submit it yourself; the app has no telemetry.
-  - **Open log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.
-  - All three are also in the command palette (Ctrl+K).
-- **Appearance**: language; Light, Dark or System theme; Todo Duo style.
-- **Planning**: available time per weekday, day start, levelling, earliest deadline first.
+  - **Open the log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.
+  - All three are also in the search (Ctrl+K).
+- **Appearance**: language; Light, Dark or System theme; text size; the look of mini mode.
+  EnvForIO follows what your system asks for, in every window and at once: on Windows a contrast theme, **Transparency effects** off and **Animation effects** off (Settings → Accessibility); on a Mac **Increase contrast** and **Reduce motion**. With a contrast theme, light or dark is the system's choice.
+- **Planning**: available time per weekday, day start, even out the days, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
   - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Notes are not touched. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
-  - Theme, language, shortcuts and Todo Duo style are kept in another file and are not part of it.
+  - Theme, language, shortcuts and the look of mini mode are kept in another file and are not part of it.

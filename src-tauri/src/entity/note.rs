@@ -1,7 +1,7 @@
 //! What the Notes page is told. Notes are files, not a table: paths start
 //! at the notes folder and are written with `/`.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::domain::notes::context::TextPart;
@@ -47,6 +47,16 @@ pub struct NoteTree {
     pub notes: Vec<String>,
 }
 
+/// The note the user was writing in last.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LastNote {
+    pub path: String,
+    pub at: i64,       // when it was changed, Unix milliseconds
+    pub words: String, // the last ones written
+    pub mark: String,  // the text before that place, to find it again
+}
+
 /// A note opened to edit. `session` stands for this text in all that
 /// follows; another one for the same path means the text is another too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -54,6 +64,15 @@ pub struct OpenNote {
     pub session: u32,
     pub path: String,
     pub text: String,
+}
+
+/// The beginning of a note, for the card on a link to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotePeek {
+    pub text: String,
+    /// The day it was last changed, 'YYYY-MM-DD'.
+    pub changed_on: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -121,24 +140,45 @@ pub struct LinkingNote {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub enum MentionIn {
+    Idea,
+    Paper,
+    Task,
+}
+
+/// The notes on an idea, paper or task that link to something.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Mention {
+    pub place: MentionIn,
+    pub id: i64,
+    pub project_id: Option<i64>, // of a task
+    pub title: String,
+    pub sentences: Vec<Vec<TextPart>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkKind {
     Note,
     Paper,
     Idea,
     Project,
+    Run,
 }
 
 /// Offered after `[[`; `insert` goes between the brackets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct LinkSuggestion {
     pub label: String,
+    /// What tells it from others with the same label; often empty.
+    pub about: String,
     pub insert: String,
     pub kind: LinkKind,
 }
 
 /// Where a link in a note leads.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type")]
 pub enum LinkTarget {
     Note {
@@ -156,6 +196,9 @@ pub enum LinkTarget {
     Paper {
         id: i64,
     },
+    Run {
+        id: i64,
+    },
     /// In Zotero, not kept in EnvForIO yet.
     ZoteroItem {
         key: String,
@@ -164,6 +207,6 @@ pub enum LinkTarget {
     Missing {
         path: String,
     },
-    /// An idea, paper or project that is gone.
+    /// An idea, paper, project or run that is gone.
     Gone,
 }

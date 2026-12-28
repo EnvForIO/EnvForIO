@@ -20,6 +20,7 @@ import type { SyntaxNodeRef } from '@lezer/common'
 import { formulaOf, formulaTex } from '../math/context'
 import { activeOf, activeRanges, isActive } from './active'
 import { CheckboxWidget } from './checkbox-widget'
+import { CopyWidget, codeOf } from './copy-widget'
 import { LinePrefixes } from './line-prefix'
 import { linkTarget } from './link-target'
 import { FormulaWidget } from './math-widget'
@@ -31,6 +32,7 @@ const line = (name: string) => Decoration.line({ class: name })
 const hangingMark = mark('note-hanging')
 const fadedMark = mark('note-faded') // keeps its place, but is not seen
 const code = mark('note-code')
+const marked = mark('note-marked')
 const tex = mark('note-tex')
 const label = mark('note-code-label')
 const link = mark('note-link')
@@ -89,6 +91,10 @@ class Builder {
       case 'Strikethrough':
         this.hideMarks(node, 'StrikethroughMark')
         return true
+      case 'Highlight':
+        this.add(marked, from, to)
+        this.hideMarks(node, 'HighlightMark')
+        return true
       case 'InlineCode':
         this.add(code, from, to)
         this.hideMarks(node, 'CodeMark')
@@ -122,6 +128,7 @@ class Builder {
       case 'FencedCode':
         this.lines(codeLine, from, to)
         this.fences(node)
+        this.copy(node)
         return false
       case 'CodeBlock':
         this.lines(codeLine, from, to)
@@ -171,6 +178,14 @@ class Builder {
     const [open, close] = node.node.getChildren('CodeMark')
     if (open) this.add(hidden, open.from, open.to)
     if (close) this.add(fadedMark, close.from, close.to)
+  }
+
+  copy(node: SyntaxNodeRef): void {
+    const { state } = this
+    const text = codeOf(state, node.node)
+    if (text.trim() === '') return
+    const widget = Decoration.widget({ widget: new CopyWidget(text), side: 1 })
+    this.found.push(widget.range(state.doc.lineAt(node.from).to))
   }
 
   link(node: SyntaxNodeRef): boolean {

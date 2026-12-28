@@ -1,5 +1,6 @@
 //! Planning settings, stored in the `settings` table:
-//! when a new day starts, and the two safety line switches.
+//! when a new day starts, and the two safety line switches. `day_start` keeps
+//! its times in the same table.
 
 use chrono::NaiveTime;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -37,7 +38,7 @@ impl PlanningSettings {
     }
 }
 
-fn get(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+pub(super) fn get(conn: &Connection, key: &str) -> AppResult<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT value FROM settings WHERE key = ?1",
@@ -47,7 +48,7 @@ fn get(conn: &Connection, key: &str) -> AppResult<Option<String>> {
         .optional()?)
 }
 
-fn put(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+pub(super) fn put(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",

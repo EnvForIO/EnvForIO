@@ -1,6 +1,6 @@
 /**
  * How the notes tree looks right now: which folders are open, where the
- * cursor is and what is being renamed. A store, so it is the same after
+ * cursor is, what is being renamed and what is searched. A store, so it is the same after
  * visiting another page.
  */
 import { create } from 'zustand'
@@ -13,11 +13,13 @@ interface NotesUIState {
   cursor: string | null
   /** The row whose name is being typed. */
   renaming: string | null
+  search: string
 
   setFolderOpen: (path: string, open: boolean) => void
   openFoldersOf: (paths: string[]) => void
   setCursor: (path: string | null) => void
   setRenaming: (path: string | null) => void
+  setSearch: (search: string) => void
   /** Follows a renamed or moved note or folder. */
   follow: (from: string, to: string) => void
   /** For another notes folder. */
@@ -30,6 +32,7 @@ export const useNotesStore = create<NotesUIState>()(
       openFolders: new Set<string>(),
       cursor: null,
       renaming: null,
+      search: '',
 
       setFolderOpen: (path, open) =>
         set(
@@ -57,6 +60,8 @@ export const useNotesStore = create<NotesUIState>()(
 
       setRenaming: path => set({ renaming: path }, undefined, 'setRenaming'),
 
+      setSearch: search => set({ search }, undefined, 'setSearch'),
+
       follow: (from, to) =>
         set(
           state => ({
@@ -71,7 +76,7 @@ export const useNotesStore = create<NotesUIState>()(
 
       forget: () =>
         set(
-          { openFolders: new Set(), cursor: null, renaming: null },
+          { openFolders: new Set(), cursor: null, renaming: null, search: '' },
           undefined,
           'forget'
         ),

@@ -1,7 +1,8 @@
 /**
  * Opens links: a click on a rendered one, Ctrl+click on one being edited, or
  * Ctrl+Enter with the cursor in it. Web addresses go to the browser through
- * the system; everything else is for the app (`openLink`).
+ * the system; everything else is for the app (`openLink`). What is behind one
+ * shows in a card (`LinkPreview.tsx`).
  */
 import { syntaxTree } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
@@ -23,7 +24,7 @@ function open(view: EditorView, target: string): void {
 }
 
 /** The link around `pos`, with its marks. */
-function linkAt(view: EditorView, pos: number) {
+export function linkAt(view: EditorView, pos: number) {
   let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, 1)
   for (; node; node = node.parent) {
     const link = linkTarget(node, (a, b) => view.state.sliceDoc(a, b))
@@ -34,15 +35,26 @@ function linkAt(view: EditorView, pos: number) {
   return null
 }
 
+/** The link that is drawn as `element`, and whether its source is open. */
+export function linkOf(view: EditorView, element: HTMLElement) {
+  // In a drawn table the text is not in the document.
+  const { target } = element.dataset
+  if (target) return { target, isEdited: false }
+  const link = linkAt(view, view.posAtDOM(element))
+  return (
+    link && {
+      target: link.target,
+      isEdited: isActive(view.state, link.from, link.to),
+    }
+  )
+}
+
 function clicked(view: EditorView, event: MouseEvent): string | null {
   const element = (event.target as Element).closest<HTMLElement>('.note-link')
   if (!element || event.button !== 0) return null
-  // In a drawn table the text is not in the document.
-  if (element.dataset['target']) return element.dataset['target']
-  const link = linkAt(view, view.posAtDOM(element))
-  if (!link) return null
-  const editing = isActive(view.state, link.from, link.to)
-  return editing && !event.ctrlKey && !event.metaKey ? null : link.target
+  const link = linkOf(view, element)
+  if (!link || (link.isEdited && !event.ctrlKey && !event.metaKey)) return null
+  return link.target
 }
 
 export const links: Extension = [

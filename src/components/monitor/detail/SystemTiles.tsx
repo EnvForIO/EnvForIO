@@ -1,12 +1,23 @@
 /**
  * The detail's right column: CPU (big number, a cell per thread on the
  * heatmap scale, model and clock), then memory, swap, each drive and disk
- * speed as rounded meters in their threshold colours.
+ * speed as rounded meters, red once full.
  */
 import { useTranslation } from 'react-i18next'
 import type { MachineInfo, Sample } from '@/lib/tauri-bindings'
-import { bytes, ghz, heat, pctColor, percent, rate, share } from '../format'
+import {
+  bytes,
+  figureColor,
+  ghz,
+  heat,
+  percent,
+  rate,
+  share,
+  storeFill,
+} from '../format'
+import { isDriveFull, isMemoryFull } from '../machine'
 import { Meter, Tile } from '../parts'
+import { tip } from '@/lib/tip'
 
 export function CpuTile({
   now,
@@ -27,10 +38,7 @@ export function CpuTile({
         <span className="text-2xs text-[var(--m-muted)]">
           {t('monitor.cpu')}
         </span>
-        <span
-          className="ms-auto text-2xl font-medium tracking-tight tabular-nums"
-          style={{ color: pctColor(now.cpu.usage) }}
-        >
+        <span className="ms-auto text-2xl font-medium tracking-tight tabular-nums">
           {percent(now.cpu.usage)}
         </span>
       </div>
@@ -38,8 +46,8 @@ export function CpuTile({
         {now.cpu.cores.map((core, i) => (
           <span
             key={i}
-            title={`#${i} ${percent(core)}`}
-            className="aspect-square rounded-[2px] transition-colors duration-500"
+            {...tip(`#${i} ${percent(core)}`)}
+            className="heat aspect-square rounded-xs transition-colors duration-200"
             style={{ background: heat(core) }}
           />
         ))}
@@ -55,10 +63,12 @@ function Row({
   name,
   detail,
   pct,
+  isFull = false,
 }: {
   name: string
   detail: string
   pct: number
+  isFull?: boolean // a trouble
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -69,12 +79,12 @@ function Row({
         </span>
         <span
           className="ms-auto text-ui font-medium tabular-nums"
-          style={{ color: pctColor(pct) }}
+          style={{ color: figureColor(isFull) }}
         >
           {percent(pct)}
         </span>
       </div>
-      <Meter value={pct} color={pctColor(pct)} />
+      <Meter value={pct} color={storeFill(pct, isFull)} />
     </div>
   )
 }
@@ -88,6 +98,7 @@ export function StorageTile({ now }: { now: Sample }) {
         name={t('monitor.memory')}
         detail={`${bytes(memory.used)} / ${bytes(memory.total)}`}
         pct={share(memory.used, memory.total)}
+        isFull={isMemoryFull(now)}
       />
       {memory.swapTotal > 0 && (
         <Row
@@ -102,6 +113,7 @@ export function StorageTile({ now }: { now: Sample }) {
           name={d.mount}
           detail={`${bytes(d.total - d.available)} / ${bytes(d.total)}`}
           pct={share(d.total - d.available, d.total)}
+          isFull={isDriveFull(d)}
         />
       ))}
       <p className="text-2xs text-[var(--m-muted)] tabular-nums">

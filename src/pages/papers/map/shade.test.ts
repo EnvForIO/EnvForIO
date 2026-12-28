@@ -17,7 +17,7 @@ const steps: Rgb[] = [
   [90, 0, 0],
 ]
 const grey: Rgb = [9, 9, 9]
-const colours = { steps, muted: grey } as unknown as Colours
+const colours = { steps, unknown: grey } as unknown as Colours
 
 const inYear = (year: number | null) => colourOf(toneOf(year, years), colours)
 

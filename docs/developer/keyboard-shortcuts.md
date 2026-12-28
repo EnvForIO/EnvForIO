@@ -8,16 +8,22 @@
 | Ctrl + `1` / `2`   | Toggle left / right sidebar       | `src/hooks/use-keyboard-shortcuts.ts`                                               |
 | Ctrl + J           | Today's note                      | `src/hooks/use-keyboard-shortcuts.ts`                                               |
 | Ctrl + K           | Command palette                   | `src/components/command-palette/CommandPalette.tsx`                                 |
+| Alt + Left / Right | Back / forward, also mouse 4 / 5  | `src/hooks/use-history-keys.ts`, called from `MainWindow.tsx`                       |
 | Ctrl + Z           | Undo the last task change         | `src/hooks/use-undo-shortcut.ts`, called from `MainWindow.tsx`                      |
+| Alt + T            | Go to the messages                | sonner itself; Escape there in `src/components/NoticeClock.tsx`                     |
 | Ctrl + Shift + `.` | Quick pane, from any app (global) | Rust, `src-tauri/src/commands/quick_pane.rs`                                        |
 
-Pages have keys of their own: Notes answers Ctrl+N and Ctrl+Shift+F (`src/pages/notes/NotesPage.tsx`) and the tree's keys (`useTreeKeys.ts`).
+Pages have keys of their own: Notes answers Ctrl+N and Ctrl+Shift+F (`src/pages/notes/NotesPage.tsx`) and the tree's keys (`useTreeKeys.ts`); task rows have theirs in `src/pages/tasks/useRowKeys.ts`, only while the row itself has the focus, and those that pick several in `usePicking.ts`. The note editor's are in `src/components/note-editor/links.ts` and `LinkPreview.tsx`.
 
 The in-window handlers check `e.metaKey || e.ctrlKey`, so the same code would answer Cmd on macOS.
 
 Ctrl+Z is skipped while focus is in an input, textarea or contenteditable, so typing keeps its normal undo.
 
 The quick-pane shortcut is system-wide, registered with `tauri-plugin-global-shortcut`. The default is `CommandOrControl+Shift+.` (`DEFAULT_QUICK_PANE_SHORTCUT` in `src-tauri/src/types.rs`); users change it in Preferences > General. See [quick-panes.md](./quick-panes.md).
+
+## The List in Preferences
+
+Preferences > Keyboard shortcuts shows `SHORTCUTS` in `src/lib/shortcuts.ts`. It is only a list: add every new key there, in the group of its page (or a new group), and in the user guide's tables.
 
 ## Adding an In-Window Shortcut
 
@@ -26,8 +32,10 @@ Add a `case` to the `switch` in `use-keyboard-shortcuts.ts`. Call `e.preventDefa
 ```typescript
 case '2': {
   e.preventDefault()
-  const { rightSidebarVisible, setRightSidebarVisible } = useUIStore.getState()
-  setRightSidebarVisible(!rightSidebarVisible)
+  const { page, rightSidebarVisible, setRightSidebarVisible } =
+    useUIStore.getState()
+  if (hasTasks(page) || rightSidebarVisible)
+    setRightSidebarVisible(!rightSidebarVisible)
   break
 }
 ```

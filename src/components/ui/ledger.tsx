@@ -15,7 +15,7 @@ export interface Figure {
 /** The figures as one sentence: "a, b, c and d." */
 export function Summary({ items }: { items: Figure[] }) {
   return (
-    <p className="text-base leading-relaxed text-muted-foreground">
+    <p className="text-ui text-muted-foreground">
       {items.map((item, i) => {
         const glue = i === 0 ? '' : i === items.length - 1 ? ' and ' : ', '
         const body = (
@@ -61,9 +61,9 @@ export function Section({
   className?: string
 }) {
   return (
-    <section className={cn('flex min-w-0 flex-col gap-3', className)}>
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section className={cn('flex min-w-0 flex-col gap-2', className)}>
+      <div className="flex min-h-8 items-center gap-2">
+        <h2 className="type-section">{title}</h2>
         {action && <div className="ms-auto">{action}</div>}
       </div>
       {children}

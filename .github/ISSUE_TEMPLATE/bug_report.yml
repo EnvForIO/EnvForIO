@@ -38,8 +38,8 @@ body:
         - Reader
         - Monitor
         - Stats
-        - Todo Duo or the quick pane
-        - Preferences
+        - Mini mode or Quick add
+        - Settings
         - Install, start-up or tray
         - Other
     validations:

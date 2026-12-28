@@ -6,6 +6,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import { exportPng } from '@/api/export'
 import { useStats } from '@/api/stats'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { monthName } from '@/lib/day-label'
 import { formatMinutes } from '@/lib/duration'
 import { parseDate } from '@/pages/tasks/dates'
 
@@ -54,13 +56,13 @@ export function YearReview({ offset, open, onOpenChange }: Props) {
       if (await exportPng(card.current, `year-${year}`))
         toast(t('export.saved'))
     } catch (error) {
-      toast.error(t('export.failed'), { description: String(error) })
+      toast.error(t('export.failed'), { description: errorText(error) })
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-[26.25rem]">
         <DialogHeader>
           <DialogTitle>{t('review.title', { year })}</DialogTitle>
         </DialogHeader>
@@ -98,9 +100,7 @@ export function YearReview({ offset, open, onOpenChange }: Props) {
             {month && month.minutes > 0 && (
               <p>
                 {t('review.busiestMonth', {
-                  month: parseDate(`${month.key}-01`).toLocaleDateString('en', {
-                    month: 'long',
-                  }),
+                  month: monthName(parseDate(`${month.key}-01`), 'long'),
                 })}
               </p>
             )}

@@ -7,6 +7,8 @@ import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
 import type { NoteEditorProps } from './host'
+import { lastPlace, placeAfter, rememberPlace } from './last-place'
+import { LinkPreview } from './LinkPreview'
 import { NoteMenu } from './NoteMenu'
 import { applyOutside } from './outside'
 import { createState } from './setup'
@@ -30,17 +32,37 @@ export default function Editor(props: NoteEditorProps) {
     if (view.current) applyOutside(view.current, outside)
   })
 
+  // A layout effect: its end comes while the editor is still on the page.
+  useLayoutEffect(
+    () => () => {
+      const { noteKey, keepsPlace } = latest.current
+      if (keepsPlace && view.current) rememberPlace(noteKey, view.current)
+    },
+    []
+  )
+
   useEffect(() => {
     if (!box.current) return
+    const fresh =
+      state.current ??
+      createState(latest.current.initialText, () => latest.current)
+    const { noteKey, keepsPlace, startAfter } = latest.current
+    const last =
+      startAfter != null
+        ? placeAfter(startAfter, fresh)
+        : keepsPlace
+          ? lastPlace(noteKey, fresh)
+          : null
     const editor = new EditorView({
       parent: box.current,
-      state:
-        state.current ??
-        createState(latest.current.initialText, () => latest.current),
+      state: last?.state ?? fresh,
+      scrollTo: last?.scrollTo,
       dispatchTransactions: keepCursorInPlace,
     })
     view.current = editor
-    if (latest.current.autoFocus) editor.focus()
+    // Back in a note (Alt+Left): the typing goes on, unless in another field.
+    const isBack = last !== null && document.activeElement === document.body
+    if (latest.current.autoFocus || startAfter != null || isBack) editor.focus()
     return () => {
       state.current = editor.state
       view.current = null
@@ -48,9 +70,24 @@ export default function Editor(props: NoteEditorProps) {
     }
   }, [])
 
+  // Asked for another place in the note that is open already.
+  const { startAfter } = props
+  const startedAfter = useRef(startAfter)
+  useEffect(() => {
+    if (startAfter === startedAfter.current) return
+    startedAfter.current = startAfter
+    const editor = view.current
+    if (!editor || startAfter == null) return
+    const { state, scrollTo } = placeAfter(startAfter, editor.state)
+    editor.dispatch({ selection: state.selection, effects: scrollTo })
+    editor.focus()
+  }, [startAfter])
+
   return (
-    <NoteMenu view={view}>
-      <div ref={box} className="note-editor h-full" />
-    </NoteMenu>
+    <LinkPreview view={view} preview={props.previewLink}>
+      <NoteMenu view={view}>
+        <div ref={box} className="note-editor h-full" />
+      </NoteMenu>
+    </LinkPreview>
   )
 }

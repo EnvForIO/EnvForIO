@@ -10,6 +10,7 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { commands, unwrapResult } from '@/lib/tauri-bindings'
+import { dayNewsKey } from './day-start'
 
 const KEY = ['tasks', 'conferences'] as const
 const STALE_AFTER = 7 * 24 * 3_600_000 // ms
@@ -24,7 +25,10 @@ export function useRefreshConferences() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async () => unwrapResult(await commands.refreshConferences()),
-    onSuccess: list => queryClient.setQueryData(KEY, list),
+    onSuccess: list => {
+      queryClient.setQueryData(KEY, list)
+      void queryClient.invalidateQueries({ queryKey: dayNewsKey }) // moved ones
+    },
   })
 }
 

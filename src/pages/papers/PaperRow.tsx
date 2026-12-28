@@ -21,14 +21,16 @@ export function PaperRow({
       type="button"
       onClick={onSelect}
       className={cn(
-        'flex flex-col gap-1 rounded-md px-2 py-2.5 text-start hover:bg-foreground/[0.04]',
+        'flex flex-col gap-1 rounded-md px-2 py-2.5 text-start hover:bg-accent',
         selected && 'bg-selected hover:bg-selected'
       )}
     >
       <div className="flex items-start gap-2">
         <span
           className="mt-1.5 size-2 shrink-0 rounded-full"
-          style={{ background: READING_COLOR[paper.status] }}
+          style={{
+            background: paper.status ? READING_COLOR[paper.status] : undefined,
+          }}
         />
         <span className="line-clamp-2 flex-1 text-sm font-medium">
           {paper.title}

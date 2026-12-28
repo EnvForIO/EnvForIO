@@ -1,8 +1,8 @@
 /**
- * The right pane: everything about the selected task. Text fields save when
- * they lose focus; toggles and the date save at once.
+ * Everything about the selected task, laid out like a page: its title, its
+ * properties, the note, subtasks and the timer. Text saves when it loses
+ * focus, or when the pane goes away; choices save at once.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CornerLeftUpIcon,
@@ -12,238 +12,243 @@ import {
   SunIcon,
   Trash2Icon,
   XIcon,
+  type LucideIcon,
 } from 'lucide-react'
 import { useIdea } from '@/api/ideas'
-import { toUpdate, useTask, useToday, useUpdateTask } from '@/api/tasks'
+import { useSaveTask, useTask } from '@/api/tasks'
+import { MarkdownNotes } from '@/components/MarkdownNotes'
+import { PAGE_TEXT } from '@/components/quiet-control'
 import { Button } from '@/components/ui/button'
-import { DatePicker } from '@/components/ui/date-picker'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import type { Task, TaskUpdate } from '@/lib/tauri-bindings'
-import { formatMinutes } from '@/lib/duration'
-import { cn } from '@/lib/utils'
-import { useUIStore } from '@/store/ui-store'
-import { dateLabel, formatDate, parseDate } from './dates'
-import { TaskSubtasks } from './TaskSubtasks'
-import { useDeleteWithUndo } from './useDeleteWithUndo'
-import { TimerSection } from '@/pages/timer/TimerSection'
+import { useDraft } from '@/hooks/use-draft'
 import { isEnter } from '@/lib/keys'
+import type { Task } from '@/lib/tauri-bindings'
+import { cn } from '@/lib/utils'
+import { TimerSection } from '@/pages/timer/TimerSection'
+import { useUIStore } from '@/store/ui-store'
+import { rowOf } from './row-focus'
+import { TaskProperties } from './TaskProperties'
+import { TaskSubtasks } from './TaskSubtasks'
+import { useTaskActions } from './useTaskActions'
+import { fullMoment, inText, shortDay } from '@/lib/day-label'
+import { tip } from '@/lib/tip'
 
-export function TaskDetails() {
+/** The pane itself, beside a task list or over any other page (frame.css). */
+export function TaskDetailsPane() {
+  const { t } = useTranslation()
   const selectedTaskId = useUIStore(state => state.selectedTaskId)
+  const selectTask = useUIStore(state => state.selectTask)
   // Fetched by id, so the pane works from any list, project or the calendar,
   // and stays open when an edit moves the task out of the current list.
   const { data: task } = useTask(selectedTaskId)
-  if (!task) return <NothingSelected />
-  // Keyed by id so the text drafts reset when another task is selected.
-  return <TaskDetailsForm key={task.id} task={task} />
-}
 
-function NothingSelected() {
-  const { t } = useTranslation()
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    // An open menu or calendar has taken this Escape, or an input method.
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    if (e.nativeEvent.isComposing) return
+    e.preventDefault()
+    const row =
+      (task && (rowOf(task.id) ?? (task.parentId && rowOf(task.parentId)))) ||
+      null
+    selectTask(null)
+    row?.focus()
+  }
+
   return (
-    <p className="p-6 text-center text-sm text-muted-foreground">
-      {t('tasks.nothingSelected')}
-    </p>
+    <aside
+      data-task-details
+      tabIndex={-1} // so that Enter on a row can bring the keyboard here
+      aria-label={t('tasks.details')}
+      onKeyDown={onKeyDown}
+      className="app-details flex flex-col outline-none"
+    >
+      {task ? (
+        // Keyed by id so the text drafts reset when another task is selected.
+        <Details key={task.id} task={task} />
+      ) : (
+        <p className="p-6 text-center text-sm text-muted-foreground">
+          {t('tasks.nothingSelected')}
+        </p>
+      )}
+    </aside>
   )
 }
 
-/** A todo of an idea: its title, opening the idea. */
-function FromIdea({ ideaId }: { ideaId: number }) {
-  const { t } = useTranslation()
-  const { data: idea } = useIdea(ideaId)
-  const openIdea = useUIStore(state => state.openIdea)
-  if (!idea) return null
+/** Where the task belongs: a todo's idea, a subtask's task. */
+function Origin({
+  icon: Icon,
+  label,
+  title,
+  onOpen,
+}: {
+  icon: LucideIcon
+  label: string
+  title: string
+  onOpen: () => void
+}) {
   return (
     <button
       type="button"
-      onClick={() => openIdea(idea.id)}
-      className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-start text-sm hover:bg-accent/60"
+      onClick={onOpen}
+      className="flex min-w-0 items-center gap-1.5 self-start text-start text-xs text-muted-foreground hover:text-foreground"
     >
-      <LightbulbIcon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="text-muted-foreground">{t('tasks.fromIdea')}</span>
-      <span className="truncate font-medium">{idea.title}</span>
+      <Icon className="size-3.5 shrink-0" />
+      <span className="shrink-0">{label}</span>
+      <span className="truncate font-medium text-foreground hover:underline">
+        {title}
+      </span>
     </button>
   )
 }
 
-function TaskDetailsForm({ task }: { task: Task }) {
+function Details({ task }: { task: Task }) {
   const { t } = useTranslation()
-  const today = useToday()
   const selectTask = useUIStore(state => state.selectTask)
-  const updateTask = useUpdateTask()
-  const deleteWithUndo = useDeleteWithUndo()
-  const [title, setTitle] = useState(task.title)
-  const [note, setNote] = useState(task.note)
-  const [estimate, setEstimate] = useState(
-    task.estimateMinutes === null ? '' : formatMinutes(task.estimateMinutes)
+  const openIdea = useUIStore(state => state.openIdea)
+  const { data: idea } = useIdea(task.ideaId)
+  const save = useSaveTask(task.id)
+  const actions = useTaskActions(task)
+  // A task needs a title: left empty, the last one comes back.
+  const title = useDraft(task.title, async text =>
+    text.trim() === '' ? true : save({ title: text })
   )
-
-  const save = (change: Partial<TaskUpdate>) =>
-    updateTask.mutate({
-      id: task.id,
-      update: { ...toUpdate(task), title, note, ...change },
-    })
-
-  // In My Day = planned for today, so the toggle and the "Do on" date below
-  // are two ways to set the same field.
-  const inMyDay = task.scheduledDate !== null && task.scheduledDate === today
-  const toggles = [
-    {
-      key: 'myDay',
-      on: inMyDay,
-      icon: SunIcon,
-      label: inMyDay ? t('tasks.removeFromMyDay') : t('tasks.addToMyDay'),
-      change: { scheduledDate: inMyDay ? null : (today ?? null) },
-    },
-    {
-      key: 'important',
-      on: task.isImportant,
-      icon: StarIcon,
-      label: task.isImportant
-        ? t('tasks.unmarkImportant')
-        : t('tasks.markImportant'),
-      change: { isImportant: !task.isImportant },
-    },
-    // A subtask keeps its place under its parent, so it has no pin.
-    ...(task.parentId === null
-      ? [
-          {
-            key: 'pin',
-            on: task.isPinned,
-            icon: PinIcon,
-            label: task.isPinned ? t('tasks.unpin') : t('tasks.pin'),
-            change: { isPinned: !task.isPinned },
-          },
-        ]
-      : []),
-  ]
+  const { parentId, parentTitle } = task
+  const created = Date.parse(task.createdAt)
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
-      <div className="flex items-start gap-2">
-        <Input
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          onBlur={() => title.trim() !== '' && title !== task.title && save({})}
-          onKeyDown={e => isEnter(e) && e.currentTarget.blur()}
-          className="text-base font-semibold"
-          aria-label={t('tasks.title')}
+    <div className="flex h-full flex-col gap-4 overflow-x-hidden overflow-y-auto p-5 pt-3">
+      <div className="-mx-2 -mb-2 flex items-center gap-1">
+        <Toggle
+          icon={SunIcon}
+          on={actions.inMyDay}
+          label={
+            actions.inMyDay ? t('tasks.removeFromMyDay') : t('tasks.addToMyDay')
+          }
+          onClick={actions.toggleMyDay}
         />
+        <Toggle
+          icon={StarIcon}
+          on={task.isImportant}
+          label={
+            task.isImportant
+              ? t('tasks.unmarkImportant')
+              : t('tasks.markImportant')
+          }
+          onClick={actions.toggleStar}
+        />
+        {/* A subtask keeps its place under its parent, so it has no pin. */}
+        {parentId === null && (
+          <Toggle
+            icon={PinIcon}
+            on={task.isPinned}
+            label={task.isPinned ? t('tasks.unpin') : t('tasks.pin')}
+            onClick={actions.togglePin}
+          />
+        )}
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
+          className="ms-auto"
           onClick={() => selectTask(null)}
+          title={t('tasks.closeDetails')}
           aria-label={t('tasks.closeDetails')}
         >
           <XIcon className="size-4" />
         </Button>
       </div>
 
-      {task.ideaId !== null && <FromIdea ideaId={task.ideaId} />}
-      {task.parentId !== null && task.parentTitle !== null && (
-        <button
-          type="button"
-          onClick={() => task.parentId !== null && selectTask(task.parentId)}
-          className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-start text-sm hover:bg-accent/60"
-        >
-          <CornerLeftUpIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="text-muted-foreground">{t('tasks.subtaskOf')}</span>
-          <span className="truncate font-medium">{task.parentTitle}</span>
-        </button>
-      )}
+      <div className="flex flex-col gap-1.5">
+        {/* A textarea only so that a long title wraps: it stays one line. */}
+        <Textarea
+          rows={1}
+          value={title.value}
+          onChange={e => title.change(e.target.value.replace(/\s*\n\s*/g, ' '))}
+          onKeyDown={e => {
+            if (!isEnter(e)) return
+            e.preventDefault()
+            e.currentTarget.blur()
+          }}
+          onBlur={title.commit}
+          className={cn(
+            PAGE_TEXT,
+            'min-h-8 py-0.5 text-lg leading-snug font-semibold md:text-lg'
+          )}
+          aria-label={t('tasks.title')}
+        />
+        {idea && (
+          <Origin
+            icon={LightbulbIcon}
+            label={t('tasks.fromIdea')}
+            title={idea.title}
+            onOpen={() => openIdea(idea.id, 'todos')}
+          />
+        )}
+        {parentId !== null && parentTitle !== null && (
+          <Origin
+            icon={CornerLeftUpIcon}
+            label={t('tasks.subtaskOf')}
+            title={parentTitle}
+            onOpen={() => selectTask(parentId)}
+          />
+        )}
+      </div>
+
+      <TaskProperties task={task} />
+
+      {/* With links that can be followed, as "Read today" puts one here. */}
+      <MarkdownNotes
+        saved={task.note}
+        onSave={note => save({ note })}
+        placeholder={t('tasks.addNote')}
+        className="-mx-2! rounded-md hover:bg-accent [--note-edge:0.5rem]"
+      />
 
       {/* One level deep: a subtask has no subtasks of its own. */}
-      {task.parentId === null && <TaskSubtasks task={task} />}
+      {parentId === null && <TaskSubtasks task={task} />}
 
       <TimerSection task={task} />
 
-      <div className="flex flex-col gap-1">
-        {toggles.map(({ key, on, icon: Icon, label, change }) => (
-          <Button
-            key={key}
-            variant="ghost"
-            className="justify-start gap-2"
-            onClick={() => save(change)}
-          >
-            <Icon className={cn('size-4', on && 'fill-primary text-primary')} />
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      <div className="grid gap-1">
-        <Label className="text-xs text-muted-foreground">
-          {t('tasks.doOn')}
-        </Label>
-        <DatePicker
-          value={task.scheduledDate ? parseDate(task.scheduledDate) : undefined}
-          onChange={date =>
-            save({ scheduledDate: date ? formatDate(date) : null })
-          }
-          placeholder={t('tasks.addDoOn')}
-        />
-      </div>
-      <div className="grid gap-1">
-        <Label className="text-xs text-muted-foreground">
-          {t('tasks.due')}
-        </Label>
-        <DatePicker
-          value={task.dueDate ? parseDate(task.dueDate) : undefined}
-          onChange={date => save({ dueDate: date ? formatDate(date) : null })}
-          placeholder={t('tasks.addDueDate')}
-        />
-      </div>
-
-      <Input
-        value={estimate}
-        onChange={e => setEstimate(e.target.value)}
-        onBlur={() =>
-          save({ estimate: estimate.trim() === '' ? null : estimate })
-        }
-        onKeyDown={e => isEnter(e) && e.currentTarget.blur()}
-        placeholder={t('tasks.addEstimate')}
-        aria-label={t('tasks.estimate')}
-        aria-describedby={
-          task.subtaskCount > 0 ? `budget-hint-${task.id}` : undefined
-        }
-      />
-      {task.subtaskCount > 0 && (
-        <p
-          id={`budget-hint-${task.id}`}
-          className="-mt-2 px-1 text-xs text-muted-foreground"
-        >
-          {t('tasks.budgetHint')}
-        </p>
-      )}
-      {updateTask.error && (
-        <p className="text-xs text-destructive">{t('tasks.saveFailed')}</p>
-      )}
-
-      <Textarea
-        value={note}
-        onChange={e => setNote(e.target.value)}
-        onBlur={() => note !== task.note && save({})}
-        placeholder={t('tasks.addNote')}
-        className="min-h-24"
-      />
-
-      <div className="mt-auto flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
-        <span>
+      <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground">
+        <span {...tip(fullMoment(created))}>
           {t('tasks.createdOn', {
-            date: dateLabel(task.createdAt.slice(0, 10)),
+            date: inText(shortDay(new Date(created), new Date())),
           })}
         </span>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
+          className="-me-2"
+          title={t('tasks.delete')}
           aria-label={t('tasks.delete')}
-          onClick={() => deleteWithUndo(task)}
+          onClick={actions.remove}
         >
           <Trash2Icon className="size-4" />
         </Button>
       </div>
     </div>
+  )
+}
+
+function Toggle({
+  icon: Icon,
+  on,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon
+  on: boolean
+  label: string // what a click does
+  onClick: () => void
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <Icon className={cn('size-4', on && 'fill-primary text-primary')} />
+    </Button>
   )
 }

@@ -28,14 +28,14 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5',
+        'inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-neutral p-0.5',
         className
       )}
     >
       {options.map(option => (
         <label
           key={option.value}
-          className="flex h-7 items-center rounded-md px-3 text-ui whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-background has-[:checked]:font-medium has-[:checked]:text-foreground has-[:checked]:shadow-xs has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+          className="flex h-7 items-center rounded-[calc(var(--radius)-2px)] px-3 text-ui font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-sm dark:has-[:checked]:bg-foreground/20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
         >
           <input
             type="radio"

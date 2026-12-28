@@ -17,6 +17,10 @@ pub trait MonitorSource: Send {
     /// source cares: it starts a new session.
     fn every(&mut self, _seconds: u64) {}
 
+    /// The user asks to try again: a remote source that is waiting after a
+    /// failure connects at the next `sample`; a session that works goes on.
+    fn retry(&mut self) {}
+
     /// Nothing is watching: let go of what costs (a remote session).
     fn pause(&mut self) {}
 }

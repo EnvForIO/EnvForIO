@@ -33,6 +33,14 @@ export function nest(tasks: Task[]): TaskGroup[] {
     }))
 }
 
+/** The tasks a list counts: a subtask is one with its parent. The sidebar,
+ * the tray, mini mode and the pages all count this way. */
+export const topTasks = (tasks: Task[]): Task[] =>
+  nest(tasks).map(group => group.task)
+
+export const countOpen = (tasks: Task[]): number =>
+  topTasks(tasks).filter(task => task.doneAt === null).length
+
 /** A group's time: the parent's estimate or its subtasks' total, whichever
  * is larger (the parent is a budget for them), as project totals count it. */
 export function groupMinutes({ task, subtasks }: TaskGroup): number {

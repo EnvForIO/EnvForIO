@@ -7,10 +7,13 @@ import { useQuery } from '@tanstack/react-query'
 import {
   commands,
   unwrapResult,
+  type PhaseEnd,
   type PhaseInput,
+  type Project,
   type ProjectInput,
   type RoundRef,
 } from '@/lib/tauri-bindings'
+import { stored, withShown } from '@/lib/user-colors'
 import { useTaskMutation } from './tasks'
 
 export const projectKeys = {
@@ -36,7 +39,7 @@ export function useProjectRound(projectId: number) {
 export function useProjects() {
   return useQuery({
     queryKey: projectKeys.all,
-    queryFn: async () => unwrapResult(await commands.listProjects()),
+    queryFn: async () => withShown(unwrapResult(await commands.listProjects())),
   })
 }
 
@@ -48,10 +51,12 @@ export function useProjectTemplates() {
   })
 }
 
-export function useModules(projectId: number) {
+export function useModules(projectId: number | null) {
   return useQuery({
-    queryKey: projectKeys.modules(projectId),
-    queryFn: async () => unwrapResult(await commands.listModules(projectId)),
+    queryKey: projectKeys.modules(projectId ?? -1),
+    queryFn: async () =>
+      unwrapResult(await commands.listModules(projectId ?? -1)),
+    enabled: projectId !== null,
   })
 }
 
@@ -63,6 +68,12 @@ export function useProjectTasks(projectId: number | null) {
     enabled: projectId !== null,
   })
 }
+
+/** The input as the database keeps it. */
+const kept = (input: ProjectInput): ProjectInput => ({
+  ...input,
+  color: stored(input.color),
+})
 
 interface NewProject {
   input: ProjectInput
@@ -79,13 +90,15 @@ export const useCreateProject = () =>
       round
         ? unwrapResult(
             await commands.createConferenceProject(
-              input,
+              kept(input),
               phases,
               round,
               ideaId ?? null
             )
           )
-        : unwrapResult(await commands.createProject(input, template, phases))
+        : unwrapResult(
+            await commands.createProject(kept(input), template, phases)
+          )
   )
 
 /** A module's end date (null = not a phase) and budget, typed like "40h". */
@@ -101,10 +114,36 @@ export const useSetModulePhase = () =>
       )
   )
 
+/**
+ * Saves a project, with new ends for the phases that move with its deadline.
+ * Resolves to the change's id, for undo; null when nothing changed.
+ */
 export const useUpdateProject = () =>
-  useTaskMutation(async ({ id, input }: { id: number; input: ProjectInput }) =>
-    unwrapResult(await commands.updateProject(id, input))
+  useTaskMutation(
+    async (args: { id: number; input: ProjectInput; phases: PhaseEnd[] }) =>
+      unwrapResult(
+        await commands.updateProject(args.id, kept(args.input), args.phases)
+      )
   )
+
+/** Gives a conference project the deadline ccfddl has now. */
+export function useTakeDeadline() {
+  const update = useUpdateProject()
+  const take = (project: Project, deadline: string) =>
+    update.mutateAsync({
+      id: project.id,
+      input: {
+        name: project.name,
+        color: project.color,
+        startDate: project.startDate,
+        deadline,
+        bufferDays: project.bufferDays,
+        isArchived: project.isArchived,
+      },
+      phases: [],
+    })
+  return { take, isPending: update.isPending }
+}
 
 export const useDeleteProject = () =>
   useTaskMutation(async (id: number) =>
@@ -125,19 +164,4 @@ export const useRenameModule = () =>
 export const useDeleteModule = () =>
   useTaskMutation(async (id: number) =>
     unwrapResult(await commands.deleteModule(id))
-  )
-
-interface NewProjectTask {
-  projectId: number
-  moduleId: number | null
-  title: string
-  estimate: string | null
-}
-
-export const useAddProjectTask = () =>
-  useTaskMutation(
-    async ({ projectId, moduleId, title, estimate }: NewProjectTask) =>
-      unwrapResult(
-        await commands.addProjectTask(projectId, moduleId, title, estimate)
-      )
   )

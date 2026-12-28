@@ -6,13 +6,19 @@
  * Subtasks sit under their parent (`nest`), indented; the parent's chevron
  * folds them. A task drags with its subtasks; a subtask drags among its
  * parent's subtasks only, never taking the whole task with it.
+ *
+ * By keyboard the list is one Tab stop: the row used last. When that row
+ * leaves the list (ticked, planned, deleted), the next one takes the focus.
  */
-import { useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { useReorderTasks } from '@/api/tasks'
 import type { Task, TaskView } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { nest } from './nest'
+import { rowOf } from './row-focus'
 import { TaskRow } from './TaskRow'
+
+const FIRST = 40 // tasks: more than a screen of them
 
 interface Target {
   id: number
@@ -120,17 +126,52 @@ function DropLine({
   )
 }
 
+/** Which of a list's rows, `ids` from top to bottom, Tab goes to. */
+function useTabStop(ids: number[]) {
+  const [last, setLast] = useState<number | null>(null)
+  const focused = useRef<{ id: number; at: number } | null>(null)
+
+  useEffect(() => {
+    const was = focused.current
+    if (was === null) return
+    const at = ids.indexOf(was.id)
+    if (at !== -1) {
+      was.at = at
+      return
+    }
+    focused.current = null
+    // The user has gone on to something else already.
+    if (document.activeElement !== document.body) return
+    const next = ids[Math.min(was.at, ids.length - 1)]
+    if (next !== undefined) rowOf(next)?.focus()
+  })
+
+  const onFocus = (e: React.FocusEvent<HTMLElement>) => {
+    const row = e.target.closest<HTMLElement>('[data-task-row]')
+    if (!row) return
+    const id = Number(row.dataset.taskRow)
+    setLast(id)
+    // Not after a click on a button in the row: then no key was in use.
+    focused.current = row === e.target ? { id, at: ids.indexOf(id) } : null
+  }
+
+  const stop = last !== null && ids.includes(last) ? last : ids[0]
+  return { stop, onFocus }
+}
+
 /** One task's subtasks, reordered among themselves. */
 function SubtaskRows({
   parentId,
   subtasks,
   view,
   sortable,
+  tabStop,
 }: {
   parentId: number
   subtasks: Task[]
   view: TaskView
   sortable: boolean
+  tabStop: number | undefined
 }) {
   const { shown, dragged, target, rowProps } = useDragOrder(
     `sub-${parentId}`,
@@ -145,25 +186,43 @@ function SubtaskRows({
       {shown.map(subtask => (
         <div
           key={subtask.id}
+          data-glide={subtask.id}
           {...rowProps(subtask.id)}
           className={cn('relative', dragged === subtask.id && 'opacity-40')}
         >
           <DropLine target={target} id={subtask.id} dragged={dragged} />
-          <TaskRow task={subtask} view={view} nested />
+          <TaskRow
+            task={subtask}
+            view={view}
+            nested
+            tabStop={tabStop === subtask.id}
+          />
         </div>
       ))}
     </div>
   )
 }
 
+/** False while a list opens: its first screen is there at once, and the rest
+ *  follows without holding up a key or a click. */
+function useIsWhole() {
+  const [isWhole, setIsWhole] = useState(false)
+  useEffect(() => startTransition(() => setIsWhole(true)), [])
+  return isWhole
+}
+
 export function SortableTasks({
   tasks,
   view,
   sortable = true,
+  showProject = false,
+  planning = false,
 }: {
   tasks: Task[]
   view: TaskView
   sortable?: boolean
+  showProject?: boolean // each row says which project it is in
+  planning?: boolean // each row offers "Today" and "Tomorrow"
 }) {
   const [folded, setFolded] = useState<ReadonlySet<number>>(new Set())
   const { shown, dragged, target, rowProps } = useDragOrder(
@@ -172,6 +231,14 @@ export function SortableTasks({
     g => g.task,
     sortable
   )
+  const isWhole = useIsWhole()
+  const rows = isWhole ? shown : shown.slice(0, FIRST)
+  const { stop, onFocus } = useTabStop(
+    rows.flatMap(({ task, subtasks }) => [
+      task.id,
+      ...(folded.has(task.id) ? [] : subtasks.map(s => s.id)),
+    ])
+  )
 
   const toggle = (id: number) => {
     const next = new Set(folded)
@@ -179,30 +246,39 @@ export function SortableTasks({
     setFolded(next)
   }
 
-  return shown.map(({ task, subtasks }) => (
-    <div
-      key={task.id}
-      {...rowProps(task.id)}
-      className={cn(
-        'relative flex flex-col',
-        dragged === task.id && 'opacity-40'
-      )}
-    >
-      <DropLine target={target} id={task.id} dragged={dragged} />
-      <TaskRow
-        task={task}
-        view={view}
-        folded={subtasks.length > 0 ? folded.has(task.id) : undefined}
-        onToggleFold={() => toggle(task.id)}
-      />
-      {subtasks.length > 0 && !folded.has(task.id) && (
-        <SubtaskRows
-          parentId={task.id}
-          subtasks={subtasks}
-          view={view}
-          sortable={sortable}
-        />
-      )}
+  return (
+    <div className="flex flex-col" onFocus={onFocus}>
+      {rows.map(({ task, subtasks }) => (
+        <div
+          key={task.id}
+          data-glide={task.id}
+          {...rowProps(task.id)}
+          className={cn(
+            'relative flex flex-col',
+            dragged === task.id && 'opacity-40'
+          )}
+        >
+          <DropLine target={target} id={task.id} dragged={dragged} />
+          <TaskRow
+            task={task}
+            view={view}
+            folded={subtasks.length > 0 ? folded.has(task.id) : undefined}
+            onToggleFold={() => toggle(task.id)}
+            showProject={showProject}
+            planning={planning}
+            tabStop={stop === task.id}
+          />
+          {subtasks.length > 0 && !folded.has(task.id) && (
+            <SubtaskRows
+              parentId={task.id}
+              subtasks={subtasks}
+              view={view}
+              sortable={sortable}
+              tabStop={stop}
+            />
+          )}
+        </div>
+      ))}
     </div>
-  ))
+  )
 }

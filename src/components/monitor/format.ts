@@ -40,15 +40,14 @@ export const share = (used: number, total: number) =>
 
 /**
  * Colour follows the value, as Grafana's thresholds do: green while low,
- * yellow from the warning threshold, red from the critical one.
- * Apple's system colours, with a darker yellow so
- * it reads as text on white.
+ * yellow from the warning threshold, red from the critical one. As text the
+ * colours are darker than as a fill, or they could not be read.
  */
 export type Level = 'ok' | 'warn' | 'bad'
 export const LEVEL_COLOR: Record<Level, string> = {
-  ok: '#34c759',
-  warn: '#e6a700',
-  bad: '#ff3b30',
+  ok: 'var(--level-ok)',
+  warn: 'var(--level-warn)',
+  bad: 'var(--level-bad)',
 }
 
 /** A percentage: under 70 fine, under 90 warn, else bad. */
@@ -59,28 +58,32 @@ export const level = (pct: number): Level =>
 export const tempLevel = (celsius: number): Level =>
   celsius < 70 ? 'ok' : celsius < 85 ? 'warn' : 'bad'
 
-export const pctColor = (pct: number) => LEVEL_COLOR[level(pct)]
+/** A figure is plain, however high: red is for what is wrong. */
+export const figureColor = (isWrong: boolean) =>
+  isWrong ? LEVEL_COLOR.bad : 'var(--foreground)'
+export const tempColor = (celsius: number) =>
+  figureColor(tempLevel(celsius) === 'bad')
 
-/** The heatmap scale (DCGM style): pale green at 0, green, yellow, red at 100. */
-const HEAT: [number, [number, number, number]][] = [
-  [0, [232, 246, 236]],
-  [50, [52, 199, 89]],
-  [75, [255, 204, 0]],
-  [100, [255, 59, 48]],
+/** The load of a GPU or of the CPU, as a bar or a curve. */
+export const loadFill = (pct: number) => `var(--level-${level(pct)}-fill)`
+/** How full a store is: red only once that is a trouble (`machine.ts`). */
+export const storeFill = (pct: number, isFull: boolean) =>
+  `var(--level-${isFull ? 'bad' : pct < 70 ? 'ok' : 'warn'}-fill)`
+
+/** The heatmap scale (DCGM style): pale at 0, green, yellow, red at 100. */
+const HEAT: [number, string][] = [
+  [0, 'var(--level-idle)'],
+  [50, 'var(--level-ok-fill)'],
+  [75, 'var(--level-warn-fill)'],
+  [100, 'var(--level-bad-fill)'],
 ]
 
 export function heat(pct: number): string {
   const p = Math.min(100, Math.max(0, pct))
-  let previous: (typeof HEAT)[number] | undefined
-  for (const stop of HEAT) {
-    const [to, b] = stop
-    if (previous && p <= to) {
-      const [from, a] = previous
-      const f = (p - from) / (to - from)
-      const mix = a.map((c, j) => Math.round(c + ((b[j] ?? c) - c) * f))
-      return `rgb(${mix.join(', ')})`
-    }
-    previous = stop
-  }
-  return p <= 0 ? 'rgb(232, 246, 236)' : 'rgb(255, 59, 48)'
+  const at = HEAT.findIndex(([to]) => p <= to)
+  const [to, color] = HEAT[at] ?? [0, 'var(--level-idle)']
+  const before = HEAT[at - 1]
+  if (!before) return color
+  const share = Math.round(((p - before[0]) / (to - before[0])) * 100)
+  return `color-mix(in oklab, ${color} ${share}%, ${before[1]})`
 }

@@ -6,8 +6,9 @@ import {
   inView,
   libraryRows,
   search,
+  sorted,
 } from './library'
-import { NOTHING, only, select } from './selection'
+import { NOTHING, only, select } from '@/lib/selection'
 
 const item = (key: string, title: string, more: Partial<ZoteroItem> = {}) =>
   ({
@@ -56,6 +57,29 @@ describe('the list', () => {
   it('has each paper once, last added first', () => {
     expect(titles(ROWS)).toEqual(['Stems', 'By hand', 'Roots'])
     expect(ROWS[2]?.paper?.status).toBe('Read')
+  })
+
+  it('can be in another order, what has no year or author last', () => {
+    const rows = libraryRows(
+      [
+        item('A', 'the Zebra', { authors: ['Ada Müller'], year: 2020 }),
+        item('B', 'Ants', { authors: ['Zoe Adams'], year: 2024 }),
+        item('C', '"Bees"'),
+      ],
+      []
+    )
+    expect(titles(sorted(rows, 'year'))[0]).toBe('Ants')
+    expect(titles(sorted(rows, 'year'))[2]).toBe('"Bees"')
+    expect(titles(sorted(rows, 'author'))).toEqual([
+      'Ants',
+      'the Zebra',
+      '"Bees"',
+    ])
+    expect(titles(sorted(rows, 'title'))).toEqual([
+      'Ants',
+      '"Bees"',
+      'the Zebra',
+    ])
   })
 
   it('shows a part of the library', () => {

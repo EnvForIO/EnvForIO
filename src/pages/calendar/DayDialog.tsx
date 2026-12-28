@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSetDayNote, useSetDayOverride } from '@/api/calendar'
 import { useCreateDayTask } from '@/api/tasks'
+import { DayText } from '@/components/DayText'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -17,8 +18,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { dateLabel } from '@/pages/tasks/dates'
+import { checkHours } from '@/lib/checks'
+import { hoursText, readHours } from '@/lib/read-minutes'
 import { isEnter } from '@/lib/keys'
+import { cn } from '@/lib/utils'
 
 interface Props {
   date: string
@@ -35,16 +38,15 @@ export function DayDialog({ date, note, override, onClose }: Props) {
   const [title, setTitle] = useState('')
   const [text, setText] = useState(note ?? '')
   const [hours, setHours] = useState(
-    override === undefined ? '' : String(override / 60)
+    override === undefined ? '' : hoursText(override)
   )
 
-  const hoursValid =
-    hours.trim() === '' || (Number(hours) >= 0 && Number(hours) <= 24)
+  const hoursValid = checkHours(hours) === null
 
   const save = () => {
     if (title.trim() !== '') createTask.mutate({ title, date })
     if (text !== (note ?? '')) setNote.mutate({ date, text })
-    const minutes = hours.trim() === '' ? null : Math.round(Number(hours) * 60)
+    const minutes = readHours(hours)
     if (minutes !== (override ?? null)) setOverride.mutate({ date, minutes })
     onClose()
   }
@@ -53,7 +55,9 @@ export function DayDialog({ date, note, override, onClose }: Props) {
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{dateLabel(date)}</DialogTitle>
+          <DialogTitle>
+            <DayText date={date} />
+          </DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-1.5">
@@ -76,11 +80,16 @@ export function DayDialog({ date, note, override, onClose }: Props) {
               value={hours}
               onChange={e => setHours(e.target.value)}
               placeholder={t('calendar.usualHours')}
-              inputMode="decimal"
+              aria-invalid={!hoursValid || undefined}
               className="w-32"
             />
-            <p className="text-xs text-muted-foreground">
-              {t('calendar.availableHoursHint')}
+            <p
+              className={cn(
+                'text-xs',
+                hoursValid ? 'text-muted-foreground' : 'text-destructive'
+              )}
+            >
+              {t(hoursValid ? 'calendar.availableHoursHint' : 'field.badHours')}
             </p>
           </div>
         </div>

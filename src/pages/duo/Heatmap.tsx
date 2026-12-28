@@ -5,7 +5,7 @@
 import { useTranslation } from 'react-i18next'
 import { useDayCompletion } from '@/api/tasks'
 import { cn } from '@/lib/utils'
-import { dateLabel } from '@/pages/tasks/dates'
+import { fullDate } from '@/pages/tasks/dates'
 import { heatmapGrid, type HeatmapRange } from './heatmap-range'
 
 const CELL = { week: 28, month: 22, year: 10 } as const // px per square
@@ -53,11 +53,11 @@ export function Heatmap({ range, today, selected, onSelect }: HeatmapProps) {
                 title={
                   day
                     ? t('duo.dayTooltip', {
-                        date: dateLabel(date),
+                        date: fullDate(date),
                         done: day.done,
                         total: day.total,
                       })
-                    : dateLabel(date)
+                    : fullDate(date)
                 }
                 style={{ width: size, height: size }}
                 className={cn(
@@ -69,7 +69,7 @@ export function Heatmap({ range, today, selected, onSelect }: HeatmapProps) {
                 )}
               >
                 {range !== 'year' && (
-                  <span className="text-[10px] text-foreground/70">
+                  <span className="text-xs text-foreground/70">
                     {Number(date.slice(8))}
                   </span>
                 )}

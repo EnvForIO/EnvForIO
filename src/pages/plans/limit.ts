@@ -1,15 +1,19 @@
 /**
  * Saying what a piece of planned work must be finished by, so a full day or
- * a project's health names its cause ("for phase Method, ending Sun, Nov 22").
+ * a project's health names its cause ("for phase Method, ending Nov 22").
  */
 import type { TFunction } from 'i18next'
 import type { Limit } from '@/lib/tauri-bindings'
-import { dateLabel } from '@/pages/tasks/dates'
+import { dateInText } from '@/pages/tasks/dates'
 
-export const limitText = (t: TFunction, limit: Limit): string =>
+export const limitText = (
+  t: TFunction,
+  limit: Limit,
+  today: string | undefined
+): string =>
   t(`plans.limit.${limit.kind}`, {
     name: limit.name,
-    date: dateLabel(limit.date),
+    date: dateInText(limit.date, today),
   })
 
 /** More than this a day cannot be done, whatever time is set (as in Rust). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProjectTemplate } from '@/lib/tauri-bindings'
-import { defaultPhases, localDay } from './phases'
+import type { Module, ProjectTemplate } from '@/lib/tauri-bindings'
+import { defaultPhases, localDay, movePhases } from './phases'
 
 const conference: ProjectTemplate = {
   id: 'conference',
@@ -48,5 +48,36 @@ describe('default phases', () => {
 
   it('gives a moment its local day', () => {
     expect(localDay(new Date(2026, 4, 15, 23, 59).getTime())).toBe('2026-05-15')
+  })
+})
+
+describe('phases when the deadline moves', () => {
+  const phase = (id: number, endDate: string | null): Module => ({
+    id,
+    projectId: 1,
+    name: `P${id}`,
+    sortOrder: id,
+    endDate,
+    budgetMinutes: null,
+  })
+  const ends = (after: string | null) =>
+    movePhases(
+      [phase(1, '2026-12-20'), phase(2, '2026-12-30'), phase(3, '2027-01-26')],
+      '2027-01-28',
+      after,
+      '2026-12-28'
+    ).map(p => [p.id, p.endDate])
+
+  it('go by the same days, but not into the past, and not once over', () => {
+    expect(ends('2027-01-21')).toEqual([
+      [2, '2026-12-28'],
+      [3, '2027-01-19'],
+    ])
+    expect(ends('2027-01-30')).toEqual([
+      [2, '2027-01-01'],
+      [3, '2027-01-28'],
+    ])
+    expect(ends('2027-01-28')).toEqual([])
+    expect(ends(null)).toEqual([])
   })
 })

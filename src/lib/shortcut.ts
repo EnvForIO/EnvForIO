@@ -35,15 +35,15 @@ export function formatShortcutForDisplay(shortcut: string): string {
     .replace(/Minus/gi, '-')
     .replace(/Equal/gi, '=')
     .replace(/Space/gi, 'Space')
-    .replace(/Enter/gi, '↵')
+    .replace(/Enter/gi, isMac ? '↵' : 'Enter')
     .replace(/Escape/gi, 'Esc')
-    .replace(/Backspace/gi, '⌫')
-    .replace(/Delete/gi, '⌦')
+    .replace(/Backspace/gi, isMac ? '⌫' : 'Backspace')
+    .replace(/Delete/gi, isMac ? '⌦' : 'Delete')
     .replace(/ArrowUp/gi, '↑')
     .replace(/ArrowDown/gi, '↓')
     .replace(/ArrowLeft/gi, '←')
     .replace(/ArrowRight/gi, '→')
-    .replace(/Tab/gi, '⇥')
+    .replace(/Tab/gi, isMac ? '⇥' : 'Tab')
 
   // On Mac, join with no separator for modifier symbols
   if (isMac) {

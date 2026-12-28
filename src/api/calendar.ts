@@ -1,9 +1,10 @@
 /**
- * Calendar: scheduled tasks, the "to schedule" list, day notes and per-day
+ * Calendar: scheduled tasks, the "to plan" list, day notes and per-day
  * available time. Keys live under ['tasks', ...] so task writes refresh them.
  */
 import { useQuery } from '@tanstack/react-query'
-import { commands, unwrapResult } from '@/lib/tauri-bindings'
+import { commands, unwrapResult, type Task } from '@/lib/tauri-bindings'
+import { topTasks } from '@/pages/tasks/nest'
 import { useTaskMutation } from './tasks'
 
 export const calendarKeys = {
@@ -22,11 +23,24 @@ export function useCalendarTasks(from: string, to: string) {
   })
 }
 
-export function useUnscheduledTasks() {
+function useUnscheduledTasks() {
   return useQuery({
     queryKey: calendarKeys.unscheduled,
     queryFn: async () => unwrapResult(await commands.listUnscheduledTasks()),
   })
+}
+
+/**
+ * "To plan" in the two groups My Day and the calendar both show it in:
+ * planned for a day that passed, and never planned. Which tasks these are,
+ * Rust says (`schedule::unscheduled`).
+ */
+export function useToPlan(): { earlier: Task[]; never: Task[] } {
+  const { data: tasks = [] } = useUnscheduledTasks()
+  return {
+    earlier: topTasks(tasks.filter(task => task.scheduledDate !== null)),
+    never: topTasks(tasks.filter(task => task.scheduledDate === null)),
+  }
 }
 
 export function useDayNotes(from: string, to: string) {
@@ -47,6 +61,19 @@ export function useDayOverrides(from: string, to: string) {
 export const useScheduleTask = () =>
   useTaskMutation(async ({ id, date }: { id: number; date: string | null }) =>
     unwrapResult(await commands.scheduleTask(id, date))
+  )
+
+/** Puts a task at a time of a day ('HH:MM'); null takes its time away. */
+export const usePlaceTask = () =>
+  useTaskMutation(
+    async (to: { id: number; date: string; start: string | null }) =>
+      unwrapResult(await commands.placeTask(to.id, to.date, to.start))
+  )
+
+/** Plans several tasks for one day; resolves to the change's id, for undo. */
+export const useScheduleTasks = () =>
+  useTaskMutation(async ({ ids, date }: { ids: number[]; date: string }) =>
+    unwrapResult(await commands.scheduleTasks(ids, date))
   )
 
 export const useSetDayNote = () =>

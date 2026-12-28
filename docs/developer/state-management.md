@@ -23,7 +23,7 @@ export const useIdeas = (filter: IdeaFilter) =>
   })
 ```
 
-Writes use `useInvalidatingMutation` (`src/api/mutation.ts`), which refetches the given keys when the mutation settles. Tasks and ideas have their own mutation helpers that also emit `tasks-changed` so other windows refetch. Text people type into an existing item (an idea, its notes, a paper) must never be lost, so it does not go through a mutation hook: the field uses `useDraft` (`src/hooks/use-draft.ts`) and the api file saves with `saveEdit` (`src/api/saves.ts`). It shows the edit in the cache at once, sends only the edited field on top of the row the database then has, one save per item at a time, and tells the user with a "Try again" button when it fails. Deleting such an item waits in the same lane (`inLane`) and then drops its queries (`forget`).
+Writes use `useInvalidatingMutation` (`src/api/mutation.ts`), which refetches the given keys when the mutation settles. Tasks and ideas have their own mutation helpers that also emit `tasks-changed` so other windows refetch. Text people type into an existing item (an idea, its notes, a paper) must never be lost, so it does not go through a mutation hook: the field uses `useDraft` (`src/hooks/use-draft.ts`) and the api file saves with `saveEdit` (`src/api/saves.ts`). It shows the edit in the cache at once, sends only the edited field on top of the row the database then has, one save per item at a time, and tells the user with a "Try again" button when it fails. Longer texts in the database (the notes of an idea, a paper or a task) use `MarkdownNotes` (`src/components/MarkdownNotes.tsx`), the note editor on top of `useDraft`, which also saves when the typing rests. Deleting such an item waits in the same lane (`inLane`) and then drops its queries (`forget`).
 
 Defaults (no refetch on focus, one retry except for a row that is gone, 5-minute stale time) are in `src/lib/query-client.ts`.
 
@@ -69,3 +69,11 @@ The left sidebar is always there and folds to icons (`leftSidebarVisible`); `Mai
 Create it in `src/store/` and name it `use…Store`, so the lint rules cover it. `ui-store.ts` uses the `devtools` middleware.
 
 Code in `src/lib/` may read stores only through `getState()`, never subscribe (`.ast-grep/rules/architecture/no-store-in-lib.yml`).
+
+## Back and Forward
+
+`src/lib/history` watches the UI, Library and map stores and keeps the places visited: `trail.ts` has the rules, `places.ts` says what a place is, `history.ts` ties them to the stores.
+
+- What is open or selected on a page belongs in a store, not in `useState`: only then is it still there after another page, and only then can Back bring it back.
+- For a new page with things to open, add its fields to `currentPlace`, a name to `nameOf` and a check to `isThere` in `places.ts`.
+- A "Back" button of a page calls `goBack()`.

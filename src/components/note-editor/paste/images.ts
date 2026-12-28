@@ -61,7 +61,7 @@ async function save(view: EditorView, file: File, pos: number): Promise<void> {
   view.dispatch({ effects: start.of({ id, pos }) })
   let path: string | null = null
   try {
-    path = await host(view.state).saveImage(file)
+    path = (await host(view.state).saveImage?.(file)) ?? null
   } catch {
     toast.error(i18n.t('noteEditor.imageFailed'))
   }
@@ -85,6 +85,10 @@ async function save(view: EditorView, file: File, pos: number): Promise<void> {
 }
 
 function saveAll(view: EditorView, files: File[], pos: number): boolean {
+  if (files.length > 0 && !host(view.state).saveImage) {
+    toast(i18n.t('noteEditor.noImages'))
+    return true
+  }
   for (const file of files) void save(view, file, pos)
   return files.length > 0
 }

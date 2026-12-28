@@ -1,8 +1,9 @@
 /**
  * The arithmetic behind the stats charts, kept out of the components so it
  * can be tested: which bar columns get a label, where the heatmap's month
- * names go, and how dark a heatmap day is.
+ * names go, how dark a heatmap day is and which days are still to come.
  */
+import { daysBetween, parseDate } from '@/lib/day-label'
 
 /**
  * Which of `count` columns show their label. Up to 14 columns all do;
@@ -51,3 +52,19 @@ export function completionLevel(done: number, total: number): 0 | 1 | 2 | 3 {
   if (ratio < 1) return 2
   return 3
 }
+
+/** Whether a day 'YYYY-MM-DD' or a month 'YYYY-MM' has not begun yet. */
+export const isToCome = (key: string, today: string | undefined): boolean =>
+  today !== undefined && key > today.slice(0, key.length)
+
+/** Which weekdays, Monday first, came by from one day to another. */
+export function weekdaysPassed(from: string, to: string): boolean[] {
+  const first = parseDate(from)
+  const days = daysBetween(first, parseDate(to)) + 1
+  const monday = (first.getDay() + 6) % 7
+  return Array.from({ length: 7 }, (_, i) => (i - monday + 7) % 7 < days)
+}
+
+/** A time that fits on the narrow bar of a month: '45m', '2h', '12h'. */
+export const barTime = (minutes: number): string =>
+  minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`

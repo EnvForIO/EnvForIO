@@ -1,6 +1,6 @@
 /**
  * Picks the conference round a paper is for, from ccfddl's list: type a
- * name, then choose one of its open rounds. The list is downloaded here
+ * name, then choose one of the open rounds, a row each. The list is downloaded here
  * when it is missing or a week old; there is no separate Conferences page.
  */
 import { useState } from 'react'
@@ -19,6 +19,7 @@ import {
   when,
   type Round,
 } from '@/pages/conferences/deadline'
+import { tip } from '@/lib/tip'
 
 const SHOWN = 5 // conferences listed at once; typing narrows them down
 
@@ -42,7 +43,7 @@ export function ConferencePicker({
   if (picked) {
     const { conference, round } = picked
     return (
-      <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+      <div className="flex items-center gap-2 rounded-md bg-muted py-1 ps-3 pe-1 text-ui">
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">
             {conference.title} {round.edition.year}
@@ -93,7 +94,6 @@ export function ConferencePicker({
         value={query}
         onChange={e => setQuery(e.target.value)}
         placeholder={t('projects.conferenceSearch')}
-        className="h-8"
       />
       {refresh.isPending && (
         <p className="text-xs text-muted-foreground">
@@ -110,54 +110,52 @@ export function ConferencePicker({
           </Button>
         </p>
       )}
-      {/* Rows never grow wider than the dialog: a long description is
-          clipped on its own line instead of scrolling the list sideways. */}
-      <div className="grid max-h-56 grid-cols-1 gap-1 overflow-x-hidden overflow-y-auto">
-        {matches.map(({ c, rounds }) => (
-          <div
-            key={c.key}
-            className="min-w-0 rounded-md border px-2 py-1.5 text-sm"
-          >
-            <div className="flex items-baseline gap-2">
-              <span className="font-medium">{c.title}</span>
-              {c.ccf !== '' && c.ccf !== 'N' && (
-                <span className="text-xs text-muted-foreground">
-                  CCF {c.ccf}
-                </span>
+      {/* Rows never grow wider than the dialog: a long description is cut on
+          its own line instead of scrolling the list sideways. */}
+      <div className="flex max-h-56 flex-col overflow-x-hidden overflow-y-auto">
+        {matches.flatMap(({ c, rounds }) =>
+          rounds.map(round => (
+            <button
+              key={`${round.edition.id}-${round.stageIndex}`}
+              type="button"
+              {...tip(
+                t('conferences.localTime', {
+                  zone: round.edition.timezone,
+                })
               )}
-            </div>
-            {c.description && (
-              <p
-                className="truncate text-xs text-muted-foreground"
-                title={c.description}
-              >
-                {c.description}
-              </p>
-            )}
-            <div className="mt-1 flex flex-wrap gap-1">
-              {rounds.map(round => (
-                <Button
-                  key={`${round.edition.id}-${round.stageIndex}`}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  title={t('conferences.localTime', {
-                    zone: round.edition.timezone,
-                  })}
-                  onClick={() => onPick({ conference: c, round })}
+              onClick={() => onPick({ conference: c, round })}
+              className="list-row flex w-full shrink-0 items-start gap-3 px-2 py-1.5 text-start text-ui hover:bg-accent"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">
+                  <span className="font-medium">
+                    {c.title} {round.edition.year}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {round.stage.comment && ` ${round.stage.comment}`}
+                    {c.ccf !== '' && c.ccf !== 'N' && `, CCF ${c.ccf}`}
+                  </span>
+                </span>
+                {c.description && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {c.description}
+                  </span>
+                )}
+              </span>
+              <span className="flex shrink-0 flex-col items-end tabular-nums">
+                {when(round.at, now)}
+                <span
+                  className="text-xs"
+                  style={{ color: URGENCY_COLOR[urgency(round.at - now)] }}
                 >
-                  {round.edition.year}
-                  {round.stage.comment && ` ${round.stage.comment}`}
-                  {', '}
-                  {when(round.at, now)}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ))}
+                  {countdown(round.at - now)} {t('conferences.left')}
+                </span>
+              </span>
+            </button>
+          ))
+        )}
         {list.isSuccess && !refresh.isPending && matches.length === 0 && (
-          <p className="text-xs text-muted-foreground">
+          <p className="px-2 text-xs text-muted-foreground">
             {t('projects.conferenceNone')}
           </p>
         )}

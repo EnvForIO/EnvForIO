@@ -2,30 +2,40 @@
  * One task in a list, as a ledger row: no box,
  * a hairline under it, the title with a short meta line, and two aligned
  * columns at the right for the estimate and the date, so a list reads
- * down like a table. The star shows on hover unless the task is starred.
+ * down like a table. A task with subtasks folds them with the arrow after its
+ * title. The star shows on hover unless the task is starred.
  * Clicking the row opens it in the details pane; right-click for its menu.
+ * Ctrl and Shift pick several rows, to change them together (`usePicking`).
+ *
+ * The buttons inside are for the mouse: by keyboard a list is one Tab stop
+ * and the row has keys for them (`useRowKeys`).
  */
+import { startTransition, useOptimistic } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  CornerDownRightIcon,
-  ListTreeIcon,
   PinIcon,
   PlayIcon,
-  SquareIcon,
   StarIcon,
-  SunIcon,
 } from 'lucide-react'
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/api/timer'
-import { toUpdate, useSetTaskDone, useToday, useUpdateTask } from '@/api/tasks'
+import { StopIcon } from '@/components/StopIcon'
 import type { Task, TaskView } from '@/lib/tauri-bindings'
 import { formatMinutes } from '@/lib/duration'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
+import { usePickedTasks } from '@/store/picked-tasks-store'
 import { useUIStore } from '@/store/ui-store'
-import { dateLabel, isOverdue } from './dates'
+import { IconButton } from '@/components/IconButton'
+import { TaskCheck } from '@/components/TaskCheck'
+import { dateWith, fullDate, isOverdue } from './dates'
+import { PlanButtons } from './PlanButtons'
 import { TaskMenu } from './TaskMenu'
+import { TaskRowMeta } from './TaskRowMeta'
+import { clickRow, pressRow, usePicked } from './usePicking'
+import { ROW_KEYS, useRowKeys } from './useRowKeys'
+import { useTaskActions } from './useTaskActions'
 
 interface Props {
   task: Task
@@ -35,6 +45,12 @@ interface Props {
   onToggleFold?: () => void
   /** Shown under its parent, so the parent's title is not repeated. */
   nested?: boolean
+  /** Say which project it is in (not on the project's own page). */
+  showProject?: boolean
+  /** Offer "Today" and "Tomorrow" (To plan). */
+  planning?: boolean
+  /** The one row of its list that Tab goes to. */
+  tabStop: boolean
 }
 
 export function TaskRow({
@@ -43,205 +59,153 @@ export function TaskRow({
   folded,
   onToggleFold,
   nested = false,
+  showProject = false,
+  planning = false,
+  tabStop,
 }: Props) {
   const { t } = useTranslation()
-  const today = useToday()
   const selected = useUIStore(state => state.selectedTaskId === task.id)
-  const selectTask = useUIStore(state => state.selectTask)
-  const setDone = useSetTaskDone()
-  const updateTask = useUpdateTask()
+  const { isPicked, hasPicked } = usePicked(task)
   const running = useRunningTimer().data?.taskId === task.id
   const startTimer = useStartTimer()
   const stopTimer = useStopTimer()
-
-  const done = task.doneAt !== null
-  const inMyDay = task.scheduledDate !== null && task.scheduledDate === today
-  const toggleStar = () =>
-    updateTask.mutate({
-      id: task.id,
-      update: { ...toUpdate(task), isImportant: !task.isImportant },
+  const saved = useTaskActions(task)
+  // Ticked at once; the lists take a moment longer to be read again.
+  const [done, showDone] = useOptimistic(saved.done)
+  const toggleDone = () =>
+    startTransition(async () => {
+      showDone(!done)
+      await saved.toggleDone()
     })
+  const actions = { ...saved, done, toggleDone }
+  const { today } = actions
+  const onKeyDown = useRowKeys(task, actions, { folded, toggle: onToggleFold })
 
   // The date column: the deadline when there is one, else a day still to
   // come that the task is planned for ("Do on"). Each carries its word, so
   // the two never look alike.
-  const overdue =
-    !done && task.dueDate !== null && isOverdue(task.dueDate, today)
-  const date =
-    task.dueDate !== null
-      ? t('tasks.dueLabel', {
-          date:
-            task.dueDate === today ? t('tasks.today') : dateLabel(task.dueDate),
-        })
-      : !done &&
-          task.scheduledDate !== null &&
-          today &&
-          task.scheduledDate > today
-        ? t('tasks.doOnLabel', { date: dateLabel(task.scheduledDate) })
-        : null
-
-  // The meta line only says what the columns and the list do not.
-  const meta = [
-    task.parentTitle !== null && !nested && (
-      <span key="parent" className="flex min-w-0 items-center gap-1">
-        <CornerDownRightIcon className="size-3 shrink-0" />
-        <span className="truncate">{task.parentTitle}</span>
-      </span>
-    ),
-    inMyDay && view !== 'MyDay' && (
-      <span key="day" className="flex items-center gap-1">
-        <SunIcon className="size-3" /> {t('tasks.myDay')}
-      </span>
-    ),
-    task.startTime !== null && (
-      <span key="time" className="tabular-nums">
-        {task.endTime ? `${task.startTime}–${task.endTime}` : task.startTime}
-      </span>
-    ),
-    task.subtaskCount > 0 && (
-      <span key="subtasks" className="flex items-center gap-1">
-        <ListTreeIcon className="size-3" />
-        {t('tasks.subtasksProgress', {
-          done: task.subtasksDone,
-          total: task.subtaskCount,
-        })}
-      </span>
-    ),
-  ].filter(Boolean)
+  const toCome =
+    !done && today && task.scheduledDate !== null && task.scheduledDate > today
+  const what = task.dueDate !== null ? 'due' : 'doOn'
+  const date = task.dueDate ?? (toCome ? task.scheduledDate : null)
 
   return (
     <TaskMenu task={task}>
       <div
         role="button"
-        tabIndex={0}
-        onClick={() => selectTask(task.id)}
-        onKeyDown={e => {
-          // Keys pressed on the buttons inside bubble up here; only the row
-          // itself opens the task.
-          if (e.target !== e.currentTarget) return
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault() // Space would scroll the list
-            selectTask(task.id)
-          }
+        tabIndex={tabStop ? 0 : -1}
+        data-task-row={task.id}
+        aria-keyshortcuts={ROW_KEYS}
+        aria-pressed={isPicked || undefined}
+        onMouseDown={pressRow}
+        onClick={e => clickRow(e, task.id)}
+        onContextMenu={() => {
+          // On another row the menu is for that one alone.
+          if (hasPicked && !isPicked) usePickedTasks.getState().clear()
         }}
+        onKeyDown={onKeyDown}
         className={cn(
           'task-row group relative flex items-center gap-3 rounded-md text-start',
           nested && 'task-row-nested',
-          selected && 'task-row-on'
+          (hasPicked ? isPicked : selected) && 'task-row-on'
         )}
       >
-        {/* The fold chevron hangs in the margin, so every checkbox stands on
-            the page's edge. */}
-        {folded !== undefined && (
-          <span className="absolute -start-3.5 flex w-4 justify-center">
-            <button
-              type="button"
-              aria-label={
-                folded ? t('tasks.showSubtasks') : t('tasks.hideSubtasks')
-              }
-              aria-expanded={!folded}
-              onClick={e => {
-                e.stopPropagation()
-                onToggleFold?.()
-              }}
-              className="rounded text-muted-foreground hover:text-foreground"
-            >
-              {folded ? (
-                <ChevronRightIcon className="size-4" />
-              ) : (
-                <ChevronDownIcon className="size-4" />
-              )}
-            </button>
-          </span>
-        )}
-        {/* A native checkbox drawn with appearance: none, inside a label
-            that gives it a 28px target (modern-web-guidance `checkbox`). */}
-        <label
-          className="relative -m-1.5 grid size-7 shrink-0 place-items-center"
-          onClick={e => e.stopPropagation()}
-        >
-          <input
-            type="checkbox"
-            checked={done}
-            onChange={() => setDone.mutate({ id: task.id, done: !done })}
-            aria-label={task.title}
-            className={cn(
-              'peer appearance-none rounded-full border-[1.5px] border-muted-foreground/60 transition-colors checked:border-primary checked:bg-primary hover:border-primary',
-              nested ? 'size-4' : 'size-[18px]'
-            )}
-          />
-          <CheckIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute size-3 text-primary-foreground opacity-0 peer-checked:opacity-100"
-            strokeWidth={3}
-          />
-        </label>
+        <TaskCheck
+          title={task.title}
+          done={done}
+          onChange={actions.toggleDone}
+          isLarge={!nested}
+          tabIndex={-1}
+        />
         <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              'truncate',
-              nested ? 'text-ui' : 'text-base',
-              done && 'text-muted-foreground line-through'
-            )}
-          >
-            {task.title}
-          </div>
-          {meta.length > 0 && (
-            <div className="flex min-w-0 gap-3 text-xs text-muted-foreground">
-              {meta}
+          <div className="flex items-center gap-1">
+            <div
+              data-tip-on-focus
+              className={cn(
+                'truncate',
+                nested ? 'text-ui' : 'text-base',
+                done && 'text-muted-foreground line-through'
+              )}
+            >
+              {task.title}
             </div>
-          )}
+            {folded !== undefined && (
+              <IconButton
+                tabIndex={-1}
+                label={
+                  folded ? t('tasks.showSubtasks') : t('tasks.hideSubtasks')
+                }
+                aria-expanded={!folded}
+                onClick={e => {
+                  e.stopPropagation()
+                  onToggleFold?.()
+                }}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                {folded ? (
+                  <ChevronRightIcon className="size-4" />
+                ) : (
+                  <ChevronDownIcon className="size-4" />
+                )}
+              </IconButton>
+            )}
+          </div>
+          <TaskRowMeta
+            task={task}
+            shows={{
+              project: showProject && !nested,
+              parent: !nested,
+              myDay: actions.inMyDay && view !== 'MyDay',
+            }}
+          />
         </div>
         {task.isPinned && (
           <PinIcon className="size-3.5 shrink-0 text-muted-foreground" />
         )}
         {!done && (
-          <button
-            type="button"
-            aria-label={running ? t('timer.stop') : t('timer.start')}
-            title={running ? t('timer.stop') : t('timer.start')}
+          <IconButton
+            tabIndex={-1}
+            label={running ? t('timer.stop') : t('timer.start')}
             onClick={e => {
               e.stopPropagation()
               if (running) stopTimer.mutate(undefined)
               else startTimer.mutate(task.id)
             }}
-            className={cn(
-              !running &&
-                'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
-            )}
+            className={cn(!running && 'opacity-0 group-hover:opacity-100')}
           >
             {running ? (
-              <SquareIcon className="size-3.5 fill-destructive text-destructive" />
+              <StopIcon />
             ) : (
               <PlayIcon className="size-3.5 text-muted-foreground" />
             )}
-          </button>
+          </IconButton>
         )}
+        {planning && <PlanButtons actions={actions} />}
         <span className="w-12 shrink-0 text-end text-xs text-muted-foreground tabular-nums">
           {task.estimateMinutes !== null && formatMinutes(task.estimateMinutes)}
         </span>
         <span
+          {...tip(date ? fullDate(date) : undefined)}
           className={cn(
-            'w-36 shrink-0 truncate text-end text-xs text-muted-foreground',
-            overdue && 'text-destructive'
+            'min-w-22 shrink-0 text-end text-xs whitespace-nowrap text-muted-foreground',
+            !done && isOverdue(task.dueDate, today) && 'text-destructive'
           )}
         >
-          {date}
+          {date && dateWith(t, what, date, today)}
         </span>
-        <button
-          type="button"
-          aria-label={
+        <IconButton
+          tabIndex={-1}
+          label={
             task.isImportant
               ? t('tasks.unmarkImportant')
               : t('tasks.markImportant')
           }
           onClick={e => {
             e.stopPropagation()
-            toggleStar()
+            actions.toggleStar()
           }}
           className={cn(
-            !task.isImportant &&
-              'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            !task.isImportant && 'opacity-0 group-hover:opacity-100'
           )}
         >
           <StarIcon
@@ -252,7 +216,7 @@ export function TaskRow({
                 : 'text-muted-foreground'
             )}
           />
-        </button>
+        </IconButton>
       </div>
     </TaskMenu>
   )

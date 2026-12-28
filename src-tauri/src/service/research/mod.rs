@@ -67,23 +67,17 @@ mod tests {
         );
         assert!(o.by_status.contains(&(IdeaStatus::Writing, 1)));
         assert_eq!(o.active.len(), 1);
-        // Sorted by date; a task overdue for more than a month is left out.
+        // Sorted by date, without tasks: an idea's own is among its todos, the
+        // rest have nothing to do with research.
         let dates: Vec<(&str, i64)> = o
             .deadlines
             .iter()
             .map(|d| (d.title.as_str(), d.days_left))
             .collect();
-        // An idea's dated todo is a task, so it is a deadline too.
-        assert_eq!(
-            dates,
-            vec![
-                ("Review", 1),
-                ("rerun baseline", 6),
-                ("Thesis", 11),
-                ("stomata", 12)
-            ]
-        );
+        assert_eq!(dates, vec![("Thesis", 11), ("stomata", 12)]);
+        assert_eq!(o.todos.len(), 1);
         assert_eq!(o.todos[0].idea_title, "stomata");
+        assert_eq!(o.todos[0].due_date.as_deref(), Some("2026-11-25"));
         assert_eq!(o.problems[0].problem, "noisy labels");
     }
 

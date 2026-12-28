@@ -8,10 +8,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useMonthMarks } from '@/api/month'
+import { DayText } from '@/components/DayText'
+import { monthName } from '@/lib/day-label'
 import { commands, type DayMarks } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { calendarRange, shiftAnchor } from '@/pages/calendar/calendar-range'
-import { dateLabel, parseDate } from '@/pages/tasks/dates'
+import { dateInText, isOverdue, parseDate } from '@/pages/tasks/dates'
 import { BUSY_COLOR, busy, isDeadline } from './busy'
 import { selectDuoDay } from './events'
 
@@ -24,10 +26,7 @@ export function CardMonth({ today, day }: { today: string; day: string }) {
   const { data: marks = [] } = useMonthMarks(range.from, range.to)
   const byDate = new Map(marks.map(m => [m.date, m]))
   const month = parseDate(anchor).getMonth()
-  const title = parseDate(anchor).toLocaleDateString('en', {
-    month: 'long',
-    year: 'numeric',
-  })
+  const title = monthName(parseDate(anchor), 'long', true)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
@@ -59,7 +58,7 @@ export function CardMonth({ today, day }: { today: string; day: string }) {
 
       <div className="grid grid-cols-7 gap-0.5 text-center">
         {WEEKDAYS.map(w => (
-          <span key={w} className="text-[10px] text-muted-foreground">
+          <span key={w} className="text-xs text-muted-foreground">
             {t(`calendar.weekday.${w}`).slice(0, 2)}
           </span>
         ))}
@@ -75,7 +74,7 @@ export function CardMonth({ today, day }: { today: string; day: string }) {
         ))}
       </div>
 
-      <DayList date={day} marks={byDate.get(day)} />
+      <DayList date={day} today={today} marks={byDate.get(day)} />
     </div>
   )
 }
@@ -146,17 +145,20 @@ function DayButton(props: {
 
 function DayList({
   date,
+  today,
   marks,
 }: {
   date: string
+  today: string
   marks: DayMarks | undefined
 }) {
   const { t } = useTranslation()
   const items = marks?.items ?? []
-  const label = dateLabel(date)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 border-t border-foreground/10 px-1 pt-1.5">
-      <p className="text-xs font-medium">{label}</p>
+      <p className="text-xs font-medium">
+        <DayText date={date} />
+      </p>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         {items.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t('month.nothing')}</p>
@@ -178,8 +180,17 @@ function DayList({
               >
                 {item.title}
               </span>
-              <span className="ms-auto shrink-0 text-[10px] text-muted-foreground">
-                {t(`month.kind.${item.kind}`)}
+              <span
+                className={cn(
+                  'ms-auto shrink-0 text-xs text-muted-foreground',
+                  !item.done && isOverdue(item.due, today) && 'text-destructive'
+                )}
+              >
+                {item.done
+                  ? null
+                  : item.due
+                    ? t('month.dueOn', { date: dateInText(item.due, today) })
+                    : t(`month.kind.${item.kind}`)}
               </span>
             </div>
           ))

@@ -35,6 +35,6 @@ pub async fn download(url: &str) -> AppResult<(String, ParsedFeed)> {
         }
     }
     Err(AppError::invalid(
-        "no RSS or Atom feed found at this address",
+        "there is no feed at this address. Try the address of the feed itself.",
     ))
 }

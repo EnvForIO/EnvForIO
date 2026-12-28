@@ -9,11 +9,12 @@ import { Maximize2Icon, PinIcon, XIcon } from 'lucide-react'
 import { useDayTasks, useToday } from '@/api/tasks'
 import { commands } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
+import { topTasks } from '@/pages/tasks/nest'
 
 export function Capsule() {
   const { t } = useTranslation()
   const today = useToday()
-  const { data: tasks = [] } = useDayTasks(today)
+  const tasks = topTasks(useDayTasks(today).data ?? [])
   const [pinned, setPinned] = useState(false)
   const togglePin = () => {
     void commands.setMiniPinned(!pinned)
@@ -25,7 +26,7 @@ export function Capsule() {
   return (
     <div
       data-tauri-drag-region
-      className="flex h-full items-center gap-3 rounded-2xl bg-[var(--duo-surface)] px-4 text-foreground shadow-lg"
+      className="duo-panel flex h-full items-center gap-3 rounded-2xl bg-[var(--duo-surface)] px-4 text-foreground shadow-lg"
     >
       <span data-tauri-drag-region className="font-semibold">
         {t('duo.today')}

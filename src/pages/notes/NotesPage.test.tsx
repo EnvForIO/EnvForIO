@@ -20,7 +20,7 @@ vi.mock('@/lib/tauri-bindings', () => ({
     openNote: vi.fn(),
     editNote: vi.fn(),
     getNoteStatus: vi.fn(),
-    listLinkingNotes: vi.fn().mockResolvedValue([]),
+    listLinkingNotes: vi.fn(),
     setNotesPageOpen: vi.fn().mockResolvedValue(null),
     renameNote: vi.fn(),
     deleteNote: vi.fn(),
@@ -67,7 +67,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(commands.getNotesState).mockResolvedValue(state)
   vi.mocked(commands.setNotesPageOpen).mockResolvedValue(undefined)
-  vi.mocked(commands.listLinkingNotes).mockResolvedValue([])
+  vi.mocked(commands.listLinkingNotes).mockResolvedValue({
+    status: 'ok',
+    data: [],
+  })
   vi.mocked(commands.listNotes).mockResolvedValue({
     folders: ['a'],
     notes: ['a/x.md', 'b.md'],
@@ -186,4 +189,40 @@ it('follows a change made elsewhere in the same editor', async () => {
     })
   )
   expect(screen.getByLabelText('text')).toBe(text)
+})
+
+it('shows a name once when the text begins with it, and still renames it', async () => {
+  vi.mocked(commands.openNote).mockImplementation(async path =>
+    ok({ session: 21, path, text: '# x\n\ntext' })
+  )
+  vi.mocked(commands.renameNote).mockResolvedValue(
+    ok({ path: 'a/new.md', relinked: 0, notRelinked: [] })
+  )
+  useUIStore.setState({ notePath: 'a/x.md' })
+  render(<NotesPage />)
+  const text = await screen.findByLabelText('text')
+  expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(text, { key: 'F2' })
+  const name = await screen.findByLabelText('Name')
+  expect(name).toHaveFocus()
+  fireEvent.blur(name)
+  expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(text, { key: 'F2' })
+  const again = await screen.findByLabelText('Name')
+  fireEvent.change(again, { target: { value: 'new' } })
+  fireEvent.blur(again)
+  await waitFor(() =>
+    expect(commands.renameNote).toHaveBeenCalledWith('a/x.md', 'new')
+  )
+})
+
+it('ends an old search when a note is opened another way', () => {
+  const { setSearch } = useNotesStore.getState()
+  setSearch('budget')
+  useUIStore.getState().setNotePath('b.md') // one of the results
+  expect(useNotesStore.getState().search).toBe('budget')
+  useUIStore.getState().openNote('a/x.md')
+  expect(useNotesStore.getState().search).toBe('')
 })

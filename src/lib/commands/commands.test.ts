@@ -12,6 +12,7 @@ const mockUIStore = {
 
 vi.mock('@/store/ui-store', () => ({
   useUIStore: mockUIStore,
+  hasTasks: () => true,
 }))
 
 const { registerCommands, getAllCommands, executeCommand } =

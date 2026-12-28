@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { commands } from '@/lib/tauri-bindings'
+import { commands, type Undone } from '@/lib/tauri-bindings'
 import {
   fireEvent,
   render,
@@ -9,18 +9,33 @@ import {
   waitForToastsToClose,
 } from '@/test/test-utils'
 import { Toaster } from '@/components/ui/sonner'
+import { useUndoShortcut } from './use-undo-shortcut'
 import { useDeleteAndOfferUndo, useUndoAndTell } from './use-undo-toast'
 
 waitForToastsToClose()
 
+const undone = (change: Partial<Undone> = {}) => ({
+  status: 'ok' as const,
+  data: {
+    what: 'Delete phase',
+    outcome: 'Back' as const,
+    titles: ['Phase 1'],
+    note: null,
+    isRedo: false,
+    back: 12,
+    ...change,
+  },
+})
+
 vi.mock('@/lib/tauri-bindings', () => ({
   unwrapResult: (r: { data: unknown }) => r.data,
-  commands: {
-    undo: vi.fn().mockResolvedValue({ status: 'ok', data: 'Delete module' }),
-  },
+  commands: { undo: vi.fn() },
 }))
 
-beforeEach(() => void vi.mocked(commands.undo).mockClear())
+beforeEach(() => {
+  vi.mocked(commands.undo).mockReset()
+  vi.mocked(commands.undo).mockResolvedValue(undone())
+})
 
 function Module({ onGone }: { onGone: () => void }) {
   const offerUndo = useDeleteAndOfferUndo()
@@ -57,7 +72,7 @@ it('offers undo although what was deleted is off the page', async () => {
   expect(await screen.findByText('Deleted "Phase 1"')).toBeInTheDocument()
   expect(screen.queryByText('delete')).not.toBeInTheDocument()
   fireEvent.click(screen.getByText('Undo'))
-  expect(await screen.findByText('Undone: Delete module')).toBeInTheDocument()
+  expect(await screen.findByText('Brought back: Phase 1')).toBeInTheDocument()
   expect(vi.mocked(commands.undo).mock.calls).toEqual([[9]])
 })
 
@@ -107,4 +122,40 @@ it('says how to go on when the last change cannot be undone', async () => {
   ).toBeInTheDocument()
   expect(screen.getByText(/Press Ctrl\+Z again/)).toBeInTheDocument()
   expect(vi.mocked(commands.undo).mock.calls).toEqual([[null]])
+})
+
+it('names what is gone after Ctrl+Z, and offers to do it again', async () => {
+  vi.mocked(commands.undo).mockResolvedValueOnce(
+    undone({ what: 'Add task', outcome: 'Gone', titles: ['send draft'] })
+  )
+  render(
+    <>
+      <Last />
+      <Toaster />
+    </>
+  )
+  fireEvent.click(screen.getByText('undo last'))
+  expect(
+    await screen.findByText('Removed again: send draft')
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Redo'))
+  await vi.waitFor(() =>
+    expect(vi.mocked(commands.undo).mock.calls).toEqual([[null], [12]])
+  )
+})
+
+function Shortcut({ isOpen }: { isOpen: boolean }) {
+  useUndoShortcut()
+  return isOpen && <div role="menu">menu</div>
+}
+
+it('leaves Ctrl+Z alone while a menu is open', async () => {
+  const press = () =>
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+  const { rerender } = render(<Shortcut isOpen />)
+  press()
+  rerender(<Shortcut isOpen={false} />)
+  expect(commands.undo).not.toHaveBeenCalled()
+  press()
+  await vi.waitFor(() => expect(commands.undo).toHaveBeenCalledOnce())
 })

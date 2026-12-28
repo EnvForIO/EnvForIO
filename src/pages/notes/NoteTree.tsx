@@ -34,7 +34,7 @@ const rowId = (path: string) => `note-row-${path}`
 
 export function NoteTree({ actions }: { actions: TreeActions }) {
   const { t } = useTranslation()
-  const ROW_HEIGHT = useScaled(33)
+  const ROW_HEIGHT = useScaled(34)
   const { data: tree } = useNoteTree()
   const openFolders = useNotesStore(state => state.openFolders)
   const cursor = useNotesStore(state => state.cursor)
@@ -124,7 +124,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
             onScroll={measure}
             {...drag}
             className={cn(
-              'group/tree min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] list-pad pb-6 focus-visible:outline-none!',
+              'group/tree min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] list-pad pb-6 focus-visible:-outline-offset-2!',
               dropFolder === '' && 'bg-primary/[0.06]'
             )}
           >

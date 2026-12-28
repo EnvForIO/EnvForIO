@@ -1,7 +1,7 @@
 /**
- * What the idea list shows, in one line above it: "All 7" and "Tag". Each
- * opens its choices with their counts, so they do not stand between the
- * user and the ideas all day. A chosen tag shows, and one click removes it.
+ * What the idea list shows, in one line above it: "All 7", words to look for,
+ * and "Tag". The two menus open their choices with counts, so these do not
+ * stand between the user and the ideas all day. A chosen tag shows, and one click removes it.
  */
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon, XIcon } from 'lucide-react'
@@ -14,13 +14,20 @@ import {
 import type { IdeaFilter } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { StatusFilters, TagFilters } from './IdeaFilters'
+import { tip } from '@/lib/tip'
 
 const BUTTON =
-  'flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-foreground/[0.05] hover:text-foreground data-[state=open]:bg-foreground/[0.05]'
+  'flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-[state=open]:bg-accent'
 
-export function IdeaFilterBar(props: {
+export function IdeaFilterBar({
+  words,
+  onWords,
+  ...props
+}: {
   filter: IdeaFilter
   onChange: (filter: IdeaFilter) => void
+  words: string
+  onWords: (words: string) => void
 }) {
   const { t } = useTranslation()
   const { filter, onChange } = props
@@ -48,8 +55,17 @@ export function IdeaFilterBar(props: {
           <StatusFilters {...props} />
         </PopoverContent>
       </Popover>
+      <input
+        type="search"
+        value={words}
+        onChange={e => onWords(e.target.value)}
+        onKeyDown={e => e.key === 'Escape' && onWords('')}
+        placeholder={t('ideas.search')}
+        aria-label={t('ideas.search')}
+        className="h-7 min-w-0 flex-1 rounded-md bg-transparent px-2 text-xs outline-none placeholder:text-muted-foreground hover:bg-accent focus:bg-foreground/[0.05]"
+      />
       <Popover>
-        <PopoverTrigger className={cn(BUTTON, 'ms-auto')}>
+        <PopoverTrigger className={cn(BUTTON, 'max-w-28')}>
           <span
             className={cn('truncate', tag && 'font-medium text-foreground')}
           >
@@ -65,9 +81,9 @@ export function IdeaFilterBar(props: {
         <button
           type="button"
           aria-label={t('ideas.clearTag')}
-          title={t('ideas.clearTag')}
+          {...tip(t('ideas.clearTag'))}
           onClick={() => onChange({ ...filter, tagId: null })}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <XIcon className="size-3.5" />
         </button>

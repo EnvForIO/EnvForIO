@@ -69,6 +69,46 @@ pub struct JobRecord {
     pub outcome: Option<Outcome>,
     pub link: String,
     pub idea: Option<JobIdea>,
+    /// The idea of the script's last run, while this one has none and the
+    /// user has not said so. Only ever offered.
+    pub suggested_idea: Option<JobIdea>,
+    pub short: Option<ShortRun>, // only when it was unusually short
+}
+
+/// How long the last runs of the same script took, beside one that was much
+/// shorter. The rule is in `domain::usual_run`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortRun {
+    pub runs: u32, // how many there are to compare with
+    pub usual_ms: i64,
+}
+
+/// Which past runs to list. Empty: all of them.
+#[derive(Debug, Clone, Default, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RunFilter {
+    pub search: String,
+    pub idea: Option<i64>,
+    pub outcome: Option<Outcome>,
+    pub unanswered: bool, // no result and no outcome
+    /// The run open for editing: in the list whatever is picked, or it would
+    /// go away from under the hands with the first word of its answer. The
+    /// list goes at least as far as this one.
+    pub keep: Option<i64>,
+}
+
+/// A running job as the Monitor page shows it, to write on it also where
+/// nothing follows it (alerts off).
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenJob {
+    pub target: MonitorTarget,
+    pub pids: Vec<u32>, // the program its workers share, then theirs
+    pub name: String,   // the script, never its arguments
+    pub gpus: Vec<u32>,
+    pub started_at: Option<i64>, // None: the machine does not tell
+    pub seen_at: i64,
 }
 
 /// One edit of a job's record. One field at a time, so that a text saved

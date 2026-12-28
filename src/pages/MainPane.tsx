@@ -30,9 +30,11 @@ export function MainPane() {
   }
   if (page === 'paperMap')
     return (
-      <div className="pane">
-        <PaperMapPage />
-      </div>
+      <ResearchLayout tab="papers">
+        <div className="pane">
+          <PaperMapPage />
+        </div>
+      </ResearchLayout>
     )
   if (page === 'calendar')
     return (
@@ -48,12 +50,7 @@ export function MainPane() {
     )
   if (page === 'monitor') return <MonitorPage />
   if (page === 'notes') return <NotesPage />
-  if (page === 'reader')
-    return (
-      <div className="pane">
-        <ReaderPage />
-      </div>
-    )
+  if (page === 'reader') return <ReaderPage />
   return projectId === null ? (
     <TaskListPage />
   ) : (

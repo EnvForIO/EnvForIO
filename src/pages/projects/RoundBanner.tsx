@@ -3,12 +3,14 @@
  * paper deadline, the abstract and paper deadlines in local time (the
  * conference's own zone on hover), the website, and a notice when ccfddl
  * now gives a different deadline. It offers the new date and never changes
- * the project by itself.
+ * the project by itself. That notice shows also while the rest is folded.
  */
 import { useTranslation } from 'react-i18next'
 import { ExternalLinkIcon } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useProjectRound, useUpdateProject } from '@/api/projects'
+import { useToday } from '@/api/tasks'
+import { useProjectRound } from '@/api/projects'
+import { Banner } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import type { Project } from '@/lib/tauri-bindings'
@@ -18,14 +20,22 @@ import {
   urgency,
   when,
 } from '@/pages/conferences/deadline'
-import { dateLabel } from '@/pages/tasks/dates'
+import { dateInText } from '@/pages/tasks/dates'
+import { NewDeadline } from './NewDeadline'
 import { localDay } from './phases'
+import { tip } from '@/lib/tip'
 
-export function RoundBanner({ project }: { project: Project }) {
+export function RoundBanner({
+  project,
+  folded,
+}: {
+  project: Project
+  folded: boolean
+}) {
   const { t } = useTranslation()
   const now = useNow()
+  const today = useToday()
   const { data: round } = useProjectRound(project.id)
-  const updateProject = useUpdateProject()
   const stage = round?.edition.stages[round.stage]
   if (!round || !stage) return null
 
@@ -34,85 +44,85 @@ export function RoundBanner({ project }: { project: Project }) {
     paperAt !== null && localDay(paperAt) !== project.deadline
       ? localDay(paperAt)
       : null
-  const takeNewDeadline = () =>
-    moved &&
-    updateProject.mutate({
-      id: project.id,
-      input: {
-        name: project.name,
-        color: project.color,
-        startDate: project.startDate,
-        deadline: moved,
-        bufferDays: project.bufferDays,
-        isArchived: project.isArchived,
-      },
-    })
-
+  if (folded && !moved) return null
   return (
-    <div className="flex flex-col gap-1.5 rounded-md border px-3 py-2 text-sm">
-      <div className="flex items-center gap-3">
-        <span className="font-medium">
-          {round.title} {round.edition.year}
-          {stage.comment && (
-            <span className="font-normal text-muted-foreground">
-              {' '}
-              {stage.comment}
+    <div className="flex flex-col gap-2 text-ui">
+      {!folded && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-medium">
+            {round.title} {round.edition.year}
+            {stage.comment && (
+              <span className="font-normal text-muted-foreground">
+                {' '}
+                {stage.comment}
+              </span>
+            )}
+          </span>
+          {paperAt !== null && paperAt > now && (
+            <span
+              className="font-semibold tabular-nums"
+              style={{ color: URGENCY_COLOR[urgency(paperAt - now)] }}
+            >
+              {countdown(paperAt - now)} {t('conferences.left')}
             </span>
           )}
-        </span>
-        {paperAt !== null && paperAt > now && (
-          <span
-            className="font-semibold tabular-nums"
-            style={{ color: URGENCY_COLOR[urgency(paperAt - now)] }}
+          <dl
+            className="ms-auto flex gap-x-3 text-xs tabular-nums text-muted-foreground"
+            {...tip(
+              t('conferences.localTime', { zone: round.edition.timezone })
+            )}
           >
-            {countdown(paperAt - now)} {t('conferences.left')}
-          </span>
-        )}
-        <dl
-          className="ms-auto flex gap-x-3 text-xs tabular-nums text-muted-foreground"
-          title={t('conferences.localTime', { zone: round.edition.timezone })}
-        >
-          {stage.abstractAt !== null && (
-            <div className="flex gap-1">
-              <dt>{t('conferences.abstract')}</dt>
-              <dd className="text-foreground">{when(stage.abstractAt, now)}</dd>
-            </div>
+            {stage.abstractAt !== null && (
+              <div className="flex gap-1">
+                <dt>{t('conferences.abstract')}</dt>
+                <dd className="text-foreground">
+                  {when(stage.abstractAt, now)}
+                </dd>
+              </div>
+            )}
+            {paperAt !== null && (
+              <div className="flex gap-1">
+                <dt>{t('conferences.paper')}</dt>
+                <dd className="text-foreground">{when(paperAt, now)}</dd>
+              </div>
+            )}
+          </dl>
+          {round.edition.link && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              title={t('conferences.website')}
+              aria-label={t('conferences.website')}
+              onClick={() => void openUrl(round.edition.link)}
+            >
+              <ExternalLinkIcon className="size-3.5" />
+            </Button>
           )}
-          {paperAt !== null && (
-            <div className="flex gap-1">
-              <dt>{t('conferences.paper')}</dt>
-              <dd className="text-foreground">{when(paperAt, now)}</dd>
-            </div>
-          )}
-        </dl>
-        {round.edition.link && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7"
-            title={t('conferences.website')}
-            aria-label={t('conferences.website')}
-            onClick={() => void openUrl(round.edition.link)}
-          >
-            <ExternalLinkIcon className="size-3.5" />
-          </Button>
-        )}
-      </div>
-      {moved && (
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground">
-            {t('projects.roundMoved', { date: dateLabel(moved) })}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-6 px-2 text-xs"
-            disabled={updateProject.isPending}
-            onClick={takeNewDeadline}
-          >
-            {t('projects.roundUseIt')}
-          </Button>
         </div>
+      )}
+      {moved && (
+        <Banner
+          status="warning"
+          className="max-w-160"
+          action={
+            <NewDeadline project={project} deadline={moved}>
+              {(use, isPending) => (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="-my-1.5 -me-1.5"
+                  loading={isPending}
+                  onClick={use}
+                >
+                  {t('projects.roundUseIt')}
+                </Button>
+              )}
+            </NewDeadline>
+          }
+        >
+          {t('projects.roundMoved', { date: dateInText(moved, today) })}
+        </Banner>
       )}
     </div>
   )
