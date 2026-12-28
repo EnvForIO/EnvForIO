@@ -3,6 +3,8 @@
 //! stored as its kind and name.
 
 pub mod alerts;
+pub mod card_request;
+pub mod earlier;
 pub mod jobs;
 pub mod me;
 pub mod records;
@@ -18,6 +20,11 @@ fn row(target: &MonitorTarget) -> (&'static str, &str) {
         MonitorTarget::Wsl { distro } => ("wsl", distro),
         MonitorTarget::Ssh { host } => ("ssh", host),
     }
+}
+
+/// How the user calls it; "" for this PC.
+pub fn name(target: &MonitorTarget) -> &str {
+    row(target).1
 }
 
 fn target(kind: &str, name: String) -> Option<MonitorTarget> {
@@ -65,6 +72,7 @@ pub fn remove(conn: &Connection, machine: &MonitorTarget) -> AppResult<Vec<Monit
         params![kind, name],
     )?;
     jobs::forget(conn, machine)?;
+    card_request::forget(conn, machine)?;
     list(conn)
 }
 

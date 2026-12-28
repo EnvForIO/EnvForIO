@@ -5,9 +5,9 @@
 use chrono::{Local, TimeZone};
 use rusqlite::{params, Connection, Row, ToSql};
 
-use super::{jobs, target};
+use super::{earlier, jobs, target};
 use crate::domain::day;
-use crate::entity::job::{JobChange, JobIdea, JobRecord};
+use crate::entity::job::{JobChange, JobIdea, JobRecord, RunFilter};
 use crate::errors::{AppError, AppResult};
 use crate::service::ideas;
 
@@ -15,6 +15,9 @@ const RECORD: &str = "SELECT j.id, j.machine_kind, j.machine_name, j.pid, j.name
        j.started_at, j.last_seen_at, j.ended_at, j.aim, j.result, j.outcome, j.link, i.id, i.title
        FROM jobs j LEFT JOIN ideas i ON i.id = j.idea_id";
 const NEWEST_FIRST: &str = "ORDER BY coalesce(j.ended_at, j.last_seen_at) DESC, j.id DESC";
+
+/// Ended, or left with the user's words on it.
+const PAST: &str = "(j.ended_at IS NOT NULL OR j.followed = 0)";
 
 fn day_of(ms: i64) -> String {
     match Local.timestamp_millis_opt(ms).single() {
@@ -49,13 +52,27 @@ fn record(r: &Row) -> rusqlite::Result<JobRecord> {
             }),
             None => None,
         },
+        suggested_idea: None, // these two: see `earlier`
+        short: None,
     })
 }
 
-fn records(conn: &Connection, condition: &str, with: &[&dyn ToSql]) -> AppResult<Vec<JobRecord>> {
+/// The rows alone, without what the script's other runs say of them.
+fn rows(conn: &Connection, condition: &str, with: &[&dyn ToSql]) -> AppResult<Vec<JobRecord>> {
     let mut stmt = conn.prepare(&format!("{RECORD} WHERE {condition} {NEWEST_FIRST}"))?;
     let rows = stmt.query_map(with, record)?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn compared(conn: &Connection, mut jobs: Vec<JobRecord>) -> AppResult<Vec<JobRecord>> {
+    for job in &mut jobs {
+        earlier::compare(conn, job)?;
+    }
+    Ok(jobs)
+}
+
+fn records(conn: &Connection, condition: &str, with: &[&dyn ToSql]) -> AppResult<Vec<JobRecord>> {
+    compared(conn, rows(conn, condition, with)?)
 }
 
 pub fn get(conn: &Connection, id: i64) -> AppResult<JobRecord> {
@@ -81,10 +98,13 @@ pub fn dismiss(conn: &Connection, ids: &[i64]) -> AppResult<Vec<JobRecord>> {
     ended(conn)
 }
 
-/// The newest `limit` past runs in which every word of `search` is found:
-/// in the script, the machine, the idea or the user's own text.
-pub fn past(conn: &Connection, search: &str, limit: usize) -> AppResult<Vec<JobRecord>> {
-    let search = search.to_lowercase();
+const BELOW_KEPT: usize = 20; // it is not to be the end of the list
+
+/// The newest `limit` past runs that `filter` picks. Every word of its search
+/// has to be found: in the script, the machine, the idea or the user's own
+/// text.
+pub fn past(conn: &Connection, filter: &RunFilter, limit: usize) -> AppResult<Vec<JobRecord>> {
+    let search = filter.search.to_lowercase();
     let words: Vec<&str> = search.split_whitespace().collect();
     // In Rust, not SQL: SQLite's lower() knows only ASCII.
     let found = |job: &JobRecord| {
@@ -95,30 +115,58 @@ pub fn past(conn: &Connection, search: &str, limit: usize) -> AppResult<Vec<JobR
             .to_lowercase();
         words.iter().all(|word| text.contains(word))
     };
-    let mut all = records(conn, "j.ended_at IS NOT NULL OR j.followed = 0", &[])?;
-    all.retain(found);
-    all.truncate(limit);
-    Ok(all)
+    let mut all = rows(
+        conn,
+        "j.id = ?4 OR ((j.ended_at IS NOT NULL OR j.followed = 0)
+           AND ((?1 IS NULL OR j.idea_id = ?1)
+           AND (?2 IS NULL OR j.outcome = ?2)
+           AND (NOT ?3 OR (j.result = '' AND j.outcome IS NULL))))",
+        &[
+            &filter.idea,
+            &filter.outcome,
+            &filter.unanswered,
+            &filter.keep,
+        ],
+    )?;
+    all.retain(|job| filter.keep == Some(job.id) || found(job));
+    // On past the one to keep, which can be older.
+    let kept = all.iter().position(|job| filter.keep == Some(job.id));
+    all.truncate(limit.max(kept.map_or(0, |at| at + BELOW_KEPT)));
+    compared(conn, all)
 }
 
-/// The runs that say something about an idea. `Idea::log_count` counts them too.
+/// Every past run, newest first, to look through: without what its script's
+/// other runs say of it.
+pub fn past_rows(conn: &Connection) -> AppResult<Vec<JobRecord>> {
+    rows(conn, PAST, &[])
+}
+
+/// The past runs that ended from `from` on and before `to`, but none the user
+/// cleared without a word.
+pub fn past_between(conn: &Connection, from: i64, to: i64) -> AppResult<Vec<JobRecord>> {
+    let these = format!(
+        "{PAST} AND coalesce(j.ended_at, j.last_seen_at) >= ?1
+           AND coalesce(j.ended_at, j.last_seen_at) < ?2
+           AND (j.dismissed = 0 OR j.result <> '' OR j.outcome IS NOT NULL)"
+    );
+    rows(conn, &these, &[&from, &to])
+}
+
+/// Every run connected to an idea, also running ones and those still to answer.
 pub fn of_idea(conn: &Connection, idea_id: i64) -> AppResult<Vec<JobRecord>> {
-    records(
-        conn,
-        "j.idea_id = ?1 AND (j.result <> '' OR j.outcome IS NOT NULL)",
-        &[&idea_id],
-    )
+    records(conn, "j.idea_id = ?1", &[&idea_id])
 }
 
 /// Every idea to connect a run to: those with the latest runs first, then
-/// those worked on last.
-pub fn ideas(conn: &Connection) -> AppResult<Vec<JobIdea>> {
+/// those worked on last. `with_runs`: only those that have any.
+pub fn ideas(conn: &Connection, with_runs: bool) -> AppResult<Vec<JobIdea>> {
     let mut stmt = conn.prepare(
         "SELECT i.id, i.title FROM ideas i LEFT JOIN jobs j ON j.idea_id = i.id
+          WHERE NOT ?1 OR j.id IS NOT NULL
           GROUP BY i.id
           ORDER BY max(j.started_at) DESC NULLS LAST, i.updated_at DESC, i.id DESC",
     )?;
-    let rows = stmt.query_map([], |r| {
+    let rows = stmt.query_map([with_runs], |r| {
         Ok(JobIdea {
             id: r.get(0)?,
             title: r.get(1)?,
@@ -148,6 +196,8 @@ pub fn change(conn: &Connection, id: i64, change: &JobChange) -> AppResult<()> {
             if let Some(idea) = idea {
                 ideas::query::get(conn, *idea)?;
             }
+            // Said to be for none: no idea is suggested for it again.
+            set("idea_declined", &idea.is_none())?;
             set("idea_id", idea)
         }
     }?;
@@ -186,6 +236,13 @@ mod tests {
         change(conn, id, &words).unwrap();
     }
 
+    fn all(search: &str) -> RunFilter {
+        RunFilter {
+            search: search.into(),
+            ..RunFilter::default()
+        }
+    }
+
     #[test]
     fn a_run_is_found_by_script_machine_idea_and_text() {
         let mut conn = open_in_memory();
@@ -197,7 +254,7 @@ mod tests {
         say(&conn, eval, JobChange::Result(" 72.9 with EMA ".into()));
 
         let found = |search: &str| -> Vec<i64> {
-            let runs = past(&conn, search, 10).unwrap();
+            let runs = past(&conn, &all(search), 10).unwrap();
             runs.iter().map(|r| r.id).collect()
         };
         assert_eq!(found(""), [eval, ema]);
@@ -207,8 +264,89 @@ mod tests {
         assert_eq!(found("ema"), [eval]);
         assert!(found("dgx lr").is_empty());
         assert!(found("%").is_empty());
-        assert_eq!(past(&conn, "", 1).unwrap().len(), 1);
+        assert_eq!(past(&conn, &all(""), 1).unwrap().len(), 1);
         assert_eq!(get(&conn, eval).unwrap().result, "72.9 with EMA");
+    }
+
+    #[test]
+    fn the_list_goes_on_to_the_run_that_is_kept() {
+        let conn = open_in_memory();
+        let ids: Vec<i64> = (0..60).map(|h| run(&conn, "lab", "t.py", h)).collect();
+        let count = |keep| {
+            past(&conn, &RunFilter { keep, ..all("") }, 5)
+                .unwrap()
+                .len()
+        };
+        assert_eq!(count(None), 5);
+        assert_eq!(count(Some(ids[59])), 20);
+        assert_eq!(count(Some(ids[30])), 49);
+        assert_eq!(count(Some(ids[0])), 60);
+    }
+
+    #[test]
+    fn past_runs_are_picked_by_idea_outcome_and_missing_answer() {
+        let mut conn = open_in_memory();
+        let idea = idea(&mut conn, "a");
+        let (bad, told, open) = (
+            run(&conn, "lab", "train.py", 1),
+            run(&conn, "lab", "train.py", 2),
+            run(&conn, "lab", "train.py", 3),
+        );
+        say(&conn, bad, JobChange::Outcome(Some(Outcome::Failed)));
+        say(&conn, told, JobChange::Result("it helps".into()));
+        say(&conn, open, JobChange::Idea(Some(idea)));
+
+        let found = |filter: RunFilter| -> Vec<i64> {
+            let runs = past(&conn, &filter, 10).unwrap();
+            runs.iter().map(|r| r.id).collect()
+        };
+        let any = RunFilter::default;
+        assert_eq!(found(any()), [open, told, bad]);
+        let failed = Some(Outcome::Failed);
+        assert_eq!(
+            found(RunFilter {
+                outcome: failed,
+                ..any()
+            }),
+            [bad]
+        );
+        assert_eq!(
+            found(RunFilter {
+                unanswered: true,
+                ..any()
+            }),
+            [open]
+        );
+        let keep = Some(bad);
+        assert_eq!(
+            found(RunFilter {
+                unanswered: true,
+                keep,
+                ..any()
+            }),
+            [open, bad]
+        );
+        assert_eq!(
+            found(RunFilter {
+                keep,
+                ..all("nowhere")
+            }),
+            [bad]
+        );
+        let of_idea = Some(idea);
+        assert_eq!(
+            found(RunFilter {
+                idea: of_idea,
+                ..any()
+            }),
+            [open]
+        );
+        assert!(found(RunFilter {
+            idea: of_idea,
+            outcome: failed,
+            ..any()
+        })
+        .is_empty());
     }
 
     #[test]
@@ -219,7 +357,7 @@ mod tests {
         assert_eq!(ended(&conn).unwrap().len(), 1);
         assert!(dismiss(&conn, &[id]).unwrap().is_empty());
         assert_eq!(
-            past(&conn, "", 10).unwrap()[0].outcome,
+            past(&conn, &all(""), 10).unwrap()[0].outcome,
             Some(Outcome::Failed)
         );
         say(&conn, id, JobChange::Outcome(None));
@@ -227,18 +365,25 @@ mod tests {
     }
 
     #[test]
-    fn an_idea_shows_the_runs_with_a_result() {
+    fn an_idea_shows_its_runs_and_knows_the_last() {
         let mut conn = open_in_memory();
         let (a, b) = (idea(&mut conn, "a"), idea(&mut conn, "b"));
         let id = run(&conn, "lab", "train.py", 1);
-        say(&conn, id, JobChange::Idea(Some(a)));
         assert!(of_idea(&conn, a).unwrap().is_empty());
-        say(&conn, id, JobChange::Result("it helps".into()));
+        say(&conn, id, JobChange::Idea(Some(a)));
         assert_eq!(of_idea(&conn, a).unwrap()[0].id, id);
-        assert_eq!(ideas::query::get(&conn, a).unwrap().log_count, 1);
+        let read = ideas::query::get(&conn, a).unwrap();
+        assert_eq!(
+            (read.is_running, read.last_run_at),
+            (false, Some(97 * HOUR))
+        );
+        conn.execute("UPDATE jobs SET ended_at = NULL", []).unwrap();
+        let read = ideas::query::get(&conn, a).unwrap();
+        assert_eq!((read.is_running, read.last_run_at), (true, None));
         // `b` was made last, but `a` has the latest run.
-        let first: Vec<i64> = ideas(&conn).unwrap().iter().map(|i| i.id).collect();
+        let first: Vec<i64> = ideas(&conn, false).unwrap().iter().map(|i| i.id).collect();
         assert_eq!(first, [a, b]);
+        assert_eq!(ideas(&conn, true).unwrap().len(), 1);
         assert!(change(&conn, id, &JobChange::Idea(Some(99))).is_err());
     }
 

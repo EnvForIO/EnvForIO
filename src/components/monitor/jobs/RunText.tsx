@@ -18,6 +18,7 @@ export function RunText({
   label = placeholder,
   onSave,
   onEnter,
+  onType,
   autoFocus,
   disabled,
   className,
@@ -28,6 +29,7 @@ export function RunText({
   label?: string // for screen readers
   onSave: (text: string) => Promise<unknown>
   onEnter?: (text: string) => Promise<unknown> // instead of saving
+  onType?: (text: string) => void
   autoFocus?: boolean
   disabled?: boolean
   className?: string
@@ -77,10 +79,12 @@ export function RunText({
       aria-label={label}
       autoFocus={autoFocus}
       disabled={disabled}
+      onChange={e => onType?.(read(e.currentTarget))}
       onBlur={e => send(read(e.currentTarget), onSave)}
       onKeyDown={e => {
         if (e.key === 'Escape') {
           e.currentTarget.value = saved.current
+          onType?.(saved.current)
           e.currentTarget.blur()
         }
         if (!isEnter(e)) return
@@ -89,7 +93,7 @@ export function RunText({
         else e.currentTarget.blur()
       }}
       className={cn(
-        'block field-sizing-content w-full resize-none rounded-md border border-transparent bg-transparent px-[7px] py-1 text-sm outline-none placeholder:text-muted-foreground hover:border-input focus:border-ring',
+        'block field-sizing-content w-full resize-none rounded-md border border-transparent bg-transparent px-[calc(0.5rem-1px)] py-1 text-sm outline-none placeholder:text-muted-foreground hover:bg-accent focus:border-ring focus:bg-transparent',
         className
       )}
     />

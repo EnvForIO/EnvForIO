@@ -2,7 +2,7 @@
  * DCGM-style heatmap: a row per GPU (or one CPU row on a machine without
  * GPUs), a cell per second of the last 30, coloured from pale green
  * through yellow to red like the rest of the Monitor page, and the latest
- * value at the end in its level colour, as the GPU tiles show it.
+ * value at the end.
  *
  * The rows fill the tile, each one continuous strip with hairline seams
  * between cells rather than separately rounded pills. Hovering a cell gives
@@ -11,8 +11,9 @@
 import { useTranslation } from 'react-i18next'
 import type { Sample } from '@/lib/tauri-bindings'
 import { HISTORY } from '@/store/monitor-store'
-import { heat, pctColor, percent } from '../format'
+import { heat, percent } from '../format'
 import { Tile } from '../parts'
+import { tip } from '@/lib/tip'
 
 const SCALE = Array.from({ length: 24 }, (_, i) => (i * 100) / 23)
 
@@ -39,23 +40,20 @@ function Row({ label, values }: { label: string; values: number[] }) {
         {padded.map((v, i) => (
           <span
             key={i}
-            title={
+            {...tip(
               v === null
                 ? undefined
                 : t('monitor.secondsAgo', {
                     count: SHOWN - 1 - i,
                     value: percent(v),
                   })
-            }
-            className="transition-colors duration-500"
+            )}
+            className="heat transition-colors duration-200"
             style={{ background: v === null ? 'var(--m-track)' : heat(v) }}
           />
         ))}
       </div>
-      <span
-        className="flex w-12 shrink-0 items-center justify-end text-lg font-semibold tabular-nums"
-        style={{ color: latest === undefined ? undefined : pctColor(latest) }}
-      >
+      <span className="flex w-12 shrink-0 items-center justify-end text-lg font-semibold tabular-nums">
         {latest === undefined ? '' : percent(latest)}
       </span>
     </div>
@@ -98,7 +96,7 @@ export function Heatmap({ history }: { history: Sample[] }) {
       </div>
       <div className="flex items-center gap-2 ps-15 text-2xs text-[var(--m-muted)]">
         <span>0%</span>
-        <span className="flex h-1.5 w-28 overflow-hidden rounded-full">
+        <span className="track flex h-1.5 w-28 overflow-hidden rounded-full">
           {SCALE.map(p => (
             <span key={p} className="flex-1" style={{ background: heat(p) }} />
           ))}

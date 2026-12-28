@@ -5,6 +5,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import { useMyNames, useSetMyName } from '@/api/monitor'
 import { Button } from '@/components/ui/button'
 import { bytes } from '../format'
@@ -13,10 +14,12 @@ import { Panel, Row } from './Panel'
 
 export function People({
   people,
+  unsure,
   picked,
   onPick,
 }: {
   people: Person[]
+  unsure: string | null // why "nobody" would say too much
   picked: string | null
   onPick: (owner: string | null) => void
 }) {
@@ -28,7 +31,7 @@ export function People({
       { name, on },
       {
         onSuccess: () => onPick(on ? ME : null),
-        onError: e => toast.error(String(e)),
+        onError: e => toast.error(errorText(e)),
       }
     )
   const nameOf = (owner: string) =>
@@ -41,7 +44,7 @@ export function People({
   return (
     <Panel
       title={t('monitor.jobs.people')}
-      empty={people.length === 0 && t('monitor.jobs.nobody')}
+      empty={people.length === 0 && (unsure ?? t('monitor.jobs.nobody'))}
     >
       {people.map(({ owner, cards, memory }) => (
         <div key={owner}>

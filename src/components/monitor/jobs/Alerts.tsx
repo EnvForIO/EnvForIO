@@ -5,6 +5,7 @@
 import { useTranslation } from 'react-i18next'
 import { BellIcon, BellOffIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import { useAlertMachines, useSetMachineAlerts } from '@/api/jobs'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,11 +32,7 @@ export function Alerts({ machines }: { machines: MonitorTarget[] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 gap-1.5 px-2 text-xs text-[var(--m-muted)]"
-        >
+        <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs">
           <Icon className="size-3.5" />
           {on.size > 0
             ? t('monitor.alerts.on', { count: on.size })
@@ -52,7 +49,7 @@ export function Alerts({ machines }: { machines: MonitorTarget[] }) {
             onCheckedChange={checked =>
               setAlerts.mutate(
                 { target, on: checked },
-                { onError: e => toast.error(String(e)) }
+                { onError: e => toast.error(errorText(e)) }
               )
             }
           >

@@ -16,6 +16,7 @@ import type {
   JobRecord,
   MonitorTarget,
   Sample,
+  SeenJob,
 } from '@/lib/tauri-bindings'
 import { share } from '../format'
 import { targetId } from '../machine'
@@ -56,6 +57,10 @@ function quiet(history: Sample[], index: number): boolean {
     .every(s => (s.gpus.find(g => g.index === index)?.usage ?? 0) < IDLE_USE)
 }
 
+/** The user, by the account signed in with or by a name said to be theirs. */
+export const ownerOf = (process: GpuProcess, myNames: string[]) =>
+  process.mine || myNames.includes(process.user) ? ME : process.user
+
 function readCard(
   { target, history }: Reading,
   gpu: GpuSample,
@@ -65,7 +70,7 @@ function readCard(
   const programs = processes
     .map(process => ({
       process,
-      owner: process.mine || myNames.includes(process.user) ? ME : process.user,
+      owner: ownerOf(process, myNames),
     }))
     .sort((a, b) => (b.process.gpuMemory ?? 0) - (a.process.gpuMemory ?? 0))
 
@@ -106,6 +111,15 @@ export function readCards(readings: Reading[], myNames: string[]): Card[] {
     }
   }
   return cards.filter(card => best.get(card.gpu.uuid || card.id) === card)
+}
+
+/** Every card counts once, so the three add up. One of the user's is in use
+ *  also while it does not compute; one that only holds memory is not free. */
+export function tally(cards: Card[]) {
+  const count = (state: CardState) =>
+    cards.filter(card => card.state === state).length
+  const [free, held] = [count('free'), count('held')]
+  return { used: cards.length - free - held, held, free }
 }
 
 // ---------------------------------------------------------------------------
@@ -161,7 +175,7 @@ export function myJobs(cards: Card[]): Job[] {
 /** A launcher that starts its next worker within this is the same job. */
 const SAME_JOB_MS = 150_000
 
-/** Rust's record of a job on a machine with alerts on, once it has one.
+/** Rust's record of a job: with alerts on, or once the user wrote on it.
  *  One that started after the record was last seen only has its process id. */
 export function recordOf(
   job: Job,
@@ -176,6 +190,16 @@ export function recordOf(
       startedAt <= record.lastSeenAt + SAME_JOB_MS
   )
 }
+
+/** What Rust needs to know a job by, to keep something on it. */
+export const seenJob = (job: Job, now: number): SeenJob => ({
+  target: job.target,
+  pids: job.pids,
+  name: job.name,
+  gpus: job.gpus,
+  startedAt: job.runningSecs === null ? null : now - job.runningSecs * 1000,
+  seenAt: now,
+})
 
 export interface FreeCards {
   id: string

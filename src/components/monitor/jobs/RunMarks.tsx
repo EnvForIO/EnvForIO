@@ -24,10 +24,11 @@ import type { JobRecord, Outcome } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import { OUTCOMES, OUTCOME_COLOR } from './outcome'
+import { tip } from '@/lib/tip'
 
 /** A choice as plain text, until it is pointed at. */
 export const QUIET_BUTTON =
-  'h-7 shrink-0 rounded-md px-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground'
+  'h-7 shrink-0 rounded-md px-2 text-xs text-primary hover:bg-accent'
 
 /** Three words to pick from; then the one picked, which a click takes back. */
 export function OutcomePicker({
@@ -55,7 +56,7 @@ export function OutcomePicker({
           key={outcome}
           type="button"
           aria-pressed={job.outcome === outcome}
-          title={job.outcome ? t('monitor.runs.changeOutcome') : undefined}
+          {...tip(job.outcome ? t('monitor.runs.changeOutcome') : undefined)}
           onClick={() => pick(job.outcome === outcome ? null : outcome)}
           className={cn(
             QUIET_BUTTON,
@@ -79,11 +80,11 @@ export function OutcomePicker({
 export function IdeaPicker({
   job,
   onPicked,
-  className,
+  label,
 }: {
   job: JobRecord
   onPicked?: () => void // also when nothing was picked
-  className?: string
+  label?: string // instead of the idea's name
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -102,14 +103,17 @@ export function IdeaPicker({
         className={cn(
           QUIET_BUTTON,
           'flex min-w-0 shrink items-center gap-1.5',
-          chosen && 'text-foreground',
-          className
+          chosen && 'text-foreground'
         )}
       >
-        <LightbulbIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate">
-          {chosen ? chosen.title : t('monitor.runs.connect')}
-        </span>
+        {label ?? (
+          <>
+            <LightbulbIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">
+              {chosen ? chosen.title : t('monitor.runs.connect')}
+            </span>
+          </>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -133,7 +137,7 @@ export function IdeaPicker({
             {chosen && (
               <>
                 <CommandGroup>
-                  <CommandItem onSelect={() => openIdea(chosen.id)}>
+                  <CommandItem onSelect={() => openIdea(chosen.id, 'log')}>
                     {t('monitor.runs.openIdea')}
                   </CommandItem>
                   <CommandItem onSelect={() => pick(null)}>

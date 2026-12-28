@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { errorText } from '@/api/error-text'
 import { useAddMachine, useMonitorTargets } from '@/api/monitor'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,7 +24,13 @@ import { useMachineLabel } from '../useMachineLabel'
 
 const GROUPS: MonitorTarget['kind'][] = ['local', 'wsl', 'ssh']
 
-export function AddMachine({ added }: { added: MonitorTarget[] }) {
+export function AddMachine({
+  added,
+  isFirst = false,
+}: {
+  added: MonitorTarget[]
+  isFirst?: boolean // the one thing to do on an empty page
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const label = useMachineLabel()
@@ -35,12 +42,12 @@ export function AddMachine({ added }: { added: MonitorTarget[] }) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className="rounded-full">
+        <Button size="sm" variant={isFirst ? 'default' : 'outline'}>
           <PlusIcon className="size-3.5" />
           {t('monitor.addMachine')}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent align={isFirst ? 'center' : 'end'} className="w-64">
         {free.length === 0 && (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
             {isFetching ? t('monitor.looking') : t('monitor.nothingToAdd')}
@@ -59,7 +66,7 @@ export function AddMachine({ added }: { added: MonitorTarget[] }) {
                   key={targetId(x)}
                   onSelect={() =>
                     add.mutate(x, {
-                      onError: e => toast.error(String(e)),
+                      onError: e => toast.error(errorText(e)),
                     })
                   }
                 >

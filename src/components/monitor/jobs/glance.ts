@@ -30,7 +30,7 @@ export function glance({
   errors: Record<string, string>
   myNames: string[]
   alerts: MonitorTarget[]
-  running: JobRecord[] // on the machines with alerts on
+  running: JobRecord[]
   ended: JobRecord[]
 }): Glance | null {
   if (machines.every(m => m.kind === 'local')) return null
@@ -42,13 +42,16 @@ export function glance({
   // Rust knows better about the jobs it follows: it still reads them.
   const followed = new Set(alerts.map(targetId))
   const others = myJobs(cards).filter(j => !followed.has(targetId(j.target)))
+  // A job with a title has a record elsewhere too, but only the readings of
+  // an open Monitor keep that one up to date.
+  const known = running.filter(job => followed.has(targetId(job.target)))
 
-  const times = running.map(job => job.lastSeenAt)
+  const times = known.map(job => job.lastSeenAt)
   if (free + others.length > 0) {
     times.push(...readings.map(r => r.history.at(-1)?.atMs ?? 0))
   }
   const told = {
-    running: running.length + others.length,
+    running: known.length + others.length,
     ended: ended.length,
     free,
   }

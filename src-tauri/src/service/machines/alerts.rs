@@ -18,7 +18,7 @@ pub fn set(conn: &Connection, machine: &MonitorTarget, on: bool) -> AppResult<Ve
         params![kind, name, on],
     )?;
     if !on {
-        jobs::forget(conn, machine)?;
+        jobs::drop_wordless(conn, machine)?;
     }
     list(conn)
 }

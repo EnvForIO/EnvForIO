@@ -1,14 +1,15 @@
-//! The user's jobs on the machines with alerts on, followed from reading
-//! to reading until they end. The rules are in `domain::job_end`; what is
-//! kept of them afterwards is in `records`.
+//! The user's jobs, followed from reading to reading until they end: all of
+//! them on the machines with alerts on, elsewhere those the user wrote on
+//! (`note`). The rules are in `domain::job_end`; what is kept of them
+//! afterwards is in `records`.
 
 use rusqlite::{params, Connection, ToSql};
 
 use super::{records, row};
 use crate::domain::job_end::{self, Fate, FollowedJob, RunningJob};
-use crate::entity::job::JobRecord;
+use crate::entity::job::{JobChange, JobRecord, SeenJob};
 use crate::entity::monitor::{MonitorTarget, Sample};
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 
 /// Shorter runs are tries, not worth an alert.
 const SHORTEST_MS: i64 = 60_000;
@@ -36,12 +37,25 @@ fn unended(
     machine: &MonitorTarget,
     followed: bool,
 ) -> AppResult<Vec<FollowedJob>> {
+    let which = if followed {
+        "ended_at IS NULL AND followed = 1"
+    } else {
+        "ended_at IS NULL AND followed = 0"
+    };
+    jobs_where(conn, machine, which)
+}
+
+fn jobs_where(
+    conn: &Connection,
+    machine: &MonitorTarget,
+    condition: &str,
+) -> AppResult<Vec<FollowedJob>> {
     let (kind, name) = row(machine);
-    let mut stmt = conn.prepare_cached(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT id, pid, name, gpus, started_at, last_seen_at, missed_at FROM jobs
-          WHERE machine_kind = ?1 AND machine_name = ?2 AND ended_at IS NULL AND followed = ?3",
-    )?;
-    let rows = stmt.query_map(params![kind, name, followed], |r| {
+          WHERE machine_kind = ?1 AND machine_name = ?2 AND {condition}"
+    ))?;
+    let rows = stmt.query_map(params![kind, name], |r| {
         Ok(FollowedJob {
             id: r.get(0)?,
             pid: r.get(1)?,
@@ -56,11 +70,14 @@ fn unended(
 }
 
 /// Takes in a reading of `machine`; gives the jobs it shows to have ended.
+/// `every`: follow all of the user's jobs (alerts are on), else only go on
+/// with those that have a record.
 pub fn follow(
     conn: &Connection,
     machine: &MonitorTarget,
     sample: &Sample,
     my_names: &[String],
+    every: bool,
 ) -> AppResult<Vec<JobRecord>> {
     let Some(seen) = job_end::running(sample, my_names) else {
         return Ok(Vec::new());
@@ -82,15 +99,15 @@ pub fn follow(
         }
     }
     for job in &seen {
-        if !known.iter().any(|k| job_end::is_same(k, job, at)) && !take_up(conn, machine, job, at)?
-        {
+        let is_known = known.iter().any(|k| job_end::is_same(k, job, at));
+        if !is_known && !take_up(conn, machine, job, at)? && every {
             start(conn, machine, job, at)?;
         }
     }
     Ok(ended)
 }
 
-fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) -> AppResult<()> {
+fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) -> AppResult<i64> {
     let (kind, name) = row(machine);
     conn.execute(
         "INSERT INTO jobs (machine_kind, machine_name, pid, name, gpus, started_at, last_seen_at)
@@ -105,7 +122,35 @@ fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) 
             at
         ],
     )?;
-    Ok(())
+    Ok(conn.last_insert_rowid())
+}
+
+/// What a job seen running is to test. Where nothing follows it yet, it is
+/// followed from here on; also when it ended while the user was typing, which
+/// the next readings then show.
+pub fn note(conn: &Connection, seen: &SeenJob, aim: &str) -> AppResult<()> {
+    let Some(&pid) = seen.pids.first() else {
+        return Err(AppError::invalid("a job has a process"));
+    };
+    let job = RunningJob {
+        pid,
+        name: seen.name.clone(),
+        gpus: seen.gpus.clone(),
+        members: seen.pids.clone(),
+        started_at: seen.started_at,
+    };
+    let running = unended(conn, &seen.target, true)?;
+    let all = jobs_where(conn, &seen.target, "true ORDER BY started_at DESC")?;
+    let known = running
+        .iter()
+        .find(|k| job_end::is_same(k, &job, seen.seen_at))
+        .or_else(|| all.iter().find(|k| job_end::goes_on(k, &job)));
+    let id = match known {
+        Some(known) => known.id,
+        None if aim.trim().is_empty() => return Ok(()),
+        None => start(conn, &seen.target, &job, seen.seen_at)?,
+    };
+    records::change(conn, id, &JobChange::Aim(aim.to_string()))
 }
 
 /// Follows a job again that was left with the user's words on it.
@@ -150,14 +195,29 @@ fn touch(conn: &Connection, job: &FollowedJob, seen: &[RunningJob], at: i64) -> 
 fn end(conn: &Connection, job: &FollowedJob) -> AppResult<Option<JobRecord>> {
     let ended_at = job.missed_at.unwrap_or(0).max(job.last_seen_at);
     if ended_at - job.started_at < SHORTEST_MS {
-        conn.execute("DELETE FROM jobs WHERE id = ?1", params![job.id])?;
-        return Ok(None);
+        let sql = format!("DELETE FROM jobs WHERE id = ?1 AND NOT {HAS_WORDS}");
+        if conn.execute(&sql, params![job.id])? > 0 {
+            return Ok(None);
+        }
     }
     conn.execute(
         "UPDATE jobs SET ended_at = ?2 WHERE id = ?1",
         params![job.id, ended_at],
     )?;
     records::get(conn, job.id).map(Some)
+}
+
+/// Alerts are off again: go on only with the jobs the user wrote on.
+pub fn drop_wordless(conn: &Connection, machine: &MonitorTarget) -> AppResult<()> {
+    let (kind, name) = row(machine);
+    conn.execute(
+        &format!(
+            "DELETE FROM jobs WHERE ended_at IS NULL AND machine_kind = ?1
+                AND machine_name = ?2 AND NOT {HAS_WORDS}"
+        ),
+        params![kind, name],
+    )?;
+    Ok(())
 }
 
 /// Stop following a machine's running jobs, without calling them ended.
@@ -188,7 +248,7 @@ mod tests {
     use super::super::{add, alerts, remove};
     use super::*;
     use crate::db::open_in_memory;
-    use crate::entity::job::JobChange;
+    use crate::entity::job::RunFilter;
     use crate::entity::monitor::{GpuProcess, GpuSample};
 
     const MIN: u64 = 60_000;
@@ -224,6 +284,26 @@ mod tests {
         }
     }
 
+    fn past(conn: &Connection, search: &str) -> AppResult<Vec<JobRecord>> {
+        let filter = RunFilter {
+            search: search.into(),
+            ..RunFilter::default()
+        };
+        records::past(conn, &filter, 10)
+    }
+
+    /// The same job as in `reading`, as the Monitor page gives it.
+    fn seen(at_ms: i64, secs: i64) -> SeenJob {
+        SeenJob {
+            target: lab(),
+            pids: vec![7, 7],
+            name: "train.py".into(),
+            gpus: vec![0],
+            started_at: Some(at_ms - secs * 1000),
+            seen_at: at_ms,
+        }
+    }
+
     fn watched() -> Connection {
         let conn = open_in_memory();
         add(&conn, &lab()).unwrap();
@@ -234,7 +314,7 @@ mod tests {
     #[test]
     fn a_job_is_followed_until_it_ends_then_kept_until_cleared() {
         let conn = watched();
-        let read = |sample: &Sample| follow(&conn, &lab(), sample, &[]).unwrap();
+        let read = |sample: &Sample| follow(&conn, &lab(), sample, &[], true).unwrap();
         assert!(alerts::busy(&conn).unwrap().is_empty());
 
         assert!(read(&reading(10 * MIN, Some((7, 300)), &[0])).is_empty());
@@ -273,7 +353,9 @@ mod tests {
             reading(MIN + 20_000, None, &[]),
             reading(MIN + 40_000, None, &[]),
         ] {
-            assert!(follow(&conn, &lab(), &sample, &[]).unwrap().is_empty());
+            assert!(follow(&conn, &lab(), &sample, &[], true)
+                .unwrap()
+                .is_empty());
         }
         assert!(ended(&conn).unwrap().is_empty());
         assert!(alerts::busy(&conn).unwrap().is_empty());
@@ -287,11 +369,18 @@ mod tests {
             |c: &Connection| super::super::me::set(c, "root", true).map(drop),
         ] {
             let conn = watched();
-            follow(&conn, &lab(), &reading(10 * MIN, Some((7, 300)), &[0]), &[]).unwrap();
+            follow(
+                &conn,
+                &lab(),
+                &reading(10 * MIN, Some((7, 300)), &[0]),
+                &[],
+                true,
+            )
+            .unwrap();
             stop(&conn).unwrap();
             assert!(alerts::busy(&conn).unwrap().is_empty());
             for at in [11, 12] {
-                let gone = follow(&conn, &lab(), &reading(at * MIN, None, &[]), &[]).unwrap();
+                let gone = follow(&conn, &lab(), &reading(at * MIN, None, &[]), &[], true).unwrap();
                 assert!(gone.is_empty());
             }
         }
@@ -300,14 +389,14 @@ mod tests {
     #[test]
     fn a_job_left_with_words_on_it_is_kept_and_taken_up_again() {
         let conn = watched();
-        let read = |at: u64, job| follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[]);
+        let read = |at: u64, job| follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[], true);
         read(10, Some((7, 300))).unwrap();
         let id = records::running(&conn).unwrap()[0].id;
         records::change(&conn, id, &JobChange::Aim("lr 3e-4".into())).unwrap();
 
-        alerts::set(&conn, &lab(), false).unwrap();
+        remove(&conn, &lab()).unwrap();
         assert!(records::running(&conn).unwrap().is_empty());
-        let left = &records::past(&conn, "lr", 10).unwrap()[0];
+        let left = &past(&conn, "lr").unwrap()[0];
         assert_eq!((left.id, left.ended_at), (id, None));
 
         // Still the same one hours later; then a new one with its process id.
@@ -317,7 +406,7 @@ mod tests {
         read(400, Some((7, 60))).unwrap();
         let new = &records::running(&conn).unwrap()[0];
         assert!(new.id != id && new.aim.is_empty());
-        assert_eq!(records::past(&conn, "", 10).unwrap().len(), 1);
+        assert_eq!(past(&conn, "").unwrap().len(), 1);
     }
 
     #[test]
@@ -329,7 +418,7 @@ mod tests {
             s
         };
         for at in [10, 20, 21, 22] {
-            assert!(follow(&conn, &lab(), &unknown(at * MIN), &[])
+            assert!(follow(&conn, &lab(), &unknown(at * MIN), &[], true)
                 .unwrap()
                 .is_empty());
         }
@@ -344,7 +433,9 @@ mod tests {
         let conn = watched();
         for (at, secs) in [(10, 300), (11, 360), (491, 420), (492, 480)] {
             let sample = reading(at * MIN, Some((7, secs)), &[0]);
-            assert!(follow(&conn, &lab(), &sample, &[]).unwrap().is_empty());
+            assert!(follow(&conn, &lab(), &sample, &[], true)
+                .unwrap()
+                .is_empty());
         }
         let n: i64 = conn
             .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
@@ -356,10 +447,65 @@ mod tests {
     fn a_job_that_ends_after_the_clock_was_set_back_is_reported() {
         let conn = watched();
         for (at, job) in [(100, Some((7, 300))), (130, Some((7, 2100))), (71, None)] {
-            follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[]).unwrap();
+            follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[], true).unwrap();
         }
-        let done = follow(&conn, &lab(), &reading(72 * MIN, None, &[]), &[]).unwrap();
+        let done = follow(&conn, &lab(), &reading(72 * MIN, None, &[]), &[], true).unwrap();
         assert_eq!(done.len(), 1);
         assert_eq!(done[0].ended_at, Some(done[0].last_seen_at));
+    }
+
+    #[test]
+    fn without_alerts_only_a_job_written_on_is_followed() {
+        let conn = open_in_memory();
+        add(&conn, &lab()).unwrap();
+        let read = |at: u64, job| follow(&conn, &lab(), &reading(at * MIN, job, &[0]), &[], false);
+        read(10, Some((7, 300))).unwrap();
+        assert!(records::running(&conn).unwrap().is_empty());
+
+        note(&conn, &seen(600_000, 300), "seed 3").unwrap();
+        note(&conn, &seen(601_000, 301), "seed 4").unwrap(); // the same job
+        let running = records::running(&conn).unwrap();
+        assert_eq!((running.len(), running[0].aim.as_str()), (1, "seed 4"));
+        assert!(alerts::busy(&conn).unwrap().is_empty()); // not read in the background
+
+        read(20, Some((7, 900))).unwrap();
+        read(21, None).unwrap();
+        let done = read(22, None).unwrap();
+        assert_eq!((done.len(), done[0].aim.as_str()), (1, "seed 4"));
+        // Saved late, after its end: still that job.
+        note(&conn, &seen(1_200_000, 900), "seed 5").unwrap();
+        assert_eq!(ended(&conn).unwrap()[0].aim, "seed 5");
+        assert!(records::running(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_job_written_on_goes_on_when_alerts_are_switched_off() {
+        let conn = watched();
+        follow(
+            &conn,
+            &lab(),
+            &reading(10 * MIN, Some((7, 300)), &[0]),
+            &[],
+            true,
+        )
+        .unwrap();
+        note(&conn, &seen(600_000, 300), "seed 3").unwrap();
+        alerts::set(&conn, &lab(), false).unwrap();
+        assert_eq!(records::running(&conn).unwrap().len(), 1);
+        note(&conn, &seen(600_000, 300), "").unwrap(); // taken back
+        alerts::set(&conn, &lab(), false).unwrap();
+        assert!(records::running(&conn).unwrap().is_empty());
+        note(&conn, &seen(600_000, 300), " ").unwrap(); // nothing to keep
+        assert!(records::running(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_try_with_a_title_is_kept() {
+        let conn = watched();
+        note(&conn, &seen(60_000, 5), "does it start").unwrap();
+        for at in [80_000, 100_000] {
+            follow(&conn, &lab(), &reading(at, None, &[]), &[], true).unwrap();
+        }
+        assert_eq!(ended(&conn).unwrap().len(), 1);
     }
 }

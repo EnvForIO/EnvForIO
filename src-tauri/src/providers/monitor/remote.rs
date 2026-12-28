@@ -240,6 +240,12 @@ impl MonitorSource for RemoteSource {
         }
     }
 
+    fn retry(&mut self) {
+        if !self.running() {
+            self.started = None;
+        }
+    }
+
     fn pause(&mut self) {
         self.stop();
         self.started = None;
@@ -255,6 +261,34 @@ mod tests {
         let crlf = "if true\r\nthen\r\n  :\r\nfi\r\n";
         assert_eq!(unix_lines(crlf), "if true\nthen\n  :\nfi\n");
         assert!(!unix_lines(SCRIPT).contains('\r'));
+    }
+
+    #[test]
+    fn a_retry_connects_at_once_but_leaves_a_working_session_alone() {
+        // The label says which: one that fails at once, one that stays.
+        let command = |label: &str| {
+            let mut c = Command::new("sh");
+            c.args(["-c", label]);
+            c
+        };
+        let mut failed = RemoteSource::new("exit 1", command);
+        failed.sample();
+        while failed.running() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let first = failed.started;
+        failed.sample();
+        assert_eq!(failed.started, first, "waits before it knocks again");
+        failed.retry();
+        failed.sample();
+        assert_ne!(failed.started, first);
+
+        let mut working = RemoteSource::new("sleep 30", command);
+        working.sample();
+        let first = working.started;
+        working.retry();
+        working.sample();
+        assert_eq!(working.started, first);
     }
 
     /// Runs remote.sh through a local `sh -s` (the same path as ssh and
