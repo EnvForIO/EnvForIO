@@ -46,6 +46,15 @@ impl Row {
         self.values.get(i)
     }
 
+    /// What the user knows it by; its first line, where that is a text.
+    pub fn title(&self) -> Option<String> {
+        let named = ["title", "name", "label", "problem", "text"];
+        named.iter().find_map(|column| match self.get(column) {
+            Some(Value::Text(text)) => text.trim().lines().next().map(String::from),
+            _ => None,
+        })
+    }
+
     pub fn has_id(&self) -> bool {
         self.columns.iter().any(|c| c == "id")
     }

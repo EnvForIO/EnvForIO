@@ -1,4 +1,4 @@
-//! A row with everything that goes when it is deleted, so it can come back.
+//! Rows with everything that goes when they are deleted, so they can come back.
 //!
 //! What that is, the schema says: rows that refer to it with ON DELETE
 //! CASCADE are deleted too, and theirs in turn; those with SET NULL only
@@ -18,6 +18,7 @@ use super::rows::{
     find, give_up_taken, insert, read, references, renumber, Key, NewIds, Reference, Row,
 };
 use crate::errors::{AppError, AppResult};
+use crate::service::timer;
 
 /// How putting rows back went.
 #[derive(Debug, Default)]
@@ -36,20 +37,30 @@ struct Link {
 
 #[derive(Debug, Clone)]
 pub struct Removed {
-    pub rows: Vec<Row>, // the deleted row itself first
+    pub rows: Vec<Row>, // of one deleted row, that row first
+    roots: Vec<Key>,    // what was deleted by name
     outside: Vec<Key>,  // what they refer to that stays
     links: Vec<Link>,
 }
 
 /// Reads the row `id` of `table` and all that deleting it takes along.
 pub fn collect(conn: &Connection, table: &str, id: i64) -> AppResult<Removed> {
+    collect_all(conn, table, &[id])
+}
+
+pub fn collect_all(conn: &Connection, table: &str, ids: &[i64]) -> AppResult<Removed> {
     let references = references(conn)?;
     let mut removed = Removed {
         rows: Vec::new(),
+        roots: Vec::new(),
         outside: Vec::new(),
         links: Vec::new(),
     };
-    let mut waiting = vec![(table.to_string(), id)];
+    for id in ids {
+        let root = read(conn, table, *id)?;
+        removed.roots.extend(root.map(|row| row.key()));
+    }
+    let mut waiting: Vec<_> = ids.iter().map(|id| (table.to_string(), *id)).collect();
     let mut seen = HashSet::new();
     while let Some((table, id)) = waiting.pop() {
         if !seen.insert((table.clone(), id)) {
@@ -89,7 +100,57 @@ pub fn collect(conn: &Connection, table: &str, id: i64) -> AppResult<Removed> {
     Ok(removed)
 }
 
+/// Deletes rows that an undo had put back, with all that goes with them.
+pub fn delete_again(tx: &Connection, roots: &[Key]) -> AppResult<Removed> {
+    let mut ids = Vec::new();
+    for key in roots {
+        ids.extend(find(tx, key)?.map(|row| row.id));
+    }
+    let Some(Key { table, .. }) = roots.first().filter(|_| !ids.is_empty()) else {
+        return Err(AppError::invalid("it is already gone"));
+    };
+    let mut removed = collect_all(tx, table, &ids)?;
+    if removed.is_timed() {
+        timer::stop(tx)?; // see `UndoStack::remove_all`
+        removed = collect_all(tx, table, &ids)?;
+    }
+    for id in ids {
+        for r in references(tx)?
+            .iter()
+            .filter(|r| r.to == *table && !r.cascade)
+        {
+            // The schema does not do this for every table, see `references`.
+            let sql = format!(
+                "UPDATE {0} SET {1} = NULL WHERE {1} = ?1",
+                r.table, r.column
+            );
+            tx.execute(&sql, params![id])?;
+        }
+        tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
+    }
+    Ok(removed)
+}
+
 impl Removed {
+    /// What was deleted by name.
+    pub fn titles(&self) -> Vec<String> {
+        let is_root = |row: &&Row| self.roots.contains(&row.key());
+        self.rows
+            .iter()
+            .filter(is_root)
+            .filter_map(Row::title)
+            .collect()
+    }
+
+    /// Those rows once they are back.
+    pub fn roots_as(&self, new_ids: &NewIds) -> Vec<Key> {
+        let mut roots = self.roots.clone();
+        for key in &mut roots {
+            renumber(&mut key.id, &key.table, new_ids);
+        }
+        roots
+    }
+
     /// Is one of these rows a running timer?
     pub fn is_timed(&self) -> bool {
         self.rows
@@ -124,7 +185,7 @@ impl Removed {
                 }
             }
         }
-        for key in &mut self.outside {
+        for key in self.outside.iter_mut().chain(&mut self.roots) {
             renumber(&mut key.id, &key.table, new_ids);
         }
         for link in &mut self.links {
@@ -180,8 +241,8 @@ impl Removed {
         }
         follow_projects(tx, &back.rows)?;
         self.drop_dangling(tx, &references)?;
-        if let Some(root) = back.rows.first() {
-            if read(tx, &root.table, root.id)?.is_none() {
+        for root in &back.roots {
+            if find(tx, root)?.is_none() {
                 return Err(AppError::invalid("what it belonged to is gone"));
             }
         }

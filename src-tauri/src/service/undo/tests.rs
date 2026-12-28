@@ -8,13 +8,18 @@ use crate::db::open_in_memory;
 use crate::domain::paper_ref::PaperMeta;
 use crate::entity::paper::PaperRelation;
 use crate::entity::task::Task;
+use crate::service::tasks::many::{self, TaskChange};
 use crate::service::tasks::mutation::{self as tasks, add_subtask, create, delete, set_done};
 use crate::service::tasks::partial::complete_partially;
 use crate::service::tasks::query::{self, TaskView};
 use crate::service::{ideas, papers, projects};
 
 fn undo(stack: &mut UndoStack, conn: &mut Connection) -> String {
-    stack.undo(conn).unwrap().unwrap()
+    let undone = stack.undo(conn).unwrap().unwrap();
+    [undone.what, undone.note.unwrap_or_default()]
+        .join(" ")
+        .trim()
+        .into()
 }
 
 /// Why the next undo fails.
@@ -102,6 +107,7 @@ fn full_idea(conn: &mut Connection) -> (i64, i64, i64) {
     )
     .unwrap();
     let idea = ideas::mutation::create(conn, "Idea").unwrap().id;
+    ideas::parts::add_usual_steps(conn, idea).unwrap();
     ideas::mutation::set_project(conn, idea, Some(1)).unwrap();
     let tag = ideas::mutation::create_tag(conn, "hot", "#ff0000")
         .unwrap()
@@ -338,6 +344,7 @@ fn an_id_used_again_is_left_alone() {
     remove(&mut conn, &mut stack, "ideas", idea);
     let newer = ideas::mutation::create(&mut conn, "Newer").unwrap().id;
     assert_eq!(newer, idea);
+    ideas::parts::add_usual_steps(&mut conn, newer).unwrap(); // take the ids too
 
     undo(&mut stack, &mut conn);
     let title = |id: i64| ideas::query::get(&conn, id).unwrap().title;
@@ -442,7 +449,7 @@ fn a_paper_added_again_does_not_keep_the_old_one_away() {
     let again = papers::mutation::insert(&conn, &paper()).unwrap().id;
 
     let told = undo(&mut stack, &mut conn);
-    assert_eq!(told, "papers (without its DOI, another one has it now)");
+    assert_eq!(told, "papers Without its DOI, another one has it now.");
     let doi = |conn: &Connection, id| papers::query::get(conn, id).unwrap().doi;
     assert_eq!(doi(&conn, again).as_deref(), Some("10.1/x"));
     assert_eq!(doi(&conn, old + 1), None);
@@ -561,4 +568,173 @@ fn a_result_outlives_its_idea_and_goes_back_to_it() {
     assert_eq!(title(kept).as_deref(), Some("Idea"));
     assert_eq!(title(moved).as_deref(), Some("Other"));
     assert_eq!(title(gone), None);
+}
+
+// ---------------------------------------------------------------------------
+// Several tasks at once
+
+/// Tasks a, b (with a subtask) and c, and what one change to all did.
+fn three(conn: &mut Connection, stack: &mut UndoStack) -> [i64; 4] {
+    let [a, b, c] = ["a", "b", "c"].map(|title| add(conn, stack, title).id);
+    let sub = add_subtask(conn, b, "of b", &None).unwrap().id;
+    [a, b, sub, c]
+}
+
+#[test]
+fn several_tasks_change_and_come_back_in_one_step() {
+    let mut conn = open_in_memory();
+    let mut stack = UndoStack::default();
+    let ids = three(&mut conn, &mut stack);
+    let before = everything(&conn);
+    let changes = [
+        TaskChange::Plan {
+            date: Some("2026-11-21".into()),
+        },
+        TaskChange::Done { done: true },
+        TaskChange::Important { important: true },
+    ];
+    for change in changes {
+        let run = |db: &mut Connection| many::change(db, &ids, &change);
+        stack
+            .change(&mut conn, &change.label(ids.len()), &ids, run)
+            .unwrap();
+        assert_ne!(everything(&conn), before);
+        assert!(undo(&mut stack, &mut conn).ends_with("4 tasks"));
+        assert_eq!(everything(&conn), before);
+    }
+}
+
+#[test]
+fn a_change_that_fails_on_the_third_task_changes_none() {
+    let mut conn = open_in_memory();
+    let mut stack = UndoStack::default();
+    let [a, b, _, _] = three(&mut conn, &mut stack);
+    let (before, latest) = (everything(&conn), stack.latest());
+    let ids = [a, b, 999];
+    let done = TaskChange::Done { done: true };
+    let run = |db: &mut Connection| many::change(db, &ids, &done);
+    assert!(stack.change(&mut conn, "Complete", &ids, run).is_err());
+    let delete = |db: &Connection| many::delete(db, &ids);
+    assert!(stack
+        .remove_all(&mut conn, "Delete", "tasks", &ids, delete)
+        .is_err());
+    assert_eq!(everything(&conn), before);
+    assert_eq!(stack.latest(), latest);
+}
+
+#[test]
+fn one_undo_brings_back_all_that_were_deleted() {
+    let mut conn = open_in_memory();
+    let mut stack = UndoStack::default();
+    let [a, b, sub, c] = three(&mut conn, &mut stack);
+    let before = everything(&conn);
+    // The subtask is picked along with its task.
+    let ids = [c, sub, b];
+    let delete = |db: &Connection| many::delete(db, &ids);
+    let change = stack
+        .remove_all(&mut conn, "Delete 3 tasks", "tasks", &ids, delete)
+        .unwrap();
+    assert_eq!(count(&conn, "tasks"), 1);
+    // Something else came in between.
+    rename(&mut conn, &mut stack, a, "a2");
+    assert_eq!(
+        stack.undo_one(&mut conn, change).unwrap().what,
+        "Delete 3 tasks"
+    );
+    undo(&mut stack, &mut conn);
+    assert_eq!(everything(&conn), before);
+}
+
+/// Undoes the last change, does it again, and undoes that: the first and the
+/// last message.
+fn there_and_back(conn: &mut Connection, stack: &mut UndoStack) -> [Undone; 2] {
+    let after = everything(conn);
+    let undone = stack.undo(conn).unwrap().unwrap();
+    let before = everything(conn);
+    let redone = stack.undo_one(conn, undone.back).unwrap();
+    assert!(redone.is_redo && !undone.is_redo);
+    assert_eq!(everything(conn), after);
+    assert_eq!(stack.latest(), Some(redone.back));
+    stack.undo(conn).unwrap();
+    assert_eq!(everything(conn), before);
+    [undone, redone]
+}
+
+#[test]
+fn an_undo_names_what_it_did_and_can_be_done_again() {
+    let mut conn = open_in_memory();
+    let mut stack = UndoStack::default();
+    add(&mut conn, &mut stack, "send draft");
+    let [undone, redone] = there_and_back(&mut conn, &mut stack);
+    assert_eq!(undone.titles, ["send draft"]);
+    assert_eq!(
+        (undone.outcome, redone.outcome),
+        (UndoOutcome::Gone, UndoOutcome::Back)
+    );
+
+    let t = add(&mut conn, &mut stack, "figures");
+    add_subtask(&conn, t.id, "plot", &None).unwrap();
+    stack
+        .change(&mut conn, "Finish task", &[t.id], |db| {
+            set_done(db, t.id, true)
+        })
+        .unwrap();
+    let [undone, redone] = there_and_back(&mut conn, &mut stack);
+    assert_eq!(undone.titles, ["figures"]); // not its subtask
+    assert_eq!(
+        (undone.outcome, redone.outcome),
+        (UndoOutcome::Changed, UndoOutcome::Changed)
+    );
+
+    for table in ["ideas", "papers", "tasks"] {
+        let (mut conn, mut stack) = (open_in_memory(), UndoStack::default());
+        let (idea, paper, task) = full_idea(&mut conn);
+        let id = match table {
+            "ideas" => idea,
+            "papers" => paper,
+            _ => task,
+        };
+        remove(&mut conn, &mut stack, table, id);
+        let [undone, redone] = there_and_back(&mut conn, &mut stack);
+        assert_eq!(
+            (undone.outcome, redone.outcome),
+            (UndoOutcome::Back, UndoOutcome::Gone)
+        );
+        assert_eq!((undone.titles.len(), undone.titles), (1, redone.titles));
+    }
+}
+
+#[test]
+fn a_moved_deadline_and_its_phases_are_one_undo() {
+    use crate::service::projects::mutation::{self, PhaseEnd, ProjectInput};
+    let mut conn = open_in_memory();
+    let mut stack = UndoStack::default();
+    let mut input = ProjectInput {
+        name: "ICML".into(),
+        color: "#3b82f6".into(),
+        start_date: None,
+        deadline: Some("2027-01-28".into()),
+        buffer_days: 0,
+        is_archived: false,
+    };
+    let id = mutation::create(&mut conn, &input, "conference", None)
+        .unwrap()
+        .id;
+    let modules = projects::query::modules(&conn, id).unwrap();
+    input.deadline = Some("2027-01-21".into());
+    let phases = [PhaseEnd {
+        id: modules[0].id,
+        end_date: "2026-12-31".into(),
+    }];
+    let rows = [("projects", id), ("modules", modules[0].id)];
+    stack
+        .change_rows(&mut conn, "Edit project", &[], &rows, |db| {
+            mutation::update(db, id, &input, &phases)
+        })
+        .unwrap();
+    let [undone, _] = there_and_back(&mut conn, &mut stack);
+    assert_eq!(undone.titles, ["ICML"]);
+    let deadline = projects::query::get(&conn, id).unwrap().deadline;
+    assert_eq!(deadline.as_deref(), Some("2027-01-28"));
+    assert_eq!(projects::query::modules(&conn, id).unwrap(), modules);
 }

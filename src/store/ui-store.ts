@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
-import type { TaskView } from '@/lib/tauri-bindings'
+import type { IdeaFilter, TaskView } from '@/lib/tauri-bindings'
+import type { CalendarMode } from '@/pages/calendar/calendar-range'
+import { savedMode } from '@/pages/calendar/saved-mode'
+import { NO_FILTER } from '@/pages/ideas/status'
+import { isResearchTab, type ResearchTab } from '@/pages/research/tabs'
+import { useNotesStore } from './notes-store'
 
 interface UIState {
   leftSidebarVisible: boolean
@@ -15,18 +20,28 @@ interface UIState {
   selectedProjectId: number | null
   /** A full page in the middle pane instead of a list or project. */
   page: MainPage | null
-  /** The idea the Ideas page opens with (set when jumping from the overview). */
+  /** The tab of Research shown last, for coming back to it. */
+  researchTab: ResearchTab
+  /** The idea open in Ideas, also while another page shows. */
   focusIdeaId: number | null
+  ideaFilter: IdeaFilter
+  /** The part of the idea to scroll to; its page takes it back to null. */
+  ideaSection: IdeaSection | null
+  /** A new idea being typed. */
+  ideaDraft: string
   /** The paper the Library opens with (set by a link to it). */
   focusPaperId: number | null
+  /** The text in its notes to go on after, if a link asked for that. */
+  paperNotesAfter: string | null
   /** The note the Notes page shows; null for the one open last. */
   notePath: string | null
   /** Where the cursor goes in the note just opened, if anywhere. */
   noteFocus: NoteFocus | null
   /** The task open in the details pane, or null when it is closed. */
   selectedTaskId: number | null
-  /** The day the calendar page opens on (set from the desktop widget). */
+  /** The day the calendar shows, or its week or month; null follows today. */
   calendarDate: string | null
+  calendarMode: CalendarMode
   /** How a project page shows its tasks: grouped by module, or as a board. */
   projectView: 'list' | 'board'
 
@@ -46,19 +61,41 @@ interface UIState {
   selectTask: (id: number | null) => void
   selectProject: (id: number) => void
   openPage: (page: MainPage) => void
-  openIdea: (id: number) => void
-  openPaper: (id: number) => void
+  /** Research on the tab shown last. */
+  openResearch: () => void
+  /** Changes what Ideas shows, without going there. */
+  setIdeas: (
+    change: Partial<
+      Pick<UIState, 'focusIdeaId' | 'ideaFilter' | 'ideaSection' | 'ideaDraft'>
+    >
+  ) => void
+  /** Shows a task in its list, with its details. */
+  openTask: (task: { id: number; projectId: number | null }) => void
+  /** `section`: at this part of it. */
+  openIdea: (id: number, section?: IdeaSection) => void
+  openPaper: (id: number, notesAfter?: string) => void
   openNote: (path: string, focus?: NoteFocus) => void
-  /** The open note is at another path now, or gone. */
+  /** The open note is at another path now, or gone; or it is one of the
+   *  results of a search, which stays. */
   setNotePath: (path: string | null) => void
   setProjectView: (view: 'list' | 'board') => void
   openCalendarAt: (date: string) => void
+  setCalendar: (
+    change: Partial<Pick<UIState, 'calendarDate' | 'calendarMode'>>
+  ) => void
 }
 
-/** A new note starts with its name, today's with its text. */
-export type NoteFocus = 'title' | 'text'
+/** The parts of an idea's page a link can lead to: `progress` is its
+ *  checklist, `problems` the open questions and `log` the results. */
+export type IdeaSection =
+  'progress' | 'todos' | 'notes' | 'problems' | 'papers' | 'log'
 
-export type PreferencePane = 'general' | 'planning' | 'appearance' | 'backups'
+/** A new note starts with its name, today's with its text, one to go on with
+ *  after the words written last. */
+export type NoteFocus = 'title' | 'text' | { after: string }
+
+export type PreferencePane =
+  'general' | 'shortcuts' | 'planning' | 'appearance' | 'backups'
 
 /** The full pages the middle pane can show instead of a list or project. */
 export type MainPage =
@@ -72,9 +109,16 @@ export type MainPage =
   | 'monitor'
   | 'reader'
 
+/**
+ * The pages that have tasks to open: the lists and projects (null), the
+ * calendar, and Research with its todos. Only these have a details button.
+ */
+export const hasTasks = (page: MainPage | null): boolean =>
+  page === null || page === 'calendar' || page === 'research'
+
 export const useUIStore = create<UIState>()(
   devtools(
-    set => ({
+    (set, get) => ({
       leftSidebarVisible: true,
       rightSidebarVisible: false, // the details pane opens when a task is selected
       commandPaletteOpen: false,
@@ -83,13 +127,19 @@ export const useUIStore = create<UIState>()(
       selectedView: 'MyDay',
       selectedProjectId: null,
       page: null,
+      researchTab: 'research',
       focusIdeaId: null,
+      ideaFilter: NO_FILTER,
+      ideaSection: null,
+      ideaDraft: '',
       focusPaperId: null,
+      paperNotesAfter: null,
       notePath: null,
       noteFocus: null,
       selectedTaskId: null,
       projectView: 'list',
       calendarDate: null,
+      calendarMode: savedMode(),
 
       toggleLeftSidebar: () =>
         set(
@@ -176,23 +226,38 @@ export const useUIStore = create<UIState>()(
 
       openPage: page =>
         set(
-          {
+          state => ({
             page,
-            focusIdeaId: null,
-            focusPaperId: null,
+            researchTab: isResearchTab(page) ? page : state.researchTab,
+            // Asked for once: later the page opens where it was left.
+            noteFocus: null,
+            paperNotesAfter: null,
             selectedProjectId: null,
             selectedTaskId: null,
             rightSidebarVisible: false,
-          },
+          }),
           undefined,
           'openPage'
         ),
 
-      openIdea: id =>
+      openResearch: () => get().openPage(get().researchTab),
+
+      setIdeas: change => set(change, undefined, 'setIdeas'),
+
+      openTask: ({ id, projectId }) => {
+        if (projectId === null) get().selectView('Tasks')
+        else get().selectProject(projectId)
+        get().selectTask(id)
+      },
+
+      openIdea: (id, section) =>
         set(
           {
             page: 'ideas',
+            researchTab: 'ideas',
             focusIdeaId: id,
+            ideaSection: section ?? null,
+            ideaFilter: NO_FILTER, // so that the list has it
             selectedProjectId: null,
             selectedTaskId: null,
             rightSidebarVisible: false,
@@ -201,11 +266,13 @@ export const useUIStore = create<UIState>()(
           'openIdea'
         ),
 
-      openPaper: id =>
+      openPaper: (id, notesAfter) =>
         set(
           {
             page: 'papers',
+            researchTab: 'papers',
             focusPaperId: id,
+            paperNotesAfter: notesAfter ?? null,
             selectedProjectId: null,
             selectedTaskId: null,
             rightSidebarVisible: false,
@@ -214,7 +281,9 @@ export const useUIStore = create<UIState>()(
           'openPaper'
         ),
 
-      openNote: (path, focus) =>
+      openNote: (path, focus) => {
+        // An old search would hide where the note is in the tree.
+        useNotesStore.getState().setSearch('')
         set(
           {
             page: 'notes',
@@ -226,7 +295,8 @@ export const useUIStore = create<UIState>()(
           },
           undefined,
           'openNote'
-        ),
+        )
+      },
 
       setNotePath: path =>
         set({ notePath: path, noteFocus: null }, undefined, 'setNotePath'),
@@ -243,6 +313,8 @@ export const useUIStore = create<UIState>()(
           undefined,
           'openCalendarAt'
         ),
+
+      setCalendar: change => set(change, undefined, 'setCalendar'),
 
       setProjectView: view =>
         set({ projectView: view }, undefined, 'setProjectView'),

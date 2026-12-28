@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { StartPage, TaskView } from '@/lib/tauri-bindings'
+import { useJobStore } from '@/store/job-store'
 import { useUIStore, type MainPage } from '@/store/ui-store'
 
 interface SidebarPage {
@@ -45,7 +46,10 @@ export const SIDEBAR_PAGES: Record<StartPage, SidebarPage> = {
   research: page('research', LightbulbIcon),
   notes: page('notes', NotebookPenIcon),
   reader: page('reader', RssIcon),
-  monitor: page('monitor', ActivityIcon),
+  monitor: {
+    ...page('monitor', ActivityIcon),
+    open: () => useJobStore.getState().showMonitor(),
+  },
   stats: page('stats', ChartColumnIcon),
 }
 

@@ -15,6 +15,6 @@ it('says which backup was used and where the old file is', async () => {
     kept: 'C:\\data\\envio_old.db',
   })
   render(<Window />)
-  expect(await screen.findByText(/backup of .*27.*2026/)).toBeInTheDocument()
+  expect(await screen.findByText(/backup of .*09:15/)).toBeInTheDocument()
   expect(screen.getByText(/envio_old\.db/)).toBeInTheDocument()
 })

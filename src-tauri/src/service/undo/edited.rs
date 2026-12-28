@@ -1,4 +1,5 @@
-//! What a change did to tasks: the columns it changed and the tasks it added.
+//! What a change did to tasks (and to a project with its phases): the columns
+//! it changed and the tasks it added.
 //!
 //! Undo puts back only those columns, and only where they still hold what
 //! the change wrote. All else stays: later subtasks, timer sessions, and
@@ -20,7 +21,7 @@ const TIMED: &str = "actual_minutes";
 
 #[derive(Debug, Clone)]
 struct Edit {
-    task: Key,
+    row: Key,
     columns: Vec<(String, Value, Value)>, // name, before, after
 }
 
@@ -30,9 +31,9 @@ pub struct Edited {
     added: Vec<Removed>, // as they were right after
 }
 
-/// The tasks a change is about to touch.
+/// The rows a change is about to touch.
 pub struct Before {
-    tasks: Vec<Row>,
+    rows: Vec<Row>,
     last_id: i64,
 }
 
@@ -42,8 +43,9 @@ fn ids(conn: &Connection, sql: &str, id: i64) -> AppResult<Vec<i64>> {
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
-/// Reads tasks `of` and their subtasks, which finishing a task changes too.
-pub fn before(conn: &Connection, of: &[i64]) -> AppResult<Before> {
+/// Reads tasks `of` and their subtasks, which finishing a task changes too,
+/// and rows of other tables: (table, id).
+pub fn before(conn: &Connection, of: &[i64], others: &[(&str, i64)]) -> AppResult<Before> {
     let mut tasks: Vec<Row> = Vec::new();
     for id in of {
         for id in ids(
@@ -56,19 +58,25 @@ pub fn before(conn: &Connection, of: &[i64]) -> AppResult<Before> {
             }
         }
     }
+    for (table, id) in others {
+        tasks.extend(read(conn, table, *id)?);
+    }
     let last_id = conn.query_row("SELECT coalesce(max(id), 0) FROM tasks", [], |r| r.get(0))?;
-    Ok(Before { tasks, last_id })
+    Ok(Before {
+        rows: tasks,
+        last_id,
+    })
 }
 
 impl Before {
     /// What has changed since; None if nothing worth an undo.
     pub fn compare(self, conn: &Connection) -> AppResult<Option<Edited>> {
         let mut edits = Vec::new();
-        for old in self.tasks {
+        for old in self.rows {
             let Some(new) = find(conn, &old.key())? else {
                 continue;
             };
-            let task = old.key();
+            let row = old.key();
             let columns: Vec<_> = old
                 .columns
                 .into_iter()
@@ -77,7 +85,7 @@ impl Before {
                 .map(|(name, (old, new))| (name, old, new))
                 .collect();
             if columns.iter().any(|(name, _, _)| name != TOUCHED) {
-                edits.push(Edit { task, columns });
+                edits.push(Edit { row, columns });
             }
         }
         // New ids are always higher than those in use.
@@ -101,33 +109,58 @@ fn as_added(then: &Removed, now: &Removed) -> bool {
 }
 
 impl Edited {
-    /// Undoes it, inside a transaction of the caller's.
-    pub fn undo(&self, tx: &Connection) -> AppResult<()> {
+    pub fn is_empty(&self) -> bool {
+        self.edits.is_empty() && self.added.is_empty()
+    }
+
+    /// The tasks it changed by name, not the subtasks that only went along.
+    pub fn titles(&self, conn: &Connection) -> AppResult<Vec<String>> {
+        let mut titles = Vec::new();
+        for edit in &self.edits {
+            let row = find(conn, &edit.row)?;
+            let is_part = row.as_ref().is_some_and(|row| match row.get("parent_id") {
+                Some(Value::Integer(parent)) => self.edits.iter().any(|e| e.row.id == *parent),
+                _ => false,
+            });
+            // A project's phases are not what the change is called after.
+            if !is_part && edit.row.table != "modules" {
+                titles.extend(row.and_then(|row| row.title()));
+            }
+        }
+        Ok(titles)
+    }
+
+    /// Undoes it, inside a transaction of the caller's. Returns what does it
+    /// again: the opposite edits, and the tasks it had added.
+    pub fn undo(&self, tx: &Connection) -> AppResult<(Edited, Vec<Removed>)> {
+        let mut removed = Vec::new();
         for task in &self.added {
             let id = task.rows[0].id;
             if find(tx, &task.rows[0].key())?.is_none() {
                 return Err(AppError::invalid("the task is already gone"));
             }
-            // There is no redo: what was put into it since would be lost.
-            if !as_added(task, &collect(tx, "tasks", id)?) {
+            // What was put into it since would go with it.
+            let now = collect(tx, "tasks", id)?;
+            if !as_added(task, &now) {
                 return Err(AppError::invalid("the task has been used since"));
             }
+            removed.push(now);
             tx.execute("DELETE FROM tasks WHERE id = ?1", params![id])?;
         }
-        let mut undone = self.edits.is_empty();
+        let mut edits = Vec::new();
         for edit in &self.edits {
-            undone |= edit.undo(tx)?;
+            edits.extend(edit.undo(tx)?);
         }
-        if undone {
-            Ok(())
-        } else {
-            Err(AppError::invalid("it has been changed or deleted since"))
+        if edits.is_empty() && !self.edits.is_empty() {
+            return Err(AppError::invalid("it has been changed or deleted since"));
         }
+        let added = Vec::new();
+        Ok((Edited { edits, added }, removed))
     }
 
     pub fn renumber(&mut self, references: &[Reference], new_ids: &NewIds) {
         for edit in &mut self.edits {
-            renumber(&mut edit.task.id, "tasks", new_ids);
+            renumber(&mut edit.row.id, &edit.row.table, new_ids);
         }
         for task in &mut self.added {
             task.renumber(references, new_ids);
@@ -136,10 +169,10 @@ impl Edited {
 }
 
 impl Edit {
-    /// Says whether there was still something to put back.
-    fn undo(&self, tx: &Connection) -> AppResult<bool> {
-        let Some(now) = find(tx, &self.task)? else {
-            return Ok(false);
+    /// Returns the opposite edit; None if there was nothing left to put back.
+    fn undo(&self, tx: &Connection) -> AppResult<Option<Edit>> {
+        let Some(now) = find(tx, &self.row)? else {
+            return Ok(None);
         };
         let back: Vec<_> = self
             .columns
@@ -147,14 +180,20 @@ impl Edit {
             .filter(|(name, _, after)| now.get(name) == Some(after))
             .collect();
         if back.iter().all(|(name, _, _)| name == TOUCHED) {
-            return Ok(false);
+            return Ok(None);
         }
         let set: Vec<String> = back
             .iter()
             .map(|(name, _, _)| format!("{name} = ?"))
             .collect();
-        let sql = format!("UPDATE tasks SET {} WHERE id = {}", set.join(", "), now.id);
+        let (table, set) = (&self.row.table, set.join(", "));
+        let sql = format!("UPDATE {table} SET {set} WHERE id = {}", now.id);
         tx.execute(&sql, params_from_iter(back.iter().map(|(_, old, _)| old)))?;
-        Ok(true)
+        let opposite =
+            |(name, old, new): &(String, Value, Value)| (name.clone(), new.clone(), old.clone());
+        Ok(Some(Edit {
+            row: self.row.clone(),
+            columns: back.into_iter().map(opposite).collect(),
+        }))
     }
 }

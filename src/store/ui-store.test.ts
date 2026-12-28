@@ -78,7 +78,7 @@ describe('UIStore', () => {
     expect(useUIStore.getState().commandPaletteOpen).toBe(false)
   })
 
-  it('opens an idea from the overview and forgets it on the next page', () => {
+  it('opens an idea and still has it after another page', () => {
     const { openIdea, openPage } = useUIStore.getState()
     openIdea(7)
     expect(useUIStore.getState()).toMatchObject({
@@ -87,17 +87,21 @@ describe('UIStore', () => {
     })
     openPage('papers')
     openPage('ideas')
-    expect(useUIStore.getState().focusIdeaId).toBeNull()
+    expect(useUIStore.getState().focusIdeaId).toBe(7)
   })
 
-  it('opens a paper from a link and forgets it on the next page', () => {
-    const { openPaper, openPage } = useUIStore.getState()
+  it('comes back to the last tab of Research, and its paper', () => {
+    const { openPaper, openPage, openResearch } = useUIStore.getState()
     openPaper(5)
     expect(useUIStore.getState()).toMatchObject({
       page: 'papers',
       focusPaperId: 5,
     })
-    openPage('papers')
-    expect(useUIStore.getState().focusPaperId).toBeNull()
+    openPage('monitor')
+    openResearch()
+    expect(useUIStore.getState()).toMatchObject({
+      page: 'papers',
+      focusPaperId: 5,
+    })
   })
 })

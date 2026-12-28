@@ -9,8 +9,10 @@ import { PanelLeftIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { MacOSWindowControls } from '@/components/titlebar/MacOSWindowControls'
 import { Button } from '@/components/ui/button'
 import { useIsMacOS } from '@/hooks/use-platform'
+import { useRail } from '@/hooks/use-rail'
 import { useWidth } from '@/hooks/use-width'
 import { SidebarTimer } from '@/pages/timer/SidebarTimer'
+import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import { navItemClass } from './nav-item'
@@ -20,6 +22,7 @@ import { SidebarProjects } from './SidebarProjects'
 
 export function Sidebar() {
   const { t } = useTranslation()
+  useRail()
   const isOpen = useUIStore(state => state.leftSidebarVisible)
   const toggle = useUIStore(state => state.toggleLeftSidebar)
   const openSearch = useUIStore(state => state.toggleCommandPalette)
@@ -35,7 +38,7 @@ export function Sidebar() {
       size="icon-sm"
       className="app-bar-button"
       title={fold}
-      aria-label={fold}
+      keys="CmdOrCtrl+1"
       aria-expanded={isOpen}
       onClick={toggle}
     >
@@ -62,7 +65,7 @@ export function Sidebar() {
               size="icon-sm"
               className="app-bar-button ms-auto"
               title={t('layout.search')}
-              aria-label={t('layout.search')}
+              keys="CmdOrCtrl+K"
               onClick={openSearch}
             >
               <SearchIcon />
@@ -81,7 +84,8 @@ export function Sidebar() {
           <button
             type="button"
             className={navItemClass(false)}
-            title={isOpen ? undefined : t('titlebar.settings')}
+            aria-label={isOpen ? undefined : t('titlebar.settings')}
+            {...tip(isOpen ? undefined : t('titlebar.settings'))}
             onClick={openPreferences}
           >
             <SettingsIcon className="nav-icon" />
