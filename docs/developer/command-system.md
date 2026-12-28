@@ -7,6 +7,8 @@ Commands are plain objects registered once and run from the command palette (Ctr
 | `types.ts`                         | `AppCommand`, `CommandContext`                              |
 | `registry.ts`                      | `registerCommands`, `getAllCommands`, `executeCommand`      |
 | `index.ts`                         | `initializeCommandSystem()`, called once from `src/App.tsx` |
+| `page-commands.ts`                 | The sidebar's pages and Research's tabs                     |
+| `project-commands.ts`              | One command per project, registered by `CommandPalette`     |
 | `navigation-commands.ts`           | Sidebars, preferences                                       |
 | `window-commands.ts`               | Close, minimize, maximize, fullscreen                       |
 | `help-commands.ts`                 | Check for updates, report a problem, open log folder        |
@@ -42,9 +44,13 @@ Commands are plain objects registered once and run from the command palette (Ctr
 3. Use `getState()` inside `execute` and `isAvailable`, never a store hook.
 4. If commands need a new shared action, add it to `CommandContext` in `types.ts` and to `use-command-context.ts`.
 
+## Commands That Change
+
+`registerCommands` returns a function that takes the commands out again, so commands built from data register in an effect, as `CommandPalette` does for projects. Their label is the user's own text: put it in `labelValues` and use a key that only holds the value (`"commands.openProject.label": "{{name}}"`).
+
 ## Groups
 
-`group` sets the palette heading, translated from `commands.group.<name>`. Keys exist for `navigation`, `settings`, `window`, `help` and `other`. The commands in `window-commands.ts` set no group, so they show under `other`.
+`group` sets the palette heading, translated from `commands.group.<name>`. Keys exist for `pages`, `projects`, `navigation`, `settings`, `window`, `help` and `other`. The commands in `window-commands.ts` set no group, so they show under `other`.
 
 ## Menus
 

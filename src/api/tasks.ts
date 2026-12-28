@@ -34,12 +34,14 @@ export const taskKeys = {
 
 export const TASKS_CHANGED = 'tasks-changed'
 
-/** Refetch tasks when another window changes them. Call once per window. */
+/** Refetch tasks and ideas when another window changes them. Call once per window. */
 export function useTaskSync(): void {
   const queryClient = useQueryClient()
   useEffect(() => {
     const unlisten = listen(TASKS_CHANGED, () => {
       void queryClient.invalidateQueries({ queryKey: taskKeys.all })
+      // Idea writes announce themselves the same way (see api/ideas.ts).
+      void queryClient.invalidateQueries({ queryKey: ['ideas'] })
     })
     return () => {
       void unlisten.then(stop => stop())

@@ -10,6 +10,7 @@ import { usePreferences, useSavePreferences } from '@/services/preferences'
 import { commands } from '@/lib/tauri-bindings'
 import { logger } from '@/lib/logger'
 import { LaunchAtLogin } from './LaunchAtLogin'
+import { StartPageSelect } from './StartPageSelect'
 import { UpdateSettings } from './UpdateSettings'
 
 export function GeneralPane() {
@@ -97,6 +98,12 @@ export function GeneralPane() {
       </SettingsSection>
 
       <SettingsSection title={t('preferences.general.startup')}>
+        <SettingsField
+          label={t('preferences.general.startPage')}
+          description={t('preferences.general.startPageDescription')}
+        >
+          <StartPageSelect />
+        </SettingsField>
         <SettingsField
           label={t('preferences.general.launchAtLogin')}
           description={t('preferences.general.launchAtLoginDescription')}

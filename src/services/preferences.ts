@@ -49,6 +49,7 @@ export function usePreferences() {
             text_size: 'medium',
           },
           check_for_updates: false,
+          start_page: 'myDay',
         }
       }
 

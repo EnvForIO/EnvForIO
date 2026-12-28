@@ -11,6 +11,7 @@ import { errorText, useAddPaper, usePaperCounts, usePapers } from '@/api/papers'
 import { AddRow } from '@/components/AddRow'
 import { FilterChip } from '@/components/FilterChip'
 import { ListDetail } from '@/components/ListDetail'
+import { useUIStore } from '@/store/ui-store'
 import type { ReadingStatus } from '@/lib/tauri-bindings'
 import { PaperDetail } from './PaperDetail'
 import { PaperRow } from './PaperRow'
@@ -20,7 +21,9 @@ export function PapersPage() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<ReadingStatus | null>(null)
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(
+    () => useUIStore.getState().focusPaperId
+  )
   const [draft, setDraft] = useState('')
   const { data: papers = [] } = usePapers({
     status,

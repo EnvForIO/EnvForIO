@@ -37,7 +37,7 @@ async function mount(): Promise<void> {
     return
   }
   const { renderMain } = await import('./windows/main')
-  renderMain(root)
+  await renderMain(root)
 }
 
 void mount()

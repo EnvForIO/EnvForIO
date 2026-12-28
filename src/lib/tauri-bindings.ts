@@ -53,6 +53,7 @@ export type {
   ConferenceList,
   Edition,
   Stage,
+  StartPage,
   MonitorTarget,
   MachineSample,
   GpuSample,

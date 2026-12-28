@@ -1488,7 +1488,11 @@ duo_style?: DuoStyle;
  * Ask GitHub for a newer release at startup. Off unless the user turns it on:
  * EnvForIO makes no network request on its own account by default.
  */
-check_for_updates?: boolean }
+check_for_updates?: boolean; 
+/**
+ * The page the main window opens on. Missing in files saved before it existed.
+ */
+start_page?: StartPage }
 export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
 export type BackupKind = "daily" | "update" | "restore"
 /**
@@ -1740,6 +1744,10 @@ error: string | null }
  * One round of submission: an optional abstract deadline, then the paper.
  */
 export type Stage = { abstractAt: number | null; deadlineAt: number | null; comment: string }
+/**
+ * The sidebar's pages, any of which EnvForIO can open on.
+ */
+export type StartPage = "myDay" | "important" | "tasks" | "calendar" | "research" | "reader" | "monitor" | "stats"
 export type Stats = { from: string; to: string; done: number; minutes: number; planned: number; plannedDone: number; activeDays: number; days: number; trend: Bucket[]; projects: ProjectTime[]; weekdays: Bucket[] }
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 

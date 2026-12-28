@@ -37,6 +37,21 @@ vi.mock('@/lib/tauri-bindings', async original => {
   }
 })
 
+// Rust's side of the window: whether it is shown, and its focus event.
+const win = vi.hoisted(() => ({
+  visible: true,
+  onFocus: vi.fn<() => void>(),
+}))
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    isVisible: () => Promise.resolve(win.visible),
+    onFocusChanged: (handler: () => void) => {
+      win.onFocus.mockImplementation(handler)
+      return Promise.resolve(() => undefined)
+    },
+  }),
+}))
+
 const gpu = (index: number, user: string | null, mine = false) =>
   ({
     index,
@@ -145,5 +160,21 @@ describe('MonitorPage', () => {
       expect(screen.queryByText('old.py')).not.toBeInTheDocument()
     )
     expect(commands.dismissEndedJobs).toHaveBeenCalledWith([4])
+  })
+
+  it('reads nothing while its window is hidden in the tray', async () => {
+    win.visible = false
+    vi.mocked(commands.monitorWatch).mockClear()
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    expect(commands.monitorWatch).not.toHaveBeenCalledWith(true)
+
+    win.visible = true // shown from the tray, which focuses it
+    win.onFocus()
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(true)
+    )
   })
 })

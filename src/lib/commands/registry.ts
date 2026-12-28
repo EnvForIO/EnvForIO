@@ -3,8 +3,10 @@ import type { AppCommand, CommandContext } from './types'
 
 const commandRegistry = new Map<string, AppCommand>()
 
-export function registerCommands(commands: AppCommand[]): void {
+/** Returns a function that takes the commands out again. */
+export function registerCommands(commands: AppCommand[]): () => void {
   commands.forEach(cmd => commandRegistry.set(cmd.id, cmd))
+  return () => commands.forEach(cmd => commandRegistry.delete(cmd.id))
 }
 
 export function getAllCommands(
@@ -17,9 +19,9 @@ export function getAllCommands(
   )
 
   if (searchValue.trim() && t) {
-    const search = searchValue.toLowerCase()
+    const search = searchValue.trim().toLowerCase()
     return allCommands.filter(cmd => {
-      const label = t(cmd.labelKey).toLowerCase()
+      const label = t(cmd.labelKey, cmd.labelValues ?? {}).toLowerCase()
       const description = cmd.descriptionKey
         ? t(cmd.descriptionKey).toLowerCase()
         : ''

@@ -6,16 +6,16 @@ EnvForIO is a desktop app for researchers. It covers tasks, planning back from d
 
 The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs); then Reader, Monitor and Stats. Your projects are listed below them.
 
-Clicking a task opens its details on the right. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add task**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Preferences → General → **Launch at login** starts EnvForIO hidden in the tray when you sign in.
+Clicking a task opens its details on the right. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add task**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Preferences → General → **Launch at login** starts EnvForIO hidden in the tray when you sign in, and **Open EnvForIO on** picks the page it starts with (My Day unless you change it).
 
 | Shortcut     | Action                                                                        |
 | ------------ | ----------------------------------------------------------------------------- |
-| Ctrl+K       | Command palette                                                               |
+| Ctrl+K       | Command palette: open a page or project by name, or run a command             |
 | Ctrl+,       | Preferences                                                                   |
 | Ctrl+1       | Show or hide the left sidebar                                                 |
 | Ctrl+2       | Show or hide the details pane                                                 |
 | Ctrl+Z       | Undo the last task change or deletion (outside text boxes)                    |
-| Ctrl+Shift+. | Quick pane: type a task into My Day from anywhere (changeable in Preferences) |
+| Ctrl+Shift+. | Quick pane: write a task or an idea from anywhere (changeable in Preferences) |
 
 Right-clicking empty space does nothing. In text boxes, or on selected text, right-click still gives cut, copy and paste.
 
@@ -29,6 +29,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
   - The project picker: **Not in a project** (the default), **All projects**, or one project.
 - **Order**: drag a task up or down to reorder My Day, Important, Tasks (under **All**) or a project module. **With deadline** and **Done** are sorted by date. Ctrl+Z undoes it.
 - **Quick capture**: start a title with a time and it becomes the task's time slot. Examples: `14:00-15:00 group meeting`, `9:30 call`.
+- **Quick pane**: Ctrl+Shift+. opens a small box over any app. Type a task and press Enter to add it to My Day. Press Tab, while typing or before, to save an idea instead; it goes to Research, Ideas. The box starts on Task every time.
 - **Details pane**: title, subtasks, timer, My Day, flag, pin, the Do on and Due dates, estimate (`45m`, `1h30m`, `1.5h`) and note. A task that came from an idea shows **Todo of idea …**; click it to open the idea.
 - **Subtasks**: break a task into smaller ones under **Subtasks** in the details pane, with an optional estimate. A subtask is a full task: click it to give it its own Do on and Due dates, estimate or timer, and **Subtask of …** takes you back to the parent. Subtasks go one level deep, and have no pin: they keep their place under the parent.
   - In lists they sit under their parent, indented; the chevron folds them. A subtask that is in a list without its parent (planned for today, say, in My Day) shows the parent's name.
@@ -124,10 +125,10 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
     - **Notes**: Markdown with LaTeX.
     - **Problems**: each with its solution.
     - **Log**: dated entries.
-    - **Papers**: papers from the library attached to the idea.
+    - **Papers**: papers from the library attached to the idea. Click a title to open the paper in the Library.
   - **Project link**: link an idea to a project and its todos become that project's tasks, so they count toward its safety line once estimated.
   - **Target conference**: if the idea's venue is a conference on ccfddl's list (for example MICCAI), the idea shows its next deadline. **Plan submission** opens the new-project dialog for that round; the project it makes is linked to the idea. This is also how to keep an eye on a conference you have not committed to yet.
-- **Library**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. Each paper has a reading status, notes and a BibTeX copy button, and lists the ideas using it. PDFs stay in your reference manager (Zotero).
+- **Library**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. Each paper has a reading status, notes and a BibTeX copy button, and lists the ideas using it; click one to open it. PDFs stay in your reference manager (Zotero).
 
 ## Reader
 
@@ -170,7 +171,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 
 ## Preferences
 
-- **General**: the quick pane shortcut, launch at login, and Help:
+- **General**: the quick pane shortcut, the page EnvForIO opens on, launch at login, and Help:
   - **Check for updates** asks GitHub whether a newer EnvForIO is published and, if so, offers its download page. **Also check when EnvForIO starts** (off by default) does the same quietly at start-up and only speaks up when there is a new version. EnvForIO never downloads or installs anything itself: run the new installer over the old version, and your data is kept.
   - **Report a problem** opens a bug report on GitHub in your browser, with EnvForIO's version, your Windows version and where the log file is already filled in. Nothing is sent until you submit it yourself; the app has no telemetry.
   - **Open log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.

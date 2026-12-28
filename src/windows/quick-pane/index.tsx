@@ -1,6 +1,7 @@
 /**
  * Quick pane: the small floating window opened by the global shortcut.
- * It is EnvForIO's quick capture: whatever is typed becomes a task in My Day.
+ * It is EnvForIO's quick capture: whatever is typed becomes a task in My Day,
+ * or an idea when switched with Tab.
  */
 import type { Root } from 'react-dom/client'
 import '@/i18n'

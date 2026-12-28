@@ -1,7 +1,7 @@
 /**
  * The right column of the Library: reading status and BibTeX, then the
  * editable title, authors, year and venue, links, abstract, reading notes
- * and the ideas that use the paper. Text saves when it loses focus.
+ * and the ideas that use the paper, each a link to it. Text saves when it loses focus.
  * PDFs stay in Zotero; the DOI and arXiv links open the paper.
  */
 import { useState } from 'react'
@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { Paper, PaperUpdate, ReadingStatus } from '@/lib/tauri-bindings'
+import { useUIStore } from '@/store/ui-store'
 import { READING_COLOR, READING_STATUSES, RELATION_COLOR } from './format'
 
 const toUpdate = (paper: Paper): PaperUpdate => ({
@@ -219,6 +220,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
 function UsedIn({ paperId }: { paperId: number }) {
   const { t } = useTranslation()
   const { data: ideas = [] } = usePaperIdeas(paperId)
+  const openIdea = useUIStore(state => state.openIdea)
   if (ideas.length === 0) return null
   return (
     <section className="flex flex-col gap-1">
@@ -226,7 +228,15 @@ function UsedIn({ paperId }: { paperId: number }) {
       {ideas.map(idea => (
         <div key={idea.ideaId} className="flex items-center gap-2 text-sm">
           <LightbulbIcon className="size-3.5 text-muted-foreground" />
-          <span className="flex-1">{idea.title}</span>
+          <span className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => openIdea(idea.ideaId)}
+              className="text-start hover:underline"
+            >
+              {idea.title}
+            </button>
+          </span>
           <span
             className="rounded-full px-2 py-0.5 text-xs text-white"
             style={{ background: RELATION_COLOR[idea.relation] }}

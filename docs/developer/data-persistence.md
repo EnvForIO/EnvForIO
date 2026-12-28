@@ -5,7 +5,7 @@
 | Data                                                                                 | Store              | Code                                                                   |
 | ------------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------- |
 | Tasks, projects, plans, ideas, papers, machines, calendars, feeds, planning settings | SQLite `envio.db`  | `src-tauri/src/service/`, `entity/`, `db/`                             |
-| UI preferences: theme, language, quick-pane shortcut, Todo Duo style, update check   | `preferences.json` | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
+| UI preferences: theme, language, shortcut, Todo Duo style, update check, start page  | `preferences.json` | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
 | Crash state from the error boundary                                                  | `recovery/*.json`  | `src-tauri/src/commands/recovery.rs`, `src/lib/recovery.ts`            |
 
 All of it is in the app data folder, `%APPDATA%\io.github.envforio\` on Windows. The database keeps its old name `envio.db` so data from before the rename to EnvForIO still opens.
@@ -42,6 +42,8 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 `AppPreferences` is in `src-tauri/src/types.rs`. `load_preferences` falls back to defaults; `save_preferences` writes to a temp file and renames it. On the frontend, `usePreferences()` and `useSavePreferences()` in `src/services/preferences.ts`; saving emits `preferences-changed`, which `usePreferencesSync()` in the Todo Duo windows listens for.
 
 To add a preference: add the field (with a default) to `AppPreferences` and its `Default`, run `npm run rust:bindings`, then add it to the fallback object in `usePreferences()`.
+
+The start page (`start_page`) is read before the main window's first render, by `openStartPage()` in `src/lib/sidebar-pages.ts`, so My Day does not flash by. A page added to the sidebar goes in `StartPage` (Rust) and `SIDEBAR_PAGES` (same file) to show up in the preference and the command palette.
 
 ## Recovery Files
 

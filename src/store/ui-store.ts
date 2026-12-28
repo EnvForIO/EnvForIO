@@ -17,6 +17,8 @@ interface UIState {
   page: MainPage | null
   /** The idea the Ideas page opens with (set when jumping from the overview). */
   focusIdeaId: number | null
+  /** The paper the Library opens with (set by a link to it). */
+  focusPaperId: number | null
   /** The task open in the details pane, or null when it is closed. */
   selectedTaskId: number | null
   /** The day the calendar page opens on (set from the desktop widget). */
@@ -41,6 +43,7 @@ interface UIState {
   selectProject: (id: number) => void
   openPage: (page: MainPage) => void
   openIdea: (id: number) => void
+  openPaper: (id: number) => void
   setProjectView: (view: 'list' | 'board') => void
   openCalendarAt: (date: string) => void
 }
@@ -63,6 +66,7 @@ export const useUIStore = create<UIState>()(
       selectedProjectId: null,
       page: null,
       focusIdeaId: null,
+      focusPaperId: null,
       selectedTaskId: null,
       projectView: 'list',
       calendarDate: null,
@@ -155,6 +159,7 @@ export const useUIStore = create<UIState>()(
           {
             page,
             focusIdeaId: null,
+            focusPaperId: null,
             selectedProjectId: null,
             selectedTaskId: null,
             rightSidebarVisible: false,
@@ -174,6 +179,19 @@ export const useUIStore = create<UIState>()(
           },
           undefined,
           'openIdea'
+        ),
+
+      openPaper: id =>
+        set(
+          {
+            page: 'papers',
+            focusPaperId: id,
+            selectedProjectId: null,
+            selectedTaskId: null,
+            rightSidebarVisible: false,
+          },
+          undefined,
+          'openPaper'
         ),
 
       openCalendarAt: date =>

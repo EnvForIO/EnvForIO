@@ -16,7 +16,7 @@ use crate::types::DEFAULT_QUICK_PANE_SHORTCUT;
 const QUICK_PANE_LABEL: &str = "quick-pane";
 
 /// Quick pane window size (logical pixels), used when creating and when centring it.
-const QUICK_PANE_WIDTH: f64 = 500.0;
+const QUICK_PANE_WIDTH: f64 = 640.0;
 const QUICK_PANE_HEIGHT: f64 = 72.0;
 
 /// Tracks the currently registered quick pane shortcut for selective unregistration.

@@ -1,6 +1,7 @@
 /**
  * Papers attached to an idea, each with its relation (Inspiration, Baseline,
- * Competing work, Reference) and a note on why it matters. Attach by
+ * Competing work, Reference) and a note on why it matters; the title opens
+ * the paper in the Library. Attach by
  * searching the library, or paste a DOI or arXiv link to add and attach.
  */
 import { useState } from 'react'
@@ -20,6 +21,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import type { IdeaPaper, PaperRelation } from '@/lib/tauri-bindings'
 import { paperByline, RELATION_COLOR, RELATIONS } from '@/pages/papers/format'
 import { isEnter } from '@/lib/keys'
+import { useUIStore } from '@/store/ui-store'
 
 function RelationSelect({
   value,
@@ -49,6 +51,7 @@ function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
   const { t } = useTranslation()
   const link = useLinkPaper()
   const unlink = useUnlinkPaper()
+  const openPaper = useUIStore(state => state.openPaper)
   const [note, setNote] = useState(item.note)
   const relink = (relation: PaperRelation) =>
     link.mutate({ ideaId, paperId: item.paper.id, relation, note })
@@ -57,7 +60,13 @@ function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
     <div className="group flex flex-col gap-1 rounded-md border p-2">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{item.paper.title}</p>
+          <button
+            type="button"
+            onClick={() => openPaper(item.paper.id)}
+            className="text-start text-sm font-medium hover:underline"
+          >
+            {item.paper.title}
+          </button>
           <p className="truncate text-xs text-muted-foreground">
             {paperByline(item.paper)}
           </p>

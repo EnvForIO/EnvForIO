@@ -4,6 +4,8 @@ export interface AppCommand {
   id: string
   /** Translation key for the command label (e.g., 'commands.showLeftSidebar.label') */
   labelKey: string
+  /** Values for the label's translation, e.g. a project's name */
+  labelValues?: Record<string, string>
   /** Translation key for the command description (e.g., 'commands.showLeftSidebar.description') */
   descriptionKey?: string
   icon?: LucideIcon

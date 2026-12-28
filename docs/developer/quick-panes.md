@@ -1,6 +1,6 @@
 # Quick Pane
 
-The quick pane is a small floating window for quick capture: the user presses a global shortcut from any app, types a task, and it lands in My Day.
+The quick pane is a small floating window for quick capture: the user presses a global shortcut from any app, types a task, and it lands in My Day. Tab switches it to an idea, which lands in Research, Ideas.
 
 ## Pieces
 
@@ -18,7 +18,8 @@ The quick pane is a small floating window for quick capture: the user presses a 
 - The window is created once at startup, hidden, as an always-on-top, undecorated, transparent window loading `index.html?window=quick-pane`. Showing it later reuses that window.
 - `show_quick_pane` centres it on the monitor that holds the mouse cursor.
 - It hides on Escape (with `preventDefault()`, which stops the system beep) and when it loses focus.
-- On submit it calls `commands.createTask(text, 'MyDay')`, then emits `tasks-changed`; `useTaskSync` (`src/api/tasks.ts`) in the main window refetches. The main window needs no listener of its own.
+- It opens on Task every time: the choice is reset whenever the window gains or loses focus.
+- On submit it calls `commands.createTask(text, 'MyDay')` or `commands.createIdea(text)`, then emits `tasks-changed`; `useTaskSync` (`src/api/tasks.ts`) in the main window refetches tasks and ideas. The main window needs no listener of its own.
 - It listens for `theme-changed` from `ThemeProvider` and also re-applies the theme on focus, which catches changes made while it was hidden.
 - Users change the shortcut in Preferences > General (`commands.updateQuickPaneShortcut(shortcut)`, `null` resets it).
 
