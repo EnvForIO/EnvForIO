@@ -1,6 +1,6 @@
 /**
  * Markdown as notes use it: GitHub's tables, check boxes and strikethrough,
- * plus formulas and [[links]]. The grammar for a code block is fetched the
+ * plus formulas, [[links]] and ==marked== text. The grammar for a code block is fetched the
  * first time a note holds one in that language.
  */
 import { markdown } from '@codemirror/lang-markdown'
@@ -11,6 +11,7 @@ import {
   type StreamParser,
 } from '@codemirror/language'
 import { GFM } from '@lezer/markdown'
+import { marking } from './marking'
 import { mathSyntax } from './math-syntax'
 
 const legacy = <State>(parser: StreamParser<State>) =>
@@ -53,6 +54,7 @@ export const noteLanguage = markdown({
   extensions: [
     GFM,
     mathSyntax,
+    marking,
     // A "-" under a paragraph would turn it into a heading, and make the page
     // jump, each time a list is begun.
     { remove: ['SetextHeading'] },

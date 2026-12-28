@@ -3,9 +3,8 @@
  * program's text put in a note of its own, and links a rename left alone.
  */
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
 import { dismissNoteNotices } from '@/api/notes'
-import { Button } from '@/components/ui/button'
+import { Banner } from '@/components/ui/banner'
 import { noteName } from '@/lib/note-path'
 import type { NotesNotice } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
@@ -24,11 +23,11 @@ export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
     </button>
   )
   return (
-    <div
-      role="alert"
-      className="flex max-h-40 items-start gap-3 overflow-y-auto border-b py-2.5 ps-8 pe-3 text-ui"
+    <Banner
+      onDismiss={() => void dismissNoteNotices()}
+      className="m-2 mb-0 max-h-40 overflow-y-auto"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1">
+      <div className="flex flex-col gap-1.5">
         {notices.map((notice, i) =>
           notice.type === 'OtherVersion' ? (
             <p key={i}>
@@ -42,15 +41,6 @@ export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
           )
         )}
       </div>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label={t('notes.dismiss')}
-        title={t('notes.dismiss')}
-        onClick={() => void dismissNoteNotices()}
-      >
-        <XIcon />
-      </Button>
-    </div>
+    </Banner>
   )
 }

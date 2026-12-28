@@ -21,12 +21,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use chrono::Local;
 
-use super::config::Draft;
+use super::config::{self, Draft};
 use super::desk::{Desk, OnDesk};
 use super::files::{self, inside};
 use super::folder::{Folder, LARGEST};
 use super::swap::{self, Swapped};
-use super::{News, Notes, State};
+use super::{no_folder, News, Notes, State};
+use crate::domain::notes::last_words::mark;
 use crate::domain::notes::merge::merge;
 use crate::domain::notes::moves::swap_targets;
 use crate::domain::notes::name::of_version;
@@ -177,7 +178,7 @@ impl Notes {
             }
         }
         let text = decode(&bytes).ok_or_else(|| {
-            AppError::invalid("this file is not UTF-8 text, so EnvForIO leaves it alone")
+            AppError::invalid("this file is not UTF-8 text, so EnvForIO cannot open it")
         })?;
         let base = Some(version(&bytes));
 
@@ -201,7 +202,7 @@ impl Notes {
         let mut state = self.state();
         state.collect(&self.desk);
         let session = state.sessions.iter_mut().find(|s| s.id == session);
-        let session = session.ok_or_else(|| AppError::invalid("this note is not open any more"))?;
+        let session = session.ok_or_else(|| AppError::invalid("this note is no longer open"))?;
         session.is_told = true;
         let problem = session.pending.as_ref().and_then(|p| p.failed.as_ref());
         Ok(NoteStatus {
@@ -243,6 +244,7 @@ impl Notes {
             }
         }
         state.forget_older_saves();
+        state.remember_place(&self.app_data);
         drop(state);
         if saved {
             (self.tell)(News::Saved);
@@ -345,6 +347,36 @@ impl State {
         self.forget_older_saves();
     }
 
+    /// Adds `text` at the end of a note's file, below what it has. The window
+    /// is not asked: it follows, as when another program writes. Returns the
+    /// path the text is at.
+    pub(super) fn append(&mut self, path: &str, text: &str) -> AppResult<String> {
+        let folder = self.folder.as_mut().ok_or_else(no_folder)?;
+        let full = inside(&folder.root, path)?;
+        let bytes = fs::read(&full).map_err(|e| files::failed("open", path, &e))?;
+        let before = decode(&bytes).ok_or_else(|| {
+            AppError::invalid(
+                "This note is not UTF-8 text. Save it as UTF-8 in another editor first.",
+            )
+        })?;
+        let both = match before.trim_end() {
+            "" => text.to_string(),
+            before => format!("{before}\n\n{text}"),
+        };
+        let old = Old {
+            base: Some(version(&bytes)),
+            common: Some(&before),
+            last_save: None,
+        };
+        let written = write(folder, path, old, &both)?;
+        // The file was written since their last saves, and by us: not to be
+        // taken for a program that did not know of them.
+        for session in self.sessions.iter_mut().filter(|s| s.path == path) {
+            session.last_save = None;
+        }
+        Ok(written.path)
+    }
+
     /// Forgets the texts of notes that are deleted, `path` or in it.
     pub(super) fn drop_sessions(&mut self, path: &str, desk: &Desk) {
         self.sessions.retain(|s| {
@@ -404,6 +436,12 @@ impl Session {
         };
         match write(folder, &self.path, old, &pending.text) {
             Ok(written) => {
+                if pending.text != self.saved {
+                    folder.written = Some(config::Written {
+                        path: written.path.clone(),
+                        mark: mark(&self.saved, &pending.text),
+                    });
+                }
                 self.saved = self.pending.take().map(|p| p.text).unwrap_or_default();
                 self.common = Some(self.saved.clone());
                 desk.is_saved(self.id, &written.path, written.version, &self.saved);

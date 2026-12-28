@@ -1,13 +1,16 @@
 //! Finding words in notes: every word must be there, in the name or the
 //! text, in any order and any case.
 //!
+//! The texts are searched as a reader sees them (`context::readable`), so
+//! what a link hides, like `[[idea:2026|Title]]`, is neither found nor shown.
+//!
 //! NOTE: searches the texts themselves, not an index of words. That also
 //! finds parts of words and Chinese, which has no spaces, and takes
 //! milliseconds for thousands of notes.
 
 use regex::Regex;
 
-use super::context::{after_marks, first_chars, last_chars, line_around, readable, TextPart};
+use super::context::{after_marks, first_chars, last_chars, line_around, TextPart};
 
 const SHOWN_BEFORE: usize = 40; // characters of a long line before the first hit
 const SHOWN: usize = 160;
@@ -64,14 +67,7 @@ impl Query {
             return Vec::new();
         }
         let line = &text[best.1];
-        let line = &line[after_marks(line)..];
-        // Found only in what a link hides: show the link as it is written.
-        let plain = readable(line);
-        self.marked(if self.any.is_match(&plain) {
-            &plain
-        } else {
-            line
-        })
+        self.marked(&line[after_marks(line)..])
     }
 
     /// `line` cut into parts, shortened to the first hit and what follows.
@@ -103,10 +99,13 @@ impl Query {
 
 #[cfg(test)]
 mod tests {
+    use super::super::context::readable;
+    use super::super::links::parse;
     use super::*;
 
     fn line(search: &str, text: &str) -> String {
-        let parts = Query::new(search).unwrap().line(text);
+        let text = readable(text, &parse(text));
+        let parts = Query::new(search).unwrap().line(&text);
         let mark = |p: &TextPart| match p.hit {
             true => format!("<{}>", p.text),
             false => p.text.clone(),
@@ -135,10 +134,17 @@ mod tests {
             line("weight", "the [[Entropy|entropy weight]]"),
             "the entropy <weight>"
         );
-        assert_eq!(
-            line("Entropy", "the [[Entropy|weight]]"),
-            "the [[<Entropy>|weight]]"
-        );
+    }
+
+    #[test]
+    fn a_link_is_only_what_a_reader_sees() {
+        let text = "after\n- see [[idea:20261227093015|Sparse heads]] and [plot](assets/loss.png)";
+        assert_eq!(line("sparse", text), "see <Sparse> heads and plot");
+        assert_eq!(line("see heads", text), "<see> Sparse <heads> and plot");
+        for hidden in ["idea", "2026", "assets"] {
+            assert_eq!(line(hidden, text), "", "{hidden}");
+        }
+        assert_eq!(line("注意机制", "见[[Attention|注意]]机制"), "见<注意机制>");
     }
 
     #[test]

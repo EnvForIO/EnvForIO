@@ -5,6 +5,7 @@ import { Parts } from '@/components/Parts'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
+import { tip } from '@/lib/tip'
 
 export const RESULTS_ID = 'note-search-results'
 
@@ -55,10 +56,10 @@ export function NoteSearchResults({
           <button
             key={hit.path}
             type="button"
-            title={hit.path}
-            onClick={() => useUIStore.getState().openNote(hit.path)}
+            {...tip(hit.path)}
+            onClick={() => useUIStore.getState().setNotePath(hit.path)}
             className={cn(
-              'rounded-md px-2 py-1.5 text-start hover:bg-foreground/[0.04] focus-visible:-outline-offset-2!',
+              'rounded-md px-2 py-1.5 text-start hover:bg-accent focus-visible:-outline-offset-2!',
               hit.path === notePath && 'bg-selected hover:bg-selected'
             )}
           >

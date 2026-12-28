@@ -4,8 +4,9 @@
 //! it decides on what is really there. The rename itself, and the links after
 //! it, are in `relink.rs`.
 
-use std::fs;
-use std::path::PathBuf;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 
@@ -14,6 +15,7 @@ use super::folder::Folder;
 use super::saving::To;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::name::{check, unused};
+use crate::domain::notes::text::decode;
 use crate::domain::notes::{daily, file_name, folder_of, is_within, join, note_name};
 use crate::entity::note::{FolderCount, MovedNote};
 use crate::errors::{AppError, AppResult};
@@ -68,7 +70,7 @@ impl Notes {
                 }
             }
             let path = join(folder, &format!("{name}.md"));
-            write_empty(vault, &path)?;
+            write_new_note(vault, &path, "")?;
             Ok(path)
         })
     }
@@ -89,18 +91,56 @@ impl Notes {
         })
     }
 
-    /// The note of a day, made if there is none.
-    pub fn open_day(&self, day: NaiveDate) -> AppResult<String> {
+    /// The note of a day, made if there is none. A new or still empty one
+    /// starts with `line`, what My Day says about the day; one with a text
+    /// is left as it is.
+    pub fn open_day(&self, day: NaiveDate, line: &str) -> AppResult<String> {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             let settings = fs::read_to_string(vault.root.join(daily::OBSIDIAN_SETTINGS)).ok();
             let path = daily::path(settings.as_deref(), day);
+            let start = match line.trim() {
+                "" => String::new(),
+                line => format!("{line}\n\n"),
+            };
             if let Some(there) = vault.places().at(&path) {
+                start_empty(&inside(&vault.root, there)?, &start)
+                    .map_err(|e| files::failed("write", there, &e))?;
                 return Ok(there.to_string());
             }
-            write_empty(vault, &path)?;
+            write_new_note(vault, &path, &start)?;
             Ok(path)
         })
+    }
+
+    /// Makes the note at `path` with `text`. One that is there and has a text
+    /// is left as it is; that text is returned, with the path it is at.
+    pub fn start_with(&self, path: &str, text: &str) -> AppResult<(String, Option<String>)> {
+        self.arrange(|state| {
+            let vault = state.open_folder()?;
+            let Some(there) = vault.places().at(path) else {
+                write_new_note(vault, path, text)?;
+                return Ok((path.to_string(), None));
+            };
+            let full = inside(&vault.root, there)?;
+            let bytes = fs::read(&full).map_err(|e| files::failed("open", there, &e))?;
+            let old = decode(&bytes).ok_or_else(|| {
+                AppError::invalid(
+                    "This note is not UTF-8 text. Save it as UTF-8 in another editor first.",
+                )
+            })?;
+            if !old.trim().is_empty() {
+                return Ok((there.to_string(), Some(old)));
+            }
+            let there = there.to_string();
+            let there = state.append(&there, text)?;
+            Ok((there, None))
+        })
+    }
+
+    /// Adds `text` below what a note has. Returns the note's path.
+    pub fn append(&self, path: &str, text: &str) -> AppResult<String> {
+        self.arrange(|state| state.append(path, text))
     }
 
     pub fn rename(&self, path: &str, name: &str) -> AppResult<MovedNote> {
@@ -133,7 +173,7 @@ impl Notes {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             if !folder.is_empty() && !vault.folders.contains(folder) {
-                return Err(AppError::invalid("that folder is not there any more"));
+                return Err(AppError::invalid("that folder is gone"));
             }
             if vault.folders.contains(path) && is_within(folder, path) {
                 return Err(AppError::invalid("a folder cannot go into itself"));
@@ -155,12 +195,12 @@ impl Notes {
             known(vault, path)?;
             if vault.is_broken(path) {
                 return Err(AppError::invalid(format!(
-                    "a save of {path} stopped halfway, try again when it is done"
+                    "\"{path}\" is still being saved. Try again in a moment."
                 )));
             }
             let full = inside(&vault.root, path)?;
             recycle(&full).map_err(|e| {
-                AppError::invalid(format!("could not move {path} to the recycle bin: {e}"))
+                AppError::invalid(format!("could not move \"{path}\" to the recycle bin: {e}"))
             })?;
             state.drop_sessions(path, &self.desk); // or their text would bring it back
             Ok(())
@@ -189,7 +229,7 @@ impl Notes {
         };
         match full.exists() {
             true => Ok(PathBuf::from(files::shown(&full))),
-            false => Err(AppError::invalid(format!("{path} is not there any more"))),
+            false => Err(AppError::invalid(format!("\"{path}\" is gone"))),
         }
     }
 }
@@ -197,24 +237,34 @@ impl Notes {
 pub(super) fn known(folder: &Folder, path: &str) -> AppResult<()> {
     match folder.notes.contains_key(path) || folder.folders.contains(path) {
         true => Ok(()),
-        false => Err(AppError::invalid(format!("{path} is not there any more"))),
+        false => Err(AppError::invalid(format!("\"{path}\" is gone"))),
     }
 }
 
 fn check_folder_name(name: &str) -> AppResult<()> {
     if name.eq_ignore_ascii_case(ASSETS) {
         return Err(AppError::invalid(
-            "the folder assets is for images and is not shown, take another name",
+            "a folder named assets is for images and is not shown. Pick another name.",
         ));
     }
     check(name).map_err(AppError::invalid)
 }
 
-fn write_empty(folder: &Folder, path: &str) -> AppResult<()> {
+/// Writes `text` into a note with nothing in it. It appends, so what another
+/// program writes at this very moment stays.
+fn start_empty(path: &Path, text: &str) -> io::Result<()> {
+    if text.is_empty() || fs::metadata(path)?.len() > 0 {
+        return Ok(());
+    }
+    let mut file = OpenOptions::new().append(true).open(path)?;
+    file.write_all(text.as_bytes())
+}
+
+fn write_new_note(folder: &Folder, path: &str, text: &str) -> AppResult<()> {
     let full = inside(&folder.root, path)?;
     let fail = |e| files::failed("create", path, &e);
     if let Some(parent) = full.parent() {
         fs::create_dir_all(parent).map_err(fail)?;
     }
-    files::write_new(&full, b"").map_err(fail)
+    files::write_new(&full, text.as_bytes()).map_err(fail)
 }

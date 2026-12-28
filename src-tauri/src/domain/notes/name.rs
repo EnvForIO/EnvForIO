@@ -26,10 +26,10 @@ pub fn check(name: &str) -> Result<(), String> {
         return Err("a name cannot have a line break or a tab in it".into());
     }
     if name.starts_with('.') {
-        return Err("a name cannot start with a full stop, that would hide it".into());
+        return Err("a name cannot start with a period, because that hides the file".into());
     }
     if name.ends_with('.') || name.ends_with(' ') || name.starts_with(' ') {
-        return Err("a name cannot start or end with a space, or end with a full stop".into());
+        return Err("a name cannot start or end with a space, or end with a period".into());
     }
     if is_reserved(name) {
         return Err(format!("Windows keeps the name {name} for itself"));

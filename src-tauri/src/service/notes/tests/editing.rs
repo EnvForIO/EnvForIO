@@ -203,3 +203,21 @@ fn going_to_another_folder_saves_first() {
     assert_eq!(overview.recent.len(), 1);
     assert_eq!(overview.last_note, None);
 }
+
+#[test]
+fn peeking_opens_nothing_and_touches_no_file() {
+    let bench = Bench::new(&[("Reading/Paper.md", "top\n# Method\nhow")]);
+    let file = bench.root().join("Reading/Paper.md");
+    let before = fs::metadata(&file).unwrap().modified().unwrap();
+    let sessions = bench.notes.state().last_session;
+    let peek = bench
+        .notes
+        .peek("Reading/Paper.md", Some("Method"))
+        .unwrap();
+    assert_eq!(peek.text, "# Method\nhow");
+    assert!(peek.changed_on.is_some());
+    assert!(bench.notes.peek("Reading/None.md", None).is_err());
+    assert_eq!(bench.notes.state().last_session, sessions);
+    assert!(bench.notes.state().sessions.is_empty());
+    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before);
+}

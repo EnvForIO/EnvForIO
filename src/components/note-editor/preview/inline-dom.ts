@@ -11,6 +11,7 @@ const ELEMENT: Record<string, string> = {
   StrongEmphasis: 'strong',
   Emphasis: 'em',
   Strikethrough: 's',
+  Highlight: 'mark',
   InlineCode: 'code',
 }
 

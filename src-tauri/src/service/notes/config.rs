@@ -20,6 +20,16 @@ const REMEMBERED: usize = 8;
 pub struct Used {
     pub path: String,
     pub last_note: Option<String>,
+    /// Where typing stopped last; see `left.rs`.
+    #[serde(default)]
+    pub written: Option<Written>,
+}
+
+/// The note typed in last, and the text before the place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Written {
+    pub path: String,
+    pub mark: String,
 }
 
 /// The folders used, the current one first.
@@ -49,6 +59,7 @@ impl Config {
             None => Used {
                 path,
                 last_note: None,
+                written: None,
             },
         };
         self.folders.insert(0, used);
@@ -62,6 +73,16 @@ impl Config {
         };
         if used.last_note.as_deref() != Some(path) {
             used.last_note = Some(path.to_string());
+            self.save(app_data);
+        }
+    }
+
+    pub fn note_written(&mut self, written: Written, app_data: &Path) {
+        let Some(used) = self.folders.first_mut() else {
+            return;
+        };
+        if used.written.as_ref() != Some(&written) {
+            used.written = Some(written);
             self.save(app_data);
         }
     }

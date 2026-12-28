@@ -6,7 +6,7 @@
 //! apart (`Found::unsure`): a rename leaves it alone and names the note.
 //!
 //! Only links to files in the notes folder and to EnvForIO's own things
-//! (`idea:`, `paper:`, `project:`, see `service::notes::refs`) are returned.
+//! (`idea:`, `paper:`, `project:`, `run:`, see `service::notes::refs`) are returned.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -64,6 +64,7 @@ pub struct Found {
 }
 
 /// Without those that are only maybe links.
+#[cfg(test)]
 pub fn parse(text: &str) -> Vec<Link> {
     find(text).links
 }

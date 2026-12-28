@@ -9,12 +9,14 @@
   --note-string: #1a7f4b;
   --note-number: #a4520a;
   --note-function: #0b61a4;
+  --note-marker: #fdf0a6;
 }
 .dark .note-editor {
   --note-keyword: #c9a2ec;
   --note-string: #8fd0a4;
   --note-number: #e6b17a;
   --note-function: #82bdf5;
+  --note-marker: #5c4c12;
 }
 
 .note-editor .cm-editor {
@@ -72,11 +74,11 @@
 
 /* Headings: larger letters on the same grid of lines. */
 .note-editor .note-heading {
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .note-editor .note-h1 {
-  font-size: 1.625rem;
+  font-size: 1.5rem;
   line-height: 2.25rem;
   padding-top: 12px;
 }
@@ -162,11 +164,20 @@
 
 .note-editor .note-link,
 .note-editor .note-link * {
-  color: var(--primary);
+  color: var(--link);
 }
 .note-editor .note-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* As a pen marks it; the height of the line stays. */
+.note-editor .note-marked,
+.note-editor .note-table mark {
+  padding-block: 2px;
+  border-radius: 2px;
+  color: inherit;
+  background: var(--note-marker);
 }
 
 /* Code ------------------------------------------------------------------- */
@@ -192,8 +203,50 @@
 .note-editor .note-code-label,
 .note-editor .note-code-label * {
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
+}
+
+/* "Copy", at the end of a block's first line. */
+.note-editor .note-copy {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 12px;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--link);
+  opacity: 0;
+}
+.note-editor .note-copy:hover {
+  color: var(--foreground);
+}
+.note-editor .cm-content:hover .note-copy,
+.note-editor .note-copy:is(:focus-visible, .note-copied) {
+  opacity: 1;
+}
+
+/* A piece of a note in a card, only to read. */
+.note-peek .cm-content {
+  padding: 0;
+}
+.note-peek .cm-editor {
+  height: auto;
+}
+.note-peek .cm-scroller {
+  overflow: hidden !important; /* over CodeMirror's own */
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.note-peek .note-heading {
+  padding-top: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.note-peek .note-link {
+  pointer-events: none;
+}
+.note-peek .note-copy {
+  display: none;
 }
 
 /* Formulas --------------------------------------------------------------- */
@@ -239,7 +292,7 @@
 .note-live-note {
   min-height: 18px;
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.125rem;
   color: var(--muted-foreground);
 }
@@ -255,10 +308,10 @@
   padding: 6px 12px;
   max-width: 36rem;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-xl);
   background: var(--popover);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  box-shadow: var(--float);
   font-size: 1rem;
 }
 .note-live-tooltip .note-live-note:empty {
@@ -284,7 +337,7 @@
 .note-editor .note-table th,
 .note-editor .note-table td {
   padding: 0 24px 0 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: var(--note-line);
   white-space: nowrap;
 }
@@ -313,11 +366,11 @@
   gap: 12px;
   margin-block: 8px 2px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--muted);
 }
 .note-editor .note-image-remote button {
-  color: var(--primary);
+  color: var(--link);
 }
 .note-editor .note-image-remote button:hover {
   text-decoration: underline;
@@ -334,14 +387,14 @@
 
 .note-editor .cm-tooltip.cm-tooltip-autocomplete.note-suggestions {
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-xl);
   background: var(--popover);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  box-shadow: var(--float);
 }
 .note-editor .cm-tooltip.cm-tooltip-autocomplete.note-suggestions > ul {
   min-width: 320px;
-  max-width: 480px;
+  max-width: 560px;
   max-height: 280px;
   padding: 4px;
   font-family: var(--font-sans);
@@ -352,7 +405,7 @@
   align-items: baseline;
   gap: 16px;
   padding: 5px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 .note-editor
   .cm-tooltip.cm-tooltip-autocomplete.note-suggestions
@@ -372,7 +425,35 @@
   .cm-tooltip.cm-tooltip-autocomplete.note-suggestions
   .cm-completionDetail {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-style: normal;
   color: var(--muted-foreground);
+}
+.note-editor .note-suggestion-about {
+  flex: 0 100 auto; /* gives way before the label */
+  min-width: 25%;
+  overflow: hidden;
+  text-align: end;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+}
+
+/* Notes that are a part of a page (components/MarkdownNotes.tsx): the text
+   has the page's edges, and the hanging marks use the page's margin. */
+.note-embedded {
+  --edge: var(--note-edge, var(--page-pad));
+  min-height: 6.5rem;
+  margin-inline: calc(var(--edge) * -1);
+}
+.note-embedded .note-editor {
+  --note-line: 1.625rem;
+}
+.note-embedded .cm-scroller {
+  font-size: 0.9375rem;
+}
+.note-embedded .cm-content {
+  max-width: none;
+  min-height: 6.5rem;
+  padding: 0.25rem var(--edge) 0.5rem;
 }

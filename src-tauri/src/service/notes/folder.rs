@@ -13,9 +13,11 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use super::config::Written;
 use super::files::{self, inside, shown, Listing, Stat};
 use super::saving::{self, To};
 use super::{News, Notes};
+use crate::domain::notes::context::readable;
 use crate::domain::notes::links::{self, Found, Link};
 use crate::domain::notes::places::Places;
 use crate::domain::notes::text::{decode, version};
@@ -32,6 +34,7 @@ const READERS: usize = 8; // most of the time goes to waiting for the disk
 pub struct Body {
     pub version: u64,
     pub text: String,
+    readable: Option<String>, // None: no link in it, the same as `text`
     pub links: Vec<Link>,
     pub unsure: Vec<Link>, // see `Found`
 }
@@ -43,10 +46,16 @@ impl Body {
         let Found { links, unsure } = links::find(&text);
         Some(Self {
             version: version(bytes),
+            readable: (!links.is_empty()).then(|| readable(&text, &links)),
             links,
             unsure,
             text,
         })
+    }
+
+    /// The text to search in, made once: it takes longer than the search.
+    pub fn readable(&self) -> &str {
+        self.readable.as_deref().unwrap_or(&self.text)
     }
 }
 
@@ -75,6 +84,8 @@ pub struct Folder {
     places: OnceLock<Places>,
     /// What the user must know and has not dismissed.
     pub notices: Vec<NotesNotice>,
+    /// Where typing stopped, until it is in the config.
+    pub written: Option<Written>,
     /// For tests: the program ends after so many notes of a rename.
     #[cfg(test)]
     pub dies_after: Option<usize>,
@@ -97,6 +108,7 @@ impl Folder {
             revision: 0,
             places: OnceLock::new(),
             notices: Vec::new(),
+            written: None,
             #[cfg(test)]
             dies_after: None,
         };

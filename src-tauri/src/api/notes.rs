@@ -10,10 +10,12 @@ use tauri_plugin_opener::OpenerExt;
 use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::note::{
-    FolderCount, LinkSuggestion, LinkTarget, LinkingNote, MovedNote, NoteHits, NoteStatus,
-    NoteTree, NotesState, OpenNote,
+    FolderCount, LastNote, LinkSuggestion, LinkTarget, LinkingNote, MovedNote, NoteHits, NotePeek,
+    NoteStatus, NoteTree, NotesState, OpenNote,
 };
 use crate::errors::{AppError, AppResult};
+use crate::service::day_start;
+use crate::service::days;
 use crate::service::notes::{refs, Notes};
 
 async fn waiting<T: Send + 'static>(
@@ -97,15 +99,34 @@ pub async fn create_note_folder(app: AppHandle, parent: String) -> AppResult<Str
     waiting(app, move |notes| notes.create_folder(&parent, None)).await
 }
 
-/// Today's note, made if there is none. Returns its path.
+/// Today's note, made if there is none, with the line My Day has for today
+/// as its first. Returns its path.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_daily_note(app: AppHandle) -> AppResult<String> {
+    let state_of = app.clone();
     waiting(app, move |notes| {
-        let today: NaiveDate = today()
+        let today = today();
+        let said = days::notes(&state_of.state::<AppState>().db(), &today, &today)?;
+        let day: NaiveDate = today
             .parse()
             .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
-        notes.open_day(today)
+        notes.open_day(day, said.first().map_or("", |note| &note.text))
+    })
+    .await
+}
+
+/// The note that was left last before today's work.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_last_note(app: AppHandle) -> AppResult<Option<LastNote>> {
+    let state_of = app.clone();
+    waiting(app, move |notes| {
+        let began = day_start::began(&state_of.state::<AppState>().db())?;
+        let day: NaiveDate = today()
+            .parse()
+            .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
+        Ok(notes.left(began, day))
     })
     .await
 }
@@ -164,10 +185,19 @@ pub async fn search_notes(app: AppHandle, search: String) -> NoteHits {
     waiting(app, move |notes| notes.search(&search)).await
 }
 
+/// The notes that link to a note, idea, project or paper.
 #[tauri::command]
 #[specta::specta]
-pub async fn list_linking_notes(app: AppHandle, path: String) -> Vec<LinkingNote> {
-    waiting(app, move |notes| notes.linked_from(&path)).await
+pub async fn list_linking_notes(app: AppHandle, to: LinkTarget) -> AppResult<Vec<LinkingNote>> {
+    let handle = app.clone();
+    waiting(app, move |notes| {
+        if let LinkTarget::Note { path } = &to {
+            return Ok(notes.linked_from(path));
+        }
+        let leads = refs::leads_to(&handle.state::<AppState>().db(), &to)?;
+        Ok(notes.referring(leads))
+    })
+    .await
 }
 
 /// What to offer after `[[` in the note `from`.
@@ -205,6 +235,18 @@ pub async fn follow_note_link(
         }
     })
     .await
+}
+
+/// The beginning of a note, or of the part under a heading, for the card on a
+/// link. Opens nothing to edit.
+#[tauri::command]
+#[specta::specta]
+pub async fn peek_note(
+    app: AppHandle,
+    path: String,
+    heading: Option<String>,
+) -> AppResult<NotePeek> {
+    waiting(app, move |notes| notes.peek(&path, heading.as_deref())).await
 }
 
 /// Saves a pasted image and returns how to write its path in the note.

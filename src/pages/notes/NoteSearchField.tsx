@@ -3,6 +3,7 @@ import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SearchIcon, XIcon } from 'lucide-react'
 import { isEnter } from '@/lib/keys'
+import { IconButton } from '@/components/IconButton'
 import { RESULTS_ID } from './NoteSearchResults'
 
 function toFirstResult(open: boolean): void {
@@ -41,14 +42,13 @@ export function NoteSearchField({
         className="min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-muted-foreground"
       />
       {search !== '' && (
-        <button
-          type="button"
-          aria-label={t('notes.clearSearch')}
+        <IconButton
+          label={t('notes.clearSearch')}
           onClick={() => onChange('')}
           className="rounded-sm text-muted-foreground hover:text-foreground"
         >
           <XIcon className="size-3.5" />
-        </button>
+        </IconButton>
       )}
     </div>
   )

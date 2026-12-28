@@ -51,7 +51,7 @@ export function createState(
         spellcheck: 'true', // CodeMirror turns the system's checker off
         autocorrect: 'on',
       }),
-      placeholder(i18n.t('noteEditor.placeholder')),
+      placeholder(getHost().placeholder ?? i18n.t('noteEditor.placeholder')),
       history(),
       drawSelection(),
       dropCursor(),

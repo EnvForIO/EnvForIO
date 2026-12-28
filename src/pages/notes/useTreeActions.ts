@@ -16,6 +16,7 @@ import {
   startNote,
 } from '@/api/notes'
 import { errorText } from '@/api/papers'
+import { followInHistory } from '@/lib/history/history'
 import { folderOf, isWithin, movedPath, noteName } from '@/lib/note-path'
 import type { FolderCount } from '@/lib/tauri-bindings'
 import { useNotesStore } from '@/store/notes-store'
@@ -28,6 +29,7 @@ interface FolderToDelete extends FolderCount {
 
 export function followMove(from: string, to: string): void {
   useNotesStore.getState().follow(from, to)
+  followInHistory(from, to)
   const { notePath, setNotePath } = useUIStore.getState()
   if (!notePath) return
   moveEditor(notePath, movedPath(notePath, from, to))

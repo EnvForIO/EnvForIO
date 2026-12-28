@@ -3,6 +3,7 @@
 mod arrange;
 mod editing;
 mod harm;
+mod left;
 mod random;
 mod speed;
 

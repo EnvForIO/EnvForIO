@@ -1,4 +1,4 @@
-//! Links from notes to ideas, papers and projects:
+//! Links from notes to ideas, papers, projects and runs:
 //!
 //! ```text
 //! [[idea:20261227-101502-123|Uncertainty-aware pseudo labels]]
@@ -6,6 +6,7 @@
 //! [[paper:10.1038/nature14539|LeCun 2015, Deep learning]]
 //! [[paper:arXiv:1706.03762|Vaswani 2017, Attention Is All You Need]]
 //! [[paper:zotero:ABCD2345|...]]  [[paper:20261227-101502-123|...]]
+//! [[run:20261227-091500-000-4711|72.9]]
 //! ```
 //!
 //! The part after `|` is for people, and is what the title was when the link
@@ -15,16 +16,26 @@
 //!   deletion is undone
 //! - papers by DOI, else arXiv number, else Zotero key, else when they were
 //!   added, so a link to a paper also means something outside EnvForIO
+//! - runs by when they started and their process: see `run_refs`
+
+use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
+use super::run_refs;
 use crate::entity::note::{LinkKind, LinkSuggestion, LinkTarget};
 use crate::errors::AppResult;
 
 const MOST_SUGGESTED: usize = 5; // of each kind
 const ARXIV: &str = "arXiv:";
 const ZOTERO: &str = "zotero:";
+
+/// A link to a paper, as `[[` would write it.
+pub struct PaperLink {
+    pub title: String,
+    pub insert: String,
+}
 
 struct Titled {
     id: i64,
@@ -152,7 +163,7 @@ impl PaperRef {
     }
 }
 
-/// The ideas, papers and projects whose title has every word of `search`.
+/// The ideas, papers, projects and runs that have every word of `search`.
 pub fn suggest(conn: &Connection, search: &str) -> AppResult<Vec<LinkSuggestion>> {
     let words: Vec<String> = search
         .to_lowercase()
@@ -167,7 +178,8 @@ pub fn suggest(conn: &Connection, search: &str) -> AppResult<Vec<LinkSuggestion>
         words.iter().all(|word| label.contains(word))
     };
     let offer = |kind, prefix: &str, reference: &str, label: String| LinkSuggestion {
-        insert: format!("{prefix}:{reference}|{}", as_label(&label)),
+        insert: insert(prefix, reference, &label),
+        about: String::new(),
         label,
         kind,
     };
@@ -182,7 +194,51 @@ pub fn suggest(conn: &Connection, search: &str) -> AppResult<Vec<LinkSuggestion>
     let named = projects(conn)?.into_iter().filter(|p| fits(&p.title));
     let named = named.take(MOST_SUGGESTED);
     all.extend(named.map(|p| offer(LinkKind::Project, "project", &p.added, p.title)));
+    all.extend(run_refs::suggest(conn, &words, MOST_SUGGESTED)?);
     Ok(all)
+}
+
+/// The part between the brackets, for the ideas and projects by number.
+pub struct Inserts {
+    pub ideas: HashMap<i64, String>,
+    pub projects: HashMap<i64, String>,
+}
+
+pub fn inserts(conn: &Connection) -> AppResult<Inserts> {
+    let all = |prefix: &str, all: Vec<Titled>| {
+        let one = |t: Titled| (t.id, insert(prefix, &t.added, &t.title));
+        all.into_iter().map(one).collect()
+    };
+    Ok(Inserts {
+        ideas: all("idea", ideas(conn)?),
+        projects: all("project", projects(conn)?),
+    })
+}
+
+pub(super) fn insert(prefix: &str, reference: &str, label: &str) -> String {
+    format!("{prefix}:{reference}|{}", as_label(label))
+}
+
+/// Links to these papers and Zotero items, in this order, each paper once.
+pub fn links_to(conn: &Connection, keys: &[String], ids: &[i64]) -> AppResult<Vec<PaperLink>> {
+    let place = |p: &PaperRef| {
+        let by_id = ids.iter().position(|id| p.id == Some(*id));
+        let is_item = |key: &String| p.is(&format!("{ZOTERO}{key}"));
+        by_id.or_else(|| Some(ids.len() + keys.iter().position(is_item)?))
+    };
+    let all = papers(conn)?.into_iter();
+    let mut wanted: Vec<_> = all.filter_map(|p| Some((place(&p)?, p))).collect();
+    wanted.sort_by_key(|(place, _)| *place);
+    Ok(wanted
+        .into_iter()
+        .map(|(_, p)| PaperLink {
+            insert: insert("paper", &p.reference(), &p.label()),
+            title: match p.title.is_empty() {
+                true => "Untitled".into(), // a file without details in Zotero
+                false => p.title,
+            },
+        })
+        .collect())
 }
 
 /// Without the signs that would end the link.
@@ -207,10 +263,51 @@ pub fn follow(conn: &Connection, target: &str) -> AppResult<Option<LinkTarget>> 
                 key: paper.zotero_key.unwrap_or_default(),
             },
         })
+    } else if let Some(key) = target.strip_prefix("run:") {
+        run_refs::find(conn, key)?.map(|id| LinkTarget::Run { id })
     } else {
         return Ok(None);
     };
     Ok(Some(found.unwrap_or(LinkTarget::Gone)))
+}
+
+/// Tells the references that lead to `goal`, an idea, project, paper or run.
+/// None does when it is gone, or when it is a file: those have no reference.
+pub fn leads_to(conn: &Connection, goal: &LinkTarget) -> AppResult<impl Fn(&str) -> bool> {
+    let added = |all: Vec<Titled>, id: i64| all.into_iter().find(|t| t.id == id).map(|t| t.added);
+    let mut exact = None; // the whole reference
+    let mut paper = None;
+    match goal {
+        LinkTarget::Idea { id } => {
+            exact = added(ideas(conn)?, *id).map(|key| format!("idea:{key}"));
+        }
+        LinkTarget::Project { id } => {
+            exact = added(projects(conn)?, *id).map(|key| format!("project:{key}"));
+        }
+        LinkTarget::Paper { id } => {
+            paper = papers(conn)?.into_iter().find(|p| p.id == Some(*id));
+        }
+        LinkTarget::ZoteroItem { key } => {
+            let reference = format!("{ZOTERO}{key}");
+            paper = papers(conn)?.into_iter().find(|p| p.is(&reference));
+        }
+        LinkTarget::Run { id } => {
+            exact = run_refs::key_of(conn, *id)?.map(|key| format!("run:{key}"));
+        }
+        LinkTarget::Note { .. }
+        | LinkTarget::File { .. }
+        | LinkTarget::Missing { .. }
+        | LinkTarget::Gone => {}
+    }
+    Ok(move |target: &str| {
+        let target = target.trim();
+        exact.as_deref() == Some(target)
+            || paper.as_ref().is_some_and(|p| {
+                target
+                    .strip_prefix("paper:")
+                    .is_some_and(|reference| p.is(reference))
+            })
+    })
 }
 
 #[cfg(test)]
@@ -276,6 +373,9 @@ Yoshua Bengio', 2015, '10.1038/nature14539', NULL, '2026-12-01T00:00:00Z', 'u'),
         ];
         for (search, insert, target) in cases {
             assert_eq!(inserted(&conn, search), insert);
+            let written = insert.split('|').next().unwrap();
+            assert!(leads_to(&conn, &target).unwrap()(written));
+            assert!(!leads_to(&conn, &target).unwrap()("paper:10.1/other"));
             assert_eq!(follow(&conn, insert).unwrap(), Some(target));
         }
         assert!(suggest(&conn, " ").unwrap().is_empty());

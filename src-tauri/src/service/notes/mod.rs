@@ -12,7 +12,10 @@
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
 //! - `query.rs`    search, links, suggestions
-//! - `refs.rs`     links to ideas, papers and projects (reads the database)
+//! - `left.rs`     where the user stopped writing
+//! - `refs.rs`     links to ideas, papers, projects (reads the database)
+//! - `run_refs.rs` links to runs; `mentions.rs` links in the notes kept in the
+//!   database
 //! - `images.rs`   pasted and shown images
 //! - `config.rs`   the folders used, and drafts, in the app data folder
 //!
@@ -25,10 +28,13 @@ mod editing;
 mod files;
 mod folder;
 mod images;
+mod left;
+pub mod mentions;
 mod query;
 mod record;
 pub mod refs;
 mod relink;
+pub mod run_refs;
 mod saving;
 mod signal;
 mod swap;
@@ -154,6 +160,7 @@ impl Notes {
         // What cannot be saved stays as a draft, and is saved when this
         // folder is used again.
         state.save_all(&self.desk);
+        state.remember_place(&self.app_data);
         state.config.use_folder(folder.shown.clone());
         state.config.save(&self.app_data);
         state.take(folder, &self.app_data, &self.desk);
@@ -217,7 +224,9 @@ impl Notes {
     }
 
     pub fn save_now(&self) {
-        self.state().save_all(&self.desk);
+        let mut state = self.state();
+        state.save_all(&self.desk);
+        state.remember_place(&self.app_data);
     }
 
     /// The user has read them.

@@ -65,13 +65,13 @@ impl State {
         let mut sessions = self.sessions.iter();
         if let Some(s) = sessions.find(|s| s.is_pending() && is_within(&s.path, from)) {
             return Err(AppError::invalid(format!(
-                "{} has text that could not be saved yet, try again when it is",
+                "\"{}\" has text that is not saved yet. Try again when it is.",
                 s.path
             )));
         }
         if folder.is_broken(from) {
             return Err(AppError::invalid(format!(
-                "a save of {from} stopped halfway, try again when it is done"
+                "\"{from}\" is still being saved. Try again in a moment."
             )));
         }
         let mut result = MovedNote {
@@ -127,9 +127,9 @@ impl State {
                 files: folder.files.iter().cloned().collect(),
                 to_update,
             };
-            record.save(app_data).map_err(|e| {
-                AppError::invalid(format!("could not prepare the rename of {from}: {e}"))
-            })?;
+            record
+                .save(app_data)
+                .map_err(|e| AppError::invalid(format!("could not rename \"{from}\": {e}")))?;
         }
         if let Err(e) = files::rename_new(&before, &after) {
             MoveRecord::forget(app_data, &folder.shown);
@@ -338,7 +338,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
         }
     }
     Err(AppError::invalid(format!(
-        "{path} is being changed by another program"
+        "another program is changing \"{path}\""
     )))
 }
 

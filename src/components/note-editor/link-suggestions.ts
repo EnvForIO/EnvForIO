@@ -19,11 +19,16 @@ const KIND = {
   paper: 'noteEditor.kindPaper',
   idea: 'noteEditor.kindIdea',
   project: 'noteEditor.kindProject',
+  run: 'noteEditor.kindRun',
 } as const
 
-function completion({ label, insert, kind }: LinkSuggestion): Completion {
+type Suggested = Completion & Pick<LinkSuggestion, 'about'>
+
+function completion(suggestion: LinkSuggestion): Suggested {
+  const { label, about, insert, kind } = suggestion
   return {
     label,
+    about,
     detail: i18n.t(KIND[kind]),
     apply: (view: EditorView, _: Completion, from: number, to: number) => {
       const text = `[[${insert}]]`
@@ -58,9 +63,19 @@ async function suggest(
   }
 }
 
+/** Between the label and the kind, which are at 50 and 80. */
+function aboutIt({ about }: Suggested): Node | null {
+  if (!about) return null
+  const element = document.createElement('span')
+  element.className = 'note-suggestion-about'
+  element.textContent = about
+  return element
+}
+
 export const linkSuggestions = autocompletion({
   override: [suggest],
   icons: false,
   activateOnTypingDelay: 0,
+  addToOptions: [{ render: aboutIt, position: 60 }],
   tooltipClass: () => 'note-suggestions',
 })
