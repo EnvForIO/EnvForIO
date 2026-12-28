@@ -1,16 +1,18 @@
 /**
  * Open a page from the palette: every sidebar page, and Research's Ideas and
- * Library tabs. Research itself opens its Overview tab. Also today's note, a
- * new one, and syncing with Zotero, which shows how it went in the Library.
+ * Library tabs. Research itself opens its Overview tab. Also today's note,
+ * the week's, a new one, and syncing with Zotero, which shows how it went in the Library.
  */
 import {
   CalendarDaysIcon,
+  CalendarRangeIcon,
   LibraryIcon,
   LightbulbIcon,
   RefreshCwIcon,
   SquarePenIcon,
 } from 'lucide-react'
 import { openDailyNote, startNote } from '@/api/notes'
+import { draftWeekNote } from '@/api/week-note'
 import { syncZotero } from '@/api/zotero'
 import { queryClient } from '@/lib/query-client'
 import { SIDEBAR_PAGES, START_PAGES } from '@/lib/sidebar-pages'
@@ -72,6 +74,22 @@ export const pageCommands: AppCommand[] = [
     group: 'pages',
     shortcut: 'CmdOrCtrl+J',
     execute: openDailyNote,
+  },
+  {
+    id: 'week-note',
+    labelKey: 'commands.weekNote.label',
+    descriptionKey: 'commands.weekNote.description',
+    icon: CalendarRangeIcon,
+    group: 'pages',
+    execute: () => draftWeekNote(0),
+  },
+  {
+    id: 'last-week-note',
+    labelKey: 'commands.lastWeekNote.label',
+    descriptionKey: 'commands.weekNote.description',
+    icon: CalendarRangeIcon,
+    group: 'pages',
+    execute: () => draftWeekNote(-1),
   },
   {
     id: 'new-note',
