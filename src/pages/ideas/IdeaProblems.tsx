@@ -9,28 +9,31 @@ import {
   useAddIdeaProblem,
   useDeleteIdeaProblem,
   useIdeaProblems,
-  useUpdateIdeaProblem,
+  useSaveIdeaProblem,
 } from '@/api/ideas'
 import { Textarea } from '@/components/ui/textarea'
 import type { IdeaProblem } from '@/lib/tauri-bindings'
+import { useDraft } from '@/hooks/use-draft'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import { isEnter } from '@/lib/keys'
 
 function Problem({ problem }: { problem: IdeaProblem }) {
   const { t } = useTranslation()
-  const update = useUpdateIdeaProblem()
+  const save = useSaveIdeaProblem(problem.ideaId)
   const remove = useDeleteIdeaProblem()
   const offerUndo = useDeleteAndOfferUndo()
-  const [solution, setSolution] = useState(problem.solution)
-  const save = (solved: boolean) =>
-    update.mutate({ id: problem.id, solution, solved })
+  const solution = useDraft(problem.solution, text =>
+    save({ id: problem.id, solution: text })
+  )
 
   return (
     <div className="group flex flex-col gap-1 rounded-md border p-2">
       <div className="flex items-start gap-2">
         <button
           type="button"
-          onClick={() => save(!problem.isSolved)}
+          onClick={() =>
+            void save({ id: problem.id, isSolved: !problem.isSolved })
+          }
           aria-label={
             problem.isSolved ? t('ideas.markUnsolved') : t('ideas.markSolved')
           }
@@ -38,7 +41,7 @@ function Problem({ problem }: { problem: IdeaProblem }) {
           {problem.isSolved ? (
             <CircleCheckIcon className="size-4 text-emerald-600" />
           ) : (
-            <CircleIcon className="size-4 text-amber-600" />
+            <CircleIcon className="size-4 text-soon" />
           )}
         </button>
         <span className="flex-1 text-sm font-medium">{problem.problem}</span>
@@ -54,9 +57,9 @@ function Problem({ problem }: { problem: IdeaProblem }) {
         </button>
       </div>
       <Textarea
-        value={solution}
-        onChange={e => setSolution(e.target.value)}
-        onBlur={() => solution !== problem.solution && save(problem.isSolved)}
+        value={solution.value}
+        onChange={e => solution.change(e.target.value)}
+        onBlur={solution.commit}
         placeholder={t('ideas.solutionPlaceholder')}
         className="min-h-12 text-sm"
       />
@@ -84,7 +87,7 @@ export function IdeaProblems({ ideaId }: { ideaId: number }) {
         className="bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
       />
       {problems.map(p => (
-        <Problem key={`${p.id}-${p.isSolved}`} problem={p} />
+        <Problem key={p.id} problem={p} />
       ))}
     </section>
   )

@@ -25,9 +25,17 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 
-/** Commands by group, with the places to go first. */
-function groupCommands(commands: AppCommand[]): [string, AppCommand[]][] {
-  const groups: Record<string, AppCommand[]> = { pages: [], projects: [] }
+/**
+ * Commands by group. Unsearched, the places to go come first; a search puts
+ * the group of its best match first, so Enter runs that.
+ */
+function groupCommands(
+  commands: AppCommand[],
+  searching: boolean
+): [string, AppCommand[]][] {
+  const groups: Record<string, AppCommand[]> = searching
+    ? {}
+    : { pages: [], projects: [] }
   for (const command of commands)
     (groups[command.group ?? 'other'] ??= []).push(command)
   return Object.entries(groups).filter(([, list]) => list.length > 0)
@@ -79,7 +87,10 @@ function PaletteContent() {
   const setCommandPaletteOpen = useUIStore(state => state.setCommandPaletteOpen)
   const commandContext = useCommandContext()
   const [search, setSearch] = useState('')
-  const groups = groupCommands(getAllCommands(commandContext, search, t))
+  const groups = groupCommands(
+    getAllCommands(commandContext, search, t),
+    search.trim() !== ''
+  )
 
   const run = async (commandId: string) => {
     setCommandPaletteOpen(false)

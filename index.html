@@ -5,6 +5,72 @@
     <link rel="icon" type="image/svg+xml" href="/Icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EnvForIO</title>
+    <script>
+      // The start guard: a window that cannot start must not stay empty.
+      // Inline and in plain JavaScript because it is for when the app's own
+      // files do not load; so its text cannot come from locales/ either.
+      // It logs the reason in Rust and reloads once; if that start fails too,
+      // it shows a message with a Reload button. Tests: src/start-guard.test.ts
+      {
+        const RELOADED = 'reloaded-after-failed-start'
+        const LONGEST_START = 15000 // ms; a normal start takes about one second
+        let over = false
+
+        const showMessage = () => {
+          const root = document.getElementById('root')
+          const text = document.createElement('p')
+          text.textContent = 'EnvForIO could not open this window.'
+          const button = document.createElement('button')
+          button.textContent = 'Reload'
+          button.addEventListener('click', () => location.reload())
+          Object.assign(button.style, {
+            marginTop: '12px',
+            padding: '6px 16px',
+            border: '1px solid GrayText',
+            borderRadius: '4px',
+          })
+          // If the app does arrive late, React replaces all of this.
+          root.replaceChildren(text, button)
+          Object.assign(root.style, {
+            padding: '24px',
+            font: '14px "Segoe UI", sans-serif',
+            color: 'CanvasText',
+            background: 'Canvas',
+          })
+        }
+
+        window.startFailed = async reason => {
+          if (over) return
+          over = true
+          window.__TAURI_INTERNALS__
+            ?.invoke('log_failed_start', { reason: String(reason) })
+            .catch(() => undefined)
+          // Lets the log line out and a passing fault pass, whether or not
+          // Rust answers.
+          await new Promise(done => setTimeout(done, 1000))
+          if (sessionStorage.getItem(RELOADED)) return showMessage()
+          sessionStorage.setItem(RELOADED, 'yes')
+          location.reload()
+        }
+
+        const hung = setTimeout(
+          () => window.startFailed('the start did not finish in time'),
+          LONGEST_START
+        )
+        window.startWorked = () => clearTimeout(hung)
+
+        // The entry script itself, or a file it needs, does not load. Such
+        // errors do not bubble, so they are caught on the way down.
+        window.addEventListener(
+          'error',
+          event => {
+            if (event.target instanceof HTMLScriptElement)
+              window.startFailed('a script file did not load')
+          },
+          true
+        )
+      }
+    </script>
   </head>
 
   <body>

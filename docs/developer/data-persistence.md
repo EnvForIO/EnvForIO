@@ -33,6 +33,10 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 
 `db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept; `backup::problem` tells Preferences when it fails or is late), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window. A timer that ran when the copy was made is stopped at that time.
 
+### When the database does not open
+
+`db::open` checks the file (`quick_check`, version, writable) before it changes anything and returns a `Trouble` (`db/trouble.rs`) saying what kind of problem it is. The windows are not created yet then: the main one has `"create": false` in the Tauri configs and is built by `start()` in `lib.rs`. `desktop/rescue.rs` shows native dialogs until the database opens or the user quits; `db/rescue.rs` moves the old file aside with its `-wal` and `-shm` and puts a backup in its place. Never open the database another way at start, and never delete an `envio_old_*` file.
+
 ### Tests
 
 `db::open_in_memory()` (test-only) gives an in-memory database with the full schema, for service tests.
@@ -43,7 +47,7 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 
 To add a preference: add the field (with a default) to `AppPreferences` and its `Default`, run `npm run rust:bindings`, then add it to the fallback object in `usePreferences()`.
 
-The start page (`start_page`) is read before the main window's first render, by `openStartPage()` in `src/lib/sidebar-pages.ts`, so My Day does not flash by. A page added to the sidebar goes in `StartPage` (Rust) and `SIDEBAR_PAGES` (same file) to show up in the preference and the command palette.
+The start page (`start_page`) is copied to `localStorage` whenever the preferences are read or saved, and `openStartPage()` in `src/lib/sidebar-pages.ts` opens that copy before the main window's first render. Never wait for Rust there: an answer that does not come would leave the window empty. A page added to the sidebar goes in `StartPage` (Rust) and `SIDEBAR_PAGES` (same file) to show up in the preference and the command palette.
 
 ## Recovery Files
 

@@ -63,7 +63,13 @@ export function IdeasPage() {
               {t('ideas.pickOne')}
             </p>
           ) : (
-            <IdeaDetail id={selected} onDeleted={() => setSelected(null)} />
+            <IdeaDetail
+              id={selected}
+              onDeleted={() =>
+                // Another idea may have been picked meanwhile.
+                setSelected(now => (now === selected ? null : now))
+              }
+            />
           )
         }
       />

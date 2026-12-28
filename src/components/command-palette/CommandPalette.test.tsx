@@ -12,6 +12,7 @@ vi.mock('@/api/projects', () => {
   const data = [
     { id: 3, name: 'Thesis: chapter 2', isArchived: false },
     { id: 4, name: 'Old thesis', isArchived: true },
+    { id: 5, name: 'Overview talk', isArchived: false },
   ] as Project[]
   return { useProjects: () => ({ data }) }
 })
@@ -59,4 +60,17 @@ it('opens an open project by its name, and leaves archived ones out', async () =
   expect(screen.getByText('Thesis: chapter 2')).toBeInTheDocument()
   await user.keyboard('{Enter}')
   expect(useUIStore.getState().selectedProjectId).toBe(3)
+})
+
+const found = () => screen.getAllByRole('option').map(o => o.textContent)
+
+it('matches every word, in any order', async () => {
+  await search('research  library')
+  expect(found()).toEqual(['LibraryResearch'])
+})
+
+it('puts the best match first, whatever its group', async () => {
+  // A project's name beats a page that only mentions the word beside its name.
+  await search('overview')
+  expect(found()).toEqual(['Overview talkProject', 'ResearchOverview'])
 })

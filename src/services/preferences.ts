@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { emit, listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
+import { rememberStartPage } from '@/lib/sidebar-pages'
 import { commands, type AppPreferences } from '@/lib/tauri-bindings'
 
 // Query keys for preferences
@@ -56,6 +57,7 @@ export function usePreferences() {
       logger.info('Preferences loaded successfully', {
         preferences: result.data,
       })
+      rememberStartPage(result.data.start_page ?? 'myDay')
       return result.data
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
@@ -80,6 +82,7 @@ export function useSavePreferences() {
         throw new Error(result.error)
       }
 
+      rememberStartPage(preferences.start_page ?? 'myDay')
       logger.info('Preferences saved successfully')
     },
     onSuccess: (_, preferences) => {

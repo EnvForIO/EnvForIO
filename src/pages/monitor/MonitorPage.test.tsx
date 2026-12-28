@@ -40,12 +40,22 @@ vi.mock('@/lib/tauri-bindings', async original => {
 
 // Rust's side of the window: whether it is shown, and its focus event.
 const win = vi.hoisted(() => ({
-  visible: true,
+  visible: true as boolean | Error,
+  minimized: false,
   onFocus: vi.fn<() => void>(),
+  onResize: vi.fn<() => void>(),
 }))
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
-    isVisible: () => Promise.resolve(win.visible),
+    isVisible: () =>
+      win.visible instanceof Error
+        ? Promise.reject(win.visible)
+        : Promise.resolve(win.visible),
+    isMinimized: () => Promise.resolve(win.minimized),
+    onResized: (handler: () => void) => {
+      win.onResize.mockImplementation(handler)
+      return Promise.resolve(() => undefined)
+    },
     onFocusChanged: (handler: () => void) => {
       win.onFocus.mockImplementation(handler)
       return Promise.resolve(() => undefined)
@@ -304,6 +314,33 @@ describe('MonitorPage', () => {
 
     win.visible = true // shown from the tray, which focuses it
     win.onFocus()
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(true)
+    )
+  })
+
+  it.each([
+    ['is minimised', { visible: true, minimized: true }],
+    ['does not say', { visible: new Error('no answer'), minimized: false }],
+  ])('reads nothing while its window %s', async (_, state) => {
+    Object.assign(win, state)
+    vi.mocked(commands.monitorWatch).mockClear()
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    expect(commands.monitorWatch).not.toHaveBeenCalledWith(true)
+    Object.assign(win, { visible: true, minimized: false })
+  })
+
+  it('reads again once restored, also without focus', async () => {
+    win.minimized = true
+    render(<MonitorPage />)
+    await waitFor(() =>
+      expect(commands.monitorWatch).toHaveBeenLastCalledWith(false)
+    )
+    win.minimized = false
+    win.onResize()
     await waitFor(() =>
       expect(commands.monitorWatch).toHaveBeenLastCalledWith(true)
     )

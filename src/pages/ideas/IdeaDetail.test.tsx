@@ -29,7 +29,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
     ...real,
     commands: {
       getIdea: vi.fn(),
-      updateIdea: ok(null),
+      updateIdea: vi.fn(),
       listTags: ok([{ id: 1, name: 'vision', color: '#64748b' }]),
       listProjects: ok([]),
       listConferences: ok({ conferences: [] }),
@@ -46,6 +46,10 @@ describe('IdeaDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(commands.getIdea).mockResolvedValue({ status: 'ok', data: idea })
+    vi.mocked(commands.updateIdea).mockResolvedValue({
+      status: 'ok',
+      data: idea,
+    })
     render(<IdeaDetail id={7} onDeleted={vi.fn()} />)
   })
 

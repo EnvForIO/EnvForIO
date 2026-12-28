@@ -18,10 +18,86 @@ mod providers;
 mod service;
 mod types;
 
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 
 // Re-export only what's needed externally
 pub use types::DEFAULT_QUICK_PANE_SHORTCUT;
+
+/// Everything after the database has opened. On the main thread.
+fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
+    let machines = service::machines::list(&state.db()).unwrap_or_default();
+    app.manage(state);
+    // The overview's machines are read only once a window watches them.
+    desktop::monitor::start(app, machines);
+    desktop::job_notice::listen(app);
+    desktop::refresh::start(app);
+    // Its commands need all that is managed above.
+    let windows = app.config().app.windows.clone();
+    for window in windows.iter().filter(|w| w.label == "main") {
+        WebviewWindowBuilder::from_config(app, window)?.build()?;
+    }
+
+    // From here on nothing may stop the start: without the tray, the
+    // widgets or a shortcut the user still reaches their data.
+    #[cfg(desktop)]
+    {
+        // The tray keeps EnvForIO reachable after its window is closed.
+        let tray = desktop::tray::create(app);
+        if let Err(e) = &tray {
+            log::error!("Failed to create the tray icon: {e}");
+        }
+        if let Err(e) = desktop::duo::create(app) {
+            log::error!("Failed to create the Todo Duo widgets: {e}");
+        }
+        // Started by "Launch at login": stay in the tray instead of opening the window.
+        if tray.is_ok() && std::env::args().any(|arg| arg == desktop::tray::AUTOSTART_ARG) {
+            if let Some(window) = app.get_webview_window("main") {
+                if let Err(e) = window.hide() {
+                    log::warn!("Failed to start hidden: {e}");
+                }
+            }
+        }
+    }
+    log::debug!(
+        "App handle initialized for package: {}",
+        app.package_info().name
+    );
+
+    // Set up global shortcut plugin (without any shortcuts - we register them separately)
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::Builder;
+
+        if let Err(e) = app.plugin(Builder::new().build()) {
+            log::error!("Failed to start global shortcuts: {e}");
+        }
+    }
+
+    // Load saved preferences and register the quick pane shortcut
+    #[cfg(desktop)]
+    {
+        let saved_shortcut = commands::preferences::load_quick_pane_shortcut(app);
+        let shortcut_to_register = saved_shortcut
+            .as_deref()
+            .unwrap_or(DEFAULT_QUICK_PANE_SHORTCUT);
+
+        log::info!("Registering quick pane shortcut: {shortcut_to_register}");
+        // Often another program holds it. That is logged there, and shown in
+        // Preferences > General.
+        let _ = commands::quick_pane::register_quick_pane_shortcut(app, shortcut_to_register);
+    }
+
+    // Create the quick pane window (hidden) - must be done on main thread
+    if let Err(e) = commands::quick_pane::init_quick_pane(app) {
+        log::error!("Failed to create quick pane: {e}");
+        // Non-fatal: app can still run without quick pane
+    }
+
+    // NOTE: Application menu is built from JavaScript for i18n support
+    // See src/lib/menu.ts for the menu implementation
+
+    Ok(())
+}
 
 /// Application entry point. Sets up all plugins and initializes the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -36,14 +112,11 @@ pub fn run() {
     let mut app_builder = tauri::Builder::default();
 
     // Single instance plugin must be registered FIRST
-    // When user tries to open a second instance, focus the existing window instead
+    // Starting EnvForIO again brings the running one's window back, from the tray too
     #[cfg(desktop)]
     {
         app_builder = app_builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-                let _ = window.unminimize();
-            }
+            desktop::duo::leave_mini_mode(app);
         }));
     }
 
@@ -114,64 +187,26 @@ pub fn run() {
         .setup(|app| {
             log::info!("Application starting up");
 
-            // Open the database before any window can call a command that needs it.
-            let state = config::AppState::open(app.handle())?;
-            let machines = service::machines::list(&state.db()).unwrap_or_default();
-            app.manage(state);
-            // The overview's machines are read only once a window watches them.
-            desktop::monitor::start(app.handle(), machines);
-            desktop::job_notice::listen(app.handle());
-            desktop::refresh::start(app.handle());
-
-            // The tray keeps EnvForIO reachable after its window is closed.
-            #[cfg(desktop)]
-            {
-                desktop::tray::create(app.handle())?;
-                desktop::duo::create(app.handle())?;
-                // Started by "Launch at login": stay in the tray instead of opening the window.
-                if std::env::args().any(|arg| arg == desktop::tray::AUTOSTART_ARG) {
-                    if let Some(window) = app.get_webview_window("main") {
-                        window.hide()?;
-                    }
+            // No window yet ("create": false in tauri.conf.json): each calls
+            // commands that need the database, and it may take a dialog to open.
+            let app = app.handle().clone();
+            match config::AppState::open(&app) {
+                Ok(state) => start(&app, state)?,
+                Err(trouble) => {
+                    std::thread::spawn(move || match desktop::rescue::run(&app, trouble) {
+                        Some(state) => {
+                            let handle = app.clone();
+                            let _ = app.run_on_main_thread(move || {
+                                if let Err(e) = start(&handle, state) {
+                                    log::error!("could not start: {e}");
+                                    handle.exit(1);
+                                }
+                            });
+                        }
+                        None => app.exit(0),
+                    });
                 }
             }
-            log::debug!(
-                "App handle initialized for package: {}",
-                app.package_info().name
-            );
-
-            // Set up global shortcut plugin (without any shortcuts - we register them separately)
-            #[cfg(desktop)]
-            {
-                use tauri_plugin_global_shortcut::Builder;
-
-                app.handle().plugin(Builder::new().build())?;
-            }
-
-            // Load saved preferences and register the quick pane shortcut
-            #[cfg(desktop)]
-            {
-                let saved_shortcut = commands::preferences::load_quick_pane_shortcut(app.handle());
-                let shortcut_to_register = saved_shortcut
-                    .as_deref()
-                    .unwrap_or(DEFAULT_QUICK_PANE_SHORTCUT);
-
-                log::info!("Registering quick pane shortcut: {shortcut_to_register}");
-                commands::quick_pane::register_quick_pane_shortcut(
-                    app.handle(),
-                    shortcut_to_register,
-                )?;
-            }
-
-            // Create the quick pane window (hidden) - must be done on main thread
-            if let Err(e) = commands::quick_pane::init_quick_pane(app.handle()) {
-                log::error!("Failed to create quick pane: {e}");
-                // Non-fatal: app can still run without quick pane
-            }
-
-            // NOTE: Application menu is built from JavaScript for i18n support
-            // See src/lib/menu.ts for the menu implementation
-
             Ok(())
         })
         .invoke_handler(builder.invoke_handler())
@@ -187,6 +222,11 @@ pub fn run() {
             } if label == "main" => {
                 #[cfg(desktop)]
                 {
+                    // Without a tray icon a hidden window could not be brought back.
+                    if app_handle.tray_by_id("main").is_none() {
+                        app_handle.exit(0);
+                        return;
+                    }
                     api.prevent_close();
 
                     // Save window state before hiding
@@ -241,9 +281,11 @@ pub fn run() {
                 // Unregister global shortcuts
                 #[cfg(desktop)]
                 {
-                    use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                    if let Err(e) = app_handle.global_shortcut().unregister_all() {
-                        log::warn!("Failed to unregister global shortcuts: {e}");
+                    use tauri_plugin_global_shortcut::GlobalShortcut;
+                    if let Some(plugin) = app_handle.try_state::<GlobalShortcut<tauri::Wry>>() {
+                        if let Err(e) = plugin.unregister_all() {
+                            log::warn!("Failed to unregister global shortcuts: {e}");
+                        }
                     }
                 }
 

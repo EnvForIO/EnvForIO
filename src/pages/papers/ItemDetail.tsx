@@ -56,9 +56,12 @@ export function ItemDetail({ itemKey }: { itemKey: string }) {
   const { item, summary, collections } = data
 
   const save = (change: { status?: ReadingStatus; notes?: string }) =>
-    annotate.mutate(
-      { key: itemKey, change },
-      { onError: error => toast.error(errorText(error)) }
+    annotate.mutateAsync({ key: itemKey, change }).then(
+      () => true,
+      error => {
+        toast.error(errorText(error))
+        return false
+      }
     )
   const links = [
     item.doi && [`DOI ${item.doi}`, `https://doi.org/${item.doi}`],

@@ -1,7 +1,8 @@
 /**
  * Notes in Markdown with LaTeX ($x^2$, $$...$$), code blocks and tables.
  * Shown rendered; click to edit; `onSave` runs when the editor loses focus
- * and the text changed. Remount (via `key`) to show a different note.
+ * and the text changed, and resolves to whether it worked. Remount (via
+ * `key`) to show a different note.
  */
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
@@ -10,6 +11,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import 'katex/dist/katex.min.css'
 import { Textarea } from '@/components/ui/textarea'
+import { useDraft } from '@/hooks/use-draft'
 
 export function MarkdownNotes({
   saved,
@@ -18,22 +20,22 @@ export function MarkdownNotes({
   emptyText,
 }: {
   saved: string
-  onSave: (text: string) => void
+  onSave: (text: string) => Promise<boolean>
   placeholder: string
   emptyText: string
 }) {
   const [editing, setEditing] = useState(false)
-  const [text, setText] = useState(saved)
+  const { value: text, change, commit } = useDraft(saved, onSave)
 
   if (editing) {
     return (
       <Textarea
         autoFocus
         value={text}
-        onChange={e => setText(e.target.value)}
+        onChange={e => change(e.target.value)}
         onBlur={() => {
           setEditing(false)
-          if (text !== saved) onSave(text)
+          commit()
         }}
         placeholder={placeholder}
         className="min-h-64 font-mono text-sm"

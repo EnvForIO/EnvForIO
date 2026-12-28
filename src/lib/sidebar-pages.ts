@@ -14,8 +14,7 @@ import {
   SunIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { logger } from '@/lib/logger'
-import { commands, type StartPage, type TaskView } from '@/lib/tauri-bindings'
+import type { StartPage, TaskView } from '@/lib/tauri-bindings'
 import { useUIStore, type MainPage } from '@/store/ui-store'
 
 interface SidebarPage {
@@ -50,26 +49,16 @@ export const SIDEBAR_PAGES: Record<StartPage, SidebarPage> = {
 
 export const START_PAGES = Object.keys(SIDEBAR_PAGES) as StartPage[]
 
-const LONGEST_WAIT = 1000 // ms; the answer usually takes under 120
+// A copy of the saved preference, as `ui-theme` is for the theme: the first
+// render must not wait for Rust, whose answer may be late or never come.
+const REMEMBERED = 'ui-start-page'
 
-/**
- * Opens the page chosen in Preferences; My Day when it cannot be read.
- *
- * NOTE: the first render waits for this, so it must always finish: an answer
- * that never came would leave the window empty. Past LONGEST_WAIT the app
- * opens on My Day instead.
- */
-export async function openStartPage(): Promise<void> {
-  try {
-    const result = await Promise.race([
-      commands.loadPreferences(),
-      new Promise<null>(done => setTimeout(() => done(null), LONGEST_WAIT)),
-    ])
-    if (result === null) logger.warn('No answer in time for the start page')
-    else if (result.status === 'ok')
-      SIDEBAR_PAGES[result.data.start_page ?? 'myDay'].open()
-  } catch (error) {
-    // Never keep the window from opening over this.
-    logger.warn('Could not open the start page', { error })
-  }
+/** Called whenever the preferences are read or saved (`services/preferences.ts`). */
+export const rememberStartPage = (page: StartPage): void =>
+  localStorage.setItem(REMEMBERED, page)
+
+/** Opens the page chosen in Preferences, or My Day when none is remembered. */
+export function openStartPage(): void {
+  const page = START_PAGES.find(id => id === localStorage.getItem(REMEMBERED))
+  SIDEBAR_PAGES[page ?? 'myDay'].open()
 }

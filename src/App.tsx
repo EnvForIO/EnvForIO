@@ -9,7 +9,6 @@ import { checkForUpdates } from './lib/updates'
 import './App.css'
 import { MainWindow } from './components/layout/MainWindow'
 import { ThemeProvider } from './components/ThemeProvider'
-import { ErrorBoundary } from './components/ErrorBoundary'
 import { useSquareCornersEffect } from './hooks/useSquareCornersEffect'
 import { useJobAlerts } from './api/jobs'
 import { useTaskSync } from './api/tasks'
@@ -65,11 +64,9 @@ function App() {
   }, [])
 
   return (
-    <ErrorBoundary>
-      <ThemeProvider>
-        <MainWindow />
-      </ThemeProvider>
-    </ErrorBoundary>
+    <ThemeProvider>
+      <MainWindow />
+    </ThemeProvider>
   )
 }
 

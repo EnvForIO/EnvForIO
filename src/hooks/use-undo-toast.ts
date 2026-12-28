@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUndo } from '@/api/tasks'
 import { errorText } from '@/api/papers'
-import { commands } from '@/lib/tauri-bindings'
 
 /** Undoes a change (default: the last one) and says what that was. */
 export function useUndoAndTell() {
@@ -29,18 +28,12 @@ export function useUndoAndTell() {
 export function useDeleteAndOfferUndo() {
   const { t } = useTranslation()
   const undo = useUndoAndTell()
-  return (title: string, remove: Promise<unknown>) =>
+  return (title: string, remove: Promise<number>) =>
     void remove.then(
-      async result => {
-        // TODO: IdeaDetail and PaperDetail end in `.then(onDeleted)`, which
-        // drops the id. The last change is theirs as long as nothing else is
-        // deleted in the same moment; let them pass the id on instead.
-        const change =
-          typeof result === 'number' ? result : await commands.peekUndo()
+      change =>
         toast(t('undo.deleted', { title }), {
           action: { label: t('undo.undo'), onClick: () => undo(change) },
-        })
-      },
+        }),
       error => toast.error(errorText(error))
     )
 }

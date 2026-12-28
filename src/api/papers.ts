@@ -1,18 +1,29 @@
 /**
  * The paper library (Seedbank): the only place the frontend calls the paper
  * commands. Every write refetches everything under ['papers'] and ['ideas'],
- * since ideas show their attached papers.
+ * since ideas show their attached papers. What people type (the paper, its
+ * notes, why an idea uses it) is saved through `saves.ts`.
  */
-import { useQuery } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import {
   commands,
   unwrapResult,
+  type IdeaPaper,
+  type Paper,
   type PaperFilter,
   type PaperRelation,
   type PaperUpdate,
 } from '@/lib/tauri-bindings'
 import { useInvalidatingMutation } from './mutation'
+import { forget, inLane, readEditable, saveEdit, type Editable } from './saves'
+
+export { errorText } from './error-text'
 
 export const paperKeys = {
   all: ['papers'] as const,
@@ -24,13 +35,63 @@ export const paperKeys = {
 
 export const NO_PAPER_FILTER: PaperFilter = { status: null, search: null }
 
-/** What to show for a failed command: its message, if it has one. */
-export function errorText(error: unknown): string {
-  if (error && typeof error === 'object' && 'message' in error) {
-    return String(error.message)
+const lane = (id: number) => `paper ${id}`
+
+// ---------------------------------------------------------------------------
+// What can be edited
+
+const toUpdate = (paper: Paper): PaperUpdate => ({
+  title: paper.title,
+  authors: paper.authors,
+  year: paper.year,
+  venue: paper.venue,
+  status: paper.status,
+  notes: paper.notes,
+})
+
+const editablePaper = (id: number): Editable<Paper, Partial<PaperUpdate>> => ({
+  key: paperKeys.one(id),
+  lane: lane(id),
+  read: async () => unwrapResult(await commands.getPaper(id)),
+  write: async (change, now) =>
+    unwrapResult(
+      await commands.updatePaper(id, { ...toUpdate(now), ...change })
+    ),
+  apply: (paper, change) => ({ ...paper, ...change }),
+  field: change => Object.keys(change).join(),
+})
+
+type AttachedChange = { paperId: number } & Partial<
+  Pick<IdeaPaper, 'relation' | 'note'>
+>
+
+/** The papers attached to an idea: how each relates to it, and why. */
+const editableAttached = (
+  ideaId: number
+): Editable<IdeaPaper[], AttachedChange> => {
+  const read = async () => unwrapResult(await commands.listIdeaPapers(ideaId))
+  const apply = (all: IdeaPaper[], { paperId, ...change }: AttachedChange) =>
+    all.map(a => (a.paper.id === paperId ? { ...a, ...change } : a))
+  return {
+    key: ['ideas', 'papers', ideaId],
+    lane: `idea ${ideaId}`,
+    read,
+    write: async (change, now) => {
+      const a = apply(now, change).find(a => a.paper.id === change.paperId)
+      // Detached meanwhile: linking would attach it again.
+      if (!a) throw { type: 'NotFound', what: 'paper', id: change.paperId }
+      unwrapResult(
+        await commands.linkPaper(ideaId, change.paperId, a.relation, a.note)
+      )
+      return read()
+    },
+    apply,
+    field: change => Object.keys(change).join() + change.paperId,
   }
-  return String(error)
 }
+
+// ---------------------------------------------------------------------------
+// Reads
 
 export const usePapers = (filter: PaperFilter) =>
   useQuery({
@@ -41,7 +102,7 @@ export const usePapers = (filter: PaperFilter) =>
 export const usePaper = (id: number) =>
   useQuery({
     queryKey: paperKeys.one(id),
-    queryFn: async () => unwrapResult(await commands.getPaper(id)),
+    queryFn: ({ client }) => readEditable(client, editablePaper(id)),
   })
 
 export const usePaperCounts = () =>
@@ -59,7 +120,7 @@ export const usePaperIdeas = (paperId: number) =>
 export const useIdeaPapers = (ideaId: number) =>
   useQuery({
     queryKey: ['ideas', 'papers', ideaId] as const,
-    queryFn: async () => unwrapResult(await commands.listIdeaPapers(ideaId)),
+    queryFn: ({ client }) => readEditable(client, editableAttached(ideaId)),
   })
 
 export async function copyBibtex(id: number) {
@@ -75,17 +136,39 @@ export const useAddPaper = () =>
     unwrapResult(await commands.addPaper(input))
   )
 
-export const useUpdatePaper = () =>
-  useInvalidatingMutation(
-    [paperKeys.all, ['ideas']],
-    async ({ id, update }: { id: number; update: PaperUpdate }) =>
-      unwrapResult(await commands.updatePaper(id, update))
-  )
+const refetch = (client: QueryClient) => {
+  void client.invalidateQueries({ queryKey: paperKeys.all })
+  void client.invalidateQueries({ queryKey: ['ideas'] })
+}
 
-export const useDeletePaper = () =>
-  useInvalidatingMutation([paperKeys.all, ['ideas']], async (id: number) =>
-    unwrapResult(await commands.deletePaper(id))
-  )
+/** Saves some fields of a paper. */
+export function useSavePaper(id: number) {
+  const client = useQueryClient()
+  return (change: Partial<PaperUpdate>) =>
+    saveEdit(client, editablePaper(id), change, () => refetch(client))
+}
+
+/** Saves how a paper relates to an idea, or why it matters. */
+export function useSaveAttached(ideaId: number) {
+  const client = useQueryClient()
+  return (change: AttachedChange) =>
+    saveEdit(client, editableAttached(ideaId), change, () => refetch(client))
+}
+
+/** Waits for the paper's saves, so that Undo brings back all of its text. */
+export function useDeletePaper() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) =>
+      inLane(client, lane(id), async () =>
+        unwrapResult(await commands.deletePaper(id))
+      ),
+    onSuccess: (_, id) =>
+      forget(client, key => key[0] === 'papers' && key[2] === id),
+    // Not awaited: the page closes at once, not after the refetch.
+    onSettled: () => refetch(client),
+  })
+}
 
 export const useLinkPaper = () =>
   useInvalidatingMutation(

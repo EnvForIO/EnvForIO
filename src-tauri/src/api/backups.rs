@@ -8,6 +8,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::config::AppState;
 use crate::db::backup::{self, Backup, BackupProblem};
+use crate::db::rescue::Rescued;
 use crate::desktop::monitor::Monitor;
 use crate::errors::{AppError, AppResult};
 use crate::service::{machines, settings};
@@ -26,6 +27,14 @@ pub fn get_backup_problem(state: State<'_, AppState>) -> Option<BackupProblem> {
     let failure = state.backup_failure.lock().unwrap().clone();
     let folder = backup::folder(&state.database);
     backup::problem(&folder, failure, state.started, Local::now())
+}
+
+/// How EnvForIO started although the database was lost, the first time this
+/// is asked; None if it was not.
+#[tauri::command]
+#[specta::specta]
+pub fn take_rescued(state: State<'_, AppState>) -> Option<Rescued> {
+    state.rescued.lock().unwrap().take()
 }
 
 /// Puts a backup in place of all current data (which is saved first), then

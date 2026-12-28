@@ -29,7 +29,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
   - The project picker: **Not in a project** (the default), **All projects**, or one project.
 - **Order**: drag a task up or down to reorder My Day, Important, Tasks (under **All**) or a project module. **With deadline** and **Done** are sorted by date. Ctrl+Z undoes it.
 - **Quick capture**: start a title with a time and it becomes the task's time slot. Examples: `14:00-15:00 group meeting`, `9:30 call`.
-- **Quick pane**: Ctrl+Shift+. opens a small box over any app. Type a task and press Enter to add it to My Day. Press Tab, while typing or before, to save an idea instead; it goes to Research, Ideas. The box starts on Task every time.
+- **Quick pane**: Ctrl+Shift+. opens a small box over any app. Type a task and press Enter to add it to My Day. Press Tab, while typing or before, to save an idea instead; it goes to Research, Ideas. The box starts on Task, unless text you have not saved is still in it. If saving fails, it stays open and says why.
 - **Details pane**: title, subtasks, timer, My Day, flag, pin, the Do on and Due dates, estimate (`45m`, `1h30m`, `1.5h`) and note. A task that came from an idea shows **Todo of idea …**; click it to open the idea.
 - **Subtasks**: break a task into smaller ones under **Subtasks** in the details pane, with an optional estimate. A subtask is a full task: click it to give it its own Do on and Due dates, estimate or timer, and **Subtask of …** takes you back to the parent. Subtasks go one level deep, and have no pin: they keep their place under the parent.
   - In lists they sit under their parent, indented; the chevron folds them. A subtask that is in a list without its parent (planned for today, say, in My Day) shows the parent's name.
@@ -188,7 +188,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 
 ## Preferences
 
-- **General**: the quick pane shortcut, the page EnvForIO opens on, launch at login, and Help:
+- **General**: the quick pane shortcut (if another program already uses it, this says so), the page EnvForIO opens on, launch at login, and Help:
   - **Check for updates** asks GitHub whether a newer EnvForIO is published and, if so, offers its download page. **Also check when EnvForIO starts** (off by default) does the same quietly at start-up and only speaks up when there is a new version. EnvForIO never downloads or installs anything itself: run the new installer over the old version, and your data is kept.
   - **Report a problem** opens a bug report on GitHub in your browser, with EnvForIO's version, your Windows version and where the log file is already filled in. Nothing is sent until you submit it yourself; the app has no telemetry.
   - **Open log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.
@@ -198,5 +198,6 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
   - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
+  - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
   - Theme, language, shortcuts and Todo Duo style are kept in another file and are not part of it.

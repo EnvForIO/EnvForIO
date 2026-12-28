@@ -121,10 +121,16 @@ async getDefaultQuickPaneShortcut() : Promise<string> {
     return await TAURI_INVOKE("get_default_quick_pane_shortcut");
 },
 /**
- * Updates the global shortcut for the quick pane.
- * Pass None to reset to default.
+ * Why no shortcut opens the quick pane; None when one does.
  */
-async updateQuickPaneShortcut(shortcut: string | null) : Promise<Result<null, string>> {
+async getQuickPaneShortcutProblem() : Promise<ShortcutProblem | null> {
+    return await TAURI_INVOKE("get_quick_pane_shortcut_problem");
+},
+/**
+ * Updates the global shortcut for the quick pane.
+ * Pass None to reset to default. On an error the old one still works.
+ */
+async updateQuickPaneShortcut(shortcut: string | null) : Promise<Result<null, ShortcutProblem>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_quick_pane_shortcut", { shortcut }) };
 } catch (e) {
@@ -200,6 +206,13 @@ async listBackups() : Promise<Backup[]> {
  */
 async getBackupProblem() : Promise<BackupProblem | null> {
     return await TAURI_INVOKE("get_backup_problem");
+},
+/**
+ * How EnvForIO started although the database was lost, the first time this
+ * is asked; None if it was not.
+ */
+async takeRescued() : Promise<Rescued | null> {
+    return await TAURI_INVOKE("take_rescued");
 },
 /**
  * Puts a backup in place of all current data (which is saved first), then
@@ -1511,6 +1524,13 @@ async checkForUpdates() : Promise<Result<UpdateCheck, AppError>> {
 }
 },
 /**
+ * A window could not start (the guard in index.html). The page's own console
+ * is gone with the window, so the log file is the only trace.
+ */
+async logFailedStart(reason: string) : Promise<void> {
+    await TAURI_INVOKE("log_failed_start", { reason });
+},
+/**
  * Open the main window's calendar at a day (double-click in the Duo card's month).
  */
 async openCalendarDay(date: string) : Promise<void> {
@@ -1878,6 +1898,10 @@ export type RecoveryError =
  * JSON serialization/deserialization error
  */
 { type: "ParseError"; message: string }
+/**
+ * Told to the user once EnvForIO has started.
+ */
+export type Rescued = { backupOf: number | null; kept: string | null }
 export type ResearchOverview = { byStatus: ([IdeaStatus, number])[]; unfinished: number; openTodos: number; openProblems: number; toRead: number; active: Idea[]; deadlines: Deadline[]; todos: OpenTodo[]; problems: OpenProblem[] }
 /**
  * Which round of which conference a new project is for.
@@ -1897,6 +1921,10 @@ error: string | null }
  * A paper beside the map, with how many papers on it it is tied to.
  */
 export type SharedPaper = { paper: MapPaper; count: number }
+/**
+ * Why the quick pane's shortcut does not work.
+ */
+export type ShortcutProblem = "taken" | "unusable"
 /**
  * One round of submission: an optional abstract deadline, then the paper.
  */

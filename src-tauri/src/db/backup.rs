@@ -10,15 +10,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::{DateTime, Local, NaiveDateTime, TimeZone};
-use rusqlite::{backup, params, Connection};
+use rusqlite::{backup, params, Connection, OpenFlags};
 use serde::Serialize;
 use specta::Type;
 
-use super::{configure, migrate, version, MIGRATIONS};
+use super::rescue::{part, PARTS};
+use super::trouble::{Kind, Trouble};
+use super::{check, configure, migrate, version};
 use crate::errors::{AppError, AppResult};
 use crate::service::timer;
 
-const TIME: &str = "%Y-%m-%d_%H%M%S";
+pub(super) const TIME: &str = "%Y-%m-%d_%H%M%S";
 const LATE_MS: i64 = 2 * 24 * 3_600_000;
 const BUSY_WAIT: Duration = Duration::from_millis(20);
 
@@ -97,7 +99,7 @@ pub fn list(folder: &Path) -> Vec<Backup> {
 /// A file being written, deleted in the end with the files SQLite puts next
 /// to it, unless it was renamed. What a crash left is deleted first: an old
 /// -wal or -journal would be read into the new file.
-struct Temporary(PathBuf);
+pub(super) struct Temporary(PathBuf);
 
 impl Temporary {
     fn new(folder: &Path, name: &str) -> AppResult<Self> {
@@ -111,12 +113,12 @@ impl Temporary {
         Ok(file)
     }
 
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
     fn all(&self) -> [PathBuf; 4] {
-        ["", "-journal", "-wal", "-shm"].map(|end| {
-            let mut path = self.0.clone().into_os_string();
-            path.push(end);
-            path.into()
-        })
+        PARTS.map(|end| part(&self.0, end))
     }
 
     fn delete(&self) {
@@ -169,7 +171,11 @@ pub fn daily(path: &Path, now: DateTime<Local>) -> AppResult<bool> {
     if list(&folder).iter().any(|b| b.name.starts_with(&today)) {
         return Ok(false);
     }
-    save(&Connection::open(path)?, &folder, BackupKind::Daily, now)?;
+    // Never makes the file, and never copies a damaged one: in two weeks the
+    // copies of it would have replaced all the good ones.
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    check(&conn)?;
+    save(&conn, &folder, BackupKind::Daily, now)?;
     Ok(true)
 }
 
@@ -215,45 +221,54 @@ pub fn restore(
     let Some(backup) = list(folder).into_iter().find(|b| b.name == name) else {
         return Err(AppError::invalid("this backup is no longer there"));
     };
-    let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
-    let side = Temporary::new(folder, "restoring.tmp")?;
-    fs::copy(folder.join(name), &side.0).map_err(|e| file_error("backup not readable", &e))?;
-    let source = checked(&side.0)?; // closed before `side` is deleted
-    timer::stop_at(&source, &made.to_rfc3339())?;
+    let prepared = prepare(folder, &backup)?;
     save(conn, folder, BackupKind::Restore, now)?;
-    backup::Backup::new(&source, conn)?.run_to_completion(1000, BUSY_WAIT, None)?;
-    configure(conn)
+    backup::Backup::new(&prepared.source, conn)?.run_to_completion(1000, BUSY_WAIT, None)?;
+    configure(conn)?;
+    Ok(())
 }
 
-fn checked(side: &Path) -> AppResult<Connection> {
-    let mut source = Connection::open(side)?;
-    let health: String = source.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
-    if health != "ok" {
-        return Err(AppError::invalid("this backup is damaged"));
+/// A backup copied to the side, whole and up to date, ready to be used.
+pub(super) struct Prepared {
+    pub source: Connection, // closed before the file under it is deleted
+    side: Temporary,
+}
+
+impl Prepared {
+    pub fn close(self) -> Temporary {
+        drop(self.source);
+        self.side
     }
-    if version(&source)? > MIGRATIONS.len() {
-        return Err(AppError::invalid(
-            "this backup was made by a newer EnvForIO",
-        ));
+}
+
+pub(super) fn prepare(folder: &Path, backup: &Backup) -> Result<Prepared, Trouble> {
+    let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
+    let side = Temporary::new(folder, "restoring.tmp")?;
+    fs::copy(folder.join(&backup.name), &side.0)?;
+    let mut source = Connection::open(&side.0)?;
+    check(&source)?;
+    if version(&source)? == 0 {
+        return Err(Trouble::new(Kind::Damaged, "it holds no data of EnvForIO"));
     }
     source.pragma_update(None, "foreign_keys", "ON")?;
     migrate(&mut source)?;
-    Ok(source)
+    timer::stop_at(&source, &made.to_rfc3339())?;
+    Ok(Prepared { source, side })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::open;
+pub(super) mod tests {
+    use super::super::{open, MIGRATIONS};
     use super::*;
     use crate::entity::job::JobChange;
     use crate::service::machines::records;
     use chrono::Days;
 
     /// An empty folder of this test's own, deleted at the end.
-    struct Folder(PathBuf);
+    pub struct Folder(pub PathBuf);
 
     impl Folder {
-        fn new(test: &str) -> Self {
+        pub fn new(test: &str) -> Self {
             let path = std::env::temp_dir().join(format!("envforio-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             fs::create_dir_all(&path).unwrap();
@@ -432,6 +447,7 @@ mod tests {
     fn results_come_back_and_a_backup_from_before_them_still_fits() {
         let dir = Folder::new("results");
         let path = dir.0.join("envio.db");
+        let mut conn = open(&path).unwrap();
         let copies = folder(&path);
         fs::create_dir_all(&copies).unwrap();
         // Of version 23, when jobs had no results: one ended, one cleared.
@@ -449,7 +465,6 @@ mod tests {
         .unwrap();
         drop(old);
 
-        let mut conn = open(&path).unwrap();
         restore(&mut conn, &copies, "daily_2026-12-01_090000.db", at(1, 0)).unwrap();
         let runs = |conn: &Connection| -> Vec<String> {
             let runs = records::past(conn, "", 10).unwrap();

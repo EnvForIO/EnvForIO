@@ -48,6 +48,10 @@ Commands are plain objects registered once and run from the command palette (Ctr
 
 `registerCommands` returns a function that takes the commands out again, so commands built from data register in an effect, as `CommandPalette` does for projects. Their label is the user's own text: put it in `labelValues` and use a key that only holds the value (`"commands.openProject.label": "{{name}}"`).
 
+## Searching
+
+`getAllCommands` keeps the commands whose name or description has every typed word, in any order, and sorts them: the exact name, names that start with the search, names with words that start with it, names that contain it, then matches that need the description.
+
 ## Groups
 
 `group` sets the palette heading, translated from `commands.group.<name>`. Keys exist for `pages`, `projects`, `navigation`, `settings`, `window`, `help` and `other`. The commands in `window-commands.ts` set no group, so they show under `other`.

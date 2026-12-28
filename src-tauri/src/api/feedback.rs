@@ -2,11 +2,11 @@
 //! for a newer release. No telemetry: the first two only open the user's
 //! browser or file manager, and the update check is one anonymous request
 //! for GitHub's public release list, made only when the user asks or has
-//! turned on the startup check.
+//! turned on the startup check. Also logs a window that could not start.
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::domain::feedback;
@@ -19,6 +19,15 @@ use crate::service::updates;
 #[specta::specta]
 pub async fn check_for_updates(app: AppHandle) -> AppResult<UpdateCheck> {
     updates::check(&app.package_info().version.to_string()).await
+}
+
+/// A window could not start (the guard in index.html). The page's own console
+/// is gone with the window, so the log file is the only trace.
+#[tauri::command]
+#[specta::specta]
+pub fn log_failed_start(window: WebviewWindow, reason: &str) {
+    let reason = feedback::short_reason(reason);
+    log::error!("window '{}' could not start: {reason}", window.label());
 }
 
 fn log_dir(app: &AppHandle) -> AppResult<PathBuf> {

@@ -4,6 +4,7 @@
     "windows": [
       {
         "title": "EnvForIO",
+        "create": false,
         "width": 1360,
         "height": 830,
         "minWidth": 1000,

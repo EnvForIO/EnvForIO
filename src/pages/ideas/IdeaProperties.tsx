@@ -4,7 +4,7 @@
  * once.
  */
 import { useTranslation } from 'react-i18next'
-import { useTags } from '@/api/ideas'
+import { useSaveIdea, useTags } from '@/api/ideas'
 import { ColorOption, PropertyRow } from '@/components/PropertyRow'
 import { QUIET_CONTROL } from '@/components/quiet-control'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -16,30 +16,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { Idea, IdeaStatus, IdeaUpdate } from '@/lib/tauri-bindings'
+import { useDraft } from '@/hooks/use-draft'
+import type { Idea, IdeaStatus } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
 import { IdeaProject, VenueRound } from './IdeaPlan'
 import { STATUS_COLOR, STATUSES } from './status'
 
-export function IdeaProperties({
-  idea,
-  venue,
-  onVenueChange,
-  save,
-}: {
-  idea: Idea
-  venue: string // the draft, kept by the form because every save sends it
-  onVenueChange: (venue: string) => void
-  save: (change: Partial<IdeaUpdate>) => void
-}) {
+export function IdeaProperties({ idea }: { idea: Idea }) {
   const { t } = useTranslation()
+  const save = useSaveIdea(idea.id)
+  const venue = useDraft(idea.venue, text => save({ venue: text }))
   return (
     <div className="flex flex-col">
       <PropertyRow label={t('ideas.statusLabel')}>
         <Select
           value={idea.status}
-          onValueChange={v => save({ status: v as IdeaStatus })}
+          onValueChange={v => void save({ status: v as IdeaStatus })}
         >
           <SelectTrigger
             size="sm"
@@ -63,7 +56,7 @@ export function IdeaProperties({
       <PropertyRow label={t('ideas.priorityLabel')}>
         <Select
           value={String(idea.priority)}
-          onValueChange={v => save({ priority: Number(v) })}
+          onValueChange={v => void save({ priority: Number(v) })}
         >
           <SelectTrigger
             size="sm"
@@ -86,9 +79,9 @@ export function IdeaProperties({
       </PropertyRow>
       <PropertyRow label={t('ideas.venue')}>
         <Input
-          value={venue}
-          onChange={e => onVenueChange(e.target.value)}
-          onBlur={() => venue !== idea.venue && save({})}
+          value={venue.value}
+          onChange={e => venue.change(e.target.value)}
+          onBlur={venue.commit}
           placeholder={t('ideas.venuePlaceholder')}
           aria-label={t('ideas.venue')}
           className={QUIET_CONTROL}
@@ -98,7 +91,7 @@ export function IdeaProperties({
       <PropertyRow label={t('ideas.deadline')}>
         <DatePicker
           value={idea.deadline ? parseDate(idea.deadline) : undefined}
-          onChange={d => save({ deadline: d ? formatDate(d) : null })}
+          onChange={d => void save({ deadline: d ? formatDate(d) : null })}
           placeholder={t('ideas.addDeadline')}
           className={cn(
             QUIET_CONTROL,
@@ -111,7 +104,16 @@ export function IdeaProperties({
       <PropertyRow label={t('ideas.tags')}>
         <TagToggles
           chosen={idea.tags.map(tag => tag.id)}
-          onChange={tagIds => save({ tagIds })}
+          onToggle={id =>
+            void save(({ tags }) => {
+              const ids = tags.map(tag => tag.id)
+              return {
+                tagIds: ids.includes(id)
+                  ? ids.filter(i => i !== id)
+                  : [...ids, id],
+              }
+            })
+          }
         />
       </PropertyRow>
     </div>
@@ -121,10 +123,10 @@ export function IdeaProperties({
 /** Every tag; the idea's own are filled in. */
 function TagToggles({
   chosen,
-  onChange,
+  onToggle,
 }: {
   chosen: number[]
-  onChange: (ids: number[]) => void
+  onToggle: (id: number) => void
 }) {
   const { t } = useTranslation()
   const { data: tags = [] } = useTags()
@@ -143,11 +145,7 @@ function TagToggles({
             key={tag.id}
             type="button"
             aria-pressed={on}
-            onClick={() =>
-              onChange(
-                on ? chosen.filter(id => id !== tag.id) : [...chosen, tag.id]
-              )
-            }
+            onClick={() => onToggle(tag.id)}
             className={cn(
               'h-6 rounded-md px-2 text-xs',
               on

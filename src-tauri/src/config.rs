@@ -13,8 +13,10 @@ use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 
 use crate::db;
+use crate::db::rescue::Rescued;
+use crate::db::trouble::{Kind, Trouble};
 use crate::entity::task::Task;
-use crate::errors::{AppError, AppResult};
+use crate::errors::AppResult;
 use crate::service::settings;
 use crate::service::undo::UndoStack;
 
@@ -29,19 +31,25 @@ pub struct AppState {
     undo: Mutex<UndoStack>,
     pub started: DateTime<Local>,
     pub backup_failure: Mutex<Option<String>>, // why the last daily backup failed
+    pub rescued: Mutex<Option<Rescued>>,       // the database was lost at this start; told once
+}
+
+pub fn database_path(app: &AppHandle) -> Result<PathBuf, Trouble> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| Trouble::new(Kind::Unreadable, format!("no app data folder: {e}")))?;
+    Ok(dir.join(DATABASE_FILE))
 }
 
 impl AppState {
     /// Open the database in the app data folder
     /// (`%APPDATA%\io.github.envforio` on Windows).
-    pub fn open(app: &AppHandle) -> AppResult<Self> {
-        let dir = app
-            .path()
-            .app_data_dir()
-            .map_err(|e| AppError::invalid(format!("no app data folder: {e}")))?;
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| AppError::invalid(format!("cannot create {}: {e}", dir.display())))?;
-        let path = dir.join(DATABASE_FILE);
+    pub fn open(app: &AppHandle) -> Result<Self, Trouble> {
+        let path = database_path(app)?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
         // Without the user's folder: the log may be attached to a public bug report.
         let home = app.path().home_dir().ok();
         log::info!(
@@ -58,6 +66,7 @@ impl AppState {
             undo: Mutex::new(UndoStack::default()),
             started: Local::now(),
             backup_failure: Mutex::new(None),
+            rescued: Mutex::new(None),
         })
     }
 

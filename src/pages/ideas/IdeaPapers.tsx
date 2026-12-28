@@ -7,8 +7,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { XIcon } from 'lucide-react'
-import { useIdeaPapers, useLinkPaper, useUnlinkPaper } from '@/api/papers'
+import { toast } from 'sonner'
+import {
+  errorText,
+  useIdeaPapers,
+  useLinkPaper,
+  useSaveAttached,
+  useUnlinkPaper,
+} from '@/api/papers'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useDraft } from '@/hooks/use-draft'
 import type { IdeaPaper, PaperRelation } from '@/lib/tauri-bindings'
 import { paperByline, RELATION_COLOR, RELATIONS } from '@/pages/papers/format'
 import { PaperPicker } from '@/pages/papers/PaperPicker'
@@ -26,7 +34,7 @@ function RelationSelect({
     <NativeSelect
       value={value}
       onChange={e => onChange(e.target.value as PaperRelation)}
-      className="h-7 w-36 text-xs"
+      className="h-8 w-36 py-0 text-xs"
       style={{ color: RELATION_COLOR[value] }}
     >
       {RELATIONS.map(r => (
@@ -40,15 +48,14 @@ function RelationSelect({
 
 function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
   const { t } = useTranslation()
-  const link = useLinkPaper()
+  const save = useSaveAttached(ideaId)
   const unlink = useUnlinkPaper()
   const openPaper = useUIStore(state => state.openPaper)
-  const [note, setNote] = useState(item.note)
-  const relink = (relation: PaperRelation) =>
-    link.mutate({ ideaId, paperId: item.paper.id, relation, note })
+  const paperId = item.paper.id
+  const note = useDraft(item.note, text => save({ paperId, note: text }))
 
   return (
-    <div className="group flex flex-col gap-1 rounded-md border p-2">
+    <div className="group flex flex-col gap-1 py-1.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <button
@@ -62,20 +69,23 @@ function Attached({ ideaId, item }: { ideaId: number; item: IdeaPaper }) {
             {paperByline(item.paper)}
           </p>
         </div>
-        <RelationSelect value={item.relation} onChange={relink} />
+        <RelationSelect
+          value={item.relation}
+          onChange={relation => void save({ paperId, relation })}
+        />
         <button
           type="button"
-          className="mt-1.5 opacity-0 group-hover:opacity-100"
-          onClick={() => unlink.mutate({ ideaId, paperId: item.paper.id })}
+          className="mt-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={() => unlink.mutate({ ideaId, paperId })}
           aria-label={t('papers.unlink')}
         >
           <XIcon className="size-3" />
         </button>
       </div>
       <input
-        value={note}
-        onChange={e => setNote(e.target.value)}
-        onBlur={() => note !== item.note && relink(item.relation)}
+        value={note.value}
+        onChange={e => note.change(e.target.value)}
+        onBlur={note.commit}
         placeholder={t('papers.notePlaceholder')}
         className="bg-transparent text-xs outline-none placeholder:text-muted-foreground"
       />
@@ -96,17 +106,16 @@ export function IdeaPapers({ ideaId }: { ideaId: number }) {
         // A pasted link can be of one already here, whose note must stay.
         onPick={paperId =>
           !taken.has(paperId) &&
-          link.mutate({ ideaId, paperId, relation, note: '' })
+          link.mutate(
+            { ideaId, paperId, relation, note: '' },
+            { onError: error => toast.error(errorText(error)) }
+          )
         }
       >
         <RelationSelect value={relation} onChange={setRelation} />
       </PaperPicker>
       {attached.map(item => (
-        <Attached
-          key={`${item.paper.id}-${item.relation}-${item.note}`}
-          ideaId={ideaId}
-          item={item}
-        />
+        <Attached key={item.paper.id} ideaId={ideaId} item={item} />
       ))}
     </section>
   )
