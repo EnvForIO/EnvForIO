@@ -1,9 +1,13 @@
 /**
  * Open a page from the palette: every sidebar page, and Research's Ideas and
- * Library tabs. Research itself opens its Overview tab.
+ * Library tabs. Research itself opens its Overview tab. Also syncing with
+ * Zotero, which shows how it went in the Library.
  */
-import { LibraryIcon, LightbulbIcon } from 'lucide-react'
+import { LibraryIcon, LightbulbIcon, RefreshCwIcon } from 'lucide-react'
+import { syncZotero } from '@/api/zotero'
+import { queryClient } from '@/lib/query-client'
 import { SIDEBAR_PAGES, START_PAGES } from '@/lib/sidebar-pages'
+import { commands } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 import type { AppCommand } from './types'
 
@@ -37,5 +41,20 @@ export const pageCommands: AppCommand[] = [
     icon: LibraryIcon,
     group: 'pages',
     execute: () => useUIStore.getState().openPage('papers'),
+  },
+  {
+    id: 'sync-zotero',
+    labelKey: 'commands.syncZotero.label',
+    descriptionKey: 'commands.syncZotero.description',
+    icon: RefreshCwIcon,
+    group: 'pages',
+    keywords: ['zotero', 'refresh', 'library', 'papers'],
+    execute: async () => {
+      useUIStore.getState().openPage('papers')
+      // Not connected yet: the page says what connecting does, with its button.
+      const known = await commands.zoteroStatus()
+      if (known.status === 'ok' && known.data.readAt)
+        await syncZotero(queryClient)
+    },
   },
 ]

@@ -128,7 +128,14 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
     - **Papers**: papers from the library attached to the idea. Click a title to open the paper in the Library.
   - **Project link**: link an idea to a project and its todos become that project's tasks, so they count toward its safety line once estimated.
   - **Target conference**: if the idea's venue is a conference on ccfddl's list (for example MICCAI), the idea shows its next deadline. **Plan submission** opens the new-project dialog for that round; the project it makes is linked to the idea. This is also how to keep an eye on a conference you have not committed to yet.
-- **Library**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. Each paper has a reading status, notes and a BibTeX copy button, and lists the ideas using it; click one to open it. PDFs stay in your reference manager (Zotero).
+- **Library**: your Zotero library, once you click **Connect**. EnvForIO only reads; nothing in Zotero changes.
+  - **Before connecting**: Zotero 10 or newer must be open, with **Settings > Advanced > Miscellaneous > Allow other applications on this computer to communicate with Zotero** ticked. If something is missing, the page says what to do.
+  - **Sync**: EnvForIO reads Zotero only when you click **Connect** or **Sync** (or pick "Sync with Zotero" in Ctrl+K), never by itself. The time of the last sync is beside the button, and afterwards what changed. In between you see the last copy, also when Zotero is closed.
+  - **Finding papers**: collections on the left (a collection includes the ones inside it; the button beside the search folds them away), and a search over title, authors, venue and year.
+  - **Reading**: **Open PDF** and **Show in Zotero** open the paper there. So does a double click or Enter.
+  - **Your part**: give a paper a reading status or notes, or link it to an idea. Papers that are not in Zotero stay in the list, marked "Only in EnvForIO".
+  - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses Zotero's citation key if there is one.
+  - **Without Zotero**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. With Zotero connected this is in the **...** menu, together with **Disconnect Zotero**.
 
 ## Reader
 

@@ -17,7 +17,7 @@ pub struct Reading {
 /// How the last attempt to reach Zotero went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 pub enum ZoteroState {
-    /// The user has not connected it (nothing was tried).
+    /// The user has not connected it.
     NotConnected,
     /// Nothing answers: Zotero is closed.
     Unreachable,
@@ -29,7 +29,16 @@ pub enum ZoteroState {
     TooOld,
     /// Something else answers there, or the answer makes no sense.
     Unexpected,
+    /// Connected; right after a sync also: that worked.
     Ready,
+}
+
+/// What a sync changed in the copy of the library.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Type)]
+pub struct LibraryChanges {
+    pub added: i64,
+    pub updated: i64,
+    pub removed: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -39,6 +48,8 @@ pub struct ZoteroStatus {
     /// When the library was last read, RFC 3339; None when not connected.
     pub read_at: Option<String>,
     pub item_count: i64,
+    /// Only after a sync that worked.
+    pub changes: Option<LibraryChanges>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -103,7 +114,7 @@ pub struct ZoteroCollection {
     pub key: String,
     pub name: String,
     pub parent: Option<String>,
-    pub item_count: i64, // directly in it, as Zotero shows them
+    pub item_count: i64, // in it and in the collections below it
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
@@ -111,7 +122,7 @@ pub struct ZoteroCollection {
 pub struct LibraryFilter {
     /// Every word must be in the title, authors, venue, year or an identifier.
     pub search: Option<String>,
-    /// A collection's key.
+    /// A collection's key; the ones below it count too.
     pub collection: Option<String>,
 }
 

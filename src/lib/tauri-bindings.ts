@@ -76,6 +76,7 @@ export type {
   PaperRelation,
   PaperUpdate,
   ReadingStatus,
+  LibraryChanges,
   LibraryFilter,
   ZoteroCollection,
   ZoteroItem,

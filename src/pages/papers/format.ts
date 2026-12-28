@@ -37,8 +37,19 @@ export function authorsShort(authors: string[]): string {
 }
 
 /** "Vaswani et al., 2017, NeurIPS", skipping what is missing. */
-export function paperByline(paper: Paper): string {
+export function paperByline(
+  paper: Pick<Paper, 'authors' | 'year' | 'venue'>
+): string {
   return [authorsShort(paper.authors), paper.year, paper.venue]
     .filter(part => part !== '' && part !== null)
     .join(', ')
+}
+
+/** "14:05", with the date when it was not today. */
+export function syncedAt(iso: string): string {
+  const at = new Date(iso)
+  const time = { hour: '2-digit', minute: '2-digit', hour12: false } as const
+  return at.toDateString() === new Date().toDateString()
+    ? at.toLocaleTimeString(undefined, time)
+    : at.toLocaleString(undefined, { month: 'short', day: 'numeric', ...time })
 }

@@ -159,6 +159,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         zotero::get_zotero_item,
         zotero::list_zotero_collections,
         zotero::keep_zotero_item,
+        zotero::library_bibtex,
         zotero::open_in_zotero,
         timer::get_running_timer,
         timer::start_timer,

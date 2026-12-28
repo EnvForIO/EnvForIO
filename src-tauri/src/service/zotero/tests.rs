@@ -12,9 +12,9 @@ use tauri::async_runtime::block_on;
 
 use super::*;
 use crate::db::open_in_memory;
-use crate::domain::paper_ref::PaperMeta;
+use crate::domain::paper_ref::{PaperMeta, PaperRef};
 use crate::entity::paper::{Paper, PaperRelation, ReadingStatus};
-use crate::entity::zotero::LibraryFilter;
+use crate::entity::zotero::{LibraryChanges, LibraryFilter};
 use crate::service::undo::UndoStack;
 use crate::service::{ideas, papers};
 
@@ -116,7 +116,7 @@ impl Zotero {
     }
 
     fn status(&self, db: &Mutex<Connection>) -> ZoteroStatus {
-        block_on(status(|| db.lock().unwrap(), &self.base)).unwrap()
+        status(&db.lock().unwrap()).unwrap()
     }
 
     /// Runs `what` during the next request. It takes the database's lock, so
@@ -192,11 +192,14 @@ fn the_first_reading_connects_and_the_next_asks_only_what_changed() {
     assert_eq!(titles(&db, "MÜLLER 2020", None), ["Roots", "Stems"]);
     assert_eq!(titles(&db, "stem", None), ["Stems"]);
     assert_eq!(titles(&db, "", Some("SUBB1111")), ["Roots"]);
+    // A collection has what is in the ones below it.
+    assert_eq!(titles(&db, "", Some("TOPP1111")), ["Roots"]);
     let collections = query::collections(&db.lock().unwrap()).unwrap();
-    assert_eq!(
-        (collections[0].name.as_str(), collections[0].item_count),
-        ("Ch. 1", 1)
-    );
+    let counts: Vec<_> = collections
+        .iter()
+        .map(|c| (c.name.as_str(), c.item_count))
+        .collect();
+    assert_eq!(counts, [("Ch. 1", 1), ("Thesis", 1)]);
     assert_eq!(
         query::get(&db.lock().unwrap(), "AAAA1111")
             .unwrap()
@@ -267,7 +270,6 @@ fn every_failure_is_told_apart_and_keeps_the_last_reading() {
         ),
     ] {
         zotero.change(|l| l.raw = Some(raw.clone()));
-        assert_eq!(zotero.status(&db).state, state, "{raw}");
         let status = zotero.refresh(&db);
         assert_eq!(
             (status.state, &status.read_at),
@@ -616,4 +618,133 @@ fn control_characters_do_not_stop_a_reading() {
     assert_eq!(get(&db, id).title, "Roots");
     let item = query::get(&db.lock().unwrap(), "AAAA1111").unwrap();
     assert_eq!(item.summary, "One.\nTwo.");
+}
+
+#[test]
+fn nothing_but_a_refresh_asks_zotero() {
+    let zotero = Zotero::start(vec![entry("AAAA1111", "A", json!({ "DOI": "10.1000/a" }))]);
+    let db = database();
+    zotero.refresh(&db);
+    assert_eq!(zotero.requests(), 2);
+
+    // What the app does on its own or for any other click. None of it is even
+    // given Zotero's address.
+    let mut db = db.lock().unwrap();
+    status(&db).unwrap();
+    query::list(&db, &LibraryFilter::default()).unwrap();
+    query::collections(&db).unwrap();
+    query::get(&db, "AAAA1111").unwrap();
+    query::pdf_key(&db, "AAAA1111").unwrap_err(); // it has none
+    bibtex::bibtex(&db, &["AAAA1111".into()], &[]).unwrap();
+    let paper = mutation::keep(&mut db, "AAAA1111").unwrap();
+    let idea = ideas::mutation::create(&mut db, "idea").unwrap().id;
+    papers::mutation::link(&db, idea, paper.id, PaperRelation::Baseline, "").unwrap();
+    mutation::disconnect(&mut db, &zotero.disconnects).unwrap();
+    status(&db).unwrap();
+    assert_eq!(zotero.requests(), 0);
+}
+
+/// `refresh` has one caller, the command: no timer, no start-up code. The
+/// next one to add such a thing should meet this test first.
+#[test]
+fn only_the_command_refreshes() {
+    fn calls(dir: &std::path::Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                calls(&path, found);
+            } else if !path.ends_with("tests.rs") {
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                let n = text.matches("zotero::refresh(").count()
+                    + text.matches("refresh_zotero(").count();
+                found.extend(std::iter::repeat_n(name, n));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    calls(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut found,
+    );
+    assert_eq!(found, ["zotero.rs", "zotero.rs"]); // the command and its one line
+}
+
+#[test]
+fn a_sync_says_what_it_changed() {
+    let zotero = Zotero::start(vec![
+        entry("AAAA1111", "Same", json!({})),
+        entry("BBBB1111", "Moved", json!({})),
+        entry("CCCC1111", "Deleted", json!({})),
+        entry("DDDD1111", "Misspeled", json!({})),
+    ]);
+    let db = database();
+    let changes = |added, updated, removed| {
+        Some(LibraryChanges {
+            added,
+            updated,
+            removed,
+        })
+    };
+    assert_eq!(zotero.refresh(&db).changes, changes(4, 0, 0));
+    assert_eq!(zotero.refresh(&db).changes, changes(0, 0, 0));
+    zotero.change(|l| {
+        l.version = 6;
+        l.items = vec![
+            entry("AAAA1111", "Same", json!({})),
+            entry("BBBB1111", "Moved", json!({ "collections": ["TOPP1111"] })),
+            entry("DDDD1111", "Misspelled", json!({})),
+            entry("EEEE1111", "New", json!({})),
+        ];
+    });
+    assert_eq!(zotero.refresh(&db).changes, changes(1, 2, 1));
+    zotero.change(|l| l.raw = Some("HTTP/1.0 200 OK\r\n\r\n".into()));
+    assert_eq!(zotero.refresh(&db).changes, None);
+    assert_eq!(zotero.status(&db).changes, None);
+}
+
+#[test]
+fn bibtex_keeps_citation_keys_and_never_repeats_one() {
+    let zotero = Zotero::start(vec![
+        entry(
+            "AAAA1111",
+            "Roots",
+            json!({ "citationKey": "mullerRoots20" }),
+        ),
+        entry("BBBB1111", "Stems", json!({})),
+        entry("CCCC1111", "Stems", json!({})),
+    ]);
+    let db = database();
+    zotero.refresh(&db);
+    let here = paper(&db, "Stems", None, None);
+    let kept = mutation::keep(&mut db.lock().unwrap(), "AAAA1111").unwrap();
+    let db = db.lock().unwrap();
+    let one = papers::query::bibtex(&db, kept.id).unwrap();
+    assert!(one.starts_with("@article{mullerRoots20,\n"), "{one}");
+    let keys = ["AAAA1111", "BBBB1111", "CCCC1111"].map(String::from);
+    let all = bibtex::bibtex(&db, &keys, &[here]).unwrap();
+    let starts: Vec<&str> = all.lines().filter(|l| l.starts_with('@')).collect();
+    assert_eq!(
+        starts,
+        [
+            "@article{mullerRoots20,",
+            "@article{mller2020stems,",
+            "@article{mller2020stems-2,",
+            "@misc{stems,"
+        ]
+    );
+}
+
+#[test]
+fn a_pasted_doi_is_first_looked_for_in_the_library() {
+    let zotero = Zotero::start(vec![entry("AAAA1111", "A", json!({ "DOI": "10.1000/a" }))]);
+    let db = database();
+    zotero.refresh(&db);
+    let find = |doi: &str| {
+        let found = PaperRef::Doi(doi.into());
+        mutation::keep_known(&mut db.lock().unwrap(), &found).unwrap()
+    };
+    assert_eq!(find("10.1000/b"), None);
+    let paper = find("10.1000/a").unwrap();
+    assert_eq!(paper.zotero_key.as_deref(), Some("AAAA1111"));
 }

@@ -6,27 +6,28 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use rusqlite::{params, Connection};
 
 use super::fetch::Answer;
-use super::query;
+use super::{changes, query};
 use crate::domain::day::now_timestamp;
-use crate::domain::paper_ref::PaperMeta;
+use crate::domain::paper_ref::PaperRef;
 use crate::domain::zotero::{pair, Collection, Ids, Item};
 use crate::entity::paper::Paper;
-use crate::entity::zotero::Reading;
+use crate::entity::zotero::{LibraryChanges, Reading};
 use crate::errors::AppResult;
 use crate::service::papers;
 
 /// Puts an answer in place of the reading `before` it was asked with,
-/// unless something newer happened meanwhile.
+/// unless something newer happened meanwhile (then None).
 pub fn store(
     conn: &mut Connection,
     before: Option<&Reading>,
     answer: &Answer,
     now: &str,
-) -> AppResult<()> {
+) -> AppResult<Option<LibraryChanges>> {
     let tx = conn.transaction()?;
     if !still_fits(before, query::reading(&tx)?.as_ref(), answer) {
-        return Ok(());
+        return Ok(None);
     }
+    let mut changes = LibraryChanges::default();
     match answer {
         Answer::Unchanged => {
             tx.execute("UPDATE zotero_state SET read_at = ?1", params![now])?;
@@ -37,8 +38,10 @@ pub fn store(
             collections,
             items,
         } => {
+            let old = changes::snapshot(&tx)?;
             clear(&tx)?;
             insert(&tx, collections, items)?;
+            changes = changes::compare(&old, &changes::snapshot(&tx)?);
             tx.execute(
                 "INSERT INTO zotero_state (id, server_id, version, read_at) VALUES (1, ?1, ?2, ?3)",
                 params![server_id, version, now],
@@ -49,7 +52,7 @@ pub fn store(
     match_papers(&tx)?;
     take_details(&tx)?;
     tx.commit()?;
-    Ok(())
+    Ok(Some(changes))
 }
 
 /// Whether an answer still counts. Not after a backup from before the
@@ -209,26 +212,10 @@ pub fn keep(conn: &mut Connection, key: &str) -> AppResult<Paper> {
     let id = match found.paper {
         Some(paper) => paper.id,
         None => {
-            let kind = tx.query_row(
-                "SELECT kind FROM zotero_items WHERE key = ?1",
-                params![key],
-                |r| r.get(0),
-            )?;
-            let item = found.item;
-            let meta = PaperMeta {
-                title: match item.title.as_str() {
-                    "" => "Untitled".into(), // a paper must have a title
-                    title => title.into(),
-                },
-                authors: item.authors,
-                year: item.year,
-                venue: item.venue,
-                kind,
-                doi: item.doi,
-                arxiv_id: item.arxiv_id,
-                url: item.url,
-                summary: found.summary,
-            };
+            let (mut meta, _) = query::meta(&tx, key)?;
+            if meta.title.is_empty() {
+                meta.title = "Untitled".into(); // a paper must have a title
+            }
             papers::mutation::insert(&tx, &meta)?.id
         }
     };
@@ -242,4 +229,12 @@ pub fn keep(conn: &mut Connection, key: &str) -> AppResult<Paper> {
     let paper = papers::query::get(&tx, id)?;
     tx.commit()?;
     Ok(paper)
+}
+
+/// The paper with this DOI or arXiv id, if the library last read has it:
+/// then nothing needs to be looked up online.
+pub fn keep_known(conn: &mut Connection, paper: &PaperRef) -> AppResult<Option<Paper>> {
+    query::find(conn, paper)?
+        .map(|key| keep(conn, &key))
+        .transpose()
 }

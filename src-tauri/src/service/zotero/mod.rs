@@ -4,8 +4,13 @@
 //! when Zotero is closed. EnvForIO's own part (status, notes, ideas) stays
 //! in `papers`, matched to the items and never deleted from here.
 //!
+//! Zotero is asked only by `refresh`, and that runs only when the user
+//! clicks Connect or Sync: no timer, no start-up check, nothing else.
+//!
 //! Requests are in `fetch`, writes in `mutation`, reads in `query`.
 
+pub mod bibtex;
+mod changes;
 pub mod fetch;
 pub mod mutation;
 pub mod query;
@@ -34,32 +39,30 @@ pub async fn refresh<'a>(
     };
     let answer = fetch::read(base, before.as_ref()).await;
     let mut db = lock();
+    let mut changes = None;
     // Disconnected meanwhile: that wins, also over the very first reading.
     if disconnects.load(Ordering::SeqCst) == disconnected {
         match answer {
-            Ok(answer) => mutation::store(&mut db, before.as_ref(), &answer, &now_timestamp())?,
+            Ok(answer) => {
+                changes = mutation::store(&mut db, before.as_ref(), &answer, &now_timestamp())?;
+            }
             Err(state) => return query::status(&db, state),
         }
     }
-    let state = match query::reading(&db)? {
+    Ok(ZoteroStatus {
+        changes,
+        ..status(&db)?
+    })
+}
+
+/// Whether a library is connected and when it was last read. Zotero itself
+/// is not asked.
+pub fn status(conn: &Connection) -> AppResult<ZoteroStatus> {
+    let state = match query::reading(conn)? {
         Some(_) => ZoteroState::Ready,
         None => ZoteroState::NotConnected,
     };
-    query::status(&db, state)
-}
-
-/// Whether Zotero can be read right now; asks it only when connected.
-pub async fn status<'a>(
-    lock: impl Fn() -> MutexGuard<'a, Connection>,
-    base: &str,
-) -> AppResult<ZoteroStatus> {
-    let connected = query::reading(&lock())?.is_some();
-    let state = if connected {
-        fetch::check(base).await
-    } else {
-        ZoteroState::NotConnected
-    };
-    query::status(&lock(), state)
+    query::status(conn, state)
 }
 
 #[cfg(test)]

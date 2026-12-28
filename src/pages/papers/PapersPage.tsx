@@ -1,119 +1,13 @@
 /**
- * The paper library (Seedbank), a tab of Research: paste a DOI or arXiv link (or type a title)
- * on top, filter by reading status or search, then the list on the left and
- * the selected paper on the right.
+ * The Library, a tab of Research: the user's Zotero library once connected,
+ * until then the papers added by hand.
  */
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Loader2Icon, SearchIcon } from 'lucide-react'
-import { toast } from 'sonner'
-import { errorText, useAddPaper, usePaperCounts, usePapers } from '@/api/papers'
-import { AddRow } from '@/components/AddRow'
-import { FilterChip } from '@/components/FilterChip'
-import { ListDetail } from '@/components/ListDetail'
-import { useUIStore } from '@/store/ui-store'
-import type { ReadingStatus } from '@/lib/tauri-bindings'
-import { PaperDetail } from './PaperDetail'
-import { PaperRow } from './PaperRow'
-import { READING_COLOR, READING_STATUSES } from './format'
+import { useZoteroStatus } from '@/api/zotero'
+import { OwnPapers } from './OwnPapers'
+import { ZoteroLibrary } from './ZoteroLibrary'
 
 export function PapersPage() {
-  const { t } = useTranslation()
-  const [status, setStatus] = useState<ReadingStatus | null>(null)
-  const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<number | null>(
-    () => useUIStore.getState().focusPaperId
-  )
-  const [draft, setDraft] = useState('')
-  const { data: papers = [] } = usePapers({
-    status,
-    search: search.trim() === '' ? null : search.trim(),
-  })
-  const { data: counts } = usePaperCounts()
-  const addPaper = useAddPaper()
-
-  const add = () => {
-    if (draft.trim() === '' || addPaper.isPending) return
-    addPaper.mutate(draft, {
-      onSuccess: paper => {
-        setSelected(paper.id)
-        setDraft('')
-      },
-      onError: error => toast.error(errorText(error)),
-    })
-  }
-  const statusCount = new Map(counts?.byStatus ?? [])
-
-  return (
-    <div className="flex h-full flex-col gap-3 px-8 pt-4">
-      <AddRow
-        value={draft}
-        onChange={setDraft}
-        onAdd={add}
-        placeholder={
-          addPaper.isPending ? t('papers.adding') : t('papers.addPlaceholder')
-        }
-        icon={
-          addPaper.isPending && (
-            <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" />
-          )
-        }
-      />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <FilterChip
-          active={status === null}
-          onClick={() => setStatus(null)}
-          label={t('papers.all')}
-          count={counts?.all ?? 0}
-        />
-        {READING_STATUSES.map(s => (
-          <FilterChip
-            key={s}
-            active={status === s}
-            onClick={() => setStatus(s)}
-            color={READING_COLOR[s]}
-            label={t(`papers.status.${s}`)}
-            count={statusCount.get(s) ?? 0}
-          />
-        ))}
-        <div className="ms-auto flex h-8 items-center gap-1.5 rounded-md border px-2">
-          <SearchIcon className="size-3.5 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder={t('papers.search')}
-            className="w-48 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-        </div>
-      </div>
-      <ListDetail
-        list={
-          <>
-            {papers.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {t('papers.empty')}
-              </p>
-            )}
-            {papers.map(paper => (
-              <PaperRow
-                key={paper.id}
-                paper={paper}
-                selected={paper.id === selected}
-                onSelect={() => setSelected(paper.id)}
-              />
-            ))}
-          </>
-        }
-        detail={
-          selected === null ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t('papers.pickOne')}
-            </p>
-          ) : (
-            <PaperDetail id={selected} onDeleted={() => setSelected(null)} />
-          )
-        }
-      />
-    </div>
-  )
+  const { data: status, isPending } = useZoteroStatus()
+  if (isPending) return null // a few milliseconds: no flash of the wrong page
+  return status?.readAt ? <ZoteroLibrary status={status} /> : <OwnPapers />
 }

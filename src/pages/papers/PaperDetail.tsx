@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select'
 import type { Paper, PaperUpdate, ReadingStatus } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
+import { PaperActions } from './PaperActions'
 import { READING_COLOR, READING_STATUSES, RELATION_COLOR } from './format'
 
 const toUpdate = (paper: Paper): PaperUpdate => ({
@@ -57,7 +58,17 @@ export function PaperDetail({
 }) {
   const { data: paper } = usePaper(id)
   if (!paper) return null
-  return <Form key={paper.id} paper={paper} onDeleted={onDeleted} />
+  // A sync can change these while they show; the form must not put the old
+  // ones back with its next save.
+  const { title, authors, year, venue } = paper
+  const synced = paper.zoteroKey && [title, authors, year, venue]
+  return (
+    <Form
+      key={JSON.stringify([paper.id, synced])}
+      paper={paper}
+      onDeleted={onDeleted}
+    />
+  )
 }
 
 function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
@@ -69,6 +80,8 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
   const [authors, setAuthors] = useState(paper.authors.join('; '))
   const [year, setYear] = useState(paper.year?.toString() ?? '')
   const [venue, setVenue] = useState(paper.venue)
+  // The next sync would put them back.
+  const fromZotero = paper.zoteroKey !== null
 
   const save = (change: Partial<PaperUpdate>) => {
     const typedYear = Number.parseInt(year, 10)
@@ -102,6 +115,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <PaperActions paper={{ zoteroKey: paper.zoteroKey, paperId: paper.id }} />
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={paper.status}
@@ -153,6 +167,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
 
       <Input
         value={title}
+        readOnly={fromZotero}
         onChange={e => setTitle(e.target.value)}
         onBlur={() => title.trim() !== '' && title !== paper.title && save({})}
         className="text-lg font-semibold"
@@ -160,6 +175,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
       />
       <Input
         value={authors}
+        readOnly={fromZotero}
         onChange={e => setAuthors(e.target.value)}
         onBlur={() => authors !== paper.authors.join('; ') && save({})}
         placeholder={t('papers.authors')}
@@ -167,6 +183,7 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <Input
           value={year}
+          readOnly={fromZotero}
           inputMode="numeric"
           onChange={e => setYear(e.target.value)}
           onBlur={() => year !== (paper.year?.toString() ?? '') && save({})}
@@ -174,11 +191,17 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
         />
         <Input
           value={venue}
+          readOnly={fromZotero}
           onChange={e => setVenue(e.target.value)}
           onBlur={() => venue !== paper.venue && save({})}
           placeholder={t('papers.venue')}
         />
       </div>
+      {fromZotero && (
+        <p className="text-xs text-muted-foreground">
+          {t('library.fromZotero')}
+        </p>
+      )}
       {links.length > 0 && (
         <div className="flex flex-wrap gap-3 text-sm">
           {links.map(link => (

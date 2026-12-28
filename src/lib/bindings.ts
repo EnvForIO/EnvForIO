@@ -1284,7 +1284,7 @@ async unlinkPaper(ideaId: number, paperId: number) : Promise<Result<null, AppErr
 }
 },
 /**
- * Whether Zotero can be read now, and when it last was.
+ * Whether a library is connected and when it was last read. Zotero is not asked.
  */
 async zoteroStatus() : Promise<Result<ZoteroStatus, AppError>> {
     try {
@@ -1295,7 +1295,9 @@ async zoteroStatus() : Promise<Result<ZoteroStatus, AppError>> {
 }
 },
 /**
- * Reads the library if it changed. The first time, this connects.
+ * Reads the library if it changed; the first time, this connects. The only
+ * command that asks Zotero anything: call it only for a click on Connect or
+ * Sync.
  */
 async refreshZotero() : Promise<Result<ZoteroStatus, AppError>> {
     try {
@@ -1347,6 +1349,17 @@ async listZoteroCollections() : Promise<Result<ZoteroCollection[], AppError>> {
 async keepZoteroItem(key: string) : Promise<Result<Paper, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("keep_zotero_item", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One BibTeX entry for each Zotero item and each paper only in EnvForIO.
+ */
+async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("library_bibtex", { keys, paperIds }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1694,13 +1707,17 @@ export type JobRecord = { id: number; target: MonitorTarget; pid: number; name: 
  */
 lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
+/**
+ * What a sync changed in the copy of the library.
+ */
+export type LibraryChanges = { added: number; updated: number; removed: number }
 export type LibraryFilter = { 
 /**
  * Every word must be in the title, authors, venue, year or an identifier.
  */
 search: string | null; 
 /**
- * A collection's key.
+ * A collection's key; the ones below it count too.
  */
 collection: string | null }
 export type Limit = { kind: LimitKind; name: string; date: string }
@@ -1893,7 +1910,7 @@ export type ZoteroItemDetail = { item: ZoteroItem; summary: string; collections:
  */
 export type ZoteroState = 
 /**
- * The user has not connected it (nothing was tried).
+ * The user has not connected it.
  */
 "NotConnected" | 
 /**
@@ -1915,12 +1932,20 @@ export type ZoteroState =
 /**
  * Something else answers there, or the answer makes no sense.
  */
-"Unexpected" | "Ready"
+"Unexpected" | 
+/**
+ * Connected; right after a sync also: that worked.
+ */
+"Ready"
 export type ZoteroStatus = { state: ZoteroState; 
 /**
  * When the library was last read, RFC 3339; None when not connected.
  */
-readAt: string | null; itemCount: number }
+readAt: string | null; itemCount: number; 
+/**
+ * Only after a sync that worked.
+ */
+changes: LibraryChanges | null }
 /**
  * What to show in Zotero.
  */

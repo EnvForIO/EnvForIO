@@ -21,6 +21,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Never in a release: the app then talks to the made-up Zotero whose address is
+# in ENVFORIO_TEST_ZOTERO (scripts/fake-zotero.js) and opens no zotero:// link.
+test-zotero = []
+
 [dependencies]
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"

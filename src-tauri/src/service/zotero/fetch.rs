@@ -11,13 +11,23 @@ use crate::domain::zotero::{collections, items, strip_control, Collection, Item}
 use crate::entity::zotero::{Reading, ZoteroState};
 use crate::service::net::{local_client, network};
 
-pub const LOCAL: &str = "http://127.0.0.1:23119";
+#[cfg(not(feature = "test-zotero"))]
+pub fn address() -> String {
+    "http://127.0.0.1:23119".into()
+}
+
+/// Test builds never fall back to the user's own Zotero: without an address
+/// they ask a port where nothing is.
+#[cfg(feature = "test-zotero")]
+pub fn address() -> String {
+    std::env::var("ENVFORIO_TEST_ZOTERO").unwrap_or_else(|_| "http://127.0.0.1:1".into())
+}
+
 /// Far above any real library (about 5 kB an item), so that a program that
 /// is not Zotero cannot fill the memory.
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 /// Zotero builds the whole answer before it sends the first byte.
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
-const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
 pub enum Answer {
@@ -139,19 +149,6 @@ pub async fn read(base: &str, known: Option<&Reading>) -> Result<Answer, ZoteroS
         collections: self::collections(&collections).ok_or(ZoteroState::Unexpected)?,
         items: self::items(&items).ok_or(ZoteroState::Unexpected)?,
     })
-}
-
-/// Whether the library could be read, with the smallest request that tells.
-pub async fn check(base: &str) -> ZoteroState {
-    let client = match client() {
-        Ok(client) => client,
-        Err(state) => return state,
-    };
-    let url = format!("{base}/api/users/0/collections?limit=1");
-    match get(&client, url, None, CHECK_TIMEOUT).await {
-        Ok(_) => ZoteroState::Ready,
-        Err(state) => state,
-    }
 }
 
 #[cfg(test)]

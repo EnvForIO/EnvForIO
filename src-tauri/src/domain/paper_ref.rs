@@ -115,7 +115,7 @@ fn escape(value: &str) -> String {
 }
 
 /// A BibTeX entry. Titles are double-braced so BibTeX keeps their capitals.
-pub fn bibtex(meta: &PaperMeta) -> String {
+pub fn bibtex_as(meta: &PaperMeta, key: &str) -> String {
     let kind = match meta.kind.as_str() {
         "article" | "inproceedings" => meta.kind.as_str(),
         _ => "misc",
@@ -149,7 +149,7 @@ pub fn bibtex(meta: &PaperMeta) -> String {
         .iter()
         .map(|(name, value)| format!("  {name} = {{{value}}}"))
         .collect();
-    format!("@{kind}{{{},\n{}\n}}", bibtex_key(meta), body.join(",\n"))
+    format!("@{kind}{{{key},\n{}\n}}", body.join(",\n"))
 }
 
 #[cfg(test)]
@@ -199,7 +199,7 @@ mod tests {
             arxiv_id: Some("1706.03762".into()),
             ..PaperMeta::default()
         };
-        let entry = bibtex(&meta);
+        let entry = bibtex_as(&meta, &bibtex_key(&meta));
         assert!(entry.starts_with("@inproceedings{vaswani2017attention,\n"));
         assert!(entry.contains("  title = {{Attention Is All You Need}},\n"));
         assert!(entry.contains("  author = {Ashish Vaswani and Noam Shazeer},\n"));
@@ -212,6 +212,7 @@ mod tests {
             kind: "posted-content".into(),
             ..PaperMeta::default()
         };
-        assert!(bibtex(&bare).starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}"));
+        assert!(bibtex_as(&bare, &bibtex_key(&bare))
+            .starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}"));
     }
 }

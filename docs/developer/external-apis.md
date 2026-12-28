@@ -45,15 +45,19 @@ pub async fn download() -> AppResult<String> {
 
 ## Zotero
 
-`src-tauri/src/service/zotero/` reads the user's library from Zotero 10 on the same computer ([local API](https://www.zotero.org/support/dev/web_api/v3/local_api), `http://127.0.0.1:23119`). There is no page for it yet; the commands are in `src-tauri/src/api/zotero.rs`.
+`src-tauri/src/service/zotero/` reads the user's library from Zotero 10 on the same computer ([local API](https://www.zotero.org/support/dev/web_api/v3/local_api), `http://127.0.0.1:23119`). The commands are in `src-tauri/src/api/zotero.rs`, the page in `src/pages/papers/` (`ZoteroLibrary.tsx`).
 
+- **Only on a click**: Zotero is asked by `refresh_zotero` and nothing else, and that runs only when the user clicks Connect or Sync (or picks "Sync with Zotero" in Ctrl+K). Not at start-up, on opening the Library, on focus or on a timer; `zotero_status` tells only what the last sync left. Tests in `service/zotero/tests.rs` and `ZoteroLibrary.test.tsx` hold this.
 - **Read only**: only GET, no key, only My Library. Never Zotero's database file.
 - **Client**: `net::local_client()`, without proxy or redirects. Zotero drops requests that look like a browser's (a `Mozilla/` user agent or an `Origin` header), so the frontend cannot make them.
 - **Sync**: `refresh_zotero` asks for the collections with `If-Modified-Since-Version`. A 304 with our version and `Zotero-Server-ID` means nothing changed; anything else reads the whole library again and replaces the `zotero_*` tables in one transaction. A failure leaves them as they were.
+- **What changed**: a sync compares the copy before and after (`changes.rs`) and returns the counts the page shows.
 - **Failures are a status**: Zotero being closed, switched off or too slow comes back as `ZoteroStatus.state`, not as an error.
 - **The `zotero_*` tables are a copy** that can be dropped and read again. The user's own part is in `papers`, matched through `papers.zotero_key`, then the DOI, then the arXiv id. A paper is never deleted by a sync. An item gets a row in `papers` only through `keep_zotero_item`, called before it is linked to an idea or given a status or notes.
 - **Matched papers** take all their details (title, authors, year, venue, kind, DOI, arXiv id, address, abstract) from Zotero at each refresh, so edits to them in EnvForIO do not last. What is empty in Zotero is kept. If the DOI or arXiv id belongs to another paper here, none of the details are taken.
+- **BibTeX** (`bibtex.rs`) uses the item's citation key from Zotero if it has one.
 - **Logs** hold no titles and no keys.
+- **Trying it without Zotero**: `node scripts/fake-zotero.js` serves a made-up library. Build with `--features test-zotero` and set `ENVFORIO_TEST_ZOTERO` to its address. Such a build never asks the real Zotero and opens no `zotero://` link; a normal build ignores the variable.
 
 ## Background Refresh
 

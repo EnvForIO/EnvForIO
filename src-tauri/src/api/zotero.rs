@@ -2,6 +2,7 @@
 //! and the database lock is not held while it is asked.
 
 use tauri::{AppHandle, State};
+#[cfg(not(feature = "test-zotero"))]
 use tauri_plugin_opener::OpenerExt;
 
 use crate::config::AppState;
@@ -11,20 +12,22 @@ use crate::entity::zotero::{
     LibraryFilter, ZoteroCollection, ZoteroItem, ZoteroItemDetail, ZoteroStatus, ZoteroTarget,
 };
 use crate::errors::{AppError, AppResult};
-use crate::service::zotero::{self, fetch::LOCAL, mutation, query};
+use crate::service::zotero::{self, bibtex, fetch, mutation, query};
 
-/// Whether Zotero can be read now, and when it last was.
+/// Whether a library is connected and when it was last read. Zotero is not asked.
 #[tauri::command]
 #[specta::specta]
-pub async fn zotero_status(state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
-    zotero::status(|| state.db(), LOCAL).await
+pub fn zotero_status(state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
+    zotero::status(&state.db())
 }
 
-/// Reads the library if it changed. The first time, this connects.
+/// Reads the library if it changed; the first time, this connects. The only
+/// command that asks Zotero anything: call it only for a click on Connect or
+/// Sync.
 #[tauri::command]
 #[specta::specta]
 pub async fn refresh_zotero(state: State<'_, AppState>) -> AppResult<ZoteroStatus> {
-    zotero::refresh(|| state.db(), &state.zotero_disconnects, LOCAL).await
+    zotero::refresh(|| state.db(), &state.zotero_disconnects, &fetch::address()).await
 }
 
 /// Forgets what was read. Papers in EnvForIO stay.
@@ -63,6 +66,17 @@ pub fn keep_zotero_item(state: State<'_, AppState>, key: String) -> AppResult<Pa
     mutation::keep(&mut state.db(), &key)
 }
 
+/// One BibTeX entry for each Zotero item and each paper only in EnvForIO.
+#[tauri::command]
+#[specta::specta]
+pub fn library_bibtex(
+    state: State<'_, AppState>,
+    keys: Vec<String>,
+    paper_ids: Vec<i64>,
+) -> AppResult<String> {
+    bibtex::bibtex(&state.db(), &keys, &paper_ids)
+}
+
 /// Shows an item in Zotero, or opens its PDF there. Starts Zotero if it is
 /// closed. `key` is the item's in both cases.
 #[tauri::command]
@@ -78,7 +92,19 @@ pub fn open_in_zotero(
         ZoteroTarget::Pdf => pdf_link(&query::pdf_key(&state.db(), &key)?),
     }
     .ok_or_else(|| AppError::invalid("not a Zotero key"))?;
+    open(&app, &link)
+}
+
+#[cfg(not(feature = "test-zotero"))]
+fn open(app: &AppHandle, link: &str) -> AppResult<()> {
     app.opener()
         .open_url(link, None::<&str>)
         .map_err(|_| AppError::invalid("cannot open Zotero")) // the error has the link in it
+}
+
+/// A test build must not start the user's Zotero.
+#[cfg(feature = "test-zotero")]
+fn open(_: &AppHandle, link: &str) -> AppResult<()> {
+    log::info!("test build, not opened: {link}");
+    Ok(())
 }
