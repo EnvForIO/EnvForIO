@@ -10,6 +10,7 @@ pub mod ideas;
 pub mod machines;
 pub mod month;
 pub mod net;
+pub mod notes;
 pub mod paper_maps;
 pub mod papers;
 pub mod plans;

@@ -19,6 +19,10 @@ interface UIState {
   focusIdeaId: number | null
   /** The paper the Library opens with (set by a link to it). */
   focusPaperId: number | null
+  /** The note the Notes page shows; null for the one open last. */
+  notePath: string | null
+  /** Where the cursor goes in the note just opened, if anywhere. */
+  noteFocus: NoteFocus | null
   /** The task open in the details pane, or null when it is closed. */
   selectedTaskId: number | null
   /** The day the calendar page opens on (set from the desktop widget). */
@@ -44,9 +48,15 @@ interface UIState {
   openPage: (page: MainPage) => void
   openIdea: (id: number) => void
   openPaper: (id: number) => void
+  openNote: (path: string, focus?: NoteFocus) => void
+  /** The open note is at another path now, or gone. */
+  setNotePath: (path: string | null) => void
   setProjectView: (view: 'list' | 'board') => void
   openCalendarAt: (date: string) => void
 }
+
+/** A new note starts with its name, today's with its text. */
+export type NoteFocus = 'title' | 'text'
 
 export type PreferencePane = 'general' | 'planning' | 'appearance' | 'backups'
 
@@ -58,6 +68,7 @@ export type MainPage =
   | 'ideas'
   | 'papers'
   | 'paperMap'
+  | 'notes'
   | 'monitor'
   | 'reader'
 
@@ -74,6 +85,8 @@ export const useUIStore = create<UIState>()(
       page: null,
       focusIdeaId: null,
       focusPaperId: null,
+      notePath: null,
+      noteFocus: null,
       selectedTaskId: null,
       projectView: 'list',
       calendarDate: null,
@@ -200,6 +213,23 @@ export const useUIStore = create<UIState>()(
           undefined,
           'openPaper'
         ),
+
+      openNote: (path, focus) =>
+        set(
+          {
+            page: 'notes',
+            notePath: path,
+            noteFocus: focus ?? null,
+            selectedProjectId: null,
+            selectedTaskId: null,
+            rightSidebarVisible: false,
+          },
+          undefined,
+          'openNote'
+        ),
+
+      setNotePath: path =>
+        set({ notePath: path, noteFocus: null }, undefined, 'setNotePath'),
 
       openCalendarAt: date =>
         set(

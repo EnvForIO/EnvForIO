@@ -1,0 +1,266 @@
+//! Notes: Markdown files in a folder the user chose. The files are the only
+//! copy that counts. What is known about them (`folder.rs`) lives in memory
+//! and is read again at each start, so there is nothing in the database, and
+//! restoring a backup changes no note.
+//!
+//! - `files.rs`    paths, listing and new files
+//! - `swap.rs`     a new text in place of a file, losing nobody's;
+//!   `saving.rs` for a crash in the middle
+//! - `folder.rs`   what is in the folder, kept up to date by looking often
+//! - `desk.rs`     what is being typed, and its drafts
+//! - `editing.rs`  text on its way to a file: saving, conflicts
+//! - `arrange.rs`  create, rename, move, delete
+//! - `relink.rs`   the links after a rename; `record.rs` for after a crash
+//! - `query.rs`    search, links, suggestions
+//! - `refs.rs`     links to ideas, papers and projects (reads the database)
+//! - `images.rs`   pasted and shown images
+//! - `config.rs`   the folders used, and drafts, in the app data folder
+//!
+//! Lock order: never hold the database while calling anything here.
+
+mod arrange;
+mod config;
+mod desk;
+mod editing;
+mod files;
+mod folder;
+mod images;
+mod query;
+mod record;
+pub mod refs;
+mod relink;
+mod saving;
+mod signal;
+mod swap;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use self::config::Config;
+use self::desk::Desk;
+use self::editing::Session;
+use self::folder::Folder;
+use self::signal::Signal;
+use crate::entity::note::{NotesFolder, NotesState};
+use crate::errors::{AppError, AppResult};
+
+pub use self::images::NoteImage;
+
+const SAFETY: &str = "note-saves"; // in the app data folder
+const SHORTEST_REST: Duration = Duration::from_millis(20);
+const LONGEST_REST: Duration = Duration::from_secs(30);
+
+/// What a window has to read again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum News {
+    /// A text was saved, or could not be.
+    Saved,
+    /// Notes came, went, or were changed by another program.
+    Changed,
+}
+
+/// Moves a file or folder to the recycle bin; a function so tests need none.
+type Recycle = fn(&Path) -> Result<(), String>;
+
+pub struct Notes {
+    app_data: PathBuf,
+    recycle: Recycle,
+    tell: Box<dyn Fn(News) + Send + Sync>,
+    state: Mutex<State>,
+    pub desk: Desk,
+    wake: Signal,
+}
+
+struct State {
+    config: Config,
+    root: String, // of `folder`, as people write it
+    folder: Option<Folder>,
+    problem: Option<String>, // why there is no folder, or it cannot be read
+    sessions: Vec<Session>,
+    last_session: u32,
+    page_open: bool,
+    look_at: Instant, // when to look at the folder again
+}
+
+pub fn recycle(path: &Path) -> Result<(), String> {
+    // Never deletes for good: where there is no recycle bin, it fails.
+    trash::delete(path).map_err(|e| e.to_string())
+}
+
+impl Notes {
+    /// Knows the folder of last time but does not open it yet: that may be a
+    /// slow drive, and the window should not wait for it. `work` does it.
+    pub fn new(
+        app_data: PathBuf,
+        recycle: Recycle,
+        tell: impl Fn(News) + Send + Sync + 'static,
+    ) -> Self {
+        let state = State {
+            config: Config::load(&app_data),
+            root: String::new(),
+            folder: None,
+            problem: None,
+            sessions: Vec::new(),
+            last_session: 0,
+            page_open: false,
+            look_at: Instant::now(),
+        };
+        Self {
+            desk: Desk::new(app_data.clone()),
+            app_data,
+            recycle,
+            tell: Box::new(tell),
+            state: Mutex::new(state),
+            wake: Signal::default(),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn overview(&self) -> NotesState {
+        let state = self.state();
+        let mut known = state.config.folders.iter();
+        let current = known.next();
+        NotesState {
+            folder: current.map(|used| named(&used.path)),
+            problem: state.problem.clone(),
+            reading: state.problem.is_none()
+                && current.is_some()
+                && !state.folder.as_ref().is_some_and(|f| f.is_read),
+            last_note: current
+                .and_then(|used| used.last_note.clone())
+                .filter(|note| {
+                    let folder = state.folder.as_ref();
+                    folder.is_none_or(|f| f.notes.contains_key(note))
+                }),
+            recent: known.map(|used| named(&used.path)).collect(),
+            notices: state
+                .folder
+                .as_ref()
+                .map_or(Vec::new(), |f| f.notices.clone()),
+        }
+    }
+
+    /// Makes an existing folder the notes folder. Changes nothing in it.
+    pub fn use_folder(&self, path: &str) -> AppResult<()> {
+        let folder = Folder::open(Path::new(path))?;
+        let mut state = self.state();
+        // What cannot be saved stays as a draft, and is saved when this
+        // folder is used again.
+        state.save_all(&self.desk);
+        state.config.use_folder(folder.shown.clone());
+        state.config.save(&self.app_data);
+        state.take(folder, &self.app_data, &self.desk);
+        drop(state);
+        self.wake.give();
+        (self.tell)(News::Changed);
+        Ok(())
+    }
+
+    /// Makes a new folder `name` in `parent` and uses it.
+    pub fn create_folder_to_use(&self, parent: &str, name: &str) -> AppResult<()> {
+        crate::domain::notes::name::check(name).map_err(AppError::invalid)?;
+        let path = Path::new(parent).join(name);
+        std::fs::create_dir_all(parent).map_err(|e| files::failed("create", parent, &e))?;
+        std::fs::create_dir(&path)
+            .map_err(|e| files::failed("create", &path.to_string_lossy(), &e))?;
+        self.use_folder(&path.to_string_lossy())
+    }
+
+    /// Whether the Notes page is on screen: then the folder is looked at
+    /// every few seconds, else now and then.
+    pub fn set_page_open(&self, open: bool) {
+        let mut state = self.state();
+        state.page_open = open;
+        if open {
+            state.look_at = Instant::now();
+        }
+        drop(state);
+        self.wake.give();
+    }
+
+    /// The window was brought to the front: maybe from another editor.
+    pub fn look_soon(&self) {
+        self.state().look_at = Instant::now();
+        self.wake.give();
+    }
+
+    /// One round of the background thread: saves what is due, and looks at
+    /// the folder when it is time and `visible`. Then waits for the next.
+    pub fn work(&self, visible: bool) {
+        self.save_due(Instant::now());
+        if visible && Instant::now() >= self.state().look_at {
+            self.look();
+        }
+        let state = self.state();
+        // Being shown, being typed in and all else that matters wakes it.
+        let look = match visible && !state.config.folders.is_empty() {
+            true => state.look_at.saturating_duration_since(Instant::now()),
+            false => LONGEST_REST,
+        };
+        let save = state.next_save().unwrap_or(LONGEST_REST);
+        let rest = look.min(save).clamp(SHORTEST_REST, LONGEST_REST);
+        drop(state);
+        self.wake.wait(rest);
+    }
+
+    /// Before EnvForIO ends. The drafts first: writing the notes can hang on
+    /// their drive, and the caller must not wait for that forever.
+    pub fn save_drafts_now(&self) {
+        self.desk.draft_all();
+    }
+
+    pub fn save_now(&self) {
+        self.state().save_all(&self.desk);
+    }
+
+    /// The user has read them.
+    pub fn dismiss_notices(&self) {
+        if let Some(folder) = &mut self.state().folder {
+            folder.notices.clear();
+        }
+        (self.tell)(News::Changed);
+    }
+}
+
+impl State {
+    fn take(&mut self, mut folder: Folder, app_data: &Path, desk: &Desk) {
+        self.sessions.clear();
+        desk.clear();
+        self.root = folder.shown.clone();
+        folder.safety = app_data.join(SAFETY);
+        saving::finish_left(&folder.safety, &folder.root);
+        self.folder = Some(folder);
+        self.recover_drafts(app_data, desk);
+        self.finish_move(app_data, desk);
+        self.problem = None;
+        self.look_at = Instant::now();
+    }
+
+    fn open_folder(&self) -> AppResult<&Folder> {
+        self.folder.as_ref().ok_or_else(no_folder)
+    }
+}
+
+fn no_folder() -> AppError {
+    AppError::invalid("the notes folder is not open")
+}
+
+fn named(path: &str) -> NotesFolder {
+    let name = path
+        .trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next();
+    NotesFolder {
+        name: name.filter(|n| !n.is_empty()).unwrap_or(path).to_string(),
+        path: path.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -59,6 +59,19 @@
     "ast:fix": "ast-grep scan --fix"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
     "@radix-ui/react-alert-dialog": "^1.2.6",
     "@radix-ui/react-checkbox": "^1.4.6",
     "@radix-ui/react-context-menu": "^2.5.1",
@@ -104,6 +117,7 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.1.18",
+    "turndown": "^7.2.5",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
@@ -118,6 +132,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^4.0.15",
     "babel-plugin-react-compiler": "^1.0.0",

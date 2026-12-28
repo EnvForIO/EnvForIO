@@ -1,19 +1,20 @@
 # EnvForIO User Guide
 
-EnvForIO is a desktop app for researchers. It covers tasks, planning back from deadlines, research ideas and papers, conference deadlines, calendars, a feed reader, and monitoring of your machines and GPU servers. It runs on Windows. Everything is stored locally in `%APPDATA%\io.github.envforio\envio.db`.
+EnvForIO is a desktop app for researchers. It covers tasks, planning back from deadlines, research ideas and papers, conference deadlines, calendars, a feed reader, and monitoring of your machines and GPU servers. It runs on Windows. Everything is stored locally in `%APPDATA%\io.github.envforio\envio.db`, except your notes, which are files in a folder you choose.
 
 ## Getting around
 
-The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs); then Reader, Monitor and Stats. Your projects are listed below them.
+The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs) and Notes; then Reader, Monitor and Stats. Your projects are listed below them.
 
 Clicking a task opens its details on the right. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add task**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Preferences → General → **Launch at login** starts EnvForIO hidden in the tray when you sign in, and **Open EnvForIO on** picks the page it starts with (My Day unless you change it).
 
 | Shortcut     | Action                                                                        |
 | ------------ | ----------------------------------------------------------------------------- |
-| Ctrl+K       | Command palette: open a page or project by name, or run a command             |
+| Ctrl+K       | Command palette: open a page, project or note by name, or run a command       |
 | Ctrl+,       | Preferences                                                                   |
 | Ctrl+1       | Show or hide the left sidebar                                                 |
 | Ctrl+2       | Show or hide the details pane                                                 |
+| Ctrl+J       | Today's note                                                                  |
 | Ctrl+Z       | Undo the last task change or deletion (outside text boxes)                    |
 | Ctrl+Shift+. | Quick pane: write a task or an idea from anywhere (changeable in Preferences) |
 
@@ -144,6 +145,45 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
   - The data comes from [OpenAlex](https://openalex.org), an open catalogue. Only the DOI, arXiv id or title of the paper is sent, and only when you open its map for the first time or update it. The map is then kept on this computer and opens without a connection. OpenAlex allows a number of free requests a day for each network, enough for more than 100 new maps.
   - A paper that cannot be found by DOI or arXiv id is looked up by its title, and you say which one it is.
 
+## Notes
+
+Your notes are Markdown files (`.md`) in a folder you choose, like a folder opened in VS Code. The first time, open a folder or create one; the menu under its name switches to another. An Obsidian vault opens as it is, and no file changes until you change it.
+
+- **The tree** shows folders and notes. Click a note to open it. Right-click for a new note or folder, renaming, deleting and showing it in the file manager. Drag to move. Other files are not shown, and neither are folders named `assets`.
+- **Saving** is automatic, when you pause. "Saved" shows at the top right of the note. If a file cannot be saved (its drive was pulled out, it is read-only), EnvForIO says so, keeps your text, also after closing, and tries again.
+- **Other programs** can have the same files open, such as VS Code, Obsidian, Git or a cloud drive. Their changes appear after a few seconds, and the cursor stays where it is. If you write in both at once, both changes end up in the note. Only when both changed the same place does your text go on in a new note named "... (your version ...)", while the other version stays where it was.
+- **Links**: type `[[` and pick a note, idea, paper or project. Click a link to go there; a link to a note that does not exist yet creates it. At the right, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+- **Images**: paste or drop one. It is saved in `assets` at the top of the folder. A picture from the web loads only when you click **Load picture**, because loading it tells its site that you read the note. That then counts for pictures from the same site while the note is open.
+- **Search** above the tree looks through all notes as you type, and Ctrl+K finds notes too. A note must have every word, in any order.
+- **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
+- **Deleting** moves to the recycle bin. Where there is none, as on some network drives, EnvForIO does not delete.
+- **Backups** in Preferences do not include notes, and restoring one does not change them. Keep the folder in Git or a cloud drive.
+- Files that are not UTF-8 text are listed but not opened, and links in them are not updated.
+
+| In the notes tree | Action                         |
+| ----------------- | ------------------------------ |
+| Up, Down          | Go to another note             |
+| Right, Left       | Open or close a folder         |
+| Enter             | Open the note                  |
+| F2                | Rename                         |
+| Delete            | Move to the recycle bin        |
+| Ctrl+N            | New note, anywhere on the page |
+| Ctrl+Shift+F      | Search, anywhere on the page   |
+
+Formulas go between `$` signs in a line, or between `$$` on lines of their own. Plain LaTeX works as you know it; the shortcuts are extra, and Ctrl+Z takes one back. Inside a formula:
+
+| In a formula    | Gives                                                                             |
+| --------------- | --------------------------------------------------------------------------------- |
+| `;a` `;b` `;G`  | α β Γ, and so on for every Greek letter; `;R` is ℝ                                |
+| `a/b` with `//` | `a//` makes a fraction with a on top                                              |
+| `x_ij` `10^-3`  | The braces come by themselves; a space ends the script                            |
+| `xsr` `xhat`    | x squared, x with a hat; also `inv` `bar` `vec` `dot`                             |
+| `sum` `int`     | Sum, integral; also `prod` `lim` `sqrt` `norm` `abs`                              |
+| `oo` `part`     | ∞ ∂; also `del` `inn` `<=` `->` `~=`, and `xx` for × and `!=` for ≠ after a space |
+| `pmat` `cases`  | Matrix, cases; also `bmat` and `ali` for aligned lines                            |
+| Tab, Shift+Tab  | The next or previous empty place; in a list, indent or not                        |
+| Ctrl+Enter      | In the text: open the link at the cursor                                          |
+
 ## Reader
 
 Paste the address of an RSS or Atom feed, or just a site (for example `quantamagazine.org`), and press Enter. Feeds refresh when EnvForIO starts and every three hours.
@@ -197,7 +237,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
 - **Appearance**: language; Light, Dark or System theme; Todo Duo style.
 - **Planning**: available time per weekday, day start, levelling, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
-  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
+  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Notes are not touched. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.

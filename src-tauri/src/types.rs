@@ -55,6 +55,7 @@ pub enum StartPage {
     Tasks,
     Calendar,
     Research,
+    Notes,
     Reader,
     Monitor,
     Stats,

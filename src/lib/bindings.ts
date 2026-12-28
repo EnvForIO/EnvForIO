@@ -1439,6 +1439,196 @@ async openInZotero(key: string, target: ZoteroTarget) : Promise<Result<null, App
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Which folder is in use and whether it can be read.
+ */
+async getNotesState() : Promise<NotesState> {
+    return await TAURI_INVOKE("get_notes_state");
+},
+async openNotesFolder(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_notes_folder", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes the folder `name` in `parent` and uses it.
+ */
+async createNotesFolder(parent: string, name: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_notes_folder", { parent, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether the Notes page is on screen, so changes by other programs are
+ * looked for more often.
+ */
+async setNotesPageOpen(open: boolean) : Promise<void> {
+    await TAURI_INVOKE("set_notes_page_open", { open });
+},
+async listNotes() : Promise<NoteTree> {
+    return await TAURI_INVOKE("list_notes");
+},
+async openNote(path: string) : Promise<Result<OpenNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The whole text after a change; it is saved a moment later.
+ */
+async editNote(session: number, text: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("edit_note", { session, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNoteStatus(session: number) : Promise<Result<NoteStatus, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note_status", { session }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the new note's path. Without a name it is "Untitled".
+ */
+async createNote(folder: string, name: string | null) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_note", { folder, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createNoteFolder(parent: string) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_note_folder", { parent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Today's note, made if there is none. Returns its path.
+ */
+async openDailyNote() : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_daily_note") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Renames a note or folder and updates the links to it.
+ */
+async renameNote(path: string, name: string) : Promise<Result<MovedNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_note", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves a note or folder into another folder and updates the links to it.
+ */
+async moveNote(path: string, folder: string) : Promise<Result<MovedNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("move_note", { path, folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * To the recycle bin, a note or a folder with all in it.
+ */
+async deleteNote(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async countNoteFolder(path: string) : Promise<Result<FolderCount, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("count_note_folder", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user has read what `NotesState::notices` says.
+ */
+async dismissNoteNotices() : Promise<void> {
+    await TAURI_INVOKE("dismiss_note_notices");
+},
+/**
+ * Shows a note, folder or other file in the file manager.
+ */
+async revealNote(path: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reveal_note", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async searchNotes(search: string) : Promise<NoteHits> {
+    return await TAURI_INVOKE("search_notes", { search });
+},
+async listLinkingNotes(path: string) : Promise<LinkingNote[]> {
+    return await TAURI_INVOKE("list_linking_notes", { path });
+},
+/**
+ * What to offer after `[[` in the note `from`.
+ */
+async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSuggestion[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggest_note_links", { from, search }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where a link in the note `from` leads, given what is between its
+ * brackets.
+ */
+async followNoteLink(from: string, target: string) : Promise<Result<LinkTarget, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("follow_note_link", { from, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves a pasted image and returns how to write its path in the note.
+ */
+async saveNoteImage(note: string, file: string, bytes: number[]) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_note_image", { note, file, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getRunningTimer() : Promise<Result<RunningTimer | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_running_timer") };
@@ -1710,6 +1900,10 @@ export type FeedItem = { id: number; feedId: number; feedTitle: string; title: s
  * A file Zotero can open in its reader.
  */
 export type FileType = "Pdf" | "Epub" | "Snapshot"
+/**
+ * What deleting a folder takes along.
+ */
+export type FolderCount = { notes: number; others: number }
 export type ForecastDay = { date: string; minutes: number; capacity: number | null }
 export type GpuInfo = { index: number; name: string; memoryTotal: number | null }
 /**
@@ -1808,6 +2002,31 @@ export type Limit = { kind: LimitKind; name: string; date: string }
  * why a day is full ("for phase Method, ending Sun, Nov 22").
  */
 export type LimitKind = "Deadline" | "Phase" | "Due" | "DoOn"
+export type LinkKind = "note" | "paper" | "idea" | "project"
+/**
+ * Offered after `[[`; `insert` goes between the brackets.
+ */
+export type LinkSuggestion = { label: string; insert: string; kind: LinkKind }
+/**
+ * Where a link in a note leads.
+ */
+export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: string } | { type: "Idea"; id: number } | { type: "Project"; id: number } | { type: "Paper"; id: number } | 
+/**
+ * In Zotero, not kept in EnvForIO yet.
+ */
+{ type: "ZoteroItem"; key: string } | 
+/**
+ * No such note yet; `path` is where it would be.
+ */
+{ type: "Missing"; path: string } | 
+/**
+ * An idea, paper or project that is gone.
+ */
+{ type: "Gone" }
+/**
+ * A note that links to another one, with the sentence of each link.
+ */
+export type LinkingNote = { path: string; sentences: TextPart[][] }
 export type MachineInfo = { hostName: string; os: string; cpuBrand: string; logicalCores: number; physicalCores: number | null; memoryTotal: number; gpus: GpuInfo[] }
 /**
  * One machine's readings, as sent to the UI in each second's batch.
@@ -1834,9 +2053,92 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
  */
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
 /**
+ * After a rename or move.
+ */
+export type MovedNote = { path: string; 
+/**
+ * Notes whose links were updated.
+ */
+relinked: number; 
+/**
+ * Notes that may still have a link to the old name: they could not be
+ * read or written, or it is not certain that it is a link.
+ */
+notRelinked: string[] }
+/**
  * A paper on the map; closeness to the centre is 0..=1, the nearest has 1.
  */
 export type NearPaper = { paper: MapPaper; closeness: number }
+export type NoteHit = { path: string; name: TextPart[]; 
+/**
+ * The line that matches best; empty when only the name does.
+ */
+line: TextPart[] }
+export type NoteHits = { hits: NoteHit[]; total: number }
+export type NoteSaving = "Saved" | "Waiting" | 
+/**
+ * Tried again every few seconds; the text is kept meanwhile.
+ */
+"Failed"
+export type NoteStatus = { 
+/**
+ * Another one than before after a rename, or when the file had changed
+ * and the text went to a note of its own.
+ */
+path: string; saving: NoteSaving; 
+/**
+ * The file has something new, by another program or a rename: open the
+ * note again to show it.
+ */
+isOutdated: boolean; problem: string | null; 
+/**
+ * The note that holds what another program wrote meanwhile.
+ */
+otherVersion: string | null }
+/**
+ * All folders and notes, sorted by path.
+ */
+export type NoteTree = { folders: string[]; notes: string[] }
+export type NotesFolder = { path: string; name: string }
+/**
+ * Something that happened to the user's files and that they must know.
+ */
+export type NotesNotice = 
+/**
+ * Another program wrote to a note in the moment it was saved. Its text
+ * is in the note at `path`.
+ */
+{ type: "OtherVersion"; path: string } | 
+/**
+ * A rename that was cut short is finished, but not in these notes.
+ */
+{ type: "NotRelinked"; name: string; notes: string[] }
+export type NotesState = { 
+/**
+ * The folder in use; None until one was chosen.
+ */
+folder: NotesFolder | null; 
+/**
+ * Why it cannot be read now, e.g. its drive is not connected.
+ */
+problem: string | null; 
+/**
+ * The texts are being read the first time: search is not complete yet.
+ */
+reading: boolean; 
+/**
+ * The note that was open last.
+ */
+lastNote: string | null; 
+/**
+ * Other folders used before.
+ */
+recent: NotesFolder[]; notices: NotesNotice[] }
+/**
+ * A note opened to edit. `session` stands for this text in all that
+ * follows; another one for the same path means the text is another too.
+ */
+export type OpenNote = { session: number; path: string; text: string }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
 /**
@@ -1956,7 +2258,7 @@ export type Stage = { abstractAt: number | null; deadlineAt: number | null; comm
 /**
  * The sidebar's pages, any of which EnvForIO can open on.
  */
-export type StartPage = "myDay" | "important" | "tasks" | "calendar" | "research" | "reader" | "monitor" | "stats"
+export type StartPage = "myDay" | "important" | "tasks" | "calendar" | "research" | "notes" | "reader" | "monitor" | "stats"
 export type Stats = { from: string; to: string; done: number; minutes: number; planned: number; plannedDone: number; activeDays: number; days: number; trend: Bucket[]; projects: ProjectTime[]; weekdays: Bucket[] }
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
@@ -1989,6 +2291,10 @@ export type TaskUpdate = { title: string; note: string; isImportant: boolean; is
  */
 export type TaskView = "MyDay" | "Important" | "Tasks"
 export type TemplatePhase = { name: string; daysBefore: number | null }
+/**
+ * A piece of text; `hit` when it is what was looked for.
+ */
+export type TextPart = { text: string; hit: boolean }
 export type TodayLine = { date: string; minutes: number; doneMinutes: number; capacity: number | null; projects: ProjectLine[] }
 export type UpdateCheck = { 
 /**

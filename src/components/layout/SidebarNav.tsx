@@ -8,6 +8,7 @@ import {
   CalendarRangeIcon,
   ChartColumnIcon,
   LightbulbIcon,
+  NotebookPenIcon,
   RssIcon,
   HouseIcon,
   StarIcon,
@@ -82,6 +83,7 @@ export function SidebarNav() {
       <PageItem page="calendar" icon={CalendarRangeIcon} />
       <div className="mx-2.5 my-2 border-t border-sidebar-border" />
       <PageItem page="research" icon={LightbulbIcon} />
+      <PageItem page="notes" icon={NotebookPenIcon} />
       <div className="mx-2.5 my-2 border-t border-sidebar-border" />
       <PageItem page="reader" icon={RssIcon} />
       <PageItem page="monitor" icon={ActivityIcon} />

@@ -31,6 +31,7 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     desktop::monitor::start(app, machines);
     desktop::job_notice::listen(app);
     desktop::refresh::start(app);
+    desktop::notes::start(app)?;
     // Its commands need all that is managed above.
     let windows = app.config().app.windows.clone();
     for window in windows.iter().filter(|w| w.label == "main") {
@@ -108,6 +109,14 @@ pub fn run() {
     #[cfg(debug_assertions)]
     bindings::export_ts_bindings();
 
+    // A panic ends EnvForIO at once (panic = "abort"): leave a trace of it.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("{info}");
+        log::logger().flush();
+        default_hook(info);
+    }));
+
     // Build with common plugins
     let mut app_builder = tauri::Builder::default();
 
@@ -149,9 +158,7 @@ pub fn run() {
     app_builder = app_builder
         .plugin(tauri_plugin_notification::init())
         .plugin({
-            let targets = vec![
-                // Always log to stdout for development
-                tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+            let mut targets = vec![
                 // A local log file (%LOCALAPPDATA%\io.github.envforio\logs on
                 // Windows) that a bug report can point to. It never leaves the
                 // machine unless the user attaches it.
@@ -159,6 +166,13 @@ pub fn run() {
                     file_name: Some(domain::feedback::LOG_FILE_NAME.into()),
                 }),
             ];
+            // Not in a release: when the program that started EnvForIO has closed
+            // its output, a line that cannot be written there ends EnvForIO.
+            if cfg!(debug_assertions) {
+                targets.push(tauri_plugin_log::Target::new(
+                    tauri_plugin_log::TargetKind::Stdout,
+                ));
+            }
             tauri_plugin_log::Builder::new()
                 // Use Debug level in development, Info in production
                 .level(if cfg!(debug_assertions) {
@@ -180,6 +194,10 @@ pub fn run() {
     }
 
     app_builder
+        .register_asynchronous_uri_scheme_protocol(
+            desktop::notes::IMAGE_SCHEME,
+            desktop::notes::image,
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
@@ -224,6 +242,7 @@ pub fn run() {
                 {
                     // Without a tray icon a hidden window could not be brought back.
                     if app_handle.tray_by_id("main").is_none() {
+                        log::info!("Main window closed and there is no tray: quitting");
                         app_handle.exit(0);
                         return;
                     }
@@ -242,6 +261,17 @@ pub fn run() {
                         let _ = window.hide();
                         log::info!("Main window hidden");
                     }
+                }
+            }
+
+            // Maybe back from another editor: show what it changed at once.
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Focused(true),
+                ..
+            } if label == "main" => {
+                if let Some(notes) = app_handle.try_state::<service::notes::Notes>() {
+                    notes.look_soon();
                 }
             }
 
@@ -268,6 +298,8 @@ pub fn run() {
             // which doesn't fire for Cmd+Q on macOS (tauri-apps/tauri#9198).
             RunEvent::Exit => {
                 log::info!("Application exiting — performing cleanup");
+
+                desktop::notes::save_before_exit(app_handle);
 
                 // Hide the quick-pane panel to prevent crashes during teardown
                 #[cfg(target_os = "macos")]

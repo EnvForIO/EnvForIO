@@ -40,6 +40,16 @@ impl AppError {
         }
     }
 
+    /// What to tell the user, without the kind of failure.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Invalid { message } | Self::Network { message } | Self::Database { message } => {
+                message.clone()
+            }
+            Self::NotFound { .. } | Self::Limited { .. } => self.to_string(),
+        }
+    }
+
     pub fn not_found(what: &str, id: i64) -> Self {
         Self::NotFound {
             what: what.to_string(),

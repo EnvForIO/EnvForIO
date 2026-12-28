@@ -6,6 +6,7 @@ pub mod feed;
 pub mod idea;
 pub mod job;
 pub mod monitor;
+pub mod note;
 pub mod paper;
 pub mod paper_map;
 pub mod project;

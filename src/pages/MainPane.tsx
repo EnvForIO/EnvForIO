@@ -13,6 +13,7 @@ import { MonitorPage } from './monitor/MonitorPage'
 import { ResearchLayout } from './research/ResearchLayout'
 import { ResearchPage } from './research/ResearchPage'
 import { isResearchTab } from './research/tabs'
+import { NotesPage } from './notes/NotesPage'
 import { ReaderPage } from './reader/ReaderPage'
 
 export function MainPane() {
@@ -31,6 +32,7 @@ export function MainPane() {
   if (page === 'calendar') return <CalendarPage />
   if (page === 'stats') return <StatsPage />
   if (page === 'monitor') return <MonitorPage />
+  if (page === 'notes') return <NotesPage />
   if (page === 'reader') return <ReaderPage />
   return projectId === null ? (
     <TaskListPage />

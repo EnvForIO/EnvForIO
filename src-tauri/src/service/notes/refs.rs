@@ -1,0 +1,303 @@
+//! Links from notes to ideas, papers and projects:
+//!
+//! ```text
+//! [[idea:20261227-101502-123|Uncertainty-aware pseudo labels]]
+//! [[project:20261103-090000-007|Thesis]]
+//! [[paper:10.1038/nature14539|LeCun 2015, Deep learning]]
+//! [[paper:arXiv:1706.03762|Vaswani 2017, Attention Is All You Need]]
+//! [[paper:zotero:ABCD2345|...]]  [[paper:20261227-101502-123|...]]
+//! ```
+//!
+//! The part after `|` is for people, and is what the title was when the link
+//! was made. The part before it is what the link goes by, and never changes:
+//! - ideas and projects by when they were added. Not by their number in the
+//!   database, which can be given again after a deletion, and changes when a
+//!   deletion is undone
+//! - papers by DOI, else arXiv number, else Zotero key, else when they were
+//!   added, so a link to a paper also means something outside EnvForIO
+
+use chrono::{DateTime, Utc};
+use rusqlite::Connection;
+
+use crate::entity::note::{LinkKind, LinkSuggestion, LinkTarget};
+use crate::errors::AppResult;
+
+const MOST_SUGGESTED: usize = 5; // of each kind
+const ARXIV: &str = "arXiv:";
+const ZOTERO: &str = "zotero:";
+
+struct Titled {
+    id: i64,
+    title: String,
+    added: String, // the key made from `created_at`
+}
+
+struct PaperRef {
+    id: Option<i64>, // None: only in Zotero
+    title: String,
+    author: String, // family name of the first one
+    year: Option<i64>,
+    doi: Option<String>,
+    arxiv_id: Option<String>,
+    zotero_key: Option<String>,
+    zotero_keys: String, // also of its copies in other libraries and its PDF
+    added: String,
+}
+
+/// "20261227-101502-123", UTC.
+fn key(created_at: &str) -> String {
+    DateTime::parse_from_rfc3339(created_at)
+        .map(|at| {
+            let at = at.with_timezone(&Utc);
+            at.format("%Y%m%d-%H%M%S-%3f").to_string()
+        })
+        .unwrap_or_default()
+}
+
+fn titled(conn: &Connection, sql: &str) -> AppResult<Vec<Titled>> {
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Titled {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            added: key(&r.get::<_, String>(2)?),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn ideas(conn: &Connection) -> AppResult<Vec<Titled>> {
+    titled(
+        conn,
+        "SELECT id, title, created_at FROM ideas ORDER BY updated_at DESC, id DESC",
+    )
+}
+
+fn projects(conn: &Connection) -> AppResult<Vec<Titled>> {
+    titled(
+        conn,
+        "SELECT id, name, created_at FROM projects ORDER BY is_archived, updated_at DESC, id DESC",
+    )
+}
+
+/// The papers in EnvForIO, then those only in Zotero.
+fn papers(conn: &Connection) -> AppResult<Vec<PaperRef>> {
+    let mut stmt = conn.prepare(
+        "WITH known (work, keys) AS (
+             SELECT coalesce(work, key), group_concat(key || ' ' || coalesce(pdf_key, ''), ' ')
+               FROM zotero_items GROUP BY 1)
+         SELECT p.id, p.title, p.authors, p.year, p.doi, p.arxiv_id, p.zotero_key, p.created_at,
+                coalesce(k.keys, '') || ' ' || coalesce(p.zotero_key, '')
+           FROM papers p LEFT JOIN zotero_items z ON z.key = p.zotero_key
+           LEFT JOIN known k ON k.work = coalesce(z.work, z.key)
+         UNION ALL
+         SELECT NULL, z.title, z.authors, z.year, z.doi, z.arxiv_id, z.key, '', k.keys
+           FROM zotero_items z JOIN known k ON k.work = z.key
+          WHERE NOT EXISTS (SELECT 1 FROM zotero_items c JOIN papers p ON p.zotero_key = c.key
+                             WHERE coalesce(c.work, c.key) = z.key)",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        let authors: String = r.get(2)?;
+        let first = authors.lines().next().unwrap_or_default();
+        Ok(PaperRef {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            author: first.split_whitespace().last().unwrap_or_default().into(),
+            year: r.get(3)?,
+            doi: r.get(4)?,
+            arxiv_id: r.get(5)?,
+            zotero_key: r.get(6)?,
+            zotero_keys: r.get(8)?,
+            added: key(&r.get::<_, String>(7)?),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+impl PaperRef {
+    fn reference(&self) -> String {
+        // A few old DOIs have signs that would end the link.
+        let fits = |id: &&String| !id.contains(['[', ']', '|', '#', '^']);
+        let doi = self.doi.as_ref().filter(fits).cloned();
+        let arxiv = self.arxiv_id.as_ref().map(|id| format!("{ARXIV}{id}"));
+        let zotero = self.zotero_key.as_ref().map(|k| format!("{ZOTERO}{k}"));
+        doi.or(arxiv)
+            .or(zotero)
+            .unwrap_or_else(|| self.added.clone())
+    }
+
+    fn is(&self, reference: &str) -> bool {
+        let same = |id: &Option<String>, text: &str| {
+            id.as_ref().is_some_and(|id| id.eq_ignore_ascii_case(text))
+        };
+        if let Some(id) = reference.strip_prefix(ARXIV) {
+            return same(&self.arxiv_id, id);
+        }
+        if let Some(key) = reference.strip_prefix(ZOTERO) {
+            let mut keys = self.zotero_keys.split_whitespace();
+            return keys.any(|k| k.eq_ignore_ascii_case(key));
+        }
+        same(&self.doi, reference) || (!self.added.is_empty() && self.added == reference)
+    }
+
+    /// "LeCun 2015, Deep learning".
+    fn label(&self) -> String {
+        let by = match (self.author.as_str(), self.year) {
+            ("", None) => return self.title.clone(),
+            ("", Some(year)) => year.to_string(),
+            (author, None) => author.to_string(),
+            (author, Some(year)) => format!("{author} {year}"),
+        };
+        format!("{by}, {}", self.title)
+    }
+}
+
+/// The ideas, papers and projects whose title has every word of `search`.
+pub fn suggest(conn: &Connection, search: &str) -> AppResult<Vec<LinkSuggestion>> {
+    let words: Vec<String> = search
+        .to_lowercase()
+        .split_whitespace()
+        .map(String::from)
+        .collect();
+    if words.is_empty() {
+        return Ok(Vec::new()); // `[[` alone offers notes
+    }
+    let fits = |label: &str| {
+        let label = label.to_lowercase();
+        words.iter().all(|word| label.contains(word))
+    };
+    let offer = |kind, prefix: &str, reference: &str, label: String| LinkSuggestion {
+        insert: format!("{prefix}:{reference}|{}", as_label(&label)),
+        label,
+        kind,
+    };
+
+    let mut all = Vec::new();
+    let named = ideas(conn)?.into_iter().filter(|i| fits(&i.title));
+    let named = named.take(MOST_SUGGESTED);
+    all.extend(named.map(|i| offer(LinkKind::Idea, "idea", &i.added, i.title)));
+    let cited = papers(conn)?.into_iter().filter(|p| fits(&p.label()));
+    let cited = cited.take(MOST_SUGGESTED);
+    all.extend(cited.map(|p| offer(LinkKind::Paper, "paper", &p.reference(), p.label())));
+    let named = projects(conn)?.into_iter().filter(|p| fits(&p.title));
+    let named = named.take(MOST_SUGGESTED);
+    all.extend(named.map(|p| offer(LinkKind::Project, "project", &p.added, p.title)));
+    Ok(all)
+}
+
+/// Without the signs that would end the link.
+fn as_label(title: &str) -> String {
+    let plain = title.replace('[', "(").replace(']', ")").replace('|', "/");
+    plain.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Where a reference leads; None when `target` is not one, but a note.
+pub fn follow(conn: &Connection, target: &str) -> AppResult<Option<LinkTarget>> {
+    let target = target.split('|').next().unwrap_or(target).trim();
+    let find = |all: Vec<Titled>, key: &str| all.into_iter().find(|t| t.added == key);
+    let found = if let Some(key) = target.strip_prefix("idea:") {
+        find(ideas(conn)?, key).map(|idea| LinkTarget::Idea { id: idea.id })
+    } else if let Some(key) = target.strip_prefix("project:") {
+        find(projects(conn)?, key).map(|project| LinkTarget::Project { id: project.id })
+    } else if let Some(reference) = target.strip_prefix("paper:") {
+        let mut all = papers(conn)?.into_iter();
+        all.find(|p| p.is(reference)).map(|paper| match paper.id {
+            Some(id) => LinkTarget::Paper { id },
+            None => LinkTarget::ZoteroItem {
+                key: paper.zotero_key.unwrap_or_default(),
+            },
+        })
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(found.unwrap_or(LinkTarget::Gone)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_in_memory;
+
+    fn library() -> Connection {
+        let conn = open_in_memory();
+        conn.execute_batch(
+            "INSERT INTO ideas (id, title, created_at, updated_at) VALUES
+                 (1, 'Pseudo labels [draft]', '2026-12-27T10:15:02.123456+00:00', 'u');
+             INSERT INTO projects (id, name, created_at, updated_at) VALUES
+                 (1, 'Thesis', '2026-11-03T17:00:00.007+08:00', 'u');
+             INSERT INTO papers (id, title, authors, year, doi, arxiv_id, created_at, updated_at) VALUES
+                 (1, 'Deep learning', 'Yann LeCun
+Yoshua Bengio', 2015, '10.1038/nature14539', NULL, '2026-12-01T00:00:00Z', 'u'),
+                 (2, 'By hand', '', NULL, NULL, NULL, '2026-12-02T00:00:00Z', 'u');
+             INSERT INTO zotero_items (key, title, authors, year, venue, kind, arxiv_id, url, summary, added_at) VALUES
+                 ('ABCD2345', 'Attention Is All You Need', 'Ashish Vaswani', 2017, '', 'misc', '1706.03762', '', '', 'a');",
+        )
+        .unwrap();
+        conn
+    }
+
+    fn inserted(conn: &Connection, search: &str) -> String {
+        let all = suggest(conn, search).unwrap();
+        assert_eq!(all.len(), 1, "{search}");
+        all[0].insert.clone()
+    }
+
+    #[test]
+    fn what_is_offered_leads_back() {
+        let conn = library();
+        let cases = [
+            (
+                "PSEUDO",
+                "idea:20261227-101502-123|Pseudo labels (draft)",
+                LinkTarget::Idea { id: 1 },
+            ),
+            (
+                "thesis",
+                "project:20261103-090000-007|Thesis",
+                LinkTarget::Project { id: 1 },
+            ),
+            (
+                "lecun deep",
+                "paper:10.1038/nature14539|LeCun 2015, Deep learning",
+                LinkTarget::Paper { id: 1 },
+            ),
+            (
+                "by hand",
+                "paper:20261202-000000-000|By hand",
+                LinkTarget::Paper { id: 2 },
+            ),
+            (
+                "vaswani",
+                "paper:arXiv:1706.03762|Vaswani 2017, Attention Is All You Need",
+                LinkTarget::ZoteroItem {
+                    key: "ABCD2345".into(),
+                },
+            ),
+        ];
+        for (search, insert, target) in cases {
+            assert_eq!(inserted(&conn, search), insert);
+            assert_eq!(follow(&conn, insert).unwrap(), Some(target));
+        }
+        assert!(suggest(&conn, " ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_rename_changes_nothing_and_a_new_one_is_not_the_old_one() {
+        let conn = library();
+        let link = inserted(&conn, "pseudo");
+        conn.execute("UPDATE ideas SET title = 'Other'", [])
+            .unwrap();
+        assert_eq!(
+            follow(&conn, &link).unwrap(),
+            Some(LinkTarget::Idea { id: 1 })
+        );
+        // SQLite gives the number 1 again.
+        conn.execute_batch(
+            "DELETE FROM ideas;
+             INSERT INTO ideas (title, created_at, updated_at) VALUES ('New', '2027-01-01T00:00:00Z', 'u');",
+        )
+        .unwrap();
+        assert_eq!(follow(&conn, &link).unwrap(), Some(LinkTarget::Gone));
+        assert_eq!(follow(&conn, "Some note").unwrap(), None);
+    }
+}

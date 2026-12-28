@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::db::updated_from;
+use crate::entity::note::LinkTarget;
 use crate::entity::zotero::ZoteroItem;
+use crate::service::notes::refs;
 
 /// My Library with A and B, and two groups: Lab has A again (as a preprint,
 /// known by both ids), and something else under the key of B.
@@ -248,4 +250,34 @@ fn files_without_details_count_as_in_zotero() {
         ("Machine Learning", "mine")
     );
     assert_eq!(paper.zotero_key.as_deref(), Some("NEWW1111"));
+}
+
+#[test]
+fn links_in_notes_lead_to_group_papers_also_after_they_are_copied() {
+    let zotero = with_groups();
+    let db = database();
+    zotero.refresh(&db);
+    let offered = |search: &str| {
+        let found = refs::suggest(&db.lock().unwrap(), search).unwrap();
+        found.into_iter().map(|s| s.insert).collect::<Vec<_>>()
+    };
+    let follow = |link: &str| refs::follow(&db.lock().unwrap(), link).unwrap().unwrap();
+    let link = "paper:zotero:7/BBBB1111|M\u{fc}ller 2020, Not B";
+    assert_eq!(offered("not b"), [link]);
+    let item = LinkTarget::ZoteroItem {
+        key: "7/BBBB1111".into(),
+    };
+    assert_eq!(follow(link), item);
+    assert_eq!(offered("2020, a").len(), 1); // once, though two libraries have it
+
+    let id = mutation::keep(&mut db.lock().unwrap(), "7/BBBB1111")
+        .unwrap()
+        .id;
+    assert_eq!(follow(link), LinkTarget::Paper { id });
+    assert_eq!(offered("not b"), [link]);
+    // A link by a copy's key leads to the one paper, too.
+    let id = mutation::keep(&mut db.lock().unwrap(), "AAAA1111")
+        .unwrap()
+        .id;
+    assert_eq!(follow("paper:zotero:7/CCCC1111"), LinkTarget::Paper { id });
 }

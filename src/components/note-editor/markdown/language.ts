@@ -1,0 +1,60 @@
+/**
+ * Markdown as notes use it: GitHub's tables, check boxes and strikethrough,
+ * plus formulas and [[links]]. The grammar for a code block is fetched the
+ * first time a note holds one in that language.
+ */
+import { markdown } from '@codemirror/lang-markdown'
+import {
+  LanguageDescription,
+  LanguageSupport,
+  StreamLanguage,
+  type StreamParser,
+} from '@codemirror/language'
+import { GFM } from '@lezer/markdown'
+import { mathSyntax } from './math-syntax'
+
+const legacy = <State>(parser: StreamParser<State>) =>
+  new LanguageSupport(StreamLanguage.define(parser))
+
+const codeLanguages = [
+  LanguageDescription.of({
+    name: 'python',
+    alias: ['py', 'python3'],
+    load: async () => (await import('@codemirror/lang-python')).python(),
+  }),
+  LanguageDescription.of({
+    name: 'bash',
+    alias: ['sh', 'shell', 'zsh', 'console'],
+    load: async () =>
+      legacy((await import('@codemirror/legacy-modes/mode/shell')).shell),
+  }),
+  LanguageDescription.of({
+    name: 'c++',
+    alias: ['cpp', 'c', 'cc', 'h', 'hpp', 'cuda'],
+    load: async () => (await import('@codemirror/lang-cpp')).cpp(),
+  }),
+  LanguageDescription.of({
+    name: 'json',
+    alias: ['jsonl'],
+    load: async () => (await import('@codemirror/lang-json')).json(),
+  }),
+  LanguageDescription.of({
+    name: 'latex',
+    alias: ['tex'],
+    load: async () =>
+      legacy((await import('@codemirror/legacy-modes/mode/stex')).stex),
+  }),
+]
+
+export const noteLanguage = markdown({
+  codeLanguages,
+  addKeymap: false, // see list-keys.ts
+  completeHTMLTags: false,
+  extensions: [
+    GFM,
+    mathSyntax,
+    // A "-" under a paragraph would turn it into a heading, and make the page
+    // jump, each time a list is begun.
+    { remove: ['SetextHeading'] },
+  ],
+})

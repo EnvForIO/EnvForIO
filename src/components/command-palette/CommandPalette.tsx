@@ -1,9 +1,12 @@
 /**
- * The command palette (Ctrl+K): type to find a page, a project or an action,
- * Enter to run it. The commands themselves are in `lib/commands`.
+ * The command palette (Ctrl+K): type to find a page, a project, an action or
+ * a note, Enter to open or run it. The commands themselves are in
+ * `lib/commands`; notes come from the notes search.
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FileTextIcon } from 'lucide-react'
+import { useNoteSearch } from '@/api/notes'
 import { useProjects } from '@/api/projects'
 import { useUIStore } from '@/store/ui-store'
 import { useCommandContext } from '@/hooks/use-command-context'
@@ -14,7 +17,9 @@ import {
   registerCommands,
   type AppCommand,
 } from '@/lib/commands'
+import { folderOf } from '@/lib/note-path'
 import { formatShortcutForDisplay } from '@/lib/shortcut'
+import { Parts } from '@/components/Parts'
 import {
   CommandDialog,
   CommandInput,
@@ -24,6 +29,8 @@ import {
   CommandItem,
   CommandShortcut,
 } from '@/components/ui/command'
+
+const NOTES_SHOWN = 6
 
 /**
  * Commands by group. Unsearched, the places to go come first; a search puts
@@ -87,6 +94,9 @@ function PaletteContent() {
   const setCommandPaletteOpen = useUIStore(state => state.setCommandPaletteOpen)
   const commandContext = useCommandContext()
   const [search, setSearch] = useState('')
+  const { data: found } = useNoteSearch(search)
+  const notes =
+    search.trim() === '' ? [] : (found?.hits.slice(0, NOTES_SHOWN) ?? [])
   const groups = groupCommands(
     getAllCommands(commandContext, search, t),
     search.trim() !== ''
@@ -136,6 +146,37 @@ function PaletteContent() {
             ))}
           </CommandGroup>
         ))}
+        {notes.length > 0 && (
+          <CommandGroup heading={t('notes.title')}>
+            {notes.map(note => (
+              <CommandItem
+                key={note.path}
+                value={`note-${note.path}`}
+                onSelect={() => {
+                  setCommandPaletteOpen(false)
+                  useUIStore.getState().openNote(note.path)
+                }}
+              >
+                <FileTextIcon className="mr-2 h-4 w-4 self-start" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <span className="truncate">
+                      <Parts parts={note.name} hitClass="font-semibold" />
+                    </span>
+                    <span className="ml-auto max-w-40 shrink-0 truncate text-xs text-muted-foreground">
+                      {folderOf(note.path)}
+                    </span>
+                  </span>
+                  {note.line.length > 0 && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      <Parts parts={note.line} hitClass="text-foreground" />
+                    </span>
+                  )}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
       </CommandList>
     </>
   )

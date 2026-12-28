@@ -15,6 +15,7 @@ import {
 } from '@/api/tasks'
 import { AddRow } from '@/components/AddRow'
 import { FitScrollArea } from '@/components/FitScrollArea'
+import { DailyNoteLink } from '@/pages/notes/DailyNoteLink'
 import { DayStrip } from '@/pages/plans/DayStrip'
 import { SafetyLineCard } from '@/pages/plans/SafetyLineCard'
 import { useUIStore } from '@/store/ui-store'
@@ -80,6 +81,7 @@ export function TaskListPage() {
                 {dateLabel(today)}
               </span>
             )}
+            {view === 'MyDay' && <DailyNoteLink />}
           </div>
           {view === 'MyDay' && <MachinesLine />}
           {view === 'MyDay' && today && <TodayNote today={today} />}

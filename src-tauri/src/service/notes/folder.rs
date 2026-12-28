@@ -1,0 +1,330 @@
+//! What is in the notes folder, with every text and its links, in memory.
+//!
+//! Changes made by other programs are found by listing the folder again and
+//! again and reading what has another time or size. That works the same on
+//! every system, network drive and cloud folder, and needs no library.
+//! It takes 2% of one processor at most: the slower a listing is, the less
+//! often it is done.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::files::{self, inside, shown, Listing, Stat};
+use super::{News, Notes};
+use crate::domain::notes::links::{self, Found, Link};
+use crate::domain::notes::places::Places;
+use crate::domain::notes::text::{decode, version};
+use crate::entity::note::NotesNotice;
+use crate::errors::AppResult;
+
+const LOOK_EVERY: Duration = Duration::from_secs(2); // while the page is open
+const LOOK_SELDOM: Duration = Duration::from_secs(30);
+const SHARE_OF_TIME: u32 = 50; // a look every 50 times as long as it takes
+pub const LARGEST: u64 = 5_000_000; // bytes; more is not a note someone wrote
+const EMPTY: u64 = 0xcbf2_9ce4_8422_2325; // the version of a file without a byte
+const READERS: usize = 8; // most of the time goes to waiting for the disk
+
+pub struct Body {
+    pub version: u64,
+    pub text: String,
+    pub links: Vec<Link>,
+    pub unsure: Vec<Link>, // see `Found`
+}
+
+impl Body {
+    /// None for a file that is not UTF-8.
+    pub fn new(bytes: &[u8]) -> Option<Self> {
+        let text = decode(bytes)?;
+        let Found { links, unsure } = links::find(&text);
+        Some(Self {
+            version: version(bytes),
+            links,
+            unsure,
+            text,
+        })
+    }
+}
+
+#[derive(Clone)]
+pub struct Entry {
+    pub stat: Stat,
+    /// None: not UTF-8, too large or not read. Listed all the same.
+    pub body: Option<Arc<Body>>,
+    /// No use in reading it again until `stat` changes.
+    is_read: bool,
+}
+
+type Known = HashMap<String, Entry>;
+
+pub struct Folder {
+    pub root: PathBuf,   // canonical
+    pub safety: PathBuf, // see `saving.rs`
+    pub shown: String,   // as people write it
+    pub folders: BTreeSet<String>,
+    pub notes: BTreeMap<String, Entry>,
+    pub files: BTreeSet<String>,
+    pub is_read: bool, // the texts too, not only the names
+    /// Goes up with every change EnvForIO makes, so a look that began before
+    /// it is not taken for the news.
+    pub revision: u64,
+    places: OnceLock<Places>,
+    /// What the user must know and has not dismissed.
+    pub notices: Vec<NotesNotice>,
+    /// For tests: the program ends after so many notes of a rename.
+    #[cfg(test)]
+    pub dies_after: Option<usize>,
+}
+
+impl Folder {
+    /// Lists the folder; the texts are read by the first `look`.
+    pub fn open(path: &Path) -> AppResult<Self> {
+        let root = path
+            .canonicalize()
+            .map_err(|e| files::failed("open", &path.to_string_lossy(), &e))?;
+        let mut folder = Self {
+            shown: shown(&root),
+            root,
+            safety: PathBuf::new(), // when it is taken into use
+            folders: BTreeSet::new(),
+            notes: BTreeMap::new(),
+            files: BTreeSet::new(),
+            is_read: false,
+            revision: 0,
+            places: OnceLock::new(),
+            notices: Vec::new(),
+            #[cfg(test)]
+            dies_after: None,
+        };
+        let listing = files::list(&folder.root)?;
+        let notes = listing.notes.iter().map(|(path, stat)| {
+            let entry = Entry {
+                stat: *stat,
+                body: None,
+                is_read: false,
+            };
+            (path.clone(), entry)
+        });
+        folder.notes = notes.collect();
+        folder.folders = listing.folders.into_iter().collect();
+        folder.files = listing.files.into_iter().collect();
+        folder.tell_of(listing.surfaced);
+        Ok(folder)
+    }
+
+    fn tell_of(&mut self, surfaced: Vec<String>) {
+        let notices = surfaced.into_iter();
+        self.notices
+            .extend(notices.map(|path| NotesNotice::OtherVersion { path }));
+    }
+
+    pub fn places(&self) -> &Places {
+        self.places
+            .get_or_init(|| Places::new(self.notes.keys(), self.files.iter()))
+    }
+
+    /// Looks at the folder now, for a change that must know all of it.
+    pub fn refresh(&mut self) -> AppResult<()> {
+        let listing = files::list(&self.root)?;
+        let mut known: Known = self.notes.clone().into_iter().collect();
+        read_new(&self.root, &listing, &mut known);
+        self.revision += 1;
+        self.take(listing, &known);
+        Ok(())
+    }
+
+    /// Puts what a listing found in place. Returns whether that is news.
+    fn take(&mut self, listing: Listing, known: &Known) -> bool {
+        let mut news = !self.is_read || !listing.surfaced.is_empty();
+        self.tell_of(listing.surfaced);
+        let mut notes = BTreeMap::new();
+        for (path, stat) in listing.notes {
+            let entry = known.get(&path).cloned();
+            // Emptied a moment ago: a program is about to write it.
+            let had_text = |entry: &&Entry| entry.body.as_ref().is_some_and(|b| b.version != EMPTY);
+            if stat.size == 0 && stat.is_fresh() {
+                if let Some(before) = self.notes.get(&path).filter(had_text) {
+                    let mut entry = before.clone();
+                    entry.is_read = false;
+                    notes.insert(path, entry);
+                    continue;
+                }
+            }
+            let is_read = entry.as_ref().is_some_and(|entry| entry.is_read);
+            let body = entry.and_then(|entry| entry.body);
+            let version = |body: &Option<Arc<Body>>| body.as_ref().map(|b| b.version);
+            let before = self.notes.get(&path);
+            news |= before.is_none_or(|entry| version(&entry.body) != version(&body));
+            let entry = Entry {
+                stat,
+                body,
+                is_read,
+            };
+            notes.insert(path, entry);
+        }
+        let folders = listing.folders.into_iter().collect();
+        let files = listing.files.into_iter().collect();
+        news |= notes.len() != self.notes.len() || folders != self.folders || files != self.files;
+        if news {
+            self.places = OnceLock::new();
+        }
+        self.notes = notes;
+        self.folders = folders;
+        self.files = files;
+        self.is_read = true;
+        news
+    }
+
+    /// A file that was just added and is not a note.
+    pub fn add_file(&mut self, path: String) {
+        self.files.insert(path);
+        self.revision += 1;
+        self.places = OnceLock::new();
+    }
+
+    /// Remembers what was just written to a note.
+    pub fn wrote(&mut self, path: &str, bytes: &[u8]) {
+        let Ok(meta) = inside(&self.root, path)
+            .and_then(|full| fs::metadata(&full).map_err(|e| files::failed("read", path, &e)))
+        else {
+            return; // the next look finds out
+        };
+        let entry = Entry {
+            stat: Stat::of(&meta),
+            body: Body::new(bytes).map(Arc::new),
+            is_read: false, // just written: look once more
+        };
+        self.revision += 1;
+        if self.notes.insert(path.to_string(), entry).is_none() {
+            self.places = OnceLock::new();
+        }
+    }
+}
+
+/// Reads the notes in `listing` that are not in `known` as they are now.
+fn read_new(root: &Path, listing: &Listing, known: &mut Known) {
+    let is_new = |(path, stat): &&(String, Stat)| {
+        !known
+            .get(path)
+            .is_some_and(|entry| entry.stat == *stat && entry.is_read)
+    };
+    let new: Vec<_> = listing.notes.iter().filter(is_new).collect();
+    if new.is_empty() {
+        return;
+    }
+    let read = |(path, stat): &(String, Stat)| {
+        let mut entry = Entry {
+            stat: *stat,
+            body: None,
+            is_read: stat.size > LARGEST,
+        };
+        if !entry.is_read {
+            if let Some(bytes) = inside(root, path).ok().and_then(|full| fs::read(full).ok()) {
+                entry.body = Body::new(&bytes).map(Arc::new);
+                entry.is_read = !stat.is_fresh();
+            }
+        }
+        (path.clone(), entry)
+    };
+    let share = new.len().div_ceil(READERS);
+    let found: Vec<(String, Entry)> = thread::scope(|scope| {
+        let readers: Vec<_> = new
+            .chunks(share)
+            .map(|some| scope.spawn(move || some.iter().map(|note| read(note)).collect::<Vec<_>>()))
+            .collect();
+        readers
+            .into_iter()
+            .flat_map(|reader| reader.join().unwrap_or_default())
+            .collect()
+    });
+    known.extend(found);
+}
+
+impl Notes {
+    /// Looks at the folder without keeping others waiting: the lock is held
+    /// only to ask what is known and to put the news in place.
+    pub(super) fn look(&self) {
+        let started = Instant::now();
+        let news = self.look_once();
+        let took = started.elapsed();
+        let mut state = self.state();
+        let every = match state.page_open {
+            true => LOOK_EVERY,
+            false => LOOK_SELDOM,
+        };
+        state.look_at = Instant::now() + every.max(took * SHARE_OF_TIME);
+        drop(state);
+        if news {
+            (self.tell)(News::Changed);
+        }
+    }
+
+    fn look_once(&self) -> bool {
+        let mut known = Known::new();
+        for _ in 0..3 {
+            let state = self.state();
+            let Some(folder) = &state.folder else {
+                drop(state);
+                return self.open_last();
+            };
+            let (root, revision) = (folder.root.clone(), folder.revision);
+            for (path, entry) in &folder.notes {
+                // Read in the round before and not in the folder's own
+                // knowledge yet: keep it.
+                if entry.is_read || !known.contains_key(path) {
+                    known.insert(path.clone(), entry.clone());
+                }
+            }
+            drop(state);
+
+            let listing = files::list(&root);
+            if let Ok(listing) = &listing {
+                read_new(&root, listing, &mut known);
+            }
+
+            let mut state = self.state();
+            let problem = listing.as_ref().err().map(|e| e.message());
+            let changed = state.problem != problem;
+            let Some(folder) = state.folder.as_mut().filter(|f| f.root == root) else {
+                return false; // another folder is in use now
+            };
+            if folder.revision != revision {
+                continue; // EnvForIO itself changed something meanwhile
+            }
+            // Gone for now (a drive that was pulled out): keep what is known.
+            let news = listing.is_ok_and(|listing| folder.take(listing, &known));
+            state.problem = problem;
+            return news || changed;
+        }
+        false
+    }
+
+    /// Opens the folder of last time. Tried again when it is not there, as
+    /// a drive may come back.
+    fn open_last(&self) -> bool {
+        let last = self.state().config.folders.first().cloned();
+        let Some(last) = last else { return false };
+        let opened = Folder::open(Path::new(&last.path));
+        let mut state = self.state();
+        if state.folder.is_some() {
+            return false; // the user was faster
+        }
+        match opened {
+            Ok(folder) => {
+                state.take(folder, &self.app_data, &self.desk); // looks again at once, for the texts
+                drop(state);
+                (self.tell)(News::Changed);
+                self.look_once()
+            }
+            Err(e) => {
+                let problem = Some(e.message());
+                let news = state.problem != problem;
+                state.problem = problem;
+                news
+            }
+        }
+    }
+}

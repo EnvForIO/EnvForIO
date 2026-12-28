@@ -1,0 +1,189 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { commands } from '@/lib/tauri-bindings'
+import type { NotesState, NoteStatus } from '@/lib/tauri-bindings'
+import { useNotesStore } from '@/store/notes-store'
+import { useUIStore } from '@/store/ui-store'
+import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import type { NoteEditorProps } from '@/components/note-editor'
+import { NotesPage } from './NotesPage'
+
+const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
+
+vi.mock('@/lib/tauri-bindings', () => ({
+  unwrapResult: (r: { status: string; data: unknown; error: unknown }) => {
+    if (r.status === 'ok') return r.data
+    throw r.error
+  },
+  commands: {
+    getNotesState: vi.fn(),
+    listNotes: vi.fn(),
+    openNote: vi.fn(),
+    editNote: vi.fn(),
+    getNoteStatus: vi.fn(),
+    listLinkingNotes: vi.fn().mockResolvedValue([]),
+    setNotesPageOpen: vi.fn().mockResolvedValue(null),
+    renameNote: vi.fn(),
+    deleteNote: vi.fn(),
+    countNoteFolder: vi.fn(),
+    dismissNoteNotices: vi.fn().mockResolvedValue(null),
+  },
+}))
+
+// The real one is tested on its own.
+vi.mock('@/components/note-editor', () => ({
+  NoteEditor: ({
+    noteKey,
+    initialText,
+    outside,
+    onChange,
+  }: NoteEditorProps) => (
+    <textarea
+      key={noteKey}
+      aria-label="text"
+      data-outside={JSON.stringify(outside)}
+      defaultValue={initialText}
+      onChange={e => onChange(e.target.value)}
+    />
+  ),
+}))
+
+const state: NotesState = {
+  folder: { path: 'C:\\Notes', name: 'Notes' },
+  problem: null,
+  reading: false,
+  lastNote: null,
+  recent: [],
+  notices: [],
+}
+const status: NoteStatus = {
+  path: 'a/x.md',
+  saving: 'Saved',
+  isOutdated: false,
+  problem: null,
+  otherVersion: null,
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(commands.getNotesState).mockResolvedValue(state)
+  vi.mocked(commands.setNotesPageOpen).mockResolvedValue(undefined)
+  vi.mocked(commands.listLinkingNotes).mockResolvedValue([])
+  vi.mocked(commands.listNotes).mockResolvedValue({
+    folders: ['a'],
+    notes: ['a/x.md', 'b.md'],
+  })
+  vi.mocked(commands.openNote).mockImplementation(async path =>
+    ok({ session: 1, path, text: `text of ${path}` })
+  )
+  vi.mocked(commands.getNoteStatus).mockResolvedValue(ok(status))
+  useNotesStore.getState().forget()
+  useUIStore.setState({ page: 'notes', notePath: null, noteFocus: null })
+})
+
+it('offers a folder on the first visit', async () => {
+  vi.mocked(commands.getNotesState).mockResolvedValue({
+    ...state,
+    folder: null,
+  })
+  render(<NotesPage />)
+  expect(await screen.findByText('Open a folder')).toBeInTheDocument()
+  expect(screen.queryByRole('tree')).not.toBeInTheDocument()
+})
+
+it('sends what is typed in order, without piling up', async () => {
+  let answer: () => void = () => undefined
+  vi.mocked(commands.editNote).mockImplementation(
+    () => new Promise(done => (answer = () => done(ok(null))))
+  )
+  useUIStore.setState({ notePath: 'a/x.md' })
+  render(<NotesPage />)
+  const text = await screen.findByLabelText('text')
+  for (const value of ['1', '12', '123'])
+    fireEvent.change(text, { target: { value } })
+  answer()
+  await waitFor(() => expect(commands.editNote).toHaveBeenCalledTimes(2))
+  answer()
+  expect(vi.mocked(commands.editNote).mock.calls).toEqual([
+    [1, '1'],
+    [1, '123'],
+  ])
+})
+
+it('goes along when the text went to a note of its own', async () => {
+  vi.mocked(commands.getNoteStatus).mockResolvedValue(
+    ok({ ...status, path: 'a/x (yours).md', otherVersion: 'a/x.md' })
+  )
+  useUIStore.setState({ notePath: 'a/x.md' })
+  render(<NotesPage />)
+  const text = await screen.findByLabelText('text')
+  expect(await screen.findByDisplayValue('x (yours)')).toBeInTheDocument()
+  expect(await screen.findByText('Open the other one')).toBeInTheDocument()
+  // The same editor, so the cursor and what is being typed stay.
+  expect(screen.getByLabelText('text')).toBe(text)
+})
+
+it('walks, renames and deletes from the keyboard', async () => {
+  vi.mocked(commands.renameNote).mockResolvedValue(
+    ok({ path: 'a/new.md', relinked: 0, notRelinked: [] })
+  )
+  vi.mocked(commands.countNoteFolder).mockResolvedValue(
+    ok({ notes: 1, others: 2 })
+  )
+  render(<NotesPage />)
+  await screen.findByText('b')
+  const tree = screen.getByRole('tree')
+  const press = (...keys: string[]) =>
+    keys.forEach(key => fireEvent.keyDown(tree, { key }))
+
+  press('ArrowDown', 'ArrowRight', 'ArrowRight', 'F2')
+  const field = await screen.findByLabelText('Name')
+  fireEvent.change(field, { target: { value: 'new' } })
+  fireEvent.blur(field)
+  await waitFor(() =>
+    expect(commands.renameNote).toHaveBeenCalledWith('a/x.md', 'new')
+  )
+
+  // A folder is asked about first, with the files that are not shown.
+  press('Home', 'Delete')
+  expect(await screen.findByText(/2 other files/)).toBeInTheDocument()
+  expect(commands.deleteNote).not.toHaveBeenCalled()
+})
+
+it('says what happened to files, until it is dismissed', async () => {
+  vi.mocked(commands.getNotesState).mockResolvedValue({
+    ...state,
+    notices: [
+      { type: 'OtherVersion', path: 'a/x (other version).md' },
+      { type: 'NotRelinked', name: 'New', notes: ['b.md'] },
+    ],
+  })
+  render(<NotesPage />)
+  expect(await screen.findByText('x (other version)')).toBeInTheDocument()
+  expect(screen.getByText(/renaming to "New"/)).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('Dismiss'))
+  expect(commands.dismissNoteNotices).toHaveBeenCalled()
+})
+
+it('follows a change made elsewhere in the same editor', async () => {
+  // Rust merged what VS Code wrote: the first session has not all of it.
+  vi.mocked(commands.openNote).mockImplementationOnce(async path =>
+    ok({ session: 11, path, text: 'here' })
+  )
+  vi.mocked(commands.openNote).mockImplementation(async path =>
+    ok({ session: 12, path, text: 'here\nthere' })
+  )
+  vi.mocked(commands.getNoteStatus).mockImplementation(async session =>
+    ok({ ...status, path: 'c.md', isOutdated: session === 11 })
+  )
+  useUIStore.setState({ notePath: 'c.md' })
+  render(<NotesPage />)
+  const text = await screen.findByLabelText('text')
+  await waitFor(() =>
+    expect(JSON.parse(text.dataset['outside'] ?? 'null')).toEqual({
+      id: 12,
+      from: 'here',
+      text: 'here\nthere',
+    })
+  )
+  expect(screen.getByLabelText('text')).toBe(text)
+})

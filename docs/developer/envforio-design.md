@@ -12,7 +12,7 @@ The lasting decisions behind EnvForIO: technology, the libraries used instead of
 | Package manager        | npm (not pnpm)                                                                                                                                                                                                                                                                                                               |
 | Drag and drop / charts | dnd-kit / uPlot or ECharts                                                                                                                                                                                                                                                                                                   |
 | Backend                | Rust (comes with Tauri)                                                                                                                                                                                                                                                                                                      |
-| Storage                | Local SQLite only; no accounts, no cloud sync                                                                                                                                                                                                                                                                                |
+| Storage                | Local SQLite only, and Markdown files for notes; no accounts, no cloud sync                                                                                                                                                                                                                                                  |
 | UI language            | English only. The `i18next` + `react-i18next` setup stays, and every string goes through the translation function.                                                                                                                                                                                                           |
 | Docs language          | English                                                                                                                                                                                                                                                                                                                      |
 
@@ -40,6 +40,7 @@ A ledger-style task list with a strip of today's hours, in Windows 11's own look
 - **Job alerts** are off until switched on for a server. With no window watching, `desktop/monitor.rs` reads once a minute only the servers with alerts on and a job still running; whether a job has ended is decided in `domain/job_end.rs`, and a failed reading never counts.
 - **Results of runs** are columns of the `jobs` row (`service/machines/records.rs`), written one field at a time (`JobChange`), so a text saved late cannot undo a choice. Deleting an idea only clears the connection. A job that is no longer followed (alerts off, machine removed, backup restored) is deleted unless the user wrote on it; then it stays with `followed = 0`, and the next reading that shows it takes it up again. Text fields for runs are `components/monitor/jobs/RunText.tsx`, which also saves when its row goes away while typing.
 - **The machines on My Day** (`pages/tasks/MachinesLine.tsx`) show what was read anyway, with the time of the oldest part (`components/monitor/jobs/glance.ts`); they never start a reading.
+- **Notes** has panes like Reader: the tree and search at the left, the note in a column of about 72 characters, and **Linked from** at the right, which is not there when no note links here and goes below the note in a narrow window. The title is 26px, as large as a first heading in the text.
 - **No middle dots** joining facts: commas in a phrase, separate spans with space for two facts.
 - **Access**: one focus ring for every control (`App.css`); text can be selected except in chrome; checkboxes and radios are native inputs; `::selection`, `scrollbar-color`, `accent-color` and `color-scheme` follow the theme.
 - **Checks**: `npm run dev` opens the frontend in a browser at localhost:1420 with the backend mocked (`src/dev/browser-mock.ts`, answers recorded into the git-ignored `src/dev/fixture.local.json`), so the skills' checkers can run on it.
@@ -77,6 +78,7 @@ Rule: the project skeleton and general capabilities come from mature open-source
 | SSH                                                                               | Rust `russh`                                      |
 | RSS parsing                                                                       | Rust `feed-rs`                                    |
 | Markdown and LaTeX rendering                                                      | `react-markdown` + KaTeX                          |
+| The recycle bin                                                                   | Rust `trash`                                      |
 | Paper metadata from DOI / arXiv                                                   | Crossref and arXiv public APIs                    |
 | Papers around a paper                                                             | OpenAlex's public API                             |
 | Laying out a graph                                                                | `d3-force`, drawn as our own SVG                  |
@@ -111,7 +113,7 @@ EnvForIO/
 │  ├─ main.tsx            Picks a window from windows/ by URL (?window=main | quick-pane | duo-capsule | duo-card)
 │  ├─ windows/            One folder per window; only assembles pages: main/  quick-pane/  duo/
 │  ├─ api/                The only way to call the backend; mirrors backend api/: tasks.ts  projects.ts ...
-│  ├─ pages/              Pages: tasks/  projects/  calendar/  research/  ideas/  papers/  reader/  monitor/  stats/  duo/ ...
+│  ├─ pages/              Pages: tasks/  projects/  calendar/  research/  ideas/  papers/  notes/  reader/  monitor/  stats/  duo/ ...
 │  ├─ components/         Shared UI pieces (layout/, preferences/, monitor/ ...); ui/ is generated by shadcn
 │  └─ lib/  hooks/  store/  services/  i18n/   lib/bindings.ts is generated from Rust, never edited by hand
 └─ src-tauri/             Backend: all business logic and data
@@ -159,7 +161,7 @@ Example: ticking a task as done.
 - **Define interfaces once.** Request and response shapes live in Rust `api/`; TS types are generated, like the shared schema in HoPGoldy's projects.
 - **Do not skip layers.** `api` only handles requests and never writes SQL; SQL appears only in `service`; `domain` only computes and never touches the database; `providers` are called only from `service`.
 - **The frontend only displays.** All business computation is in Rust, including the safety line, so the main window and every small window always show the same numbers.
-- **Only Rust touches the database**, with `rusqlite`, not `tauri-plugin-sql`. SQLite is the single source of truth; the frontend stores no business data.
+- **Only Rust touches the database**, with `rusqlite`, not `tauri-plugin-sql`. SQLite is the single source of truth, except for notes, which are the user's own files (see `data-persistence.md`); the frontend stores no business data.
 - **Schema changes only through new migration files**; never edit existing ones.
 - **Remote monitoring details stay inside their provider.** SSH and WSL specifics live only in their implementation files; the UI sees one shared data shape.
 - **Strict types.** TS strict mode, no `any`; Rust passes clippy.
