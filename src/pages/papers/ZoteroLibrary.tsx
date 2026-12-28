@@ -5,7 +5,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelLeftIcon, SearchIcon, XIcon } from 'lucide-react'
-import { useZoteroCollections, useZoteroItems } from '@/api/zotero'
+import {
+  useZoteroCollections,
+  useZoteroItems,
+  useZoteroLibraries,
+} from '@/api/zotero'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { Button } from '@/components/ui/button'
 import type { ZoteroStatus } from '@/lib/tauri-bindings'
@@ -16,63 +20,76 @@ import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
 import { LibraryViews } from './LibraryViews'
 import { SyncControl } from './SyncControl'
-import { SyncProblem } from './SyncProblem'
+import { SyncMessage } from './SyncMessage'
 import { inView, search, type LibraryRow } from './library'
 import { NOTHING, only, select, type Selection } from './selection'
 import { useLibrary } from './use-library'
 
-/** The row of the paper a link elsewhere in the app opened, if any. */
-function linkedRow(rows: LibraryRow[], id: number | null) {
-  const found = rows.filter(row => row.paperId === id)
+/** The row that a link elsewhere in the app opened, if any. */
+function linkedRow(rows: LibraryRow[], id: number | null, key: string | null) {
+  if (id === null) return rows.find(row => row.zoteroKey === key && key)
+  const found = rows.filter(row => row.paperId === id && !row.isCopy)
   // Zotero can hold a paper twice: the one the paper is matched to.
-  return id === null
-    ? undefined
-    : (found.find(row => row.paper?.zoteroKey === row.zoteroKey) ?? found[0])
+  return found.find(row => row.paper?.zoteroKey === row.zoteroKey) ?? found[0]
 }
 
 export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
   const { t } = useTranslation()
   const linkedId = useUIStore(state => state.focusPaperId)
+  const linkedKey = useLibraryStore(state => state.focusItemKey)
+  const leaveLinked = useLibraryStore(state => state.leaveLinked)
   const savedView = useLibraryStore(state => state.view)
   const columnOpen = useLibraryStore(state => state.columnOpen)
-  const outcome = useLibraryStore(state => state.outcome)
   const setView = useLibraryStore(state => state.setView)
   const toggleColumn = useLibraryStore(state => state.toggleColumn)
-  const dismissOutcome = useLibraryStore(state => state.dismissOutcome)
-  const [query, setQuery] = useState('')
+  const [typed, setTyped] = useState('')
   const [adding, setAdding] = useState(false)
-  // null until something is clicked here: then the linked paper is selected.
-  const [chosen, setChosen] = useState<Selection | null>(null)
+  const [chosen, setChosen] = useState(NOTHING)
   const { rows, isLoading } = useLibrary()
-  const { data: collections = [] } = useZoteroCollections()
+  const includeBelow = useLibraryStore(state => state.includeBelow)
+  const { data: libraries = [] } = useZoteroLibraries()
+  const { data: collections = [] } = useZoteroCollections(includeBelow)
 
-  // A linked paper is looked for everywhere, not only in the last view.
-  const following = chosen === null && linkedId !== null
-  const view: LibraryView = following ? { kind: 'all' } : savedView
+  // A linked paper goes before what was chosen here, also when the link is
+  // followed while this page is open, and is looked for in the whole library.
+  const following = linkedId !== null || linkedKey !== null
+  const query = following ? '' : typed
+  const linked = linkedRow(rows, linkedId, linkedKey)
+  const everything: LibraryView = linked?.isCopy
+    ? { kind: 'library', id: linked.library ?? 0 }
+    : { kind: 'all' }
+  const view: LibraryView = following ? everything : savedView
   const collection = view.kind === 'collection' ? view.key : null
-  const { data: items = [] } = useZoteroItems(collection)
+  const { data: items = [] } = useZoteroItems(collection, includeBelow)
   const viewRows = inView(rows, view, new Set(items.map(i => i.key)))
   const shown = search(viewRows, query)
 
-  const linked = linkedRow(rows, linkedId)
-  const selection = chosen ?? (linked ? only(linked.id) : NOTHING)
-  const problem = outcome?.status.state
+  const selection = following ? (linked ? only(linked.id) : NOTHING) : chosen
 
   const viewName = {
     all: () => t('library.all'),
     own: () => t('library.own'),
     status: () =>
       view.kind === 'status' ? t(`papers.status.${view.status}`) : '',
+    library: () =>
+      libraries.find(l => view.kind === 'library' && l.id === view.id)?.name ||
+      t('library.mine'),
     collection: () => collections.find(c => c.key === collection)?.name ?? '',
   }[view.kind]()
-  const choose = (next: Selection) => {
-    if (following) setView(view) // stay where the linked paper was shown
-    setChosen(next)
+  // Whatever is done here goes on from what is shown, linked or not.
+  const change = (next: {
+    view?: LibraryView
+    query?: string
+    selection?: Selection
+  }) => {
+    setView(next.view ?? view)
+    setTyped(next.query ?? query)
+    setChosen(next.selection ?? selection)
+    leaveLinked()
   }
-  const show = (next: LibraryView) => {
-    setView(next)
-    setChosen(selection) // leaves a linked paper selected
-  }
+  const choose = (next: Selection) => change({ selection: next })
+  const setQuery = (next: string) => change({ query: next })
+  const show = (next: LibraryView) => change({ view: next })
   const everywhere = () => show({ kind: 'all' })
 
   return (
@@ -122,29 +139,18 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
           onAddByHand={() => setAdding(true)}
         />
       </div>
-      {problem && problem !== 'Ready' && (
-        <div className="flex items-start gap-3 rounded-md bg-muted px-3 py-2">
-          <SyncProblem state={problem} />
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="ms-auto"
-            aria-label={t('library.dismiss')}
-            onClick={dismissOutcome}
-          >
-            <XIcon className="size-4" />
-          </Button>
-        </div>
-      )}
+      <SyncMessage status={status} />
       {adding && (
         <AddPaperRow
           onClose={() => setAdding(false)}
           onAdded={paper => {
             setAdding(false)
-            setView({ kind: 'all' })
-            setQuery('')
-            // As a Zotero item if it is one, which the list knows by its key.
-            choose(only(paper.zoteroKey ?? `paper-${paper.id}`))
+            change({
+              view: { kind: 'all' },
+              query: '',
+              // As a Zotero item if it is one, which the list knows by its key.
+              selection: only(paper.zoteroKey ?? `paper-${paper.id}`),
+            })
           }}
         />
       )}
@@ -153,6 +159,7 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
           <FitScrollArea className="-ms-2 w-44 shrink-0">
             <LibraryViews
               rows={rows}
+              libraries={libraries}
               collections={collections}
               view={view}
               onView={show}
@@ -177,6 +184,7 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
               rows={shown}
               selection={selection}
               reveal={query === '' ? selection.cursor : null}
+              follow={linked?.id ?? null}
               onSelect={(id, mode) =>
                 choose(
                   select(
@@ -216,7 +224,12 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
           <div className="max-w-3xl ps-2 pe-3 pb-6">
             <LibraryDetail
               rows={rows.filter(row => selection.ids.includes(row.id))}
-              onGone={() => choose(NOTHING)}
+              onGone={row => {
+                // Another paper may have been picked meanwhile.
+                setChosen(now => (now.ids.join() === row.id ? NOTHING : now))
+                if (useUIStore.getState().focusPaperId === row.paperId)
+                  leaveLinked()
+              }}
             />
           </div>
         </FitScrollArea>

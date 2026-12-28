@@ -1,5 +1,7 @@
 //! Reading a library from a small server that answers like Zotero 10.
-//! All papers are made up.
+//! All papers are made up. Groups and files without details are in `groups`.
+
+mod groups;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -25,6 +27,26 @@ struct Library {
     version: i64,
     items: Vec<Value>,
     raw: Option<String>, // sent instead, whatever is asked
+    groups: Vec<Group>,
+}
+
+#[derive(Clone)]
+struct Group {
+    id: i64,
+    name: &'static str,
+    version: i64,
+    items: Vec<Value>,
+    fails: bool,
+}
+
+fn group(id: i64, name: &'static str, items: Vec<Value>) -> Group {
+    Group {
+        id,
+        name,
+        version: 3,
+        items,
+        fails: false,
+    }
 }
 
 /// Something that happens once, while Zotero is being asked.
@@ -42,20 +64,38 @@ fn answer(library: &Library, request: &str) -> String {
     if let Some(raw) = &library.raw {
         return raw.clone();
     }
-    let head = format!(
-        "X-Zotero-Version: 10.0.11\r\nZotero-API-Version: 3\r\nZotero-Server-ID: {}\r\n\
-         Last-Modified-Version: {}\r\n",
-        library.server_id, library.version
+    let of_group = library
+        .groups
+        .iter()
+        .find(|g| request.contains(&format!("/api/groups/{}/", g.id)));
+    let (version, items) = match of_group {
+        Some(g) if g.fails => {
+            let head = "X-Zotero-Version: 10.0.11\r\nZotero-Server-ID: one";
+            return format!("HTTP/1.0 500 Internal Server Error\r\n{head}\r\n\r\n");
+        }
+        Some(g) => (g.version, &g.items),
+        None => (library.version, &library.items),
+    };
+    let mut head = format!(
+        "X-Zotero-Version: 10.0.11\r\nZotero-API-Version: 3\r\nZotero-Server-ID: {}\r\n",
+        library.server_id
     );
+    if request.contains("/groups ") {
+        // As in 10.0.11: this list has no version.
+        let entry = |g: &Group| json!({ "id": g.id, "data": { "id": g.id, "name": g.name } });
+        let groups: Vec<Value> = library.groups.iter().map(entry).collect();
+        return format!("HTTP/1.0 200 OK\r\n{head}\r\n{}", Value::Array(groups));
+    }
+    head += &format!("Last-Modified-Version: {version}\r\n");
     let known: Option<i64> = request
         .lines()
         .find_map(|l| l.strip_prefix("if-modified-since-version: "))
         .map(|v| v.trim().parse().unwrap());
-    if known.is_some_and(|k| k != 0 && library.version <= k) {
+    if known.is_some_and(|k| k != 0 && version <= k) {
         return format!("HTTP/1.0 304 Not Modified\r\n{head}Content-Length: 0\r\n\r\n");
     }
     let body = if request.contains("/items/top") {
-        Value::Array(library.items.clone())
+        Value::Array(items.clone())
     } else {
         json!([
             { "key": "TOPP1111", "data": { "name": "Thesis", "parentCollection": false } },
@@ -75,6 +115,7 @@ impl Zotero {
                 version: 5,
                 items,
                 raw: None,
+                groups: Vec::new(),
             })),
             asked: Arc::default(),
             during: Arc::default(),
@@ -164,6 +205,7 @@ fn titles(db: &Mutex<Connection>, search: &str, collection: Option<&str>) -> Vec
     let filter = LibraryFilter {
         search: Some(search.into()),
         collection: collection.map(str::to_string),
+        include_below: false,
     };
     let items = query::list(&db.lock().unwrap(), &filter).unwrap();
     items.into_iter().map(|i| i.title).collect()
@@ -188,18 +230,26 @@ fn the_first_reading_connects_and_the_next_asks_only_what_changed() {
         assert!(request.contains("user-agent: envforio/"), "{request}");
         assert!(!request.contains("origin:"), "{request}");
     }
-    assert_eq!(zotero.requests(), 2);
+    assert_eq!(zotero.requests(), 3); // collections, items, the list of groups
     assert_eq!(titles(&db, "MÜLLER 2020", None), ["Roots", "Stems"]);
     assert_eq!(titles(&db, "stem", None), ["Stems"]);
     assert_eq!(titles(&db, "", Some("SUBB1111")), ["Roots"]);
-    // A collection has what is in the ones below it.
-    assert_eq!(titles(&db, "", Some("TOPP1111")), ["Roots"]);
-    let collections = query::collections(&db.lock().unwrap()).unwrap();
-    let counts: Vec<_> = collections
-        .iter()
-        .map(|c| (c.name.as_str(), c.item_count))
-        .collect();
-    assert_eq!(counts, [("Ch. 1", 1), ("Thesis", 1)]);
+    // As in Zotero: only what is directly in a collection, unless asked for.
+    assert_eq!(titles(&db, "", Some("TOPP1111")), [""; 0]);
+    let below = LibraryFilter {
+        collection: Some("TOPP1111".into()),
+        include_below: true,
+        ..LibraryFilter::default()
+    };
+    let below = query::list(&db.lock().unwrap(), &below).unwrap();
+    assert_eq!(below[0].title, "Roots");
+    let counts = |below| {
+        let collections = query::collections(&db.lock().unwrap(), below).unwrap();
+        let counts = collections.into_iter().map(|c| (c.name, c.item_count));
+        counts.collect::<Vec<_>>()
+    };
+    assert_eq!(counts(false), [("Ch. 1".into(), 1), ("Thesis".into(), 0)]);
+    assert_eq!(counts(true), [("Ch. 1".into(), 1), ("Thesis".into(), 1)]);
     assert_eq!(
         query::get(&db.lock().unwrap(), "AAAA1111")
             .unwrap()
@@ -217,7 +267,7 @@ fn the_first_reading_connects_and_the_next_asks_only_what_changed() {
         )
         .unwrap();
     assert_eq!(zotero.refresh(&db).state, ZoteroState::Ready);
-    assert_eq!(zotero.requests(), 1);
+    assert_eq!(zotero.requests(), 2);
     assert_eq!(get(&db, id).venue, "Leaves");
     assert_eq!(zotero.status(&db).state, ZoteroState::Ready);
 }
@@ -236,7 +286,7 @@ fn another_database_or_an_older_state_is_read_whole() {
     assert_eq!(titles(&db, "", None), ["Back"]);
     zotero.requests();
     zotero.refresh(&db);
-    assert_eq!(zotero.requests(), 1); // and is the known state from then on
+    assert_eq!(zotero.requests(), 2); // and is the known state from then on
 }
 
 #[test]
@@ -412,7 +462,11 @@ fn disconnecting_drops_the_copy_and_reconnecting_finds_the_papers() {
     mutation::store(
         &mut db.lock().unwrap(),
         before.as_ref(),
-        &fetch::Answer::Unchanged,
+        &fetch::Answer {
+            server_id: "one".into(),
+            libraries: Vec::new(),
+            has_groups: true,
+        },
         "now",
     )
     .unwrap();
@@ -591,7 +645,7 @@ fn a_newer_answer_is_not_dropped_for_another_refresh() {
     zotero.refresh(&db);
     for (version, title, meanwhile) in [
         (6, "New", "UPDATE zotero_state SET read_at = 'later'"),
-        (9, "Newest", "UPDATE zotero_state SET version = 8"),
+        (9, "Newest", "UPDATE zotero_libraries SET version = 8"),
     ] {
         zotero.change(|l| {
             (l.version, l.items) = (version, vec![entry("AAAA1111", title, json!({}))])
@@ -625,14 +679,15 @@ fn nothing_but_a_refresh_asks_zotero() {
     let zotero = Zotero::start(vec![entry("AAAA1111", "A", json!({ "DOI": "10.1000/a" }))]);
     let db = database();
     zotero.refresh(&db);
-    assert_eq!(zotero.requests(), 2);
+    assert_eq!(zotero.requests(), 3);
 
     // What the app does on its own or for any other click. None of it is even
     // given Zotero's address.
     let mut db = db.lock().unwrap();
     status(&db).unwrap();
     query::list(&db, &LibraryFilter::default()).unwrap();
-    query::collections(&db).unwrap();
+    query::collections(&db, false).unwrap();
+    query::libraries(&db).unwrap();
     query::get(&db, "AAAA1111").unwrap();
     query::pdf_key(&db, "AAAA1111").unwrap_err(); // it has none
     bibtex::bibtex(&db, &["AAAA1111".into()], &[]).unwrap();
@@ -722,7 +777,7 @@ fn bibtex_keeps_citation_keys_and_never_repeats_one() {
     let one = papers::query::bibtex(&db, kept.id).unwrap();
     assert!(one.starts_with("@article{mullerRoots20,\n"), "{one}");
     let keys = ["AAAA1111", "BBBB1111", "CCCC1111"].map(String::from);
-    let all = bibtex::bibtex(&db, &keys, &[here]).unwrap();
+    let all = bibtex::bibtex(&db, &keys, &[here]).unwrap().text;
     let starts: Vec<&str> = all.lines().filter(|l| l.starts_with('@')).collect();
     assert_eq!(
         starts,

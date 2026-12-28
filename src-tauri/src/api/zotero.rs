@@ -9,7 +9,8 @@ use crate::config::AppState;
 use crate::domain::zotero::{item_link, pdf_link};
 use crate::entity::paper::Paper;
 use crate::entity::zotero::{
-    LibraryFilter, ZoteroCollection, ZoteroItem, ZoteroItemDetail, ZoteroStatus, ZoteroTarget,
+    LibraryBibtex, LibraryFilter, ZoteroCollection, ZoteroItem, ZoteroItemDetail, ZoteroLibrary,
+    ZoteroStatus, ZoteroTarget,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::zotero::{self, bibtex, fetch, mutation, query};
@@ -52,10 +53,22 @@ pub fn get_zotero_item(state: State<'_, AppState>, key: String) -> AppResult<Zot
     query::get(&state.db(), &key)
 }
 
+/// My Library, then the groups.
 #[tauri::command]
 #[specta::specta]
-pub fn list_zotero_collections(state: State<'_, AppState>) -> AppResult<Vec<ZoteroCollection>> {
-    query::collections(&state.db())
+pub fn list_zotero_libraries(state: State<'_, AppState>) -> AppResult<Vec<ZoteroLibrary>> {
+    query::libraries(&state.db())
+}
+
+/// Of all libraries. Counts what is directly in each, as Zotero does, or with
+/// `include_below` also what is in the ones below.
+#[tauri::command]
+#[specta::specta]
+pub fn list_zotero_collections(
+    state: State<'_, AppState>,
+    include_below: bool,
+) -> AppResult<Vec<ZoteroCollection>> {
+    query::collections(&state.db(), include_below)
 }
 
 /// The item's paper, made if needed: call it before linking the item to an
@@ -73,7 +86,7 @@ pub fn library_bibtex(
     state: State<'_, AppState>,
     keys: Vec<String>,
     paper_ids: Vec<i64>,
-) -> AppResult<String> {
+) -> AppResult<LibraryBibtex> {
     bibtex::bibtex(&state.db(), &keys, &paper_ids)
 }
 

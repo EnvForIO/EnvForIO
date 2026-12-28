@@ -48,9 +48,14 @@ pub async fn download() -> AppResult<String> {
 `src-tauri/src/service/zotero/` reads the user's library from Zotero 10 on the same computer ([local API](https://www.zotero.org/support/dev/web_api/v3/local_api), `http://127.0.0.1:23119`). The commands are in `src-tauri/src/api/zotero.rs`, the page in `src/pages/papers/` (`ZoteroLibrary.tsx`).
 
 - **Only on a click**: Zotero is asked by `refresh_zotero` and nothing else, and that runs only when the user clicks Connect or Sync (or picks "Sync with Zotero" in Ctrl+K). Not at start-up, on opening the Library, on focus or on a timer; `zotero_status` tells only what the last sync left. Tests in `service/zotero/tests.rs` and `ZoteroLibrary.test.tsx` hold this.
-- **Read only**: only GET, no key, only My Library. Never Zotero's database file.
+- **Read only**: only GET, no key. Never Zotero's database file.
+- **Libraries**: My Library (`/users/0`), then each group in `/users/0/groups` (`/groups/<id>`). Each has its own version. A group that cannot be read keeps its last copy and is named in `ZoteroStatus.behind`; one the user left is dropped.
+- **Keys** are unique only within a library. Everywhere in EnvForIO (tables, `papers.zotero_key`, notes, frontend) a key in a group is `<group>/<key>`; a bare one is in My Library.
+- **A paper in several libraries**: `zotero_items.work` is the first item with the same DOI or arXiv id, My Library first. Lists of everything show that one, a library's list its own copy, and all of them have the one paper in `papers`.
+- **Files without details** (a PDF, EPUB or saved page without a parent) are items with a `file_type`. They match by key only, also as the PDF of the item Zotero makes for them later, and are left out of BibTeX. Loose notes are not read.
+- **Numbers** are Zotero's: a collection counts only what is directly in it, unless "Show items from subcollections" is on.
 - **Client**: `net::local_client()`, without proxy or redirects. Zotero drops requests that look like a browser's (a `Mozilla/` user agent or an `Origin` header), so the frontend cannot make them.
-- **Sync**: `refresh_zotero` asks for the collections with `If-Modified-Since-Version`. A 304 with our version and `Zotero-Server-ID` means nothing changed; anything else reads the whole library again and replaces the `zotero_*` tables in one transaction. A failure leaves them as they were.
+- **Sync**: `refresh_zotero` asks each library for its collections with `If-Modified-Since-Version`. A 304 with our version and `Zotero-Server-ID` means nothing changed; anything else reads that library again and replaces its rows, all in one transaction. If My Library cannot be read, everything stays as it was.
 - **What changed**: a sync compares the copy before and after (`changes.rs`) and returns the counts the page shows.
 - **Failures are a status**: Zotero being closed, switched off or too slow comes back as `ZoteroStatus.state`, not as an error.
 - **The `zotero_*` tables are a copy** that can be dropped and read again. The user's own part is in `papers`, matched through `papers.zotero_key`, then the DOI, then the arXiv id. A paper is never deleted by a sync. An item gets a row in `papers` only through `keep_zotero_item`, called before it is linked to an idea or given a status or notes.

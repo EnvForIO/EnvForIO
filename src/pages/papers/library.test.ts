@@ -22,6 +22,9 @@ const item = (key: string, title: string, more: Partial<ZoteroItem> = {}) =>
     hasPdf: false,
     addedAt: '2026-01-01T00:00:00Z',
     paperId: null,
+    library: 0,
+    copyOf: null,
+    fileType: null,
     ...more,
   }) as ZoteroItem
 
@@ -64,6 +67,28 @@ describe('the list', () => {
     expect(
       titles(inView(ROWS, { kind: 'collection', key: 'C' }, new Set(['B'])))
     ).toEqual(['Stems'])
+  })
+
+  it('shows a copy only in its library, unless it is another paper here', () => {
+    const none = new Set<string>()
+    const copy = { library: 7, copyOf: 'A' }
+    const rows = (mine: number | null, theirs: number | null) =>
+      libraryRows(
+        [
+          item('A', 'Mine', { paperId: mine }),
+          item('7/A', 'Theirs', { ...copy, paperId: theirs }),
+        ],
+        [paper(1, 'x'), paper(2, 'y')]
+      )
+    const all = (r: ReturnType<typeof rows>) =>
+      titles(
+        inView(r, { kind: 'all' }, none).filter(row => row.library !== null)
+      )
+    expect(all(rows(1, 1))).toEqual(['Mine'])
+    expect(
+      titles(inView(rows(1, 1), { kind: 'library', id: 7 }, none))
+    ).toEqual(['Theirs'])
+    expect(all(rows(1, 2)).sort()).toEqual(['Mine', 'Theirs'])
   })
 
   it('finds every word, in any order and without accents', () => {

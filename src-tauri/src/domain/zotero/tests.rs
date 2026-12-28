@@ -120,7 +120,24 @@ fn only_keys_become_links() {
         item_link("ABCD2345").as_deref(),
         Some("zotero://select/library/items/ABCD2345")
     );
-    for bad in ["", "abcd2345", "ABCD234", "ABCD/345", "ABCD2345?x"] {
+    assert_eq!(
+        (item_link("123/ABCD2345"), pdf_link("123/ABCD2345")),
+        (
+            Some("zotero://select/groups/123/items/ABCD2345".into()),
+            Some("zotero://open-pdf/groups/123/items/ABCD2345".into())
+        )
+    );
+    for bad in [
+        "/ABCD2345",
+        "1x/ABCD2345",
+        "1/2/ABCD2345",
+        "../ABCD2345",
+        "",
+        "abcd2345",
+        "ABCD234",
+        "ABCD/345",
+        "ABCD2345?x",
+    ] {
         assert_eq!((item_link(bad), pdf_link(bad)), (None, None), "{bad}");
     }
 }
@@ -130,11 +147,12 @@ fn ids(key: Option<&str>, doi: Option<&str>, arxiv: Option<&str>) -> Ids {
         key: key.map(str::to_string),
         doi: doi.map(str::to_string),
         arxiv_id: arxiv.map(str::to_string),
+        pdf_key: None,
     }
 }
 
 fn paired(papers: &[(i64, Ids)], items: &[Ids]) -> Vec<(i64, String)> {
-    let mut pairs = pair(papers, items);
+    let mut pairs = pair(papers, items, &works(items));
     pairs.sort();
     pairs
 }
@@ -161,4 +179,70 @@ fn matches_by_key_then_doi_then_arxiv() {
     // Its item is gone from Zotero (merged with its double): the other one.
     let papers = [(2, ids(Some("GONE"), Some("10.1/a"), None))];
     assert_eq!(paired(&papers, &items), [(2, "A".into())]);
+}
+
+#[test]
+fn copies_are_one_paper_also_through_a_third_one() {
+    let items = [
+        ids(Some("A"), Some("10.1/a"), None),
+        ids(Some("X"), None, None),
+        ids(Some("1/B"), None, Some("1")),
+        ids(Some("2/C"), Some("10.1/a"), Some("1")),
+        ids(Some("2/X"), None, None),
+    ];
+    assert_eq!(works(&items), [0, 1, 0, 0, 4]);
+    // Known by what only a copy has, the paper is the first one.
+    let papers = [(1, ids(None, None, Some("1")))];
+    assert_eq!(paired(&papers, &items), [(1, "A".into())]);
+}
+
+#[test]
+fn reads_files_without_details() {
+    let file = |more: Value| {
+        let mut data = json!({ "itemType": "attachment", "linkMode": "imported_file",
+            "contentType": "application/pdf", "collections": ["COLL2345"] });
+        for (field, value) in more.as_object().unwrap() {
+            data[field] = value.clone();
+        }
+        items(&json!([{ "key": "AAAA1111", "data": data }])).unwrap()
+    };
+    let title = |more| file(more).remove(0).meta.title;
+    assert_eq!(
+        title(json!({ "title": "Deep Learning.PDF" })),
+        "Deep Learning"
+    );
+    let named = json!({ "title": "PDF", "filename": "Bishop 2006.pdf" });
+    assert_eq!(title(named), "Bishop 2006");
+    let book = json!({ "title": "Book.epub", "contentType": "application/epub+zip" });
+    let book = file(book).remove(0);
+    assert_eq!(book.file_type, Some(FileType::Epub));
+    assert_eq!(book.pdf_key.as_deref(), Some("AAAA1111")); // opens itself
+    assert_eq!(book.collections, ["COLL2345"]);
+    assert!(file(json!({ "contentType": "image/png" })).is_empty());
+    let link = json!({ "contentType": "text/html", "linkMode": "linked_url" });
+    assert!(file(link).is_empty());
+}
+
+#[test]
+fn a_file_that_got_details_is_still_its_paper() {
+    let mut parent = ids(Some("NEW"), Some("10.1/a"), None);
+    parent.pdf_key = Some("FILE".into());
+    let papers = [(1, ids(Some("FILE"), None, None))];
+    assert_eq!(paired(&papers, &[parent]), [(1, "NEW".into())]);
+}
+
+#[test]
+fn reads_the_list_of_groups() {
+    let group = |id: Value, name: &str| json!({ "id": id, "data": { "name": name } });
+    let all = json!([
+        group(json!(7), "vision"),
+        group(json!(5), ""),
+        group(json!(6), "Lab ")
+    ]);
+    let expected = [(5, "Group 5"), (6, "Lab"), (7, "vision")];
+    assert_eq!(
+        groups(&all),
+        Some(expected.map(|(id, n)| (id, n.into())).into())
+    );
+    assert_eq!(groups(&json!([group(json!("x"), "a")])), None);
 }

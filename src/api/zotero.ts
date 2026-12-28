@@ -18,19 +18,24 @@ import { toast } from 'sonner'
 import {
   commands,
   unwrapResult,
+  type LibraryBibtex,
   type PaperUpdate,
+  type ZoteroItemDetail,
   type ZoteroTarget,
 } from '@/lib/tauri-bindings'
 import { useLibraryStore } from '@/store/library-store'
 import { useInvalidatingMutation } from './mutation'
-import { errorText, paperKeys } from './papers'
+import { errorText, paperKeys, paperQuery, savePaper } from './papers'
+import { tellFailed } from './saves'
 
 const zoteroKeys = {
   status: ['papers', 'zotero', 'status'] as const,
-  items: (collection: string | null) =>
-    ['papers', 'zotero', 'items', collection] as const,
+  items: (collection: string | null, includeBelow: boolean) =>
+    ['papers', 'zotero', 'items', collection, includeBelow] as const,
   item: (key: string | null) => ['papers', 'zotero', 'item', key] as const,
-  collections: ['papers', 'zotero', 'collections'] as const,
+  libraries: ['papers', 'zotero', 'libraries'] as const,
+  collections: (includeBelow: boolean) =>
+    ['papers', 'zotero', 'collections', includeBelow] as const,
 }
 
 /** Whether a library is connected, and when it was last read. */
@@ -40,19 +45,34 @@ export const useZoteroStatus = () =>
     queryFn: async () => unwrapResult(await commands.zoteroStatus()),
   })
 
-/** Every item, or those of one collection; none when not connected. */
-export const useZoteroItems = (collection: string | null = null) =>
+/** Every item of every library, or those of one collection, with what is in
+ *  the ones below it if asked for; none when not connected. */
+export const useZoteroItems = (
+  collection: string | null = null,
+  includeBelow = false
+) =>
   useQuery({
-    queryKey: zoteroKeys.items(collection),
+    queryKey: zoteroKeys.items(collection, includeBelow),
     queryFn: async () =>
-      unwrapResult(await commands.listLibrary({ search: null, collection })),
+      unwrapResult(
+        await commands.listLibrary({ search: null, collection, includeBelow })
+      ),
     placeholderData: keepPreviousData,
   })
 
-export const useZoteroCollections = () =>
+/** My Library, then the groups. */
+export const useZoteroLibraries = () =>
   useQuery({
-    queryKey: zoteroKeys.collections,
-    queryFn: async () => unwrapResult(await commands.listZoteroCollections()),
+    queryKey: zoteroKeys.libraries,
+    queryFn: async () => unwrapResult(await commands.listZoteroLibraries()),
+  })
+
+export const useZoteroCollections = (includeBelow: boolean) =>
+  useQuery({
+    queryKey: zoteroKeys.collections(includeBelow),
+    queryFn: async () =>
+      unwrapResult(await commands.listZoteroCollections(includeBelow)),
+    placeholderData: keepPreviousData,
   })
 
 export const useZoteroItem = (key: string | null) =>
@@ -125,20 +145,32 @@ export async function keepPaper(ref: LibraryRef): Promise<number> {
   return unwrapResult(await commands.keepZoteroItem(ref.zoteroKey)).id
 }
 
-/** Gives a Zotero item a status or notes. */
-export const useAnnotateItem = () =>
-  useInvalidatingMutation(
-    [paperKeys.all, ['ideas']],
-    async (a: {
-      key: string
-      change: Partial<Pick<PaperUpdate, 'status' | 'notes'>>
-    }) => {
-      const paper = unwrapResult(await commands.keepZoteroItem(a.key))
-      const { title, authors, year, venue, status, notes } = paper
-      const update = { title, authors, year, venue, status, notes, ...a.change }
-      return unwrapResult(await commands.updatePaper(paper.id, update))
+/** Saves some fields of a paper. A Zotero item becomes a paper first. */
+export function useSaveLibraryPaper({ paperId, zoteroKey }: LibraryRef) {
+  const client = useQueryClient()
+  const save = async (change: Partial<PaperUpdate>): Promise<boolean> => {
+    if (paperId !== null) return savePaper(client, paperId, change)
+    const itemKey = zoteroKeys.item(zoteroKey)
+    let id: number
+    try {
+      id = await keepPaper({ paperId, zoteroKey })
+    } catch (error) {
+      const toastId = `${zoteroKey} ${Object.keys(change).join()}`
+      tellFailed(error, () => void save(change), toastId)
+      return false
     }
-  )
+    const saved = await savePaper(client, id, change)
+    // The page still shows the item: with its paper, what was typed does not
+    // vanish until the refetch.
+    const paper = await client.fetchQuery(paperQuery(id)).catch(() => null)
+    client.setQueryData<ZoteroItemDetail>(
+      itemKey,
+      item => item && { ...item, paper }
+    )
+    return saved
+  }
+  return save
+}
 
 /** Links papers to an idea, those already linked excepted: they have a
  *  relation and a note that a second link would replace. */
@@ -163,8 +195,13 @@ export async function openInZotero(key: string, target: ZoteroTarget) {
   if (result.status === 'error') toast.error(errorText(result.error))
 }
 
-export async function copyLibraryBibtex(refs: LibraryRef[]) {
+/** Copies what has details, if anything, and says what that was. */
+export async function copyLibraryBibtex(
+  refs: LibraryRef[]
+): Promise<LibraryBibtex> {
   const keys = refs.flatMap(r => r.zoteroKey ?? [])
   const own = refs.flatMap(r => (r.zoteroKey === null ? (r.paperId ?? []) : []))
-  await writeText(unwrapResult(await commands.libraryBibtex(keys, own)))
+  const bibtex = unwrapResult(await commands.libraryBibtex(keys, own))
+  if (bibtex.text !== '') await writeText(bibtex.text)
+  return bibtex
 }

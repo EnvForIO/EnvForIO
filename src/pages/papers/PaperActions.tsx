@@ -15,7 +15,6 @@ import { toast } from 'sonner'
 import { useIdeas } from '@/api/ideas'
 import { errorText } from '@/api/papers'
 import {
-  copyLibraryBibtex,
   openInZotero,
   useLinkToIdea,
   useZoteroItem,
@@ -36,6 +35,7 @@ import {
 } from '@/components/ui/popover'
 import type { Idea } from '@/lib/tauri-bindings'
 import { NO_FILTER } from '@/pages/ideas/status'
+import { copyBibtex } from './copy-bibtex'
 
 /** The row of buttons on one paper; those for Zotero only if it is there. */
 export function PaperActions({
@@ -49,52 +49,38 @@ export function PaperActions({
   const key = paper.zoteroKey
   const { data } = useZoteroItem(key)
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {key && data?.item.hasPdf && (
-        <Button size="sm" onClick={() => void openInZotero(key, 'Pdf')}>
-          <BookOpenIcon className="size-3.5" />
-          {t('zotero.openPdf')}
-        </Button>
-      )}
-      {key && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void openInZotero(key, 'Item')}
-        >
-          <ExternalLinkIcon className="size-3.5" />
-          {t('zotero.show')}
-        </Button>
-      )}
-      <LinkToIdea refs={[paper]} />
-      {children}
+    // One row also in the smallest window: there without the icons.
+    <div className="@container">
+      <div className="flex flex-wrap items-center gap-1.5 [&_svg]:hidden @md:[&_svg]:block">
+        {key && data?.item.hasPdf && (
+          <Button size="sm" onClick={() => void openInZotero(key, 'Pdf')}>
+            <BookOpenIcon className="size-3.5" />
+            {t(`zotero.open.${data.item.fileType ?? 'Pdf'}`)}
+          </Button>
+        )}
+        {key && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void openInZotero(key, 'Item')}
+          >
+            <ExternalLinkIcon className="size-3.5" />
+            {t('zotero.show')}
+          </Button>
+        )}
+        <LinkToIdea refs={[paper]} />
+        {children}
+      </div>
     </div>
   )
 }
 
-export function CopyBibtex({
-  refs,
-  iconOnly = false,
-}: {
-  refs: LibraryRef[]
-  iconOnly?: boolean
-}) {
+export function CopyBibtex({ refs }: { refs: LibraryRef[] }) {
   const { t } = useTranslation()
   return (
-    <Button
-      size={iconOnly ? 'icon-sm' : 'sm'}
-      variant={iconOnly ? 'ghost' : 'outline'}
-      aria-label={t('papers.copyBibtex')}
-      title={iconOnly ? t('papers.copyBibtex') : undefined}
-      onClick={() =>
-        copyLibraryBibtex(refs).then(
-          () => toast.success(t('papers.copied')),
-          (error: unknown) => toast.error(errorText(error))
-        )
-      }
-    >
+    <Button size="sm" variant="outline" onClick={() => void copyBibtex(refs)}>
       <ClipboardCopyIcon className="size-3.5" />
-      {!iconOnly && t('papers.copyBibtex')}
+      {t('papers.copyBibtex')}
     </Button>
   )
 }

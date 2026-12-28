@@ -1,7 +1,9 @@
 /**
  * A made-up Zotero 10 for trying the Library without anyone's real one:
- * answers like its local interface, with 650 papers in 39 nested
- * collections. The known papers are real, the rest is invented.
+ * answers like its local interface, with 650 papers and 7 files without
+ * details in 39 nested collections, and three groups: a large one, one that
+ * has some of the same papers, and one that cannot be read. The known papers
+ * are real, the rest is invented.
  *
  *   node scripts/fake-zotero.js [port] [items]      default 23219 650
  *
@@ -9,6 +11,7 @@
  * ENVFORIO_TEST_ZOTERO=http://127.0.0.1:23219. Never on 23119: that is Zotero.
  *
  * GET /fake?state=ready|off|old|slow|hang|other sets how it answers;
+ * GET /fake?broken=no makes the third group readable;
  * GET /fake?change=1 adds, changes and removes a few papers;
  * GET /fake says how it was set and which requests came.
  */
@@ -231,8 +234,80 @@ export function library(size = 650) {
   const all = collections()
   const items = Array.from({ length: size }, (_, n) => item(n, all, next))
   items[0].data.collections = [all[0].key, all[12].key] // in two at once
+  // Dropped into Zotero without details, in one collection with papers.
+  const files = [
+    'Bishop - Pattern Recognition.pdf',
+    'Murphy 2012.pdf',
+    'scan0042.pdf',
+  ]
+  files.push(
+    'MacKay - Information Theory.pdf',
+    'Lecture notes.pdf',
+    'Handbook.epub'
+  )
+  files.push('Course page.html')
+  const types = {
+    pdf: 'application/pdf',
+    epub: 'application/epub+zip',
+    html: 'text/html',
+  }
+  files.forEach((title, n) =>
+    items.push({
+      key: keyOf('FF', n),
+      data: {
+        key: keyOf('FF', n),
+        itemType: 'attachment',
+        linkMode: 'imported_file',
+        title,
+        filename: title,
+        contentType: types[title.split('.').pop()],
+        dateAdded: new Date(Date.UTC(2026, 11, 21, n)).toISOString(),
+        collections: [all.find(c => c.data.name === 'Datasets').key],
+      },
+    })
+  )
   items.push({ key: 'NTNTNTNT', data: { itemType: 'note', note: 'loose' } })
   return { collections: all, items }
+}
+
+/** Groups. Their keys are the same as in My Library, but of other papers. */
+export function groups() {
+  const next = random(11)
+  const folders = names =>
+    names.map((name, n) => {
+      const key = keyOf('CC', n)
+      return { key, data: { key, name, parentCollection: false } }
+    })
+  const papers = (from, count, all) =>
+    Array.from({ length: count }, (_, n) => {
+      const made = item(from + n, all, next)
+      made.key = made.data.key = keyOf('AA', n)
+      return made
+    })
+  const large = folders(['Benchmarks', 'Backbones', 'To discuss', 'Writing'])
+  const shared = folders(['Week 1', 'Week 2 to 6: uncertainty and calibration'])
+  return [
+    {
+      id: 4410021,
+      name: 'Medical Imaging and Machine Learning Laboratory (all members)',
+      collections: large,
+      items: papers(20000, 1200, large),
+    },
+    {
+      id: 5120777,
+      name: 'Reading club',
+      collections: shared,
+      // The first 12 are the known papers of My Library.
+      items: [...papers(0, 12, shared), ...papers(30000, 30, shared).slice(12)],
+    },
+    {
+      id: 6001234,
+      name: 'Joint grant proposal 2027 with Heidelberg and Kyoto',
+      collections: [],
+      items: papers(40000, 5, folders(['x'])),
+      broken: true,
+    },
+  ]
 }
 
 // ---------------------------------------------------------------------------
@@ -243,6 +318,7 @@ function serve(port, size) {
   let version = 100
   let { collections: folders, items } = library(size)
   let changes = 0
+  const shared = groups()
   const asked = []
 
   const change = () => {
@@ -264,6 +340,7 @@ function serve(port, size) {
     if (url.pathname === '/fake') {
       state = url.searchParams.get('state') ?? state
       if (url.searchParams.has('change')) change()
+      if (url.searchParams.get('broken') === 'no') shared[2].broken = false
       response.end(JSON.stringify({ state, version, asked }))
       return
     }
@@ -280,12 +357,32 @@ function serve(port, size) {
       return void response.end('Local API is not enabled')
     }
     if (state !== 'old') head['Zotero-Server-ID'] = 'fake'
+    if (url.pathname.endsWith('/groups')) {
+      // As in 10.0.11, this list has no version.
+      delete head['Last-Modified-Version']
+      response.writeHead(200, head)
+      const list = shared.map(({ id, name }) => ({ id, data: { id, name } }))
+      return void response.end(JSON.stringify(list))
+    }
+    const group = shared.find(g =>
+      url.pathname.startsWith(`/api/groups/${g.id}/`)
+    )
+    if (group?.broken) {
+      response.writeHead(500, head)
+      return void response.end('An error occurred')
+    }
+    const now = group ? 7 : version
+    head['Last-Modified-Version'] = String(now)
     const known = Number(request.headers['if-modified-since-version'] ?? 0)
-    if (known >= version) {
+    if (known >= now) {
       response.writeHead(304, head)
       return void response.end()
     }
-    const body = url.pathname.endsWith('/items/top') ? items : folders
+    const { items: papers, collections } = group ?? {
+      items,
+      collections: folders,
+    }
+    const body = url.pathname.endsWith('/items/top') ? papers : collections
     setTimeout(
       () => {
         response.writeHead(200, { ...head, 'Content-Type': 'application/json' })

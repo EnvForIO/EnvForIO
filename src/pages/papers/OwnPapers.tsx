@@ -11,6 +11,7 @@ import { usePaperCounts, usePapers } from '@/api/papers'
 import { FilterChip } from '@/components/FilterChip'
 import { ListDetail } from '@/components/ListDetail'
 import { Button } from '@/components/ui/button'
+import { useLibraryStore } from '@/store/library-store'
 import { useUIStore } from '@/store/ui-store'
 import type { ReadingStatus } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
@@ -30,13 +31,26 @@ function savedNotNow(): boolean {
   }
 }
 
+interface Shown {
+  status: ReadingStatus | null
+  search: string
+  id: number | null // the selected paper
+}
+const EVERYTHING: Shown = { status: null, search: '', id: null }
+
 export function OwnPapers() {
   const { t } = useTranslation()
-  const [status, setStatus] = useState<ReadingStatus | null>(null)
-  const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<number | null>(
-    () => useUIStore.getState().focusPaperId
-  )
+  // A linked paper goes before what was chosen here, also when the link is
+  // followed while this page is open, and shows whatever the filters were.
+  const linkedId = useUIStore(state => state.focusPaperId)
+  const leaveLinked = useLibraryStore(state => state.leaveLinked)
+  const [chosen, setChosen] = useState<Shown>(EVERYTHING)
+  const shown = linkedId === null ? chosen : { ...EVERYTHING, id: linkedId }
+  const { status, search, id: selected } = shown
+  const change = (next: Partial<Shown>) => {
+    setChosen({ ...shown, ...next })
+    leaveLinked()
+  }
   const [notNow, setNotNow] = useState(savedNotNow)
   const { data: papers = [] } = usePapers({
     status,
@@ -60,11 +74,11 @@ export function OwnPapers() {
   return (
     <div className="flex h-full flex-col gap-3 px-8 pt-4">
       {!notNow && <ConnectZotero onNotNow={() => offerZotero(false)} />}
-      <AddPaperRow onAdded={paper => setSelected(paper.id)} />
+      <AddPaperRow onAdded={paper => change({ id: paper.id })} />
       <div className="flex flex-wrap items-center gap-1.5">
         <FilterChip
           active={status === null}
-          onClick={() => setStatus(null)}
+          onClick={() => change({ status: null })}
           label={t('papers.all')}
           count={counts.all}
         />
@@ -72,7 +86,7 @@ export function OwnPapers() {
           <FilterChip
             key={s}
             active={status === s}
-            onClick={() => setStatus(s)}
+            onClick={() => change({ status: s })}
             color={READING_COLOR[s]}
             label={t(`papers.status.${s}`)}
             count={statusCount.get(s) ?? 0}
@@ -97,7 +111,7 @@ export function OwnPapers() {
           <SearchIcon className="size-3.5 text-muted-foreground" />
           <input
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => change({ search: e.target.value })}
             placeholder={t('papers.search')}
             className="w-48 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
@@ -116,7 +130,7 @@ export function OwnPapers() {
                 key={paper.id}
                 paper={paper}
                 selected={paper.id === selected}
-                onSelect={() => setSelected(paper.id)}
+                onSelect={() => change({ id: paper.id })}
               />
             ))}
           </>
@@ -127,7 +141,17 @@ export function OwnPapers() {
               {t('papers.pickOne')}
             </p>
           ) : (
-            <PaperDetail id={selected} onDeleted={() => setSelected(null)} />
+            <PaperDetail
+              id={selected}
+              onDeleted={() => {
+                // Another paper may have been picked meanwhile.
+                setChosen(now =>
+                  now.id === selected ? { ...now, id: null } : now
+                )
+                if (useUIStore.getState().focusPaperId === selected)
+                  leaveLinked()
+              }}
+            />
           )
         }
       />

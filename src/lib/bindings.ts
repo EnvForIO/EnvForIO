@@ -1381,9 +1381,24 @@ async getZoteroItem(key: string) : Promise<Result<ZoteroItemDetail, AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listZoteroCollections() : Promise<Result<ZoteroCollection[], AppError>> {
+/**
+ * My Library, then the groups.
+ */
+async listZoteroLibraries() : Promise<Result<ZoteroLibrary[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("list_zotero_collections") };
+    return { status: "ok", data: await TAURI_INVOKE("list_zotero_libraries") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Of all libraries. Counts what is directly in each, as Zotero does, or with
+ * `include_below` also what is in the ones below.
+ */
+async listZoteroCollections(includeBelow: boolean) : Promise<Result<ZoteroCollection[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_zotero_collections", { includeBelow }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1404,7 +1419,7 @@ async keepZoteroItem(key: string) : Promise<Result<Paper, AppError>> {
 /**
  * One BibTeX entry for each Zotero item and each paper only in EnvForIO.
  */
-async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<string, AppError>> {
+async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<LibraryBibtex, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("library_bibtex", { keys, paperIds }) };
 } catch (e) {
@@ -1691,6 +1706,10 @@ export type ExportRow = { id: number; date: string | null; startTime: string | n
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: string | null; unread: number }
 export type FeedItem = { id: number; feedId: number; feedTitle: string; title: string; link: string; author: string; summary: string; image: string | null; dateMs: number; isRead: boolean; taskId: number | null }
+/**
+ * A file Zotero can open in its reader.
+ */
+export type FileType = "Pdf" | "Epub" | "Snapshot"
 export type ForecastDay = { date: string; minutes: number; capacity: number | null }
 export type GpuInfo = { index: number; name: string; memoryTotal: number | null }
 /**
@@ -1765,6 +1784,7 @@ export type JobRecord = { id: number; target: MonitorTarget; pid: number; name: 
  */
 lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
+export type LibraryBibtex = { text: string; leftOut: number }
 /**
  * What a sync changed in the copy of the library.
  */
@@ -1775,9 +1795,13 @@ export type LibraryFilter = {
  */
 search: string | null; 
 /**
- * A collection's key; the ones below it count too.
+ * A collection's key.
  */
-collection: string | null }
+collection: string | null; 
+/**
+ * Also what is in the collections below it.
+ */
+includeBelow: boolean }
 export type Limit = { kind: LimitKind; name: string; date: string }
 /**
  * What a piece of planned work has to be finished by, so the UI can say
@@ -1987,16 +2011,37 @@ url: string }
  * Minutes per weekday, Monday first; None = no limit.
  */
 export type WeekCapacity = [(number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null)]
-export type ZoteroCollection = { key: string; name: string; parent: string | null; itemCount: number }
-export type ZoteroItem = { key: string; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; citationKey: string | null; hasPdf: boolean; addedAt: string; 
+export type ZoteroCollection = { key: string; library: number; name: string; parent: string | null; itemCount: number }
+export type ZoteroItem = { 
+/**
+ * "ABCD2345" in My Library, "123/ABCD2345" in group 123.
+ */
+key: string; library: number; title: string; authors: string[]; year: number | null; venue: string; doi: string | null; arxivId: string | null; url: string; citationKey: string | null; hasPdf: boolean; addedAt: string; 
 /**
  * The paper in EnvForIO that this is, if there is one.
  */
-paperId: number | null }
+paperId: number | null; 
+/**
+ * The same paper in a library before this one: lists of everything show
+ * that instead.
+ */
+copyOf: string | null; 
+/**
+ * A file without details: only its name is known.
+ */
+fileType: FileType | null }
 /**
  * One item with what the list leaves out.
  */
-export type ZoteroItemDetail = { item: ZoteroItem; summary: string; collections: string[]; paper: Paper | null }
+export type ZoteroItemDetail = { item: ZoteroItem; summary: string; collections: string[]; libraries: string[]; paper: Paper | null }
+/**
+ * My Library or a group.
+ */
+export type ZoteroLibrary = { id: number; name: string; itemCount: number; 
+/**
+ * The last sync could not read it. `read_at` is of its copy, if any.
+ */
+isBehind: boolean; readAt: string | null }
 /**
  * How the last attempt to reach Zotero went.
  */
@@ -2033,7 +2078,21 @@ export type ZoteroStatus = { state: ZoteroState;
 /**
  * When the library was last read, RFC 3339; None when not connected.
  */
-readAt: string | null; itemCount: number; 
+readAt: string | null; 
+/**
+ * Papers, one in several libraries counted once.
+ */
+itemCount: number; 
+/**
+ * The groups were never asked for: read before EnvForIO knew them, or
+ * their list could not be read. A sync adds them.
+ */
+groupsMissing: boolean; 
+/**
+ * Names of the groups the last sync could not read; the copy from before
+ * is shown.
+ */
+behind: string[]; 
 /**
  * Only after a sync that worked.
  */

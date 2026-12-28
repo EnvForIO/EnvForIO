@@ -5,12 +5,12 @@
  * notes, why an idea uses it) is saved through `saves.ts`.
  */
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import {
   commands,
   unwrapResult,
@@ -49,15 +49,32 @@ const toUpdate = (paper: Paper): PaperUpdate => ({
   notes: paper.notes,
 })
 
+/** Of a paper in Zotero these are Zotero's: an edit from before a sync matched
+ *  it, still waiting or tried again, must not be saved over them. */
+function allowed(
+  paper: Paper,
+  change: Partial<PaperUpdate>
+): Partial<PaperUpdate> {
+  if (paper.zoteroKey === null) return change
+  const { status, notes } = change
+  return {
+    ...(status !== undefined && { status }),
+    ...(notes !== undefined && { notes }),
+  }
+}
+
 const editablePaper = (id: number): Editable<Paper, Partial<PaperUpdate>> => ({
   key: paperKeys.one(id),
   lane: lane(id),
   read: async () => unwrapResult(await commands.getPaper(id)),
-  write: async (change, now) =>
-    unwrapResult(
-      await commands.updatePaper(id, { ...toUpdate(now), ...change })
-    ),
-  apply: (paper, change) => ({ ...paper, ...change }),
+  write: async (change, now) => {
+    const own = allowed(now, change)
+    if (Object.keys(own).length === 0) return now
+    return unwrapResult(
+      await commands.updatePaper(id, { ...toUpdate(now), ...own })
+    )
+  },
+  apply: (paper, change) => ({ ...paper, ...allowed(paper, change) }),
   field: change => Object.keys(change).join(),
 })
 
@@ -99,11 +116,15 @@ export const usePapers = (filter: PaperFilter) =>
     queryFn: async () => unwrapResult(await commands.listPapers(filter)),
   })
 
-export const usePaper = (id: number) =>
-  useQuery({
+export const paperQuery = (id: number) =>
+  queryOptions({
     queryKey: paperKeys.one(id),
     queryFn: ({ client }) => readEditable(client, editablePaper(id)),
   })
+
+/** `id` is null for a Zotero item that is no paper here yet. */
+export const usePaper = (id: number | null) =>
+  useQuery({ ...paperQuery(id ?? 0), enabled: id !== null })
 
 export const usePaperCounts = () =>
   useQuery({
@@ -123,10 +144,6 @@ export const useIdeaPapers = (ideaId: number) =>
     queryFn: ({ client }) => readEditable(client, editableAttached(ideaId)),
   })
 
-export async function copyBibtex(id: number) {
-  await writeText(unwrapResult(await commands.paperBibtex(id)))
-}
-
 // ---------------------------------------------------------------------------
 // Writes
 
@@ -141,12 +158,12 @@ const refetch = (client: QueryClient) => {
   void client.invalidateQueries({ queryKey: ['ideas'] })
 }
 
-/** Saves some fields of a paper. */
-export function useSavePaper(id: number) {
-  const client = useQueryClient()
-  return (change: Partial<PaperUpdate>) =>
-    saveEdit(client, editablePaper(id), change, () => refetch(client))
-}
+/** Saves some fields of a paper. Pages use `useSaveLibraryPaper`. */
+export const savePaper = (
+  client: QueryClient,
+  id: number,
+  change: Partial<PaperUpdate>
+) => saveEdit(client, editablePaper(id), change, () => refetch(client))
 
 /** Saves how a paper relates to an idea, or why it matters. */
 export function useSaveAttached(ideaId: number) {

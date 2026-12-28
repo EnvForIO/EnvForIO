@@ -1,119 +1,119 @@
 /**
  * The right column of the Library, laid out like a page: the title with
- * delete, the authors, the properties, then the abstract, the reading notes
- * and the ideas that use the paper. Text saves when it loses focus.
+ * delete, the authors, what can be done with the paper, the properties, then
+ * the abstract, the reading notes and the ideas that use the paper. Text
+ * saves when it loses focus. The same page for a paper of EnvForIO and for a
+ * Zotero item that is none yet: a status, notes or an idea make it one, and
+ * the page stays as it is, with whatever is being typed.
  */
 import { useTranslation } from 'react-i18next'
 import { Trash2Icon } from 'lucide-react'
-import { useDeletePaper, usePaper, useSavePaper } from '@/api/papers'
+import { useDeletePaper, usePaper } from '@/api/papers'
+import { useSaveLibraryPaper, useZoteroItem } from '@/api/zotero'
 import { MarkdownNotes } from '@/components/MarkdownNotes'
-import { PAGE_TEXT } from '@/components/quiet-control'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
-import { useDraft } from '@/hooks/use-draft'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
-import { isEnter } from '@/lib/keys'
-import type { Paper } from '@/lib/tauri-bindings'
-import { cn } from '@/lib/utils'
+import type { ZoteroItemDetail } from '@/lib/tauri-bindings'
+import { useLibraryStore } from '@/store/library-store'
 import { PaperMapButton } from './map/PaperMapButton'
 import { PaperActions } from './PaperActions'
+import { AuthorsField, TitleField, ZoteroAuthors } from './PaperHead'
 import { PaperProperties } from './PaperProperties'
 import { Abstract, UsedIn } from './PaperSections'
-
-// The title and authors wrap, but each stays one line of text.
-const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ')
+import { shownItem, type ShownPaper } from './shown'
 
 export function PaperDetail({
   id,
+  zoteroKey = null,
   onDeleted,
 }: {
-  id: number
+  id: number | null
+  zoteroKey?: string | null // needed without an id
   onDeleted: () => void
 }) {
   const { data: paper } = usePaper(id)
-  if (!paper) return null
-  // A sync can change these while they show; the form must not put the old
-  // ones back with its next save.
-  const { title, authors, year, venue } = paper
-  const synced = paper.zoteroKey && [title, authors, year, venue]
+  const key = zoteroKey ?? paper?.zoteroKey ?? null
+  const { data: found } = useZoteroItem(key)
+  const shown = paper ?? (found && shownItem(found))
+  if (!shown) return null
+  // Not keyed by what a sync can change: a field nobody typed in follows it
+  // (`useDraft`), and a note being written must survive it.
   return (
-    <Form
-      key={JSON.stringify([paper.id, synced])}
-      paper={paper}
+    <Page
+      key={zoteroKey ?? id}
+      paper={shown}
+      zoteroKey={key}
+      found={found}
       onDeleted={onDeleted}
     />
   )
 }
 
-function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
+function Page({
+  paper,
+  zoteroKey,
+  found,
+  onDeleted,
+}: {
+  paper: ShownPaper
+  zoteroKey: string | null
+  found: ZoteroItemDetail | undefined // while it loads, or not in Zotero
+  onDeleted: () => void
+}) {
   const { t } = useTranslation()
-  const save = useSavePaper(paper.id)
-  const deletePaper = useDeletePaper()
-  const offerUndo = useDeleteAndOfferUndo()
-  // A paper needs a title: left empty, the last one comes back.
-  const title = useDraft(paper.title, async text =>
-    text.trim() === '' ? true : save({ title: text })
-  )
-  const authors = useDraft(paper.authors.join('; '), text =>
-    save({
-      authors: text
-        .split(';')
-        .map(a => a.trim())
-        .filter(a => a !== ''),
-    })
-  )
+  const ref = { paperId: paper.id, zoteroKey }
+  const save = useSaveLibraryPaper(ref)
+  const openItem = useLibraryStore(state => state.openItem)
+  const { id, doi, arxivId } = paper
+  const fromZotero = zoteroKey !== null
+  const isFile = found !== undefined && found.item.fileType !== null
+  const title = paper.title || t('library.untitled')
 
   return (
     // Capped, so lines stay readable in a wide window.
     <div className="flex max-w-3xl flex-col gap-3">
       <div className="flex items-start gap-3">
-        <Textarea
-          rows={1}
-          value={title.value}
-          onChange={e => title.change(oneLine(e.target.value))}
-          onKeyDown={e => isEnter(e) && e.preventDefault()}
-          onBlur={title.commit}
-          className={cn(
-            PAGE_TEXT,
-            'min-h-8 min-w-0 flex-1 py-0 text-[22px]/[30px] font-semibold tracking-tight md:text-[22px]/[30px]'
-          )}
-          aria-label={t('papers.titleLabel')}
-        />
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={t('papers.delete')}
-          title={t('papers.delete')}
-          onClick={() =>
-            offerUndo(
-              paper.title,
-              deletePaper.mutateAsync(paper.id).then(change => {
-                onDeleted()
-                return change
-              })
-            )
+        {fromZotero ? (
+          <h2 className="min-w-0 flex-1 text-[22px]/[30px] font-semibold tracking-tight">
+            {title}
+          </h2>
+        ) : (
+          <TitleField title={paper.title} save={save} />
+        )}
+        {id !== null && (
+          <DeleteButton id={id} title={title} onDeleted={onDeleted} />
+        )}
+      </div>
+      {fromZotero ? (
+        isFile ? (
+          <p className="-mt-1.5 py-1 text-sm text-muted-foreground">
+            {t('library.noDetails')}
+          </p>
+        ) : (
+          <ZoteroAuthors names={paper.authors} />
+        )
+      ) : (
+        <AuthorsField authors={paper.authors} save={save} />
+      )}
+      <PaperActions paper={ref}>
+        <PaperMapButton
+          paper={{ id: id ?? undefined, doi, arxivId, title }}
+          onReturn={
+            id === null && zoteroKey ? () => openItem(zoteroKey) : undefined
           }
-        >
-          <Trash2Icon className="size-4" />
-        </Button>
-      </div>
-      <Textarea
-        rows={1}
-        value={authors.value}
-        onChange={e => authors.change(oneLine(e.target.value))}
-        onKeyDown={e => isEnter(e) && e.preventDefault()}
-        onBlur={authors.commit}
-        placeholder={t('papers.authorsPlaceholder')}
-        aria-label={t('papers.authors')}
-        className={cn(PAGE_TEXT, '-mt-1.5 min-h-8 py-1 text-muted-foreground')}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <PaperActions
-          paper={{ zoteroKey: paper.zoteroKey, paperId: paper.id }}
         />
-        <PaperMapButton paper={paper} />
-      </div>
-      <PaperProperties paper={paper} />
+      </PaperActions>
+      <PaperProperties
+        paper={paper}
+        zoteroKey={zoteroKey}
+        found={found}
+        save={save}
+      />
+      {fromZotero && (
+        <p className="text-xs text-muted-foreground">
+          {isFile ? t('library.addDetails') : t('library.fromZotero')}
+        </p>
+      )}
       {paper.summary !== '' && <Abstract text={paper.summary} />}
       <section className="mt-2 flex flex-col">
         <h3 className="text-sm font-semibold">{t('papers.notes')}</h3>
@@ -127,7 +127,40 @@ function Form({ paper, onDeleted }: { paper: Paper; onDeleted: () => void }) {
           />
         </div>
       </section>
-      <UsedIn paperId={paper.id} />
+      {id !== null && <UsedIn paperId={id} />}
     </div>
+  )
+}
+
+function DeleteButton({
+  id,
+  title,
+  onDeleted,
+}: {
+  id: number
+  title: string
+  onDeleted: () => void
+}) {
+  const { t } = useTranslation()
+  const deletePaper = useDeletePaper()
+  const offerUndo = useDeleteAndOfferUndo()
+  return (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={t('papers.delete')}
+      title={t('papers.delete')}
+      onClick={() =>
+        offerUndo(
+          title,
+          deletePaper.mutateAsync(id).then(change => {
+            onDeleted()
+            return change
+          })
+        )
+      }
+    >
+      <Trash2Icon className="size-4" />
+    </Button>
   )
 }

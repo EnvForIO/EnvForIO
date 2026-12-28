@@ -11,6 +11,7 @@ import { useDisconnectZotero, useSyncZotero } from '@/api/zotero'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -23,7 +24,8 @@ import { syncedAt } from './format'
 function changesText(outcome: SyncOutcome | null, t: TFunction): string | null {
   const changes = outcome?.status.changes
   if (!changes) return null
-  if (outcome.first) return t('zotero.connected', { count: changes.added })
+  if (outcome.first)
+    return t('zotero.connected', { count: outcome.status.itemCount })
   const parts = (['added', 'updated', 'removed'] as const)
     .filter(kind => changes[kind] > 0)
     .map(kind => t(`zotero.changes.${kind}`, { n: changes[kind] }))
@@ -42,6 +44,8 @@ export function SyncControl({
   const disconnect = useDisconnectZotero()
   const syncing = useLibraryStore(state => state.syncing)
   const outcome = useLibraryStore(state => state.outcome)
+  const includeBelow = useLibraryStore(state => state.includeBelow)
+  const toggleBelow = useLibraryStore(state => state.toggleBelow)
   const changed = changesText(outcome, t)
   const adding = useRef(false)
 
@@ -83,6 +87,12 @@ export function SyncControl({
             <PlusIcon />
             {t('library.addByHand')}
           </DropdownMenuItem>
+          <DropdownMenuCheckboxItem
+            checked={includeBelow}
+            onCheckedChange={toggleBelow}
+          >
+            {t('library.includeBelow')}
+          </DropdownMenuCheckboxItem>
           <DropdownMenuItem onSelect={() => void disconnect()}>
             <UnplugIcon />
             {t('zotero.disconnect')}

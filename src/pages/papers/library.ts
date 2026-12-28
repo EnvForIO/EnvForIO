@@ -2,12 +2,21 @@
  * The Library's list without the screen: Zotero's items and EnvForIO's own
  * papers as one list, searching it, and collections as a tree.
  */
-import type { Paper, ZoteroCollection, ZoteroItem } from '@/lib/tauri-bindings'
+import type {
+  FileType,
+  Paper,
+  ZoteroCollection,
+  ZoteroItem,
+} from '@/lib/tauri-bindings'
 import type { LibraryView } from '@/store/library-store'
 import type { LibraryRef } from '@/api/zotero'
 
 export interface LibraryRow extends LibraryRef {
   id: string
+  library: number | null // null: only in EnvForIO
+  /** Shown only in its own library: elsewhere another copy stands for it. */
+  isCopy: boolean
+  fileType: FileType | null // a file without details
   title: string
   authors: string[]
   year: number | null
@@ -45,10 +54,16 @@ export function libraryRows(
   papers: Paper[]
 ): LibraryRow[] {
   const byId = new Map(papers.map(p => [p.id, p]))
+  const paperOf = new Map(items.map(item => [item.key, item.paperId]))
   const dated = items.map(item => ({
     at: Date.parse(item.addedAt) || 0,
     row: {
       id: item.key,
+      library: item.library,
+      // Two copies can be two papers here (each was given notes before Zotero
+      // knew they are the same): then both show.
+      isCopy: item.copyOf !== null && paperOf.get(item.copyOf) === item.paperId,
+      fileType: item.fileType,
       zoteroKey: item.key,
       paperId: item.paperId,
       title: item.title,
@@ -67,6 +82,9 @@ export function libraryRows(
       at: Date.parse(paper.createdAt) || 0,
       row: {
         id: `paper-${paper.id}`,
+        library: null,
+        isCopy: false,
+        fileType: null,
         zoteroKey: null,
         paperId: paper.id,
         title: paper.title,
@@ -90,11 +108,13 @@ export function inView(
 ): LibraryRow[] {
   switch (view.kind) {
     case 'all':
-      return rows
+      return rows.filter(r => !r.isCopy)
     case 'own':
       return rows.filter(r => r.zoteroKey === null)
     case 'status':
-      return rows.filter(r => r.paper?.status === view.status)
+      return rows.filter(r => !r.isCopy && r.paper?.status === view.status)
+    case 'library':
+      return rows.filter(r => r.library === view.id)
     case 'collection':
       return rows.filter(r => inCollection.has(r.id))
   }
@@ -134,7 +154,7 @@ export interface CollectionLine {
   isParent: boolean
 }
 
-/** The collections to show, top to bottom, with only the `expanded` ones open. */
+/** One library's collections, top to bottom, with only the `expanded` ones open. */
 export function collectionLines(
   collections: ZoteroCollection[],
   expanded: string[]

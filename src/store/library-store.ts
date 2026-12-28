@@ -5,13 +5,28 @@
  */
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
+import { useUIStore } from '@/store/ui-store'
 import type { ReadingStatus, ZoteroStatus } from '@/lib/tauri-bindings'
 
 export type LibraryView =
   | { kind: 'all' }
   | { kind: 'own' } // only in EnvForIO
   | { kind: 'status'; status: ReadingStatus }
+  | { kind: 'library'; id: number } // 0 = My Library, else a group's id
   | { kind: 'collection'; key: string }
+
+/** Under this name a library is in `expanded`. */
+export const libraryKey = (id: number) => `library ${id}`
+
+const BELOW_KEY = 'library-include-below'
+
+function savedBelow(): boolean {
+  try {
+    return localStorage.getItem(BELOW_KEY) === 'yes'
+  } catch {
+    return false
+  }
+}
 
 /** How the last click on Connect or Sync went. */
 export interface SyncOutcome {
@@ -25,8 +40,13 @@ interface LibraryState {
   view: LibraryView
   /** The column of collections. Closed at first where there is no room. */
   columnOpen: boolean
-  /** Keys of the collections whose own collections are shown. */
+  /** The libraries and collections whose own collections are shown. */
   expanded: string[]
+  /** A collection also has what is in the ones below it, as Zotero's "Show
+   *  Items from Subcollections". Remembered on this PC. */
+  includeBelow: boolean
+  /** The Zotero item the Library opens with, as `focusPaperId` is for papers. */
+  focusItemKey: string | null
 
   startSync: () => void
   endSync: (outcome: SyncOutcome | null) => void
@@ -34,6 +54,10 @@ interface LibraryState {
   setView: (view: LibraryView) => void
   toggleColumn: () => void
   toggleExpanded: (key: string) => void
+  toggleBelow: () => void
+  openItem: (key: string) => void
+  /** The user picked something: what a link opened no longer holds. */
+  leaveLinked: () => void
 }
 
 export const useLibraryStore = create<LibraryState>()(
@@ -43,7 +67,9 @@ export const useLibraryStore = create<LibraryState>()(
       outcome: null,
       view: { kind: 'all' },
       columnOpen: window.innerWidth >= 1200,
-      expanded: [],
+      expanded: [libraryKey(0)],
+      includeBelow: savedBelow(),
+      focusItemKey: null,
 
       startSync: () =>
         set({ syncing: true, outcome: null }, undefined, 'startSync'),
@@ -63,6 +89,27 @@ export const useLibraryStore = create<LibraryState>()(
           undefined,
           'toggleExpanded'
         ),
+      toggleBelow: () =>
+        set(
+          s => {
+            try {
+              localStorage.setItem(BELOW_KEY, s.includeBelow ? 'no' : 'yes')
+            } catch {
+              // Only a convenience: without storage it is off again next time.
+            }
+            return { includeBelow: !s.includeBelow }
+          },
+          undefined,
+          'toggleBelow'
+        ),
+      openItem: key => {
+        useUIStore.getState().openPage('papers')
+        set({ focusItemKey: key }, undefined, 'openItem')
+      },
+      leaveLinked: () => {
+        useUIStore.setState({ focusPaperId: null })
+        set({ focusItemKey: null }, undefined, 'leaveLinked')
+      },
     }),
     { name: 'library-store' }
   )

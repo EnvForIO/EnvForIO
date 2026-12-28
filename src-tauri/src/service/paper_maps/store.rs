@@ -115,10 +115,11 @@ fn library(conn: &Connection) -> AppResult<HashMap<String, Own>> {
     let mut library: HashMap<String, Own> = HashMap::new();
     // EnvForIO's papers know their Zotero item; those still there count.
     let mut stmt = conn.prepare(
-        "SELECT p.doi, p.arxiv_id, p.title, p.id, z.key, trim(p.notes) <> ''
+        "SELECT p.doi, p.arxiv_id, p.title, p.id, z.key, trim(p.notes) <> '', -1 AS place
          FROM papers p LEFT JOIN zotero_items z ON z.key = p.zotero_key
          UNION ALL
-         SELECT doi, arxiv_id, title, NULL, key, 0 FROM zotero_items",
+         SELECT doi, arxiv_id, title, NULL, key, 0, library FROM zotero_items
+         ORDER BY place", // My Library before the groups
     )?;
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {

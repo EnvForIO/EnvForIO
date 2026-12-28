@@ -15,7 +15,7 @@ pub fn snapshot(conn: &Connection) -> AppResult<Snapshot> {
     let mut items: Snapshot = conn
         .prepare(
             "SELECT key, json_array(title, authors, year, venue, kind, doi, arxiv_id, url,
-                                    summary, citation_key, pdf_key)
+                                    summary, citation_key, pdf_key, file_type)
              FROM zotero_items",
         )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?

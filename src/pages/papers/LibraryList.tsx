@@ -23,6 +23,7 @@ export function LibraryList({
   rows,
   selection,
   reveal,
+  follow,
   onSelect,
   onSelectAll,
   onClear,
@@ -30,6 +31,7 @@ export function LibraryList({
   rows: LibraryRow[]
   selection: Selection
   reveal: string | null // the row to scroll to at first
+  follow: string | null // a row a link opened: scrolled to whenever it changes
   onSelect: (id: string, mode: 'one' | 'toggle' | 'range') => void
   onSelectAll: () => void
   onClear: () => void
@@ -53,6 +55,16 @@ export function LibraryList({
     observer.observe(element)
     return () => observer.disconnect()
   }, [revealAt])
+
+  const followAt = rows.findIndex(row => row.id === follow)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!element || followAt < 0) return
+    const top = followAt * ROW
+    const { scrollTop, clientHeight } = element
+    if (top < scrollTop || top + ROW > scrollTop + clientHeight)
+      element.scrollTop = top - clientHeight / 2
+  }, [followAt])
 
   const moveTo = (index: number, extend: boolean) => {
     const to = Math.max(0, Math.min(rows.length - 1, index))

@@ -44,6 +44,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0023_zotero.sql"),
     include_str!("../../migrations/0024_job_results.sql"),
     include_str!("../../migrations/0025_paper_graph.sql"),
+    include_str!("../../migrations/0026_zotero_groups.sql"),
 ];
 
 /// Open the database file and migrate it, after saving a copy of it. Makes
@@ -130,6 +131,21 @@ fn version(conn: &Connection) -> rusqlite::Result<usize> {
 pub fn open_in_memory() -> Connection {
     let mut conn = Connection::open_in_memory().expect("in-memory database");
     configure(&conn).expect("configure");
+    migrate(&mut conn).expect("migrate");
+    conn
+}
+
+/// One of an older EnvForIO, filled by `sql` and then brought up to date.
+#[cfg(test)]
+pub fn updated_from(version: usize, sql: &str) -> Connection {
+    let mut conn = Connection::open_in_memory().expect("in-memory database");
+    configure(&conn).expect("configure");
+    for migration in &MIGRATIONS[..version] {
+        conn.execute_batch(migration).expect("migration");
+    }
+    conn.pragma_update(None, "user_version", version as i64)
+        .expect("version");
+    conn.execute_batch(sql).expect("rows");
     migrate(&mut conn).expect("migrate");
     conn
 }

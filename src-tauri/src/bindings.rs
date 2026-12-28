@@ -162,6 +162,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         zotero::disconnect_zotero,
         zotero::list_library,
         zotero::get_zotero_item,
+        zotero::list_zotero_libraries,
         zotero::list_zotero_collections,
         zotero::keep_zotero_item,
         zotero::library_bibtex,

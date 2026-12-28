@@ -40,7 +40,9 @@ export function PaperPicker({
     typed.length < 2 || isReference
       ? []
       : bestMatches(
-          rows.filter(r => r.paperId === null || !taken.has(r.paperId)),
+          rows.filter(
+            r => !r.isCopy && (r.paperId === null || !taken.has(r.paperId))
+          ),
           typed,
           SHOWN
         )
@@ -106,7 +108,7 @@ export function PaperPicker({
           onKeyDown={onKeyDown}
           placeholder={t('library.pick')}
           aria-label={t('library.pick')}
-          className="h-8 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
+          className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
         {children}
       </div>

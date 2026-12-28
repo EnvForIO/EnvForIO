@@ -5,8 +5,11 @@
 mod matching;
 mod parse;
 
-pub use matching::{pair, Ids};
-pub use parse::{collections, items, strip_control};
+pub use matching::{pair, works, Ids};
+pub use parse::{collections, groups, items, strip_control};
+
+use serde::Serialize;
+use specta::Type;
 
 use super::paper_ref::PaperMeta;
 
@@ -18,6 +21,27 @@ pub struct Item {
     pub pdf_key: Option<String>,
     pub added_at: String,
     pub collections: Vec<String>,
+    pub file_type: Option<FileType>, // a file dropped in without details
+}
+
+/// A file Zotero can open in its reader.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub enum FileType {
+    Pdf,
+    Epub,
+    Snapshot,
+}
+
+impl FileType {
+    pub const ALL: [Self; 3] = [Self::Pdf, Self::Epub, Self::Snapshot];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pdf => "Pdf",
+            Self::Epub => "Epub",
+            Self::Snapshot => "Snapshot",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,14 +59,48 @@ pub fn is_key(key: &str) -> bool {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
-/// Shows an item in Zotero's window.
-pub fn item_link(key: &str) -> Option<String> {
-    is_key(key).then(|| format!("zotero://select/library/items/{key}"))
+// ---------------------------------------------------------------------------
+// Keys in groups. A key is unique only within a library, so everywhere in
+// EnvForIO one from a group is "<group>/<key>"; a bare one is in My Library.
+
+fn in_group(group: i64, key: &mut String) {
+    *key = format!("{group}/{key}");
 }
 
-/// Opens an attachment in Zotero's reader.
+impl Item {
+    pub fn put_in_group(&mut self, group: i64) {
+        in_group(group, &mut self.key);
+        self.pdf_key.iter_mut().for_each(|k| in_group(group, k));
+        self.collections.iter_mut().for_each(|k| in_group(group, k));
+    }
+}
+
+impl Collection {
+    pub fn put_in_group(&mut self, group: i64) {
+        in_group(group, &mut self.key);
+        self.parent.iter_mut().for_each(|k| in_group(group, k));
+    }
+}
+
+/// "library/items/ABCD2345" or "groups/123/items/ABCD2345".
+fn path(key: &str) -> Option<String> {
+    match key.split_once('/') {
+        None => is_key(key).then(|| format!("library/items/{key}")),
+        Some((group, key)) => {
+            let is_group = !group.is_empty() && group.bytes().all(|b| b.is_ascii_digit());
+            (is_group && is_key(key)).then(|| format!("groups/{group}/items/{key}"))
+        }
+    }
+}
+
+/// Shows an item in Zotero's window.
+pub fn item_link(key: &str) -> Option<String> {
+    Some(format!("zotero://select/{}", path(key)?))
+}
+
+/// Opens an attachment in Zotero's reader; not only a PDF, despite the name.
 pub fn pdf_link(attachment_key: &str) -> Option<String> {
-    is_key(attachment_key).then(|| format!("zotero://open-pdf/library/items/{attachment_key}"))
+    Some(format!("zotero://open-pdf/{}", path(attachment_key)?))
 }
 
 #[cfg(test)]

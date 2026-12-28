@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::Value;
 
-use super::{is_key, Collection, Item};
+use super::{is_key, Collection, FileType, Item};
 use crate::domain::paper_ref::{parse_ref, PaperMeta, PaperRef};
 
 // ---------------------------------------------------------------------------
@@ -111,6 +111,50 @@ fn pdf_key(item: &Value) -> Option<String> {
     is_key(key).then(|| key.to_string())
 }
 
+fn collection_keys(data: &Value) -> Vec<String> {
+    let keys = data["collections"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let keys = keys.iter().filter_map(Value::as_str);
+    keys.map(str::to_string).collect()
+}
+
+static EXTENSION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\.(pdf|epub|html?|xhtml)$").unwrap());
+
+/// A PDF, book or saved page dropped into Zotero without details. None for
+/// what its reader does not open (an image, a link).
+fn loose_file(data: &Value, key: String) -> Option<Item> {
+    let file_type = match text(data, "contentType") {
+        "application/pdf" => FileType::Pdf,
+        "application/epub+zip" => FileType::Epub,
+        "text/html" | "application/xhtml+xml" => FileType::Snapshot,
+        _ => return None,
+    };
+    if text(data, "linkMode") == "linked_url" {
+        return None;
+    }
+    // Zotero calls some files just "PDF" or "Full Text PDF"; then the file's name says more.
+    let is_telling =
+        |t: &&str| !(["", "PDF", "EPUB", "Snapshot"].contains(t) || t.ends_with(" PDF"));
+    let names = [text(data, "title"), text(data, "filename")];
+    let name = names.iter().copied().find(is_telling).unwrap_or(names[0]);
+    Some(Item {
+        meta: PaperMeta {
+            title: line(&EXTENSION.replace(name, "")),
+            kind: "misc".into(),
+            url: text(data, "url").to_string(),
+            ..PaperMeta::default()
+        },
+        citation_key: None,
+        pdf_key: Some(key.clone()),
+        added_at: text(data, "dateAdded").to_string(),
+        collections: collection_keys(data),
+        file_type: Some(file_type),
+        key,
+    })
+}
+
 fn item(json: &Value, key: String) -> Item {
     let data = &json["data"];
     let (doi, arxiv_id) = identifiers(data);
@@ -152,15 +196,8 @@ fn item(json: &Value, key: String) -> Item {
         citation_key: citation_key.map(str::to_string),
         pdf_key: pdf_key(json),
         added_at: text(data, "dateAdded").to_string(),
-        collections: data["collections"]
-            .as_array()
-            .map(|l| {
-                l.iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default(),
+        collections: collection_keys(data),
+        file_type: None,
         key,
     }
 }
@@ -194,16 +231,33 @@ fn entries(json: &Value) -> Option<Vec<(String, &Value)>> {
     Some(all)
 }
 
-/// The answer to `items/top`, without loose notes and attachments.
+/// The answer to `items/top`: papers, and files without details. Without
+/// loose notes.
 pub fn items(json: &Value) -> Option<Vec<Item>> {
     let mut all = Vec::new();
     for (key, entry) in entries(json)? {
-        let kind = entry["data"]["itemType"].as_str()?;
-        if !["note", "attachment", "annotation"].contains(&kind) {
-            all.push(item(entry, key));
+        match entry["data"]["itemType"].as_str()? {
+            "note" | "annotation" => {}
+            "attachment" => all.extend(loose_file(&entry["data"], key)),
+            _ => all.push(item(entry, key)),
         }
     }
     Some(all)
+}
+
+/// The answer to `groups`: id and name.
+pub fn groups(json: &Value) -> Option<Vec<(i64, String)>> {
+    let groups = json.as_array()?.iter().map(|group| {
+        let id = group["id"].as_i64().filter(|id| *id > 0)?;
+        let name = match line(text(&group["data"], "name")) {
+            name if name.is_empty() => format!("Group {id}"),
+            name => name,
+        };
+        Some((id, name))
+    });
+    let mut groups = groups.collect::<Option<Vec<_>>>()?;
+    groups.sort_by_key(|(id, name)| (name.to_lowercase(), *id));
+    Some(groups)
 }
 
 /// The answer to `collections`. One whose parent is missing is at the top.

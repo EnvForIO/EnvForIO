@@ -3,7 +3,6 @@
  * with several.
  */
 import { useTranslation } from 'react-i18next'
-import { ItemDetail } from './ItemDetail'
 import { CopyBibtex, LinkToIdea } from './PaperActions'
 import { PaperDetail } from './PaperDetail'
 import type { LibraryRow } from './library'
@@ -15,7 +14,7 @@ export function LibraryDetail({
   onGone,
 }: {
   rows: LibraryRow[]
-  onGone: () => void
+  onGone: (row: LibraryRow) => void
 }) {
   const { t } = useTranslation()
   const row = rows[0]
@@ -47,13 +46,12 @@ export function LibraryDetail({
         </ul>
       </div>
     )
-  if (row.paperId !== null)
-    return (
-      <PaperDetail
-        id={row.paperId}
-        // What is in Zotero stays in the list and stays selected.
-        onDeleted={() => row.zoteroKey === null && onGone()}
-      />
-    )
-  return <ItemDetail key={row.id} itemKey={row.id} />
+  return (
+    <PaperDetail
+      id={row.paperId}
+      zoteroKey={row.zoteroKey}
+      // What is in Zotero stays in the list and stays selected.
+      onDeleted={() => row.zoteroKey === null && onGone(row)}
+    />
+  )
 }
