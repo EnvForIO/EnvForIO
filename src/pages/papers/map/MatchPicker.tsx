@@ -38,7 +38,7 @@ export function MatchPicker({ target }: { target: PaperMapTarget }) {
     )
   return (
     <FitScrollArea className="h-full">
-      <section className="mx-auto max-w-2xl px-8 py-10">
+      <section className="mx-auto max-w-2xl px-8 pt-24 pb-10">
         <h2 className="text-base font-semibold">{t('paperMap.match.title')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {t('paperMap.match.text')}

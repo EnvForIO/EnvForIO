@@ -4,13 +4,13 @@
  */
 import type {
   MapContent,
-  MapLink,
   MapPaper,
   NearPaper,
   OwnedPaper,
   PaperMapTarget,
 } from '@/lib/tauri-bindings'
 import { authorsShort } from '../format'
+import type { Years } from './shade'
 
 export type MapSort = 'closeness' | 'year' | 'cited'
 export const MAP_SORTS: MapSort[] = ['closeness', 'year', 'cited']
@@ -37,10 +37,6 @@ export function labelOf(paper: MapPaper): string {
   const label = [cut(name), paper.year].filter(Boolean).join(', ')
   return label || cut(paper.title)
 }
-
-/** About how wide a label is, in px at its 11.5px size. */
-export const labelWidth = (text: string): number =>
-  [...text].reduce((sum, c) => sum + (WIDE.test(c) ? 11.5 : 6.3), 0)
 
 const MOST_CITED = 8
 
@@ -76,16 +72,6 @@ export const targetOf = (paper: MapPaper): PaperMapTarget => ({
   title: paper.title,
 })
 
-/** The papers a paper has a line to, and itself. */
-export function neighbours(links: MapLink[], id: string): Set<string> {
-  const found = new Set([id])
-  for (const { a, b } of links) {
-    if (a === id) found.add(b)
-    if (b === id) found.add(a)
-  }
-  return found
-}
-
 export type Ownership = 'none' | 'library' | 'notes'
 
 export function ownershipOf(owned: OwnedPaper[], id: string): Ownership {
@@ -97,11 +83,6 @@ export function ownershipOf(owned: OwnedPaper[], id: string): Ownership {
 // ---------------------------------------------------------------------------
 // Shade by year
 
-export interface Years {
-  from: number
-  to: number
-}
-
 export function yearsOf({ centre, near }: MapContent): Years | null {
   const years = [centre, ...near.map(n => n.paper)]
     .map(p => p.year)
@@ -112,12 +93,4 @@ export function yearsOf({ centre, near }: MapContent): Years | null {
   // One paper of 1905 would make all the others look the same.
   const from = years[Math.floor(years.length * 0.05)] ?? to
   return { from, to }
-}
-
-/** A step between the two ends of the ramp in `theme-variables.css`. */
-export function shadeOf(year: number | null, years: Years | null): string {
-  if (year === null || !years) return 'var(--muted-foreground)'
-  const span = years.to - years.from
-  const share = span === 0 ? 1 : Math.max(0, (year - years.from) / span)
-  return `color-mix(in oklab, var(--map-new) ${Math.round(share * 100)}%, var(--map-old))`
 }

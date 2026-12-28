@@ -3,7 +3,12 @@
  * read from OpenAlex when it is opened for the first time or refreshed;
  * nothing here asks again by itself.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   commands,
   unwrapResult,
@@ -28,6 +33,7 @@ export const usePaperMap = (target: PaperMapTarget) =>
     queryKey: mapKey(target),
     queryFn: async () =>
       unwrapResult(await commands.getPaperMap(target, false)),
+    placeholderData: keepPreviousData, // the last map stays until this is read
     gcTime: 0, // the database has it; so the user's own papers are marked anew
   })
 

@@ -1,8 +1,8 @@
-/** What shade, size and rings mean, and where the data comes from. */
+/** What colour, size and rings mean, and where the data comes from. */
 import { useTranslation } from 'react-i18next'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import type { Years } from './model'
 import { OwnMark } from './OwnMark'
+import { YEAR_RAMP, type Years } from './shade'
 
 export function MapLegend({
   years,
@@ -13,36 +13,33 @@ export function MapLegend({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="absolute start-8 bottom-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-background/85 pe-12 text-xs text-muted-foreground">
+    <div className="pointer-events-none absolute start-6 bottom-3 flex max-w-[50%] rounded-md bg-background/75 px-2 py-1 flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
       {years && (
         <span className="flex items-center gap-1.5 tabular-nums">
           {years.from}
           <span
-            className="h-2 w-16 rounded-full"
-            style={{
-              background:
-                'linear-gradient(in oklab to right, var(--map-old), var(--map-new))',
-            }}
+            className="h-1.5 w-14 rounded-full"
+            style={{ background: YEAR_RAMP }}
           />
           {years.to}
         </span>
       )}
       <span>{t('paperMap.legend.size')}</span>
       {hasOwned && (
-        <>
-          <span className="flex items-center gap-1.5">
-            <OwnMark ownership="library" />
-            {t('paperMap.own.library')}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <OwnMark ownership="notes" />
-            {t('paperMap.own.notes')}
-          </span>
-        </>
+        <span className="flex items-center gap-1.5">
+          <OwnMark ownership="library" />
+          {t('paperMap.own.library')}
+        </span>
+      )}
+      {hasOwned && (
+        <span className="flex items-center gap-1.5">
+          <OwnMark ownership="notes" />
+          {t('paperMap.own.notes')}
+        </span>
       )}
       <button
         type="button"
-        className="hover:text-foreground hover:underline"
+        className="pointer-events-auto hover:text-foreground hover:underline"
         onClick={() => void openUrl('https://openalex.org')}
       >
         {t('paperMap.source')}

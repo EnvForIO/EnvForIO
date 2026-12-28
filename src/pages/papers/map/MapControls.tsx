@@ -5,11 +5,13 @@ import { Button } from '@/components/ui/button'
 
 export function MapControls({
   label,
+  end,
   onIn,
   onOut,
   onFit,
 }: {
   label: string
+  end: number // px from the right edge
   onIn: () => void
   onOut: () => void
   onFit: () => void
@@ -24,7 +26,8 @@ export function MapControls({
     <div
       role="group"
       aria-label={label}
-      className="absolute end-3 bottom-3 flex flex-col rounded-md bg-background/85"
+      style={{ insetInlineEnd: end + 8 }}
+      className="absolute bottom-3 flex flex-col rounded-md bg-background/75"
     >
       {buttons.map(({ icon: Icon, text, run }) => (
         <Button

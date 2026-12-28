@@ -3,10 +3,7 @@ import {
   bylineOf,
   labelOf,
   labelOrder,
-  labelWidth,
-  neighbours,
   ownershipOf,
-  shadeOf,
   sorted,
   yearsOf,
 } from './model'
@@ -37,7 +34,6 @@ it('writes long and Chinese names so that they fit', () => {
   expect(by('Ada Wolfeschlegelsteinhausenberger')).toBe(
     'Wolfeschlegelsteinh…, 2020'
   )
-  expect(labelWidth('王小明')).toBeGreaterThan(labelWidth('Wan'))
 })
 
 it('labels the centre, own papers and the most cited first', () => {
@@ -58,14 +54,7 @@ it('labels the centre, own papers and the most cited first', () => {
   expect([always, ids.length]).toEqual([10, 13])
 })
 
-it('finds neighbours and own papers', () => {
-  const links = [
-    { a: 'W1', b: 'W2', weight: 1 },
-    { a: 'W3', b: 'W1', weight: 1 },
-    { a: 'W2', b: 'W4', weight: 1 },
-  ]
-  expect([...neighbours(links, 'W1')]).toEqual(['W1', 'W2', 'W3'])
-
+it('knows own papers', () => {
   const own = { paperId: 1, zoteroKey: null }
   const owned = [
     { ...own, workId: 'W1', hasNotes: false },
@@ -78,7 +67,7 @@ it('finds neighbours and own papers', () => {
   ])
 })
 
-it('shades from the oldest to the newest', () => {
+it('spans the years of a map', () => {
   const content = {
     centre: paper('W0'),
     near,
@@ -88,7 +77,4 @@ it('shades from the oldest to the newest', () => {
   }
   const years = yearsOf(content)
   expect(years).toEqual({ from: 2015, to: 2022 })
-  expect(shadeOf(2022, years)).toContain('100%')
-  expect(shadeOf(1990, years)).toContain(' 0%')
-  expect(shadeOf(null, years)).toBe('var(--muted-foreground)')
 })

@@ -1,6 +1,6 @@
 /**
  * Which part of a map is in view: a point of the map at (x, y) is drawn at
- * (x * k + view.x, y * k + view.y).
+ * (x * k + view.x, y * k + view.y). Views change by gliding, see `glide`.
  */
 import type { Placed } from './layout'
 
@@ -10,36 +10,39 @@ export interface View {
   y: number
 }
 
+/** The canvas, and how much of it is covered by the list at the right. */
 export interface Size {
   width: number
   height: number
+  covered: number
 }
 
 const SMALLEST = 0.35
 const LARGEST = 4
 const FIT_LARGEST = 1.35 // a map of three papers does not fill the page
 export const SIDE = 64 // px kept free around the circles, for labels
-const TOP = 36
-const BOTTOM = 72 // and for the legend
+const TOP = 84 // under the title
+const BOTTOM = 64 // and for the legend
 
 const clamp = (k: number) => Math.min(LARGEST, Math.max(SMALLEST, k))
 
 /** All papers in view. */
-export function fit(placed: Placed[], { width, height }: Size): View {
+export function fit(placed: Placed[], { width, height, covered }: Size): View {
   const left = Math.min(...placed.map(p => p.x - p.r))
   const right = Math.max(...placed.map(p => p.x + p.r))
   const top = Math.min(...placed.map(p => p.y - p.r))
   const bottom = Math.max(...placed.map(p => p.y + p.r))
+  const free = width - covered
   const freeHeight = height - TOP - BOTTOM
   const k = Math.min(
     clamp(
-      Math.min((width - 2 * SIDE) / (right - left), freeHeight / (bottom - top))
+      Math.min((free - 2 * SIDE) / (right - left), freeHeight / (bottom - top))
     ),
     FIT_LARGEST
   )
   return {
     k,
-    x: width / 2 - ((left + right) / 2) * k,
+    x: free / 2 - ((left + right) / 2) * k,
     y: TOP + freeHeight / 2 - ((top + bottom) / 2) * k,
   }
 }
@@ -62,7 +65,28 @@ export function wheel(view: View, e: Wheel, x: number, y: number): View {
   const isMouse =
     e.deltaMode !== 0 ||
     (e.deltaX === 0 && Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY))
-  if (isMouse) return zoomAt(view, e.deltaY < 0 ? 1.2 : 1 / 1.2, x, y)
+  if (isMouse) return zoomAt(view, e.deltaY < 0 ? 1.25 : 1 / 1.25, x, y)
   if (e.ctrlKey) return zoomAt(view, Math.exp(-e.deltaY / 100), x, y)
   return { ...view, x: view.x - e.deltaX, y: view.y - e.deltaY }
 }
+
+/**
+ * `share` of the way from one view to another. The place moves with the
+ * scale, not beside it: the point zoomed at stays under the pointer the
+ * whole way.
+ */
+export function glide(from: View, to: View, share: number): View {
+  const k = from.k * (to.k / from.k) ** share
+  const change = to.k - from.k
+  const way = Math.abs(change) < 1e-6 ? share : (k - from.k) / change
+  return {
+    k,
+    x: from.x + (to.x - from.x) * way,
+    y: from.y + (to.y - from.y) * way,
+  }
+}
+
+export const isSameView = (a: View, b: View): boolean =>
+  Math.abs(a.k / b.k - 1) < 0.0005 &&
+  Math.abs(a.x - b.x) < 0.1 &&
+  Math.abs(a.y - b.y) < 0.1

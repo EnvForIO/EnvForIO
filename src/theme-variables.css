@@ -89,9 +89,13 @@
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  /* A paper map's shades, from its oldest paper to its newest. */
-  --map-old: #9dc8f7;
-  --map-new: #0e3d7e;
+  /* A paper map: its shades from the oldest paper to the newest, and the
+     mark of the user's own papers. */
+  --map-1: #a5d8cf;
+  --map-2: #4fb0c6;
+  --map-3: #2474b5;
+  --map-4: #1b3a7a;
+  --map-own: #e59a1c;
   --radius: 0.375rem;
   --sidebar: #f3f3f3;
   --sidebar-foreground: #242424;
@@ -130,8 +134,11 @@
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --map-old: #1757ac;
-  --map-new: #cce3fd;
+  --map-1: #2c5d93;
+  --map-2: #3b95c9;
+  --map-3: #67cbd0;
+  --map-4: #dcf5cf;
+  --map-own: #ffb93b;
   --sidebar: #191919;
   --sidebar-foreground: #d6d6d6;
   --sidebar-primary: #479ef5;

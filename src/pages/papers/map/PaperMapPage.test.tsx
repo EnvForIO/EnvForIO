@@ -28,6 +28,8 @@ vi.stubGlobal(
   }
 )
 
+HTMLCanvasElement.prototype.getContext = () => null // not in jsdom
+
 const map: PaperMap = {
   readAt: '2026-12-27T09:00:00Z',
   content: {
@@ -57,7 +59,7 @@ const show = () => {
 const titles = () =>
   screen
     .getAllByRole('listitem')
-    .map(li => li.querySelector('span')?.textContent)
+    .map(li => li.querySelector('.font-medium')?.textContent)
 
 beforeEach(() => {
   vi.clearAllMocks()

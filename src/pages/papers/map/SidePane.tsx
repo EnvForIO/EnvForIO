@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { Segmented } from '@/components/ui/segmented'
 import type { PaperMap, SharedPaper } from '@/lib/tauri-bindings'
-import { ownershipOf, MAP_SORTS, sorted, type MapSort } from './model'
+import { MAP_SORTS, ownershipOf, sorted, yearsOf, type MapSort } from './model'
+import { shadeOf } from './shade'
 import { MapRow } from './MapRow'
 import { PaperCard } from './PaperCard'
 
@@ -20,12 +21,14 @@ interface Row {
 
 export function SidePane({
   map: { content, owned },
+  width,
   selected,
   pointed,
   onSelect,
   onPoint,
 }: {
   map: PaperMap
+  width: number
   selected: string | null
   pointed: string | null
   onSelect: (id: string | null) => void
@@ -42,6 +45,7 @@ export function SidePane({
     ...content.earlier.map(s => s.paper),
     ...content.later.map(s => s.paper),
   ]
+  const years = yearsOf(content)
   const open = all.find(p => p.workId === selected)
 
   const cited = (count: number) => t('paperMap.cited', { count })
@@ -77,7 +81,8 @@ export function SidePane({
   return (
     <aside
       aria-label={t('paperMap.pane')}
-      className="flex w-80 shrink-0 flex-col border-s xl:w-[22rem]"
+      style={{ width }}
+      className="absolute end-3 top-16 bottom-3 flex flex-col overflow-hidden rounded-xl border border-border/70 bg-background/95 backdrop-blur-md shadow-[0_8px_30px_-12px_rgb(0_0_0/0.18)]"
       onKeyDown={e => {
         if (e.key === 'Escape' && open) close()
       }}
@@ -138,6 +143,7 @@ export function SidePane({
                 key={paper.workId}
                 paper={paper}
                 detail={detail}
+                shade={shadeOf(paper.year, years)}
                 ownership={ownershipOf(owned, paper.workId)}
                 isLit={pointed === paper.workId}
                 onSelect={onSelect}

@@ -2,6 +2,7 @@
  * The map of one paper as a full page: its title with Back and Refresh on
  * top, below it the map, or why there is none.
  */
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,56 +19,82 @@ import { bylineOf } from './model'
 
 export function PaperMapPage() {
   const target = useMapStore(state => state.trail.at(-1))
-  if (!target) return null
-  // A new page for each paper: nothing selected, everything in view.
-  return <OneMap key={JSON.stringify(target)} target={target} />
+  return target ? <Maps target={target} /> : null
 }
 
-function OneMap({ target }: { target: PaperMapTarget }) {
+/** One page for all maps of a trail, so the picture moves between them. */
+function Maps({ target }: { target: PaperMapTarget }) {
   const { t } = useTranslation()
-  const map = usePaperMap(target)
+  const { data, isPending, isError, isPlaceholderData, error, refetch } =
+    usePaperMap(target)
+  const isFast = useIsFast()
+  const isOld = isPlaceholderData // the last map stays until this one is read
   return (
-    <div className="flex h-full flex-col">
-      <Header target={target} map={map.data ?? null} />
-      <div className="min-h-0 flex-1">
-        {map.isPending && <MapReading />}
+    // The title lies over the map, which has the whole page to move in.
+    <div className="relative h-full">
+      <Header target={target} map={data ?? null} isOld={isOld} />
+      <div className="h-full">
+        {isPending && <MapReading />}
         {/* A failed first reading; a failed refresh leaves the map. */}
-        {map.isError && (
-          <MapProblem
-            error={appError(map.error)}
-            onRetry={() => void map.refetch()}
-          />
+        {isError && (
+          <MapProblem error={appError(error)} onRetry={() => void refetch()} />
         )}
-        {map.data === null && <MatchPicker target={target} />}
-        {map.data &&
-          (map.data.content.near.length === 0 ? (
+        {data === null && !isOld && <MatchPicker target={target} />}
+        {data &&
+          (data.content.near.length === 0 && !isOld ? (
             <MapMessage
               title={t('paperMap.none.title')}
               text={t('paperMap.none.text')}
             />
           ) : (
-            // Laid out once; a refreshed map is a new one.
-            <MapView key={map.data.readAt} map={map.data} />
+            <MapView
+              map={data}
+              isFast={isFast}
+              waiting={isOld ? target.workId : null}
+            />
           ))}
       </div>
     </div>
   )
 }
 
+const SLOW = 400 // ms; a kept map is there sooner
+
+/** Whether the page has not been waiting for its first map. */
+function useIsFast(): boolean {
+  const [isSlow, setIsSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), SLOW)
+    return () => clearTimeout(timer)
+  }, [])
+  return !isSlow
+}
+
 function Header({
   target,
   map,
+  isOld,
 }: {
   target: PaperMapTarget
   map: PaperMap | null
+  isOld: boolean // the map is the one before, this one is being read
 }) {
   const { t } = useTranslation()
   const back = useMapStore(state => state.back)
   const steps = useMapStore(state => state.trail.length)
   const refresh = useRefreshPaperMap(target)
   const backLabel = t(steps > 1 ? 'paperMap.backToMap' : 'paperMap.back')
+  const isReading = isOld || refresh.isPending
+  const known = map && [
+    map.content.centre,
+    ...[...map.content.near].map(n => n.paper),
+    ...[...map.content.earlier, ...map.content.later].map(s => s.paper),
+  ]
+  const paper = isOld
+    ? known?.find(p => p.workId === target.workId)
+    : map?.content.centre
   return (
-    <header className="flex items-start gap-3 border-b px-8 pt-6 pb-4">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-16 items-center gap-3 bg-linear-to-b from-background via-background/85 to-transparent px-8 [&_button]:pointer-events-auto">
       {/* In the margin, so the title starts where every page's title does. */}
       <Button
         size="icon-sm"
@@ -81,19 +108,19 @@ function Header({
       </Button>
       <div className="min-w-0 flex-1">
         <h1
-          className="truncate text-[22px]/7 font-semibold tracking-tight"
+          className="truncate text-[15px]/5 font-semibold"
           title={target.title}
         >
-          {map?.content.centre.title || target.title}
+          {paper?.title || target.title}
         </h1>
-        <p className="mt-0.5 min-h-5 truncate text-sm text-muted-foreground">
-          {map && bylineOf(map.content.centre)}
+        <p className="min-h-4 truncate text-xs text-muted-foreground">
+          {paper && bylineOf(paper)}
         </p>
       </div>
       {map && (
         <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-          <span>
-            {refresh.isPending
+          <span role="status">
+            {isReading
               ? t('paperMap.reading')
               : t('paperMap.updatedOn', {
                   date: new Date(map.readAt).toLocaleDateString('en', {
@@ -106,7 +133,7 @@ function Header({
             variant="ghost"
             aria-label={t('paperMap.refresh')}
             title={t('paperMap.refresh')}
-            disabled={refresh.isPending}
+            disabled={isReading}
             onClick={() =>
               refresh.mutate(undefined, {
                 onError: error => {
@@ -117,10 +144,7 @@ function Header({
             }
           >
             <RefreshCwIcon
-              className={cn(
-                'size-4',
-                refresh.isPending && 'motion-safe:animate-spin'
-              )}
+              className={cn('size-4', isReading && 'motion-safe:animate-spin')}
             />
           </Button>
         </div>
