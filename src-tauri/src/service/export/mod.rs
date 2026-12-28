@@ -1,4 +1,4 @@
-//! Exporting task lists: a day, a week, a month or a project, as rows the UI
+//! Exporting task lists: some days, a month or a project, as rows the UI
 //! can show (for PDF and image), or as a CSV spreadsheet or an ICS calendar.
 
 pub mod format;
@@ -16,6 +16,7 @@ pub enum ExportScope {
     Day { date: String },
     Week { date: String },  // the week (Monday first) containing `date`
     Month { date: String }, // the calendar month containing `date`
+    Range { from: String, to: String }, // both days included
     Project { id: i64 },
 }
 
@@ -67,6 +68,7 @@ fn range(scope: &ExportScope) -> AppResult<Option<(NaiveDate, NaiveDate)>> {
             .expect("first of next month exists");
             Some((first, next - Duration::days(1)))
         }
+        ExportScope::Range { from, to } => Some((parse(from)?, parse(to)?)),
         ExportScope::Project { .. } => None,
     })
 }
@@ -176,6 +178,15 @@ mod tests {
         )
         .unwrap();
         assert_eq!(month.rows.len(), 2);
+        let range = export(
+            &conn,
+            &ExportScope::Range {
+                from: "2026-11-18".into(),
+                to: "2026-11-29".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(range.rows.len(), 1);
         assert!(export(&conn, &ExportScope::Project { id: 9 }).is_err());
     }
 

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { CalendarEvent } from '@/lib/tauri-bindings'
-import { dayEnd, dayStart, eventsOn, startLabel } from './events'
+import type { CalendarEvent, Task } from '@/lib/tauri-bindings'
+import {
+  dayEnd,
+  dayStart,
+  eventsBeside,
+  eventsOn,
+  ownTime,
+  startLabel,
+  whenLabel,
+} from './events'
 
 const event = (
   startMs: number,
@@ -15,6 +23,7 @@ const event = (
   startMs,
   endMs,
   allDay,
+  taskId: null,
 })
 
 describe('calendar events', () => {
@@ -38,5 +47,39 @@ describe('calendar events', () => {
     expect(
       startLabel(event(nov20, nov20 + 24 * hour, true), '2026-11-20')
     ).toBe('')
+  })
+
+  it('leaves out an event that stands there as a task', () => {
+    const lecture = { ...event(nov20 + 9 * hour, nov20 + 10 * hour), taskId: 7 }
+    const task = (scheduledDate: string) => [{ id: 7, scheduledDate } as Task]
+    const beside = (date: string) =>
+      eventsBeside([lecture], task(date), '2026-11-20')
+    expect(beside('2026-11-20')).toEqual([])
+    expect(beside('2026-11-23')).toEqual([lecture])
+  })
+
+  it('says when an event is, over several days too', () => {
+    const at = (h: number, d = 0) => nov20 + (d * 24 + h) * hour
+    const said = (from: number, to: number, isAllDay = false) =>
+      whenLabel(event(from, to, isAllDay), new Date(2026, 10, 20, 8))
+    expect(said(at(9), at(10))).toBe('Today, 09:00 to 10:00')
+    expect(said(at(9), at(9))).toBe('Today, 09:00')
+    expect(said(at(22), at(2, 1))).toBe('Today, 22:00 to tomorrow, 02:00')
+    expect(said(nov20, at(0, 1), true)).toBe('Today')
+    expect(said(nov20, at(0, 3), true)).toBe('Nov 20 to Nov 22')
+  })
+
+  it('gives the time where it was written only when it is another', () => {
+    const meeting = event(nov20 + 9 * hour, nov20 + 10 * hour)
+    // ast-grep-ignore
+    const here = new Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(ownTime(meeting, here)).toBeNull()
+    expect(ownTime(meeting, null)).toBeNull()
+    expect(ownTime(meeting, 'Middle/Earth')).toBeNull()
+    // No place is 13 hours ahead of both of these.
+    const far = ['Pacific/Kiritimati', 'Pacific/Pago_Pago']
+    expect(far.map(zone => ownTime(meeting, zone)?.place)).toContain(
+      ownTime(meeting, 'Pacific/Pago_Pago') ? 'Pago Pago' : 'Kiritimati'
+    )
   })
 })

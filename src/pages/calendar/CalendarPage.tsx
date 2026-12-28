@@ -1,8 +1,10 @@
 /**
- * Month and week calendar with a "To schedule" list on the right.
+ * The calendar: five weeks from this one on, a month or a week, with a
+ * "To plan" list on the right. The view is remembered on this PC.
  * Drag tasks between days and the list; double-click or right-click a day
- * for its note, its available time and a new task. Events of subscribed
- * calendars (read-only ICS links, "Calendars" button) show above tasks.
+ * for its note, its available time and a new task. Events of outside
+ * calendars (ICS links and files, "Calendars" button, or drop a file) show
+ * above tasks. A week is shown as hours (`week/WeekGrid`).
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,42 +16,45 @@ import {
 import { useCalendarEvents, useCalendarSync } from '@/api/calendars'
 import { useCalendarTasks, useDayNotes, useDayOverrides } from '@/api/calendar'
 import { useProjects } from '@/api/projects'
-import { useToday } from '@/api/tasks'
+import { useTasks, useToday } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { useUIStore } from '@/store/ui-store'
 import type { Task } from '@/lib/tauri-bindings'
 import { parseDate } from '@/pages/tasks/dates'
-import { calendarRange, shiftAnchor, type CalendarMode } from './calendar-range'
+import { topTasks } from '@/pages/tasks/nest'
+import {
+  calendarRange,
+  rangeTitle,
+  shiftAnchor,
+  weekRows,
+  type CalendarMode,
+} from './calendar-range'
+import { saveMode } from './saved-mode'
 import { DayCell } from './DayCell'
 import { DayDialog } from './DayDialog'
 import { UnscheduledPanel } from './UnscheduledPanel'
 import { CalendarsDialog } from './CalendarsDialog'
-import { dayEnd, dayStart, eventsOn } from './events'
+import { IcsImport } from './import/IcsImport'
+import { WeekGrid } from './week/WeekGrid'
+import { dayEnd, dayStart, eventsBeside } from './events'
 import { ExportDialog } from '@/pages/export/ExportDialog'
 
+const MODES: CalendarMode[] = ['week', 'weeks', 'month']
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
 export function CalendarPage() {
   const today = useToday()
-  // Opened from the desktop widget: start on that day (a new day remounts).
-  const focus = useUIStore(state => state.calendarDate)
   // Wait for Rust's "today" so the first view opens on the right month.
-  return today ? (
-    <CalendarBody key={focus ?? 'today'} today={today} focus={focus} />
-  ) : null
+  return today ? <CalendarBody today={today} /> : null
 }
 
-function CalendarBody({
-  today,
-  focus,
-}: {
-  today: string
-  focus: string | null
-}) {
+function CalendarBody({ today }: { today: string }) {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<CalendarMode>('month')
-  const [anchor, setAnchor] = useState<string | null>(focus) // null = follow today
+  const mode = useUIStore(state => state.calendarMode)
+  const anchor = useUIStore(state => state.calendarDate) // null = follow today
+  const setCalendar = useUIStore(state => state.setCalendar)
+  const setAnchor = (date: string | null) => setCalendar({ calendarDate: date })
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [subscriptions, setSubscriptions] = useState(false)
@@ -61,6 +66,7 @@ function CalendarBody({
     dayEnd(range.to)
   )
   const { data: tasks = [] } = useCalendarTasks(range.from, range.to)
+  const { data: myDay = [] } = useTasks('MyDay')
   const { data: notes = [] } = useDayNotes(range.from, range.to)
   const { data: overrides = [] } = useDayOverrides(range.from, range.to)
   const { data: projects = [] } = useProjects()
@@ -70,32 +76,38 @@ function CalendarBody({
   const overrideOn = new Map(overrides.map(o => [o.date, o.minutes]))
   // The same rule as every day view: planned for the day or due on it. A
   // task planned Monday and due Friday shows on both (Friday with a due marker).
+  // Today is My Day, so what is overdue is there as well.
   const tasksOn = (date: string): Task[] =>
-    tasks.filter(task => task.scheduledDate === date || task.dueDate === date)
+    topTasks(
+      date === today
+        ? myDay
+        : tasks.filter(
+            task => task.scheduledDate === date || task.dueDate === date
+          )
+    )
+  const eventsFor = (date: string) => eventsBeside(events, tasks, date)
   const month = parseDate(current).getMonth()
-  const title = (length: 'long' | 'short') =>
-    parseDate(current).toLocaleDateString('en', {
-      month: length,
-      year: 'numeric',
-    })
+  const countOn = (date: string) =>
+    tasksOn(date).length + eventsFor(date).length
 
   return (
     <div className="flex h-full flex-col">
       {/* Over the panel too: beside it, a small window has no room for the
           title and the buttons in one row. */}
 
-      <header className="flex items-center gap-2 page-pad pb-4">
-        <h1 className="flex-1 type-page whitespace-nowrap">
-          <span className="max-[1150px]:hidden">{title('long')}</span>
-          <span className="min-[1150px]:hidden">{title('short')}</span>
+      <header className="page-head px-(--page-pad) pt-(--page-top)">
+        <h1 className="min-w-0 flex-1 truncate type-page">
+          {rangeTitle(mode, current)}
         </h1>
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setSubscriptions(true)}
+          aria-label={t('calendars.button')}
+          title={t('calendars.button')}
         >
           <CalendarPlusIcon className="size-4" />
-          {t('calendars.button')}
+          <span className="max-[1150px]:hidden">{t('calendars.button')}</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setExporting(true)}>
           {t('export.button')}
@@ -108,6 +120,7 @@ function CalendarBody({
           size="icon-sm"
           onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
           aria-label={t('calendar.previous')}
+          title={t('calendar.previous')}
         >
           <ChevronLeftIcon className="size-4" />
         </Button>
@@ -116,54 +129,83 @@ function CalendarBody({
           size="icon-sm"
           onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
           aria-label={t('calendar.next')}
+          title={t('calendar.next')}
         >
           <ChevronRightIcon className="size-4" />
         </Button>
         <Segmented
           value={mode}
-          options={(['month', 'week'] as const).map(m => ({
+          options={MODES.map(m => ({
             value: m,
             label: t(`calendar.mode.${m}`),
           }))}
-          onChange={setMode}
+          onChange={next => {
+            setCalendar({ calendarMode: next })
+            saveMode(next)
+          }}
           label={t('calendar.modeLabel')}
         />
       </header>
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col ps-(--page-pad)">
-          <div className="grid grid-cols-7 border-b border-l text-xs text-muted-foreground">
+          <div className="grid grid-cols-7 gap-x-2 text-xs text-muted-foreground">
             {WEEKDAYS.map(day => (
-              <div key={day} className="px-2 py-1.5">
+              <div key={day} className="pb-1.5">
                 {t(`calendar.weekday.${day}`)}
               </div>
             ))}
           </div>
-          <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 overflow-y-auto border-l">
-            {range.weeks.flat().map(date => (
-              <DayCell
-                key={date}
-                date={date}
-                today={today}
-                outside={
-                  mode === 'month' && parseDate(date).getMonth() !== month
-                }
-                tall={mode === 'week'}
-                tasks={tasksOn(date)}
-                events={eventsOn(events, date)}
-                note={noteOn.get(date)}
-                override={overrideOn.get(date)}
-                colors={colors}
-                onOpen={setOpenDay}
-              />
-            ))}
-          </div>
+          {mode === 'week' ? (
+            <WeekGrid
+              days={range.weeks.flat()}
+              today={today}
+              eventsOn={eventsFor}
+              tasksOn={tasksOn}
+              notes={noteOn}
+              overrides={overrideOn}
+              colors={colors}
+              onOpen={setOpenDay}
+            />
+          ) : (
+            <div
+              className="-ms-2 grid min-h-0 flex-1 grid-cols-7 gap-x-2 overflow-y-auto ps-2"
+              style={{
+                gridTemplateRows: weekRows(
+                  range.weeks.map(week => Math.max(...week.map(countOn)))
+                ),
+              }}
+            >
+              {range.weeks.flat().map(date => (
+                <DayCell
+                  key={date}
+                  date={date}
+                  today={today}
+                  outside={
+                    mode === 'month' && parseDate(date).getMonth() !== month
+                  }
+                  tall={false}
+                  tasks={tasksOn(date)}
+                  events={eventsFor(date)}
+                  note={noteOn.get(date)}
+                  override={overrideOn.get(date)}
+                  colors={colors}
+                  onOpen={setOpenDay}
+                />
+              ))}
+            </div>
+          )}
         </div>
         <UnscheduledPanel colors={colors} />
       </div>
+      <IcsImport />
       <CalendarsDialog open={subscriptions} onOpenChange={setSubscriptions} />
       <ExportDialog
-        scope={{ kind: mode === 'month' ? 'Month' : 'Week', date: current }}
+        scope={
+          mode === 'weeks'
+            ? { kind: 'Range', from: range.from, to: range.to }
+            : { kind: mode === 'month' ? 'Month' : 'Week', date: current }
+        }
         open={exporting}
         onOpenChange={setExporting}
       />

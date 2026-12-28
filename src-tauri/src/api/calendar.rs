@@ -29,8 +29,34 @@ pub fn list_unscheduled_tasks(state: State<'_, AppState>) -> AppResult<Vec<Task>
 #[tauri::command]
 #[specta::specta]
 pub fn schedule_task(state: State<'_, AppState>, id: i64, date: Option<String>) -> AppResult<Task> {
+    state.changing("Plan task", &[id], |db| schedule::schedule(db, id, date))
+}
+
+/// Puts a task at a time of a day in the week view, or among the day's tasks
+/// without a time.
+#[tauri::command]
+#[specta::specta]
+pub fn place_task(
+    state: State<'_, AppState>,
+    id: i64,
+    date: String,
+    start: Option<String>,
+) -> AppResult<Task> {
     state.changing("Schedule task", &[id], |db| {
-        schedule::schedule(db, id, date)
+        schedule::place(db, id, &date, start.as_deref())
+    })
+}
+
+/// Plans several tasks for one day. Returns the change's id, for Undo.
+#[tauri::command]
+#[specta::specta]
+pub fn schedule_tasks(
+    state: State<'_, AppState>,
+    ids: Vec<i64>,
+    date: String,
+) -> AppResult<Option<i64>> {
+    state.changing_with_undo("Plan tasks", &ids, |db| {
+        schedule::schedule_all(db, &ids, &date)
     })
 }
 
@@ -58,5 +84,5 @@ pub fn month_marks(
     from: String,
     to: String,
 ) -> AppResult<Vec<DayMarks>> {
-    month::marks(&state.db(), &from, &to)
+    month::marks(&state.db(), &from, &to, &today())
 }
