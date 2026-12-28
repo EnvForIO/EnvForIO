@@ -57,7 +57,7 @@ export function SafetyLineCard() {
           {t('plans.done', { minutes: formatMinutes(line.doneMinutes) })}
         </span>
         {checkIns && checkIns.streak > 0 && (
-          <span className="flex items-center gap-1 text-xs text-orange-600">
+          <span className="flex items-center gap-1 text-xs text-soon">
             <FlameIcon className="size-3.5" />
             {t('plans.streak', { count: checkIns.streak })}
           </span>

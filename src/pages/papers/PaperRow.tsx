@@ -21,8 +21,8 @@ export function PaperRow({
       type="button"
       onClick={onSelect}
       className={cn(
-        'flex flex-col gap-1 rounded-md border p-2.5 text-start hover:bg-accent/60',
-        selected && 'border-primary bg-accent/40'
+        'flex flex-col gap-1 rounded-md px-2 py-2.5 text-start hover:bg-foreground/[0.04]',
+        selected && 'bg-selected hover:bg-selected'
       )}
     >
       <div className="flex items-start gap-2">

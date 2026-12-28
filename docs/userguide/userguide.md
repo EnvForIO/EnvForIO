@@ -71,7 +71,7 @@ Preferences → Appearance sets the sticky's material, font and text size.
   - A **budget** (e.g. `40h`) is the time you expect the phase to take. Its tasks without an estimate share what the estimated ones leave of it, and a phase with no tasks yet counts its whole budget until it ends. So you can plan before every task is estimated.
 - **Project page**: dates, progress, today's share of the safety line and a health badge. A conference project also shows its round: a countdown to the paper deadline, the abstract and paper deadlines in your local time (the conference's own time zone on hover) and the website. If ccfddl later moves the deadline, the page says so; **Use the new deadline** updates the project (it never changes by itself). The switch at the top right toggles between two views:
   - **Health**: the worst phase decides it, and the badge says which ("needs 12h a day for phase Method, ending Sun, Nov 22"). **On track**, **Tight** (needs over 80% of your available time), **Behind** (needs more than your available time or more than 24 hours a day, or a phase ended with work left), **Overdue** (past the deadline), **Done**, **Not estimated** (no tasks, or open tasks without estimates or budgets), or **Daily time not set** (EnvForIO cannot judge until you set your available time; **Set daily time** opens it).
-  - **List**: tasks grouped by module, each with an add row that takes a title and an estimate.
+  - **List**: tasks grouped by module, each with an add row that takes a title and an estimate. **Add a module** is at the bottom.
   - **Board**: To do / Doing / Done. Drag cards between the columns. Starting a task's timer moves it to Doing. Moving a card to Done completes it, and moving a card back to To do stops its timer.
 - **Available time**: set per weekday in Preferences → Planning (0 = rest day). On the calendar, right-click a day to change it for that date only.
 - **Safety line**: each morning EnvForIO works out how much of each project's estimated work to do today, so that each phase finishes by its end and the rest by the plan date (the deadline minus the finish-early days). It spreads the work over your work days.
@@ -118,7 +118,7 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
 
 - **Ideas**: each idea has a status (Spark → Researching → In progress → Writing → Submitted → Done, or On hold or Dropped), a priority, a pin, tags, a target venue and a deadline.
   - **Filters**: by status, pinned or tag.
-  - **Inside an idea**:
+  - **Inside an idea**: the title, a description and its properties, which you edit by clicking them. The pin at the top right keeps an idea first in the list. Below are the tabs:
     - **Progress**: an 8-step checklist and links.
     - **Todos**: tasks with optional due dates. They are real tasks, so they show in My Day, Tasks (with deadline, all projects), the calendar and the heatmap.
     - **Notes**: Markdown with LaTeX.

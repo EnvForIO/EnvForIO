@@ -20,7 +20,7 @@ export function UnscheduledPanel({ colors }: { colors: Map<number, string> }) {
     <aside
       {...handlers}
       className={cn(
-        'flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-l px-3 pt-6 pb-3',
+        'flex w-56 shrink-0 flex-col gap-1 overflow-y-auto ps-3 pe-8 pt-1.5 pb-3',
         dropping && 'bg-selected/60'
       )}
     >

@@ -17,7 +17,7 @@ export function FilterChip(props: {
       type="button"
       onClick={props.onClick}
       className={cn(
-        'flex h-7 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors',
+        'flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors',
         props.active
           ? 'border-transparent bg-selected font-medium text-selected-text'
           : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'

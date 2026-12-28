@@ -12,7 +12,7 @@ import { errorText } from '@/api/papers'
 import { exportResearchJson, useResearchOverview } from '@/api/research'
 import { useToday } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { FitScrollArea } from '@/components/FitScrollArea'
 import { Section, Summary } from '@/components/ui/ledger'
 import { useUIStore } from '@/store/ui-store'
 import {
@@ -40,7 +40,7 @@ export function ResearchPage() {
   return (
     <div className="flex h-full flex-col gap-3 px-8 pt-4">
       {o && (
-        <ScrollArea className="min-h-0 flex-1">
+        <FitScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col gap-10 pe-3 pb-6">
             <Summary
               items={[
@@ -94,7 +94,7 @@ export function ResearchPage() {
               </Section>
             </div>
           </div>
-        </ScrollArea>
+        </FitScrollArea>
       )}
     </div>
   )

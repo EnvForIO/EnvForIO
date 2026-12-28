@@ -22,7 +22,15 @@ A ledger-style task list with a strip of today's hours, in Windows 11's own look
 
 - **Native**: Windows 11's neutrals and the system face (Segoe UI Variable, YaHei for Chinese) in `theme-variables.css`, 14px body. Its blue (`--primary`) only for the primary action, today, checked boxes and the current item's pill; red only for what is late. No lavender, no gradients.
 - **Selection** is a neutral grey (`--selected`) with a short blue pill beside the current sidebar entry, as Windows marks it (`components/layout/nav-item.ts`).
-- **Lists**: task rows have no box and no rule; hover and selection are a rounded background. The estimate and the date sit in aligned columns at the right (`TaskRow`); subtasks are indented behind a grey rule; the star shows on hover unless set.
+- **Page layout**: content starts at the title's left edge, 32px from the sidebar and 24px from the top (`px-8 pt-6`), and ends 32px from the right. A project's colour dot hangs in the margin so its name keeps that edge. Reader and Monitor have their own panes and keep their own padding.
+- **Type sizes**: page title 22px, weight 600, tight tracking; section heading 14px, weight 600; body 14px; secondary text 12px.
+- **Control heights**: 32px in a toolbar (`size="sm"`, `size="icon-sm"`, `Segmented`, `FilterChip`), 36px for form fields (`Input`, `DatePicker`); the two are not mixed in one row. A select takes its height from `size`, not from an `h-` class.
+- **Lists**: every list is flat rows, without boxes: hover is a 4% wash (`hover:bg-foreground/[0.04]`), the selected row `bg-selected`. Board cards keep their box because they are dragged, and select the same way. In task rows, the estimate and the date sit in aligned columns at the right (`TaskRow`); subtasks are indented behind a grey rule; the star shows on hover unless set.
+- **Adding**: one row, `components/AddRow.tsx` (40px, `bg-muted`, a + and a text field), wherever a list takes new items.
+- **Scrolling lists**: use `components/FitScrollArea.tsx` where rows hold long titles. The plain `ScrollArea` grows to its longest line, so titles do not truncate and the right side is cut off. `components/ListDetail.tsx` is the list beside the selected item (Ideas, Library).
+- **Item pages** read like a page, not a form (`IdeaDetail`): the title and the description are borderless text areas that grow, then the properties as `components/PropertyRow.tsx` lines (a muted name in a fixed column, its value as text), then the tabs. Controls in those lines take `QUIET_CONTROL` (`components/quiet-control.ts`): their outline shows on hover, on keyboard focus and while open. An empty value says "Add ..." or "None".
+- **Window**: opens at 1360x830, at least 1000x700, and never larger than the screen's work area (`preventOverflow`). The size is set in every `src-tauri/tauri*.conf.json`, because a platform file replaces the whole window list. After the first run the window-state plugin restores the last size instead.
+- **Warning colours**: one amber, `text-soon` (`--soon` in `theme-variables.css`), for what is due soon or needs a look; red (`text-destructive`) only for what is late or failed.
 - **Day strip** (`pages/plans/DayStrip.tsx`) beside My Day: the day's available time as a column, a block per project's share of today's safety line and per other task of today with an estimate or a time slot, the free time dashed, and a red rule where the day runs out.
 - **Switches**: `components/ui/segmented.tsx` on native radio buttons for every one-of-a-few choice; tag filters stay chips (`FilterChip`).
 - **Overview pages** (Research, Stats): the numbers are one sentence (`Summary` in `components/ui/ledger.tsx`), and sections open with a title and space, not a rule. Stats sits in one column capped at `max-w-5xl`.
@@ -32,7 +40,7 @@ A ledger-style task list with a strip of today's hours, in Windows 11's own look
 - **No middle dots** joining facts: commas in a phrase, separate spans with space for two facts.
 - **Access**: one focus ring for every control (`App.css`); text can be selected except in chrome; checkboxes and radios are native inputs; `::selection`, `scrollbar-color`, `accent-color` and `color-scheme` follow the theme.
 - **Checks**: `npm run dev` opens the frontend in a browser at localhost:1420 with the backend mocked (`src/dev/browser-mock.ts`, answers recorded into the git-ignored `src/dev/fixture.local.json`), so the skills' checkers can run on it.
-- Not yet in this style: the Ideas and Library tabs, the project page and board, the details pane and Preferences.
+- Not yet in this style: the details pane, Preferences, and some colours: conference countdowns (`pages/conferences/deadline.ts`, red under a week), the project health badge, and open problems in an idea.
 
 ## What we do not build ourselves
 

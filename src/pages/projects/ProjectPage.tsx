@@ -6,21 +6,17 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  DownloadIcon,
-  KanbanIcon,
-  ListIcon,
-  PencilIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { DownloadIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import {
   useAddModule,
   useModules,
   useProjectTasks,
   useProjects,
 } from '@/api/projects'
+import { AddRow } from '@/components/AddRow'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { FitScrollArea } from '@/components/FitScrollArea'
+import { Segmented } from '@/components/ui/segmented'
 import { formatMinutes } from '@/lib/duration'
 import type { Project } from '@/lib/tauri-bindings'
 import { useTodayLine } from '@/api/plans'
@@ -30,13 +26,11 @@ import { useUIStore } from '@/store/ui-store'
 import { dateLabel } from '@/pages/tasks/dates'
 import { ModuleSection } from './ModuleSection'
 import { ProjectBoard } from './ProjectBoard'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ProjectHealthBadge } from '@/pages/plans/ProjectHealthBadge'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { ProjectDialog } from './ProjectDialog'
 import { RoundBanner } from './RoundBanner'
 import { ExportDialog } from '@/pages/export/ExportDialog'
-import { isEnter } from '@/lib/keys'
 
 export function ProjectPage({ projectId }: { projectId: number }) {
   const project = useProjects().data?.find(p => p.id === projectId)
@@ -77,14 +71,17 @@ function ProjectView({ project }: { project: Project }) {
   ].filter(Boolean)
 
   return (
-    <div className="flex h-full flex-col gap-3 px-5 py-4">
-      <header className="flex items-start gap-3">
+    <div className="flex h-full flex-col gap-4 px-8 pt-6">
+      <header className="relative flex items-start gap-2">
+        {/* In the margin, so the name starts where every page's title does. */}
         <span
-          className="mt-2 size-3 rounded-full"
+          className="absolute -start-5 top-[11px] size-3 rounded-full"
           style={{ background: project.color }}
         />
-        <div className="flex-1">
-          <h1 className="text-xl font-semibold">{project.name}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[22px] font-semibold tracking-tight break-words">
+            {project.name}
+          </h1>
           <p className="text-sm text-muted-foreground">{dates.join(', ')}</p>
           <p className="text-sm text-muted-foreground">
             {t('projects.progress', {
@@ -109,23 +106,18 @@ function ProjectView({ project }: { project: Project }) {
           )}
           <ProjectHealthBadge projectId={project.id} />
         </div>
-        <ToggleGroup
-          type="single"
-          size="sm"
-          variant="outline"
+        <Segmented
           value={view}
-          onValueChange={v => v && setView(v as 'list' | 'board')}
-        >
-          <ToggleGroupItem value="list" aria-label={t('projects.listView')}>
-            <ListIcon className="size-4" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="board" aria-label={t('projects.boardView')}>
-            <KanbanIcon className="size-4" />
-          </ToggleGroupItem>
-        </ToggleGroup>
+          options={(['list', 'board'] as const).map(v => ({
+            value: v,
+            label: t(`projects.${v}View`),
+          }))}
+          onChange={setView}
+          label={t('projects.viewLabel')}
+        />
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => setExporting(true)}
           aria-label={t('export.button')}
         >
@@ -133,7 +125,7 @@ function ProjectView({ project }: { project: Project }) {
         </Button>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => setEditing(true)}
           aria-label={t('projects.edit')}
         >
@@ -141,7 +133,7 @@ function ProjectView({ project }: { project: Project }) {
         </Button>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => setConfirmDelete(true)}
           aria-label={t('projects.delete')}
         >
@@ -154,8 +146,8 @@ function ProjectView({ project }: { project: Project }) {
       {view === 'board' ? (
         <ProjectBoard projectId={project.id} modules={modules} tasks={tasks} />
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col gap-4 pr-3">
+        <FitScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col gap-4 pe-3 pb-6">
             {modules.map(module => (
               <ModuleSection
                 key={module.id}
@@ -169,19 +161,19 @@ function ProjectView({ project }: { project: Project }) {
               module={null}
               tasks={ungrouped}
             />
-            <input
+            <AddRow
+              gutter
               value={moduleName}
-              onChange={e => setModuleName(e.target.value)}
-              onKeyDown={e => {
-                if (!isEnter(e) || moduleName.trim() === '') return
+              onChange={setModuleName}
+              onAdd={() => {
+                if (moduleName.trim() === '') return
                 addModule.mutate({ projectId: project.id, name: moduleName })
                 setModuleName('')
               }}
               placeholder={t('projects.addModule')}
-              className="h-8 rounded-md px-3 text-sm outline-none placeholder:text-muted-foreground hover:bg-accent/40"
             />
           </div>
-        </ScrollArea>
+        </FitScrollArea>
       )}
 
       <ExportDialog

@@ -5,16 +5,16 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BookPlusIcon, Loader2Icon, SearchIcon } from 'lucide-react'
+import { Loader2Icon, SearchIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { errorText, useAddPaper, usePaperCounts, usePapers } from '@/api/papers'
+import { AddRow } from '@/components/AddRow'
 import { FilterChip } from '@/components/FilterChip'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ListDetail } from '@/components/ListDetail'
 import type { ReadingStatus } from '@/lib/tauri-bindings'
 import { PaperDetail } from './PaperDetail'
 import { PaperRow } from './PaperRow'
 import { READING_COLOR, READING_STATUSES } from './format'
-import { isEnter } from '@/lib/keys'
 
 export function PapersPage() {
   const { t } = useTranslation()
@@ -42,23 +42,20 @@ export function PapersPage() {
   const statusCount = new Map(counts?.byStatus ?? [])
 
   return (
-    <div className="flex h-full flex-col gap-3 px-5 pt-3 pb-4">
-      <div className="flex items-center gap-2 rounded-md border px-3">
-        {addPaper.isPending ? (
-          <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
-        ) : (
-          <BookPlusIcon className="size-4 text-muted-foreground" />
-        )}
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => isEnter(e) && add()}
-          placeholder={
-            addPaper.isPending ? t('papers.adding') : t('papers.addPlaceholder')
-          }
-          className="h-9 flex-1 bg-transparent text-sm outline-none"
-        />
-      </div>
+    <div className="flex h-full flex-col gap-3 px-8 pt-4">
+      <AddRow
+        value={draft}
+        onChange={setDraft}
+        onAdd={add}
+        placeholder={
+          addPaper.isPending ? t('papers.adding') : t('papers.addPlaceholder')
+        }
+        icon={
+          addPaper.isPending && (
+            <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" />
+          )
+        }
+      />
       <div className="flex flex-wrap items-center gap-1.5">
         <FilterChip
           active={status === null}
@@ -76,19 +73,19 @@ export function PapersPage() {
             count={statusCount.get(s) ?? 0}
           />
         ))}
-        <div className="ml-auto flex items-center gap-1.5 rounded-md border px-2">
+        <div className="ms-auto flex h-8 items-center gap-1.5 rounded-md border px-2">
           <SearchIcon className="size-3.5 text-muted-foreground" />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder={t('papers.search')}
-            className="h-7 w-52 bg-transparent text-xs outline-none"
+            className="w-48 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 gap-4">
-        <ScrollArea className="w-96 shrink-0">
-          <div className="flex flex-col gap-2 pr-3">
+      <ListDetail
+        list={
+          <>
             {papers.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 {t('papers.empty')}
@@ -102,20 +99,18 @@ export function PapersPage() {
                 onSelect={() => setSelected(paper.id)}
               />
             ))}
-          </div>
-        </ScrollArea>
-        <ScrollArea className="min-w-0 flex-1">
-          <div className="pr-3">
-            {selected === null ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {t('papers.pickOne')}
-              </p>
-            ) : (
-              <PaperDetail id={selected} onDeleted={() => setSelected(null)} />
-            )}
-          </div>
-        </ScrollArea>
-      </div>
+          </>
+        }
+        detail={
+          selected === null ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {t('papers.pickOne')}
+            </p>
+          ) : (
+            <PaperDetail id={selected} onDeleted={() => setSelected(null)} />
+          )
+        }
+      />
     </div>
   )
 }

@@ -6,15 +6,15 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import {
   useCreateTask,
   useFilteredTasks,
   useTasks,
   useToday,
 } from '@/api/tasks'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { isEnter } from '@/lib/keys'
+import { AddRow } from '@/components/AddRow'
+import { FitScrollArea } from '@/components/FitScrollArea'
 import { DayStrip } from '@/pages/plans/DayStrip'
 import { SafetyLineCard } from '@/pages/plans/SafetyLineCard'
 import { useUIStore } from '@/store/ui-store'
@@ -86,23 +86,17 @@ export function TaskListPage() {
         {view === 'MyDay' && <SafetyLineCard />}
         {filtering && <TaskFilters filter={filter} onChange={setFilter} />}
 
-        <ScrollArea className="min-h-0 flex-1">
+        <FitScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col pe-3 pb-6">
             {canAdd && (
-              // A ledger row like the tasks under it: the + sits where their
-              // checkboxes are.
-              <div className="mb-1 flex h-10 items-center gap-3 rounded-md bg-muted px-2 focus-within:bg-background focus-within:ring-1 focus-within:ring-input">
-                <span className="-me-1.5 w-4 shrink-0" />
-                <PlusIcon className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  onKeyDown={e => isEnter(e) && add()}
-                  placeholder={t('tasks.addPlaceholder')}
-                  aria-label={t('tasks.addPlaceholder')}
-                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
+              <AddRow
+                gutter
+                className="mb-1"
+                value={draft}
+                onChange={setDraft}
+                onAdd={add}
+                placeholder={t('tasks.addPlaceholder')}
+              />
             )}
             {isLoading && (
               <p className="text-sm text-muted-foreground">
@@ -154,7 +148,7 @@ export function TaskListPage() {
 
             {view === 'MyDay' && today && <ToSchedule today={today} />}
           </div>
-        </ScrollArea>
+        </FitScrollArea>
       </div>
       {view === 'MyDay' && (
         <div className="hidden lg:flex">

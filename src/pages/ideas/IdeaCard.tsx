@@ -1,5 +1,5 @@
 /**
- * One idea in the list: title, target venue, priority flag, description,
+ * One idea's row in the list: title, target venue, priority flag, description,
  * a segmented progress bar with the current step, days left and tags.
  */
 import { useTranslation } from 'react-i18next'
@@ -38,8 +38,8 @@ export function IdeaCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        'flex w-full flex-col gap-1.5 rounded-md border bg-card p-3 text-left hover:bg-accent/40',
-        selected && 'border-primary bg-accent/60'
+        'flex w-full flex-col gap-1.5 rounded-md px-2 py-2.5 text-start hover:bg-foreground/[0.04]',
+        selected && 'bg-selected hover:bg-selected'
       )}
     >
       <div className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export function IdeaCard({
           {idea.title}
         </span>
         {idea.venue && (
-          <span className="shrink-0 rounded bg-primary/10 px-1.5 text-[10px] font-medium text-primary">
+          <span className="shrink-0 rounded bg-primary/10 px-1.5 text-xs font-medium text-primary">
             {idea.venue}
           </span>
         )}
@@ -75,23 +75,23 @@ export function IdeaCard({
       )}
       {idea.stepCount > 0 && (
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 gap-0.5">
+          <div className="flex min-w-16 flex-1 gap-0.5">
             {Array.from({ length: idea.stepCount }, (_, i) => (
               <div
                 key={i}
                 className={cn(
                   'h-1 flex-1 rounded-full',
-                  i < idea.stepsDone ? 'bg-primary' : 'bg-muted'
+                  i < idea.stepsDone ? 'bg-primary' : 'bg-foreground/10'
                 )}
               />
             ))}
           </div>
-          <span className="shrink-0 text-[11px] text-muted-foreground">
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
             {idea.currentStep ?? t('ideas.allStepsDone')}
           </span>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground empty:hidden">
         {daysLeft !== null && (
           <span className={cn(daysLeft < 0 && 'text-destructive')}>
             {daysLeft >= 0
@@ -106,7 +106,7 @@ export function IdeaCard({
           </span>
         )}
         {idea.openProblems > 0 && (
-          <span className="flex items-center gap-0.5 text-amber-600">
+          <span className="flex items-center gap-0.5 text-soon">
             <AlertTriangleIcon className="size-3" />
             {idea.openProblems}
           </span>

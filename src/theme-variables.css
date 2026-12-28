@@ -34,6 +34,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-soon: var(--soon);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -77,6 +78,7 @@
   --accent: #f0f0f0;
   --accent-foreground: #1b1b1b;
   --destructive: #c50f1f;
+  --soon: #b45309; /* due soon or needs a look; red is for late */
   --border: #e5e5e5;
   --input: #d1d1d1;
   --ring: #0f6cbd;
@@ -114,6 +116,7 @@
   --accent: #2e2e2e;
   --accent-foreground: #f0f0f0;
   --destructive: #f1707b;
+  --soon: #fbbf24;
   --border: #333333;
   --input: #3d3d3d;
   --ring: #479ef5;

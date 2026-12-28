@@ -42,7 +42,7 @@ function Row({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm hover:bg-accent/60"
+      className="flex items-center gap-2 rounded-md px-2 py-1 text-start text-sm hover:bg-foreground/[0.04]"
     >
       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       {children}
@@ -95,7 +95,7 @@ export function ActiveIdeas({ ideas }: { ideas: Idea[] }) {
             key={idea.id}
             type="button"
             onClick={() => openIdea(idea.id)}
-            className="flex flex-col gap-1 rounded-md px-1.5 py-1 text-start hover:bg-accent/60"
+            className="flex flex-col gap-1 rounded-md px-2 py-1 text-start hover:bg-foreground/[0.04]"
           >
             <div className="flex items-center gap-2 text-sm">
               <span
@@ -155,7 +155,7 @@ function DaysLeft({ days }: { days: number }) {
         days < 0
           ? 'text-destructive'
           : days <= 7
-            ? 'font-medium text-orange-500'
+            ? 'font-medium text-soon'
             : 'text-muted-foreground'
       )}
     >

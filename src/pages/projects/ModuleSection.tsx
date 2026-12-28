@@ -15,6 +15,7 @@ import {
   useSetModulePhase,
 } from '@/api/projects'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
+import { AddRow } from '@/components/AddRow'
 import { DatePicker } from '@/components/ui/date-picker'
 import { formatMinutes } from '@/lib/duration'
 import type { Module, Task } from '@/lib/tauri-bindings'
@@ -34,12 +35,12 @@ function PhaseControls({ module }: { module: Module }) {
     setPhase.mutate({ id: module.id, endDate, budget: typed.trim() || null })
 
   return (
-    <div className="ml-auto flex items-center gap-1.5">
+    <div className="ms-auto flex items-center gap-1.5">
       <DatePicker
         value={module.endDate ? parseDate(module.endDate) : undefined}
         onChange={d => save(d ? formatDate(d) : null, budget)}
         placeholder={t('projects.phaseNoEnd')}
-        className="h-7 w-36 text-xs"
+        className="h-8 w-36 text-xs"
       />
       <input
         value={budget}
@@ -49,7 +50,7 @@ function PhaseControls({ module }: { module: Module }) {
         placeholder={t('projects.phaseBudgetPlaceholder')}
         aria-label={t('projects.phaseBudget')}
         title={t('projects.phaseBudgetHint')}
-        className="h-7 w-24 rounded-md border bg-transparent px-2 text-right text-xs outline-none"
+        className="h-8 w-24 rounded-md border bg-transparent px-2 text-end text-xs outline-none"
       />
       {setPhase.error && (
         <span className="text-xs text-destructive">
@@ -100,7 +101,7 @@ export function ModuleSection({ projectId, module, tasks }: Props) {
 
   return (
     <section className="flex flex-col gap-1">
-      <div className="group flex items-center gap-2 px-1 pt-2">
+      <div className="group flex items-center gap-2 pt-2">
         {renaming ? (
           <input
             autoFocus
@@ -140,26 +141,24 @@ export function ModuleSection({ projectId, module, tasks }: Props) {
 
       <SortableTasks tasks={tasks} view="Tasks" />
 
-      <div className="flex items-center gap-2 rounded-md border border-dashed px-3">
-        <input
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          onKeyDown={e => isEnter(e) && add()}
-          placeholder={t('tasks.addPlaceholder')}
-          className="h-8 flex-1 bg-transparent text-sm outline-none"
-        />
+      <AddRow
+        gutter
+        value={title}
+        onChange={setTitle}
+        onAdd={add}
+        placeholder={t('tasks.addPlaceholder')}
+      >
         <input
           value={estimate}
           onChange={e => setEstimate(e.target.value)}
           onKeyDown={e => isEnter(e) && add()}
           placeholder={t('projects.estimatePlaceholder')}
-          className="h-8 w-20 bg-transparent text-right text-sm outline-none"
+          aria-label={t('projects.estimatePlaceholder')}
+          className="w-20 bg-transparent text-end text-sm outline-none placeholder:text-muted-foreground"
         />
-      </div>
+      </AddRow>
       {addTask.error && (
-        <p className="px-1 text-xs text-destructive">
-          {t('projects.badEstimate')}
-        </p>
+        <p className="text-xs text-destructive">{t('projects.badEstimate')}</p>
       )}
     </section>
   )

@@ -79,78 +79,84 @@ function CalendarBody({
   })
 
   return (
-    <div className="flex h-full">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 px-6 pt-5 pb-3">
-          <h1 className="flex-1 text-[22px] font-semibold tracking-tight">
-            {title}
-          </h1>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSubscriptions(true)}
-          >
-            <CalendarPlusIcon className="size-4" />
-            {t('calendars.button')}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setExporting(true)}>
-            {t('export.button')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setAnchor(null)}>
-            {t('calendar.today')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
-            aria-label={t('calendar.previous')}
-          >
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
-            aria-label={t('calendar.next')}
-          >
-            <ChevronRightIcon className="size-4" />
-          </Button>
-          <Segmented
-            value={mode}
-            options={(['month', 'week'] as const).map(m => ({
-              value: m,
-              label: t(`calendar.mode.${m}`),
-            }))}
-            onChange={setMode}
-            label={t('calendar.modeLabel')}
-          />
-        </header>
-        <div className="grid grid-cols-7 border-b border-l text-xs text-muted-foreground">
-          {WEEKDAYS.map(day => (
-            <div key={day} className="px-2 py-1.5">
-              {t(`calendar.weekday.${day}`)}
-            </div>
-          ))}
+    <div className="flex h-full flex-col">
+      {/* Over the panel too: beside it, a small window has no room for the
+          title and the buttons in one row. */}
+      <header className="flex items-center gap-2 px-8 pt-6 pb-4">
+        <h1 className="flex-1 text-[22px] font-semibold tracking-tight whitespace-nowrap">
+          {title}
+        </h1>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setSubscriptions(true)}
+        >
+          <CalendarPlusIcon className="size-4" />
+          {t('calendars.button')}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setExporting(true)}>
+          {t('export.button')}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setAnchor(null)}>
+          {t('calendar.today')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
+          aria-label={t('calendar.previous')}
+        >
+          <ChevronLeftIcon className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
+          aria-label={t('calendar.next')}
+        >
+          <ChevronRightIcon className="size-4" />
+        </Button>
+        <Segmented
+          value={mode}
+          options={(['month', 'week'] as const).map(m => ({
+            value: m,
+            label: t(`calendar.mode.${m}`),
+          }))}
+          onChange={setMode}
+          label={t('calendar.modeLabel')}
+        />
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col ps-8">
+          <div className="grid grid-cols-7 border-b border-l text-xs text-muted-foreground">
+            {WEEKDAYS.map(day => (
+              <div key={day} className="px-2 py-1.5">
+                {t(`calendar.weekday.${day}`)}
+              </div>
+            ))}
+          </div>
+          <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 overflow-y-auto border-l">
+            {range.weeks.flat().map(date => (
+              <DayCell
+                key={date}
+                date={date}
+                today={today}
+                outside={
+                  mode === 'month' && parseDate(date).getMonth() !== month
+                }
+                tall={mode === 'week'}
+                tasks={tasksOn(date)}
+                events={eventsOn(events, date)}
+                note={noteOn.get(date)}
+                override={overrideOn.get(date)}
+                colors={colors}
+                onOpen={setOpenDay}
+              />
+            ))}
+          </div>
         </div>
-        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 overflow-y-auto border-l">
-          {range.weeks.flat().map(date => (
-            <DayCell
-              key={date}
-              date={date}
-              today={today}
-              outside={mode === 'month' && parseDate(date).getMonth() !== month}
-              tall={mode === 'week'}
-              tasks={tasksOn(date)}
-              events={eventsOn(events, date)}
-              note={noteOn.get(date)}
-              override={overrideOn.get(date)}
-              colors={colors}
-              onOpen={setOpenDay}
-            />
-          ))}
-        </div>
+        <UnscheduledPanel colors={colors} />
       </div>
-      <UnscheduledPanel colors={colors} />
       <CalendarsDialog open={subscriptions} onOpenChange={setSubscriptions} />
       <ExportDialog
         scope={{ kind: mode === 'month' ? 'Month' : 'Week', date: current }}
