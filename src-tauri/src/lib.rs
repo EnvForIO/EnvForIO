@@ -120,6 +120,7 @@ pub fn run() {
             app.manage(state);
             // The overview's machines are read only once a window watches them.
             desktop::monitor::start(app.handle(), machines);
+            desktop::job_notice::listen(app.handle());
             desktop::refresh::start(app.handle());
 
             // The tray keeps EnvForIO reachable after its window is closed.

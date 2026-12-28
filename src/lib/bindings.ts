@@ -702,9 +702,20 @@ async setMachineAlerts(target: MonitorTarget, on: boolean) : Promise<Result<Moni
 }
 },
 /**
+ * Running jobs on the machines with alerts on.
+ */
+async listRunningJobs() : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_running_jobs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Ended jobs the user has not cleared, newest first.
  */
-async listEndedJobs() : Promise<Result<EndedJob[], AppError>> {
+async listEndedJobs() : Promise<Result<JobRecord[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_ended_jobs") };
 } catch (e) {
@@ -712,9 +723,61 @@ async listEndedJobs() : Promise<Result<EndedJob[], AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async dismissEndedJobs(ids: number[]) : Promise<Result<EndedJob[], AppError>> {
+async dismissEndedJobs(ids: number[]) : Promise<Result<JobRecord[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("dismiss_ended_jobs", { ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Newest first, at most `limit`; an empty search finds all.
+ */
+async listPastJobs(search: string, limit: number) : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_past_jobs", { search, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The runs with a result connected to an idea, newest first.
+ */
+async listIdeaJobs(ideaId: number) : Promise<Result<JobRecord[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_idea_jobs", { ideaId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The ideas a run can be connected to, recent ones first.
+ */
+async listJobIdeas() : Promise<Result<JobIdea[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_job_ideas") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeJob(id: number, change: JobChange) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_job", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Says in the system's own way that a job has ended.
+ */
+async notifyJobEnded(id: number, title: string, body: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("notify_job_ended", { id, title, body }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1552,12 +1615,6 @@ export type Edition = { id: string; year: number; link: string; date: string; pl
  * The project planned for this edition, if the user made one.
  */
 projectId?: number | null }
-export type EndedJob = { id: number; target: MonitorTarget; name: string; gpus: number[]; startedAt: number; 
-/**
- * It ended after this and before `ended_at`: far apart when nothing
- * could read the machine in between (EnvForIO closed, no network).
- */
-lastSeenAt: number; endedAt: number }
 export type Export = { title: string; rows: ExportRow[] }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Project"; id: number }
@@ -1621,6 +1678,21 @@ export type IdeaTodo = { id: number; ideaId: number; title: string; dueDate: str
  */
 export type IdeaUpdate = { title: string; description: string; status: IdeaStatus; priority: number; isPinned: boolean; venue: string; deadline: string | null; tagIds: number[] }
 export type ItemStatus = "All" | "WithDeadline" | "Done"
+/**
+ * One edit of a job's record. One field at a time, so that a text saved
+ * late cannot undo a choice made meanwhile.
+ */
+export type JobChange = { aim: string } | { result: string } | { link: string } | { outcome: Outcome | null } | { idea: number | null }
+/**
+ * An idea as a job refers to it.
+ */
+export type JobIdea = { id: number; title: string }
+export type JobRecord = { id: number; target: MonitorTarget; pid: number; name: string; gpus: number[]; startedAt: number; 
+/**
+ * It ended after this and before `ended_at`: far apart when nothing
+ * could read the machine in between (EnvForIO closed, no network).
+ */
+lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: string; outcome: Outcome | null; link: string; idea: JobIdea | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
 export type LibraryFilter = { 
 /**
@@ -1655,6 +1727,10 @@ export type Module = { id: number; projectId: number; name: string; sortOrder: n
 export type MonitorTarget = { kind: "local" } | { kind: "wsl"; distro: string } | { kind: "ssh"; host: string }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
+/**
+ * How the user judges a run. EnvForIO cannot tell a success from a crash.
+ */
+export type Outcome = "Worked" | "Failed" | "Unclear"
 export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.

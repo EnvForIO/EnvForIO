@@ -21,7 +21,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 
 ## Tasks
 
-- **My Day**: what you are doing today. It holds the tasks planned for today, the tasks due today, and overdue tasks that are still open. At the top are today's safety line and a line of note for the day. At the bottom, **To schedule** lists open tasks with no day to do them on.
+- **My Day**: what you are doing today. It holds the tasks planned for today, the tasks due today, and overdue tasks that are still open. At the top are a line about your servers, if you added any (jobs running and ended, GPUs free, and when that was last read; click it to open Monitor), today's safety line and a line of note for the day. At the bottom, **To schedule** lists open tasks with no day to do them on.
 - **Two dates per task**: **Do on** is the day you plan to work on it, **Due** is its deadline. A task shows on both days everywhere: My Day, Todo Duo, the calendar and the heatmap. "Add to My Day" sets **Do on** to today. A task you planned for a day and did not finish goes back to **To schedule** the next day; it does not move to today by itself.
 - **Important**: flagged tasks.
 - **Tasks**: every task that is not in a project. Filters at the top narrow it down:
@@ -124,7 +124,7 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
     - **Todos**: tasks with optional due dates. They are real tasks, so they show in My Day, Tasks (with deadline, all projects), the calendar and the heatmap.
     - **Notes**: Markdown with LaTeX.
     - **Problems**: each with its solution.
-    - **Log**: dated entries.
+    - **Log**: dated entries, and the results of runs you connected to the idea (see Monitor).
     - **Papers**: papers from the library attached to the idea. Click a title to open the paper in the Library.
   - **Project link**: link an idea to a project and its todos become that project's tasks, so they count toward its safety line once estimated.
   - **Target conference**: if the idea's venue is a conference on ccfddl's list (for example MICCAI), the idea shows its next deadline. **Plan submission** opens the new-project dialog for that round; the project it makes is linked to the idea. This is also how to keep an eye on a conference you have not committed to yet.
@@ -151,7 +151,11 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
     - Only jobs EnvForIO has seen are followed, so open Monitor once after starting one. EnvForIO then checks the server once a minute while it is in the tray, over one SSH connection, and stops when none of your jobs is left there.
     - The notification comes one to two minutes after the end. It cannot tell a finished job from a crashed one, and runs under a minute are not reported.
     - If the connection was lost or EnvForIO was closed when a job ended, you are told at the next reading, with the times it ended between.
-    - Ended jobs stay under **Ended** until you clear them.
+    - Ended jobs stay under **Ended** until you answer or clear them.
+    - Clicking the notification while it is on screen opens EnvForIO at that job. Later, from the notification centre, Windows does not pass the click on.
+  - **What a run showed**: under an ended job, type a sentence and press Enter. The job leaves the list and is kept in **Past runs** with your answer. On the way you can mark it **Worked**, **Failed** or **Unclear** and connect it to an idea, whose Log then shows it. The cross clears a job without an answer.
+    - **What is it testing?** under a running job takes a note for later; it is there when the job ends. This needs alerts on for that server.
+  - **Past runs** (top right of My jobs): every ended job, newest first, by day. Search by script, server, idea or your own words, change anything you wrote, or add a link to the run's page (on W&B, for example). Deleting an idea keeps its runs.
   - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds.
   - **Who is using them**: GPUs and memory per person. Click one to outline their GPUs below. If a name is you as well (root in a container, a shared account), click it and choose **… is also me**.
   - **Every GPU**, coloured by whose it is: blue is yours, grey someone else's, green free. A dashed one has its memory taken but has not computed for 10 seconds.

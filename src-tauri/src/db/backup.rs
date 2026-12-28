@@ -245,6 +245,8 @@ fn checked(side: &Path) -> AppResult<Connection> {
 mod tests {
     use super::super::open;
     use super::*;
+    use crate::entity::job::JobChange;
+    use crate::service::machines::records;
     use chrono::Days;
 
     /// An empty folder of this test's own, deleted at the end.
@@ -424,6 +426,43 @@ mod tests {
             )
             .unwrap();
         assert_eq!((running, minutes), (0, 30));
+    }
+
+    #[test]
+    fn results_come_back_and_a_backup_from_before_them_still_fits() {
+        let dir = Folder::new("results");
+        let path = dir.0.join("envio.db");
+        let copies = folder(&path);
+        fs::create_dir_all(&copies).unwrap();
+        // Of version 23, when jobs had no results: one ended, one cleared.
+        let old = Connection::open(copies.join("daily_2026-12-01_090000.db")).unwrap();
+        for sql in &MIGRATIONS[..23] {
+            old.execute_batch(sql).unwrap();
+        }
+        old.execute_batch(
+            "PRAGMA user_version = 23;
+             INSERT INTO jobs (id, machine_kind, machine_name, pid, name, gpus, started_at,
+                               last_seen_at, ended_at, dismissed)
+             VALUES (1, 'ssh', 'lab', 7, 'a.py', '0', 0, 90000, 90000, 0),
+                    (2, 'ssh', 'lab', 8, 'b.py', '1', 0, 90000, 90000, 1);",
+        )
+        .unwrap();
+        drop(old);
+
+        let mut conn = open(&path).unwrap();
+        restore(&mut conn, &copies, "daily_2026-12-01_090000.db", at(1, 0)).unwrap();
+        let runs = |conn: &Connection| -> Vec<String> {
+            let runs = records::past(conn, "", 10).unwrap();
+            runs.into_iter().map(|r| r.name + &r.result).collect()
+        };
+        assert_eq!(runs(&conn), ["b.py", "a.py"]);
+        assert_eq!(records::ended(&conn).unwrap().len(), 1);
+
+        records::change(&conn, 1, &JobChange::Result(" helps".into())).unwrap();
+        save(&conn, &copies, BackupKind::Daily, at(2, 0)).unwrap();
+        records::change(&conn, 1, &JobChange::Result("lost".into())).unwrap();
+        restore(&mut conn, &copies, "daily_2026-12-03_090000.db", at(3, 0)).unwrap();
+        assert_eq!(runs(&conn), ["b.py", "a.pyhelps"]);
     }
 
     #[test]

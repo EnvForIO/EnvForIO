@@ -38,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0021_subtasks.sql"),
     include_str!("../../migrations/0022_jobs.sql"),
     include_str!("../../migrations/0023_zotero.sql"),
+    include_str!("../../migrations/0024_job_results.sql"),
 ];
 
 /// Open (or create) the database file and migrate it, after saving a copy

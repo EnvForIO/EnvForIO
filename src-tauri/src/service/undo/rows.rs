@@ -56,6 +56,7 @@ impl Row {
         let stamp = match self.table.as_str() {
             "tags" => "name",
             "feed_items" => "guid",
+            "jobs" => "started_at",
             _ => "created_at",
         };
         Key {

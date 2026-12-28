@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest'
 import type {
   GpuProcess,
   GpuSample,
+  JobRecord,
   MonitorTarget,
   Sample,
 } from '@/lib/tauri-bindings'
-import { freeCards, ME, myJobs, people, readCards, UNKNOWN } from './facts'
+import {
+  freeCards,
+  ME,
+  myJobs,
+  people,
+  readCards,
+  recordOf,
+  UNKNOWN,
+} from './facts'
 
 const GB = 1024 ** 3
 const lab: MonitorTarget = { kind: 'ssh', host: 'lab' }
@@ -198,5 +207,25 @@ describe('the three questions', () => {
       { owner: 'chen', cards: 2, memory: 30 * GB },
       { owner: UNKNOWN, cards: 1, memory: 10 * GB },
     ])
+  })
+})
+
+describe('the record of a running job', () => {
+  const mine = program(8, 'me', { mine: true, job: 7, name: 'train.py' })
+  const [job] = myJobs(readCards([now(lab, gpu(0, { processes: [mine] }))], []))
+  const record = (change: Partial<JobRecord>) =>
+    ({ target: lab, pid: 7, lastSeenAt: 0, ...change }) as JobRecord
+  const find = (change: Partial<JobRecord>) =>
+    job && recordOf(job, [record(change)], 60_000) // it started at 0
+
+  it('is found by its launcher or one of its programs', () => {
+    expect(find({})).toBeDefined()
+    expect(find({ pid: 8 })).toBeDefined()
+    expect(find({ pid: 9 })).toBeUndefined()
+    expect(find({ target: { kind: 'ssh', host: 'dgx' } })).toBeUndefined()
+  })
+
+  it('is not that of an older job with the same process id', () => {
+    expect(find({ lastSeenAt: -200_000 })).toBeUndefined()
   })
 })

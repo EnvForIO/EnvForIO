@@ -8,7 +8,6 @@ use tauri::{State, WebviewWindow};
 
 use crate::config::AppState;
 use crate::desktop::monitor::Monitor;
-use crate::entity::job::EndedJob;
 use crate::entity::monitor::{MachineInfo, MachineSample, MonitorTarget};
 use crate::errors::AppResult;
 use crate::providers::monitor::targets;
@@ -103,17 +102,4 @@ pub fn set_machine_alerts(
     on: bool,
 ) -> AppResult<Vec<MonitorTarget>> {
     machines::alerts::set(&state.db(), &target, on)
-}
-
-/// Ended jobs the user has not cleared, newest first.
-#[tauri::command]
-#[specta::specta]
-pub fn list_ended_jobs(state: State<'_, AppState>) -> AppResult<Vec<EndedJob>> {
-    machines::jobs::ended(&state.db())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn dismiss_ended_jobs(state: State<'_, AppState>, ids: Vec<i64>) -> AppResult<Vec<EndedJob>> {
-    machines::jobs::dismiss(&state.db(), &ids)
 }

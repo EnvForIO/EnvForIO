@@ -13,6 +13,7 @@
 import type {
   GpuProcess,
   GpuSample,
+  JobRecord,
   MonitorTarget,
   Sample,
 } from '@/lib/tauri-bindings'
@@ -114,6 +115,7 @@ export function readCards(readings: Reading[], myNames: string[]): Card[] {
 export interface Job {
   id: string
   target: MonitorTarget
+  pids: number[] // the program its workers share, then theirs
   name: string // the script, else "root, PID 1234"
   gpus: number[]
   memoryUsed: number
@@ -127,10 +129,12 @@ export function myJobs(cards: Card[]): Job[] {
   for (const { target, gpu, programs } of cards) {
     for (const { process, owner } of programs) {
       if (owner !== ME) continue
-      const id = `${targetId(target)}:${process.job || process.pid}`
+      const pid = process.job || process.pid
+      const id = `${targetId(target)}:${pid}`
       const job = jobs.get(id) ?? {
         id,
         target,
+        pids: [pid],
         name: process.name || `${process.user}, PID ${process.pid}`,
         gpus: [],
         memoryUsed: 0,
@@ -141,6 +145,7 @@ export function myJobs(cards: Card[]): Job[] {
         job.gpus.push(gpu.index)
         job.memoryTotal += gpu.memoryTotal ?? 0
       }
+      job.pids.push(process.pid)
       job.memoryUsed += process.gpuMemory ?? 0
       if (process.runningSecs !== null) {
         job.runningSecs = Math.max(job.runningSecs ?? 0, process.runningSecs)
@@ -150,6 +155,25 @@ export function myJobs(cards: Card[]): Job[] {
   }
   return [...jobs.values()].sort(
     (a, b) => (b.runningSecs ?? 0) - (a.runningSecs ?? 0)
+  )
+}
+
+/** A launcher that starts its next worker within this is the same job. */
+const SAME_JOB_MS = 150_000
+
+/** Rust's record of a job on a machine with alerts on, once it has one.
+ *  One that started after the record was last seen only has its process id. */
+export function recordOf(
+  job: Job,
+  running: JobRecord[],
+  now: number
+): JobRecord | undefined {
+  const startedAt = now - (job.runningSecs ?? Infinity) * 1000
+  return running.find(
+    record =>
+      targetId(record.target) === targetId(job.target) &&
+      job.pids.includes(record.pid) &&
+      startedAt <= record.lastSeenAt + SAME_JOB_MS
   )
 }
 

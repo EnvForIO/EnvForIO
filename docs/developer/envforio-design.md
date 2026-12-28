@@ -37,6 +37,8 @@ A ledger-style task list with a strip of today's hours, in Windows 11's own look
 - **Charts** (`pages/stats/`): every bar column has a faint track, so an empty period still reads as a chart, with one line saying it is empty; today's column is solid blue and keeps its label. The year heatmap fills the width, with month and weekday labels and a less-to-more key. Label placement and heatmap levels are in `chart-layout.ts`, with tests.
 - **Monitor** has two views. Machines is coloured by load (green, yellow, red). Jobs is coloured by whose a GPU is: blue is the user's, grey someone else's, dashed held without computing, green free; its rules are in `components/monitor/jobs/facts.ts`.
 - **Job alerts** are off until switched on for a server. With no window watching, `desktop/monitor.rs` reads once a minute only the servers with alerts on and a job still running; whether a job has ended is decided in `domain/job_end.rs`, and a failed reading never counts.
+- **Results of runs** are columns of the `jobs` row (`service/machines/records.rs`), written one field at a time (`JobChange`), so a text saved late cannot undo a choice. Deleting an idea only clears the connection. A job that is no longer followed (alerts off, machine removed, backup restored) is deleted unless the user wrote on it; then it stays with `followed = 0`, and the next reading that shows it takes it up again. Text fields for runs are `components/monitor/jobs/RunText.tsx`, which also saves when its row goes away while typing.
+- **The machines on My Day** (`pages/tasks/MachinesLine.tsx`) show what was read anyway, with the time of the oldest part (`components/monitor/jobs/glance.ts`); they never start a reading.
 - **No middle dots** joining facts: commas in a phrase, separate spans with space for two facts.
 - **Access**: one focus ring for every control (`App.css`); text can be selected except in chrome; checkboxes and radios are native inputs; `::selection`, `scrollbar-color`, `accent-color` and `color-scheme` follow the theme.
 - **Checks**: `npm run dev` opens the frontend in a browser at localhost:1420 with the backend mocked (`src/dev/browser-mock.ts`, answers recorded into the git-ignored `src/dev/fixture.local.json`), so the skills' checkers can run on it.
@@ -131,7 +133,7 @@ EnvForIO/
       │     ├─ factory.rs   Builds the implementation for the selected target
       │     ├─ local.rs  remote.rs (WSL and SSH)  targets.rs
       │     └─ nvidia.rs    NVIDIA readings through NVML
-      ├─ desktop/         Desktop features outside business logic: tray.rs  duo.rs  monitor.rs  refresh.rs
+      ├─ desktop/         Desktop features outside business logic: tray.rs  duo.rs  monitor.rs  job_notice.rs  refresh.rs
       └─ commands/        Commands kept from the template: preferences, quick pane, recovery, notifications
 ```
 

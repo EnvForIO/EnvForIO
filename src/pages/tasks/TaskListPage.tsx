@@ -1,7 +1,7 @@
 /**
  * The middle pane: the selected list's title, an "Add a task" row, open
  * tasks as ledger rows, and a folded "Completed" section. My Day also has
- * today's safety line on top and the strip of today's hours at the right.
+ * the machines in one line and today's safety line on top and the strip of today's hours at the right.
  * The Tasks list also has filters (status and project).
  */
 import { useState } from 'react'
@@ -21,6 +21,7 @@ import { useUIStore } from '@/store/ui-store'
 import { dateLabel } from './dates'
 import { SortableTasks } from './SortableTasks'
 import { POOL, type TaskFilter } from './filter'
+import { MachinesLine } from './MachinesLine'
 import { flatten, nest } from './nest'
 import { TaskFilters } from './TaskFilters'
 import { TodayNote } from './TodayNote'
@@ -80,6 +81,7 @@ export function TaskListPage() {
               </span>
             )}
           </div>
+          {view === 'MyDay' && <MachinesLine />}
           {view === 'MyDay' && today && <TodayNote today={today} />}
         </header>
 

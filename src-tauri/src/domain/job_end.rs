@@ -107,6 +107,14 @@ pub fn is_same(followed: &FollowedJob, seen: &RunningJob, at: i64) -> bool {
         || (seen.name == followed.name && at - started_at >= had_run)
 }
 
+/// Is it the job that was left unfollowed at some time? Clocks aside: what
+/// had started by then with this process id is that job, however long ago.
+pub fn goes_on(left: &FollowedJob, seen: &RunningJob) -> bool {
+    let same_program = left.pid == seen.pid || seen.members.contains(&left.pid);
+    let by_then = left.last_seen_at + SAME_JOB_MS;
+    same_program && seen.started_at.is_some_and(|started| started <= by_then)
+}
+
 /// What a reading at `at` says of a followed job.
 pub fn fate(followed: &FollowedJob, seen: &[RunningJob], at: i64) -> Fate {
     if seen.iter().any(|s| is_same(followed, s, at)) {

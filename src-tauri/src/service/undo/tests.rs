@@ -69,6 +69,7 @@ fn everything(conn: &Connection) -> String {
         "modules",
         "tasks",
         "time_entries",
+        "jobs",
     ]
     .iter()
     .map(|table| {
@@ -505,4 +506,59 @@ fn deletions_that_belong_together_go_back_in_order() {
     stack.undo_one(&mut conn, second).unwrap();
     stack.undo_one(&mut conn, first).unwrap();
     assert_eq!(everything(&conn), before);
+}
+
+/// A run of three hours with a result; returns its id.
+fn add_run(conn: &Connection, started_at: i64) -> i64 {
+    conn.execute(
+        "INSERT INTO jobs (machine_kind, machine_name, pid, name, gpus, started_at,
+                           last_seen_at, ended_at, result)
+         VALUES ('ssh', 'lab', 7, 'train.py', '0', ?1, ?1 + 10800000, ?1 + 10800000, 'it helps')",
+        params![started_at],
+    )
+    .unwrap();
+    conn.last_insert_rowid()
+}
+
+#[test]
+fn a_result_outlives_its_idea_and_goes_back_to_it() {
+    let (mut conn, mut stack) = (open_in_memory(), UndoStack::default());
+    let (idea, _, _) = full_idea(&mut conn);
+    let (kept, moved, gone) = (add_run(&conn, 1), add_run(&conn, 2), add_run(&conn, 3));
+    conn.execute("UPDATE jobs SET idea_id = ?1", params![idea])
+        .unwrap();
+    let before = everything(&conn);
+
+    remove(&mut conn, &mut stack, "ideas", idea);
+    assert_eq!(
+        count(&conn, "jobs WHERE result = 'it helps' AND idea_id IS NULL"),
+        3
+    );
+    undo(&mut stack, &mut conn);
+    assert_eq!(everything(&conn), before);
+
+    // Meanwhile one goes to another idea, and one makes way for a new run
+    // that gets its id.
+    remove(&mut conn, &mut stack, "ideas", idea);
+    let other = ideas::mutation::create(&mut conn, "Other").unwrap().id;
+    conn.execute(
+        "UPDATE jobs SET idea_id = ?1 WHERE id = ?2",
+        params![other, moved],
+    )
+    .unwrap();
+    conn.execute("DELETE FROM jobs WHERE id = ?1", params![gone])
+        .unwrap();
+    assert_eq!(add_run(&conn, 4), gone);
+    undo(&mut stack, &mut conn);
+    let title = |job: i64| -> Option<String> {
+        conn.query_row(
+            "SELECT i.title FROM jobs j LEFT JOIN ideas i ON i.id = j.idea_id WHERE j.id = ?1",
+            params![job],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(title(kept).as_deref(), Some("Idea"));
+    assert_eq!(title(moved).as_deref(), Some("Other"));
+    assert_eq!(title(gone), None);
 }
