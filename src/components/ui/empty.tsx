@@ -1,104 +1,52 @@
-import { cva, type VariantProps } from 'class-variance-authority'
-
+/**
+ * An empty pane or list: what is not there, why, and what to do next.
+ * Follows EmptyState of Astryx, Meta's design system (MIT).
+ */
 import { cn } from '@/lib/utils'
 
-function Empty({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="empty"
-      className={cn(
-        'flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12',
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function EmptyHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="empty-header"
-      className={cn(
-        'flex max-w-sm flex-col items-center gap-2 text-center',
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-const emptyMediaVariants = cva(
-  'flex shrink-0 items-center justify-center mb-2 [&_svg]:pointer-events-none [&_svg]:shrink-0',
-  {
-    variants: {
-      variant: {
-        default: 'bg-transparent',
-        icon: "bg-muted text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg:not([class*='size-'])]:size-6",
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-    },
-  }
-)
-
-function EmptyMedia({
+export function EmptyState({
+  title,
+  description,
+  icon,
+  compact = false,
+  inFlow = false,
+  children,
   className,
-  variant = 'default',
-  ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof emptyMediaVariants>) {
+}: {
+  title: string
+  description?: string
+  icon?: React.ReactNode
+  compact?: boolean // inside a list or a tile
+  inFlow?: boolean // on a page with more than this
+  children?: React.ReactNode // the next step: one button, two at most
+  className?: string
+}) {
   return (
     <div
-      data-slot="empty-icon"
-      data-variant={variant}
-      className={cn(emptyMediaVariants({ variant, className }))}
-      {...props}
-    />
-  )
-}
-
-function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="empty-title"
-      className={cn('text-lg font-medium tracking-tight', className)}
-      {...props}
-    />
-  )
-}
-
-function EmptyDescription({ className, ...props }: React.ComponentProps<'p'>) {
-  return (
-    <div
-      data-slot="empty-description"
+      data-empty // see .page-measure
       className={cn(
-        'text-muted-foreground [&>a:hover]:text-primary text-sm/relaxed [&>a]:underline [&>a]:underline-offset-4',
+        'flex flex-col items-center text-center',
+        compact ? 'gap-2 px-4 py-6' : 'gap-4 px-6',
+        inFlow && 'py-6',
+        // Over its whole block, whatever it stands in: one height for all.
+        !compact &&
+          !inFlow &&
+          'pointer-events-none absolute inset-0 before:shrink-0 before:basis-[calc(38%-1rem)] *:pointer-events-auto',
         className
       )}
-      {...props}
-    />
-  )
-}
-
-function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="empty-content"
-      className={cn(
-        'flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance',
-        className
+    >
+      {icon && (
+        <span className="text-muted-foreground [&_svg]:size-6">{icon}</span>
       )}
-      {...props}
-    />
+      <div className="flex max-w-90 flex-col gap-1 text-balance">
+        <p className={compact ? 'text-ui font-medium' : 'type-section'}>
+          {title}
+        </p>
+        {description && (
+          <p className="text-ui text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {children && <div className="flex items-center gap-2">{children}</div>}
+    </div>
   )
-}
-
-export {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyDescription,
-  EmptyContent,
-  EmptyMedia,
 }

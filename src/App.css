@@ -3,6 +3,7 @@
 @import './theme-variables.css';
 @import './frame.css';
 @import './pages.css';
+@import './system-settings.css'; /* last: it changes the others */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -58,7 +59,8 @@
   }
 
   /* One keyboard focus ring for every control, shown at once. Text fields
-     keep their own field styles. */
+     keep their own field styles; a list that names its active row leaves the
+     ring to that row. */
   :where(
     button,
     a,
@@ -66,11 +68,19 @@
     [role='button'],
     [role='tab'],
     [role='menuitem'],
-    [tabindex]:not([tabindex='-1'])
+    [tabindex]:not([tabindex='-1'], [aria-activedescendant])
   ):focus-visible,
   :where(input[type='checkbox'], input[type='radio']):focus-visible {
     outline: 2px solid var(--ring) !important;
     outline-offset: 2px;
+  }
+  [tabindex][aria-activedescendant]:focus-visible {
+    outline: none; /* the browser's own */
+  }
+  /* These fill what scrolls or ends around them, which would cut a ring
+     outside of them. */
+  :where(.nav-item, .list-row):focus-visible {
+    outline-offset: -2px;
   }
 
   svg {
@@ -100,8 +110,8 @@
   }
 }
 
-/* The Monitor page: a light grey canvas with white tiles, the frame
-   itself; the green / yellow / red levels stay its own. */
+/* The Monitor page: its tiles are the blocks, on the ground itself; the
+   green / yellow / red levels are the --level-* tokens. */
 .monitor {
   --m-canvas: transparent;
   --m-tile: var(--card);
@@ -110,8 +120,30 @@
   --m-track: var(--muted);
   /* The Jobs view: a card in someone else's use, and a free one. */
   --m-taken: color-mix(in oklab, var(--foreground) 14%, var(--card));
-  --m-free: color-mix(in oklab, #34c759 16%, var(--card));
-  --m-free-line: color-mix(in oklab, #34c759 55%, var(--card));
+  --m-free: color-mix(in oklab, var(--level-ok-fill) 22%, var(--card));
+  /* Held without computing: hatched. */
+  --m-held: repeating-linear-gradient(
+    -45deg,
+    var(--m-taken) 0 2px,
+    transparent 2px 6px
+  );
+}
+/* In line with the text in the tiles below. */
+.monitor header {
+  padding-inline: var(--page-pad);
+}
+/* The scrollbar lies in the gap at the window's edge, not on the tiles. */
+/* The title row stands in a column that has gaps of its own. */
+.monitor .page-head {
+  margin-block-end: calc(var(--head-gap) - var(--gap));
+}
+/* Its scroll bar lies in the gap at the window's edge, so the tiles end where
+   the blocks of other pages do. */
+.monitor {
+  margin-inline-end: calc(var(--gap) * -1);
+}
+.monitor [data-slot='scroll-area-viewport'] {
+  padding-inline-end: var(--gap);
 }
 
 /* Motion only helps to follow a change. Without it, nothing is lost. */
@@ -120,20 +152,20 @@
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; /* a spinner would flicker */
     transition-duration: 0.01ms !important;
   }
 }
 
 /* Rendered Markdown (idea notes). Tailwind resets headings and lists, so put them back. */
 .markdown h1 {
-  font-size: 1.25rem;
+  font-size: 1.0625rem;
   font-weight: 600;
-  margin: 0.75rem 0 0.25rem;
+  margin: 1rem 0 0.25rem;
 }
 .markdown h2 {
-  font-size: 1.1rem;
   font-weight: 600;
-  margin: 0.75rem 0 0.25rem;
+  margin: 1rem 0 0.25rem;
 }
 .markdown h3 {
   font-weight: 600;
@@ -152,7 +184,7 @@
 }
 .markdown code {
   @apply font-mono;
-  font-size: 0.85em;
+  font-size: 0.93em;
   background: var(--muted);
   padding: 0.1rem 0.3rem;
   border-radius: 0.25rem;
@@ -160,7 +192,7 @@
 .markdown pre {
   background: var(--muted);
   padding: 0.6rem;
-  border-radius: 0.375rem;
+  border-radius: var(--radius);
   overflow-x: auto;
 }
 .markdown pre code {
@@ -173,8 +205,9 @@
 }
 .markdown th,
 .markdown td {
-  border: 1px solid var(--border);
-  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.25rem 1rem 0.25rem 0;
+  text-align: start;
 }
 .markdown blockquote {
   border-left: 3px solid var(--border);
@@ -182,6 +215,6 @@
   color: var(--muted-foreground);
 }
 .markdown a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: underline;
 }

@@ -6,18 +6,10 @@
 .type-page,
 .type-item,
 .type-note {
-  font-family:
-    'Segoe UI Variable Display',
-    'Segoe UI',
-    'Microsoft YaHei UI',
-    'Microsoft YaHei',
-    -apple-system,
-    'PingFang SC',
-    'Noto Sans CJK SC',
-    sans-serif;
+  font-family: var(--font-title);
   font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.018em;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
   text-wrap-style: pretty;
 }
 .type-page {
@@ -25,32 +17,45 @@
 }
 .type-item {
   font-size: var(--type-item);
+  /* With its first line as high as the buttons beside it. */
+  padding-block: 0.125rem;
 }
 .type-note {
   font-size: var(--type-note);
+  line-height: 2rem;
+  letter-spacing: -0.02em;
 }
 /* The ones that can be typed in would show a scrollbar for a hanging g. */
 textarea:is(.type-item, .type-note) {
   overflow: hidden;
 }
+/* A field has a border of 1px of its own. */
+textarea.type-item {
+  padding-block: calc(0.125rem - 1px);
+}
+/* The heading of a section, on every page. */
+.type-section,
 .item-page h3 {
-  font-size: 1rem;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.5rem;
 }
 
-/* Tasks. A row's colour reaches a little past the text, which keeps the
-   page's edge; the scroll area has to be as wide, or it would cut it off. */
-.page-measure > [data-slot='scroll-area'] {
-  margin-inline: -0.875rem;
+.item-page h3 {
+  margin-block-end: 0.25rem;
 }
-.task-list {
-  padding-inline: 0.875rem;
-}
+
+/* Tasks. A row's colour reaches a little past the text, into the page's
+   margin. */
+/* The same air over and under one line and two, so a mixed list keeps one
+   rhythm. */
 .task-row {
-  min-height: 2.75rem;
-  padding: 0.25rem 0;
+  min-height: 2.5rem;
+  padding: 0.375rem 0;
 }
 .task-row-nested {
-  min-height: 2.25rem;
+  min-height: 2rem;
+  padding-block: 0.25rem;
 }
 .task-row::before {
   content: '';
@@ -58,10 +63,9 @@ textarea:is(.type-item, .type-note) {
   inset-block: 0;
   inset-inline: -0.625rem;
   border-radius: var(--radius);
-  transition: background-color 0.12s;
 }
 .task-row:is(:hover, [data-state='open'])::before {
-  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  background: var(--accent);
 }
 .task-row-on::before,
 .task-row-on:hover::before {
@@ -69,6 +73,17 @@ textarea:is(.type-item, .type-note) {
 }
 .task-row > * {
   z-index: 1;
+}
+/* The focus ring goes around that colour, not inside it under the next row.
+   In the layer of the common ring (App.css), which it takes the place of. */
+@layer base {
+  .task-row:focus-visible {
+    outline: none !important;
+  }
+}
+.task-row:focus-visible::before {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .add-row {
   height: 2.75rem;
@@ -84,43 +99,135 @@ textarea:is(.type-item, .type-note) {
   border-bottom: 1px solid var(--border);
   margin-block-end: 0.25rem;
 }
-.column-head > .add-row {
-  height: 2rem;
+/* One among other lines, not the head of a list. */
+.quiet-add > .add-row {
+  height: 1.75rem;
   gap: 0.5rem;
-  padding-inline: 0.5rem;
-  border-radius: calc(var(--radius) - 1px);
-  background: var(--muted);
+}
+.quiet-add > .add-row input {
+  font-size: var(--text-ui);
+}
+.column-head > .add-row {
+  height: 2.25rem;
+  gap: 0.625rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--field);
 }
 .column-head > .add-row input {
   font-size: var(--text-ui);
 }
 
-/* Messages at the corner, which come with sizes in px. */
-[data-sonner-toast] {
-  font-size: var(--text-ui) !important;
-  border-radius: var(--radius) !important;
+/* The card at the pointer while a task is dragged over the calendar
+   (calendar/drag-task.ts); it is only ever photographed. */
+.dragged-task {
+  position: fixed !important;
+  inset: -100rem auto auto 0 !important;
+  align-items: center;
+  border-radius: var(--radius);
+  background: var(--selected) !important;
+  padding: 0.25rem 0.5rem !important;
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
-/* An item's tabs, on two lines where one has no room. */
+/* What is opened by a click lies over a message, which may stand on its
+   buttons; a message lies over a dialog (50), as it can have its Undo. */
+[data-sonner-toaster] {
+  z-index: 55 !important;
+}
+[data-radix-popper-content-wrapper] {
+  z-index: 60 !important;
+}
+
+/* Messages at the corner, which come with sizes in px. */
+[data-sonner-toast][data-styled].toast {
+  pointer-events: auto; /* over a dialog too: its Undo */
+  gap: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--inverted);
+  padding: 0.75rem 1rem;
+  font-size: var(--text-ui);
+  color: var(--inverted-foreground);
+  box-shadow: var(--float);
+}
+[data-sonner-toast][data-styled].toast[data-type='error'] {
+  background: var(--inverted-error);
+  color: #ffffff;
+}
+[data-sonner-toast][data-styled].toast [data-button] {
+  height: 1.75rem;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--inverted-link);
+}
+[data-sonner-toast][data-styled].toast[data-type='error'] [data-button] {
+  color: #ffffff;
+}
+[data-sonner-toast][data-styled].toast [data-description] {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* An item's tabs, on two lines where one has no room. The first one's text
+   stands on the page's edge. */
 .item-tabs {
+  --tab-line: -0.3125rem;
   display: flex;
   flex-wrap: wrap;
-  column-gap: 1rem;
+  gap: 0.25rem 0.125rem;
+  margin-inline: -0.75rem;
   border-bottom: 1px solid var(--border);
-}
-@media (max-width: 1150px) {
-  .item-tabs {
-    column-gap: 0.625rem;
-  }
+  padding-block-end: 0.25rem;
 }
 
-/* A note: the title, the text and "Linked from" share their edges. */
+/* A note: the title, the text and "Linked from" share their edges.
+   The text and "Linked from" are one group that begins where every page does. It is
+   as wide for a note nobody links to, so the text does not jump between
+   notes. The text itself fills the pane, so its scroll bar is at the edge.
+   `cqw` is the pane: .note-pane is the container. */
 .app-window {
-  --note-width: calc(38rem + var(--page-pad) * 2);
-  --note-top: calc(var(--page-top) + 0.75rem);
+  --note-width: calc(35rem + var(--page-pad) * 2);
+  --note-top: calc(var(--page-top) + 1rem);
 }
 .note-column {
   width: 100%;
   max-width: var(--note-width);
   padding-inline: var(--page-pad);
+}
+.note-pane {
+  --note-bar: 0.75rem; /* room for the scroll bar */
+  --note-group: min(
+    100cqw - var(--note-bar),
+    var(--note-width) + var(--linked-first)
+  );
+  --note-rest: calc(100cqw - var(--note-group)); /* beside the group */
+  position: relative;
+}
+.note-pane .note-column,
+.note-pane .cm-content {
+  margin-inline: 0 auto !important;
+}
+@container (min-width: 48rem) {
+  .note-pane:has(.linked-from) :is(.note-column, .cm-content) {
+    max-width: min(
+      var(--note-width),
+      var(--note-group) - var(--linked)
+    ) !important;
+  }
+  .note-pane .linked-from,
+  .note-pane .linked-from-edge {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--note-rest);
+  }
+  .note-pane .linked-from {
+    scrollbar-width: none; /* the text has the one there is */
+  }
+  .note-pane .linked-from-edge {
+    margin-inline-end: calc(var(--linked) - 0.25rem);
+  }
 }

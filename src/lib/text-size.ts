@@ -8,7 +8,11 @@ import type { TextSize } from '@/lib/tauri-bindings'
 const KEY = 'text-size'
 
 /** The same shares as in `theme-variables.css`. */
-const SCALE: Record<TextSize, number> = { small: 0.93, default: 1, large: 1.12 }
+const SCALE: Record<TextSize, number> = {
+  small: 0.9375,
+  default: 1,
+  large: 1.125,
+}
 
 const listeners = new Set<() => void>()
 
@@ -52,7 +56,7 @@ export function rememberTextSize(size: TextSize): void {
   }
 }
 
-/** For what is measured in code: px of the default size, at the size chosen. */
+/** For what is measured in code: px at a root of 16px, at the size chosen. */
 export const scaled = (px: number): number => Math.round(px * SCALE[current()])
 
 /** Calls `listener` on every change; returns how to stop. */

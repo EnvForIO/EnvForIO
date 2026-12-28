@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useUIStore } from '@/store/ui-store'
+import { hasTasks, useUIStore } from '@/store/ui-store'
 import { openDailyNote } from '@/api/notes'
 import type { CommandContext } from '@/lib/commands/types'
 
@@ -9,7 +9,7 @@ import type { CommandContext } from '@/lib/commands/types'
  * Currently handles:
  * - Cmd/Ctrl+, : Open preferences
  * - Cmd/Ctrl+1 : Toggle left sidebar
- * - Cmd/Ctrl+2 : Toggle right sidebar
+ * - Cmd/Ctrl+2 : Toggle the task details, on pages with tasks
  * - Cmd/Ctrl+J : Today's note (J for journal)
  */
 export function useKeyboardShortcuts(commandContext: CommandContext) {
@@ -36,9 +36,11 @@ export function useKeyboardShortcuts(commandContext: CommandContext) {
           }
           case '2': {
             e.preventDefault()
-            const { rightSidebarVisible, setRightSidebarVisible } =
+            const { page, rightSidebarVisible, setRightSidebarVisible } =
               useUIStore.getState()
-            setRightSidebarVisible(!rightSidebarVisible)
+            // Open from the sidebar's timer, it can be closed anywhere.
+            if (hasTasks(page) || rightSidebarVisible)
+              setRightSidebarVisible(!rightSidebarVisible)
             break
           }
         }
