@@ -1,6 +1,6 @@
 /**
  * One line of facts under an idea's title: status, priority, venue with the
- * days left, project, tags and the step it is at. Each is text that a click
+ * days left, where its paper is, project, tags and the step it is at. Each is text that a click
  * changes. What is not set is not there; "+ Detail" adds it.
  */
 import { useState } from 'react'
@@ -22,9 +22,16 @@ import {
 } from '@/components/ui/select'
 import type { Idea, IdeaStatus, IdeaStep } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
+import {
+  prefillOf,
+  useAskWhere,
+  useIdeaSubmissions,
+} from '@/pages/submissions/around/idea'
+import { PaperFact } from '@/pages/submissions/around/IdeaPaper'
+import { useSubmissionDialog } from '@/pages/submissions/dialog-store'
 import { FACT, type FactProps } from './fact'
 import { ProjectFact } from './ProjectFact'
-import { STATUS_COLOR, STATUSES } from './status'
+import { isPastDeadlines, STATUS_COLOR, STATUSES } from './status'
 import { hasOwnSteps, stepText } from './steps'
 import { TagsFact } from './TagsFact'
 import { WhenFact } from './WhenFact'
@@ -54,6 +61,9 @@ export function IdeaFacts({
   const { t } = useTranslation()
   const [asked, setAsked] = useState<Detail | null>(null)
   const missing = DETAILS.filter(d => !isSet(idea, d) && d !== asked)
+  const [paper] = useIdeaSubmissions(idea.id)
+  // Once it is sent, where it is says more than where it was to go.
+  const isSent = paper !== undefined && isPastDeadlines(idea.status)
   const canAddSteps = !stepsOpen && !hasOwnSteps(steps)
   const fact = (detail: Detail) => ({
     // Again from the start each time it is asked for.
@@ -71,7 +81,8 @@ export function IdeaFacts({
     <div className="-mx-2 flex flex-wrap items-center gap-x-1">
       <Status idea={idea} />
       <Priority key={priorityKey} {...priority} />
-      <WhenFact key={whenKey} {...when} />
+      {(!isSent || when.isAsked) && <WhenFact key={whenKey} {...when} />}
+      <PaperFact idea={idea} />
       <ProjectFact key={projectKey} {...project} />
       <TagsFact key={tagsKey} {...tags} />
       {(stepsOpen || hasOwnSteps(steps)) && (
@@ -89,7 +100,7 @@ export function IdeaFacts({
           />
         </button>
       )}
-      {(missing.length > 0 || canAddSteps) && (
+      {(missing.length > 0 || canAddSteps || !paper) && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger className={cn(FACT, 'gap-1')}>
             <PlusIcon className="size-3.5" />
@@ -110,6 +121,15 @@ export function IdeaFacts({
                 {t('ideas.detail.steps')}
               </DropdownMenuItem>
             )}
+            {!paper && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  useSubmissionDialog.getState().open(prefillOf(idea))
+                }
+              >
+                {t('submissions.around.add')}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -120,10 +140,14 @@ export function IdeaFacts({
 function Status({ idea }: { idea: Idea }) {
   const { t } = useTranslation()
   const save = useSaveIdea(idea.id)
+  const askWhere = useAskWhere(idea)
+  const change = async (status: IdeaStatus) => {
+    if ((await save({ status })) && status === 'Submitted') askWhere()
+  }
   return (
     <Select
       value={idea.status}
-      onValueChange={to => void save({ status: to as IdeaStatus })}
+      onValueChange={to => void change(to as IdeaStatus)}
     >
       <SelectTrigger
         aria-label={t('ideas.statusLabel')}

@@ -1,5 +1,5 @@
 /**
- * A day's events and tasks, as many as its cell has room for. The rest is
+ * A day's submission dates, events and tasks, as many as its cell has room for. The rest is
  * behind "+3 more", which opens the whole day beside the cell. What is done
  * comes last, so it is the first to go. In the week view the row grows
  * instead, so all of it shows.
@@ -14,6 +14,9 @@ import {
 import { DayText } from '@/components/DayText'
 import type { CalendarEvent, Task } from '@/lib/tauri-bindings'
 import { useScaled } from '@/hooks/use-scaled'
+import { useHours } from '@/pages/submissions/around/use-marks'
+import { MarkChip } from '@/pages/submissions/around/MarkChip'
+import type { DayMark } from '@/pages/submissions/around/marks'
 import { fitting, inTwoLines } from './calendar-range'
 import { dueMark } from './due'
 import { EventChip } from './EventChip'
@@ -28,6 +31,7 @@ export function DayItems({
   isWeek,
   tasks,
   events,
+  marks,
   colors,
 }: {
   date: string
@@ -35,6 +39,7 @@ export function DayItems({
   isWeek: boolean
   tasks: Task[]
   events: CalendarEvent[]
+  marks: DayMark[] // of submissions, before all else
   colors: Map<number, string>
 }) {
   const { t } = useTranslation()
@@ -54,6 +59,7 @@ export function DayItems({
     return () => observer.disconnect()
   }, [])
 
+  const hourOf = useHours(date)
   const sorted = [
     ...tasks.filter(task => task.doneAt === null),
     ...tasks.filter(task => task.doneAt !== null),
@@ -62,8 +68,16 @@ export function DayItems({
     task.scheduledDate !== date && task.dueDate !== null
   /** `roomy`: whether the title of each may take two lines. */
   const chips = (roomy: (at: number) => boolean, hasEstimate: boolean) => [
+    ...marks.map((mark, i) => (
+      <MarkChip key={mark.key} mark={mark} isRoomy={roomy(i)} />
+    )),
     ...events.map((e, i) => (
-      <EventChip key={`e${e.id}`} event={e} date={date} isRoomy={roomy(i)} />
+      <EventChip
+        key={`e${e.id}`}
+        event={e}
+        date={date}
+        isRoomy={roomy(marks.length + i)}
+      />
     )),
     ...sorted.map((task, i) => (
       <TaskChip
@@ -71,24 +85,39 @@ export function DayItems({
         task={task}
         color={task.projectId === null ? undefined : colors.get(task.projectId)}
         due={isDue(task) ? dueMark(task, today) : undefined}
-        isRoomy={roomy(events.length + i)}
+        isRoomy={roomy(marks.length + events.length + i)}
         hasEstimate={hasEstimate}
+        hour={hourOf(task)}
       />
     )),
   ]
-  const count = events.length + tasks.length
+  const count = marks.length + events.length + tasks.length
   const all = isWeek || height === 0
   const shown = all ? count : fitting(count, height, chip, GAP)
   // Long titles take a second line from the top as long as the day has room.
   const letters = width / letter
   const labels = [
     ...events.map(e => `${startLabel(e, date)} ${e.title}  `),
-    ...sorted.map(task => task.title + (isDue(task) ? '    ' : ' ')),
+    ...sorted.map(
+      task => (hourOf(task) ?? '') + task.title + (isDue(task) ? '    ' : ' ')
+    ),
   ]
   const spare = height - (count * (chip + GAP) - GAP)
+  const room = all ? count : Math.floor(spare / (tallChip - chip))
+  // A submission's date first: cut off, it would not say its hour.
+  const roomyMarks = inTwoLines(
+    marks.map(mark => `${mark.time} ${mark.text}  `),
+    letters,
+    room
+  )
+  const roomyRest = inTwoLines(
+    labels,
+    letters,
+    room - roomyMarks.filter(Boolean).length
+  )
   const twoLines = all
-    ? labels.map(() => true)
-    : inTwoLines(labels, letters, Math.floor(spare / (tallChip - chip)))
+    ? Array.from({ length: count }, () => true)
+    : [...roomyMarks, ...roomyRest]
   const items = chips(at => twoLines[at] ?? false, false)
   const hidden = items.length - shown
 

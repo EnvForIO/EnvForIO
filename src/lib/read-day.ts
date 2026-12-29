@@ -5,7 +5,8 @@
  * Notable rules:
  * - a weekday is the next one after today, a day without a year the next
  *   such day, today included
- * - only a day written with its year can be in the past
+ * - only a day written with its year can be in the past; `readPastDay` is
+ *   the other way round, for a day something happened on
  * - "1/2" is not read: day and month cannot be told apart
  */
 import { addDays, formatDate, nextMonday, parseDate } from '@/lib/day-label'
@@ -37,14 +38,17 @@ function dayIn(year: number, month: number, day: number): string | null {
     : null
 }
 
+const plain = (typed: string): string =>
+  typed
+    .toLowerCase()
+    .replace(/[\s,]+/g, ' ')
+    .trim()
+
 export function readDay(
   typed: string,
   today: string | undefined // undefined = not known yet: only a full date is read
 ): string | null {
-  const text = typed
-    .toLowerCase()
-    .replace(/[\s,]+/g, ' ')
-    .trim()
+  const text = plain(typed)
 
   const iso = ISO.exec(text)
   if (iso) return dayIn(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
@@ -86,5 +90,41 @@ export function readDay(
     const date = dayIn(first.getFullYear(), first.getMonth(), Number(nth[1]))
     if (date !== null && date >= today) return date
   }
+  return null
+}
+
+/**
+ * The same for a day that has been: "oct 8", "fri" and "15" are the last
+ * ones, today included. Null also for one that is still to come.
+ */
+export function readPastDay(
+  typed: string,
+  today: string | undefined
+): string | null {
+  const text = plain(typed)
+  if (today === undefined) return readDay(typed, today)
+  const now = parseDate(today)
+  if (text === 'yesterday') return formatDate(addDays(now, -1))
+  const next = readDay(typed, today)
+  if (next === null || next <= today) return next
+
+  const d = parseDate(next)
+  const latest = (days: (string | null)[]) =>
+    days.find(day => day !== null && day <= today) ?? null
+  if (WEEKDAY.test(text)) return formatDate(addDays(d, -7))
+  if (DAY_OF_MONTH.test(text))
+    // As above: 3 months are enough.
+    return latest(
+      [0, 1, 2].map(back => {
+        const first = new Date(now.getFullYear(), now.getMonth() - back, 1)
+        return dayIn(first.getFullYear(), first.getMonth(), d.getDate())
+      })
+    )
+  if (!/\d{4}/.test(text) && (MONTH_DAY.test(text) || DAY_MONTH.test(text)))
+    return latest(
+      [0, 1].map(back =>
+        dayIn(now.getFullYear() - back, d.getMonth(), d.getDate())
+      )
+    )
   return null
 }

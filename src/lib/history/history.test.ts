@@ -32,6 +32,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
       getTask: get,
       getPaper: get,
       getZoteroItem: get,
+      getSubmission: get,
       listNotes: vi.fn(),
       listProjects: () =>
         Promise.resolve({ status: 'ok', data: [{ id: 1 }, { id: 2 }] }),
@@ -125,6 +126,21 @@ it('goes back from a machine to all of them, then out of the Monitor', async () 
   expect(page()).toBe('monitor')
   await goBack()
   expect(page()).toBe('stats')
+})
+
+it('goes back from the page of a paper to all submissions', async () => {
+  await then(() => ui().openPage('stats'))
+  await then(() => ui().openSubmission(null))
+  await then(() => ui().openSubmission(3))
+  await then(() => ui().openSubmission(4))
+  gone.add(3)
+  await goBack()
+  expect(ui()).toMatchObject({ page: 'submissions', submissionId: null })
+  await goBack()
+  expect(page()).toBe('stats')
+  await goForward()
+  await goForward()
+  expect(ui().submissionId).toBe(4)
 })
 
 it('skips deleted things of every kind', async () => {

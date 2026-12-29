@@ -10,8 +10,8 @@ use crate::domain::day::now_timestamp;
 use crate::entity::project::{Module, Project};
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
-use crate::service::tasks;
 use crate::service::validate::{check_date, clean_name, estimate_minutes};
+use crate::service::{submissions, tasks};
 
 /// The project dialog's fields, sent whole on create and on every save.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -191,6 +191,7 @@ pub fn delete(conn: &mut Connection, id: i64) -> AppResult<()> {
          WHERE project_id = ?1 AND idea_id IS NOT NULL",
         params![id],
     )?;
+    submissions::tasks::settle(&tx, "project_id = ?1", id)?;
     tx.execute("DELETE FROM tasks WHERE project_id = ?1", params![id])?;
     if tx.execute("DELETE FROM projects WHERE id = ?1", params![id])? == 0 {
         return Err(AppError::not_found("project", id)); // dropping tx rolls back

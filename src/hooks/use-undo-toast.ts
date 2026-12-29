@@ -67,16 +67,25 @@ export function useUndoAndTell() {
   return run
 }
 
-/** Runs `remove`, which resolves to the change's id, then offers to undo it. */
-export function useDeleteAndOfferUndo() {
+/** Says `text`, with a button that undoes that change. */
+export function useOfferUndo() {
   const { t } = useTranslation()
   const undo = useUndoAndTell()
-  return (title: string, remove: Promise<number>) =>
+  return (text: string, change: number | null) =>
+    change !== null &&
+    notice(text, {
+      action: { label: t('undo.undo'), onClick: () => undo(change) },
+    })
+}
+
+/** Runs `remove`, which resolves to the change's id, then offers to undo it.
+ * No id: there was nothing to remove. */
+export function useDeleteAndOfferUndo() {
+  const { t } = useTranslation()
+  const offer = useOfferUndo()
+  return (title: string, remove: Promise<number | null>) =>
     void remove.then(
-      change =>
-        notice(t('undo.deleted', { title }), {
-          action: { label: t('undo.undo'), onClick: () => undo(change) },
-        }),
+      change => offer(t('undo.deleted', { title }), change),
       error => toast.error(errorText(error))
     )
 }

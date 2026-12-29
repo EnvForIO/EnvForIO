@@ -4,7 +4,8 @@
  * one click, and taken off with one click for good.
  */
 import { useTranslation } from 'react-i18next'
-import { LightbulbIcon, XIcon } from 'lucide-react'
+import { LightbulbIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { useChangeJob } from '@/api/jobs'
 import { IconButton } from '@/components/IconButton'
 import type { JobRecord } from '@/lib/tauri-bindings'

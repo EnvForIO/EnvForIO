@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readDay } from './read-day'
+import { readDay, readPastDay } from './read-day'
 
 const MONDAY = '2026-12-28'
 
@@ -71,4 +71,23 @@ it('reads only a full date while today is not known', () => {
   expect(readDay('jan 15 2027', undefined)).toBe('2027-01-15')
   expect(readDay('jan 15', undefined)).toBeNull()
   expect(readDay('fri', undefined)).toBeNull()
+})
+
+it.each([
+  ['oct 8', '2026-10-08'],
+  ['dec 28', MONDAY],
+  ['dec 29', '2025-12-29'],
+  ['jan 3 ', '2026-01-03'],
+  ['fri', '2026-12-25'],
+  ['mon', MONDAY],
+  ['yesterday', '2026-12-27'],
+  ['15', '2026-12-15'],
+  ['31', '2026-10-31'], // November has none
+  ['2025-01-15', '2025-01-15'],
+  ['jan 15 2027', null],
+  ['tomorrow', null],
+  ['+3', null],
+  ['soon', null],
+])('reads %s as a day that has been', (typed, day) => {
+  expect(readPastDay(typed, MONDAY)).toBe(day)
 })

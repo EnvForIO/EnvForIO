@@ -12,6 +12,7 @@ use crate::domain::time_parse::capture;
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
 use crate::service::projects;
+use crate::service::submissions;
 use crate::service::timer;
 use crate::service::validate::{check_date, clean_name as clean_title, estimate_minutes};
 
@@ -231,6 +232,7 @@ pub fn reorder(conn: &mut Connection, ids: &[i64]) -> AppResult<()> {
 }
 
 pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
+    submissions::tasks::settle(conn, "id = ?1 OR parent_id = ?1", id)?;
     // Subtasks go with it (ON DELETE CASCADE).
     if conn.execute("DELETE FROM tasks WHERE id = ?1", params![id])? == 0 {
         return Err(AppError::not_found("task", id));

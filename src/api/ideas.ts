@@ -212,17 +212,24 @@ export const useCreateIdea = () =>
  */
 export function useSaveIdea(id: number) {
   const client = useQueryClient()
-  return (
-    change: Partial<IdeaUpdate> | ((now: Idea) => Partial<IdeaUpdate>)
-  ): Promise<boolean> => {
-    const item = editableIdea(client, id)
-    const now = client.getQueryData<Idea>(item.key)
-    if (typeof change === 'function') {
-      if (!now) return Promise.resolve(false) // toggles sit on a shown idea
-      change = change(now)
-    }
-    return saveEdit(client, item, change, () => void refetch(client))
+  return (change: IdeaChange): Promise<boolean> => saveIdea(client, id, change)
+}
+
+type IdeaChange = Partial<IdeaUpdate> | ((now: Idea) => Partial<IdeaUpdate>)
+
+/** The same outside of a component. */
+export function saveIdea(
+  client: QueryClient,
+  id: number,
+  change: IdeaChange
+): Promise<boolean> {
+  const item = editableIdea(client, id)
+  const now = client.getQueryData<Idea>(item.key)
+  if (typeof change === 'function') {
+    if (!now) return Promise.resolve(false) // toggles sit on a shown idea
+    change = change(now)
   }
+  return saveEdit(client, item, change, () => void refetch(client))
 }
 
 export const useSetIdeaProject = () =>

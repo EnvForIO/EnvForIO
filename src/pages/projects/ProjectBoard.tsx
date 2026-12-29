@@ -5,7 +5,8 @@
  * three columns scroll as one, with the bar at the page's edge.
  */
 import { useTranslation } from 'react-i18next'
-import { CheckIcon, ListChecksIcon, TimerIcon } from 'lucide-react'
+import { ListChecksIcon, TimerIcon } from 'lucide-react'
+import { CheckIcon } from '@/components/marks'
 import { useSetTaskStage, useToday } from '@/api/tasks'
 import { formatMinutes } from '@/lib/duration'
 import type { Module, Task, TaskStage } from '@/lib/tauri-bindings'

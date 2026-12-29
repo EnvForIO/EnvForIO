@@ -2,7 +2,8 @@
 
 import type * as React from 'react'
 import * as SelectPrimitive from '@radix-ui/react-select'
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
+import { CheckIcon } from '@/components/marks'
 
 import { cn } from '@/lib/utils'
 import { menuItemClass, menuSeparatorClass } from './menu-styles'

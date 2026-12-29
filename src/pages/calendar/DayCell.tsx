@@ -18,6 +18,7 @@ import { useDropTarget } from '@/hooks/useDropTarget'
 import { cn } from '@/lib/utils'
 import { monthDay } from '@/lib/day-label'
 import { parseDate } from '@/pages/tasks/dates'
+import type { DayMark } from '@/pages/submissions/around/marks'
 import { DayItems } from './DayItems'
 import { TASK_DRAG_TYPE } from './drag-task'
 
@@ -28,6 +29,7 @@ interface Props {
   tall: boolean // week view
   tasks: Task[]
   events: CalendarEvent[] // of subscribed calendars, read-only
+  marks: DayMark[] // of submissions
   note: string | undefined
   override: number | undefined // available minutes set for this date only
   colors: Map<number, string>
@@ -38,7 +40,7 @@ interface Props {
 
 export function DayCell(props: Props) {
   const { date, today, outside, tall, tasks, events, note, override } = props
-  const { colors, onOpen, onDropTask } = props
+  const { marks, colors, onOpen, onDropTask } = props
   const { t } = useTranslation()
   const isFirst = date.endsWith('-01') // names the month, where weeks run on
   const scheduleTask = useScheduleTask()
@@ -86,6 +88,7 @@ export function DayCell(props: Props) {
             isWeek={tall}
             tasks={tasks}
             events={events}
+            marks={marks}
             colors={colors}
           />
         </div>

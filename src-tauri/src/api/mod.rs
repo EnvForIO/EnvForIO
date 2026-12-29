@@ -24,6 +24,7 @@ pub mod plans;
 pub mod projects;
 pub mod research;
 pub mod stats;
+pub mod submissions;
 pub mod tasks;
 pub mod timer;
 pub mod week_note;

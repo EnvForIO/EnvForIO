@@ -220,7 +220,8 @@ impl Desk {
     /// The note is deleted: its text must not bring it back.
     pub fn discard(&self, session: u32) {
         let _writing = self.writing();
-        if let Some(mut note) = self.notes().remove(&session) {
+        let closed = self.notes().remove(&session);
+        if let Some(mut note) = closed {
             note.forget_drafts(&self.app_data);
         }
     }

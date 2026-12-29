@@ -1,6 +1,6 @@
 /**
  * Research as one page with tabs: Overview,
- * Ideas and Library. Each tab is its own page underneath, so jumping to an
+ * Ideas, Submissions and Library. Each tab is its own page underneath, so jumping to an
  * idea or the library from elsewhere opens the right tab.
  */
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,7 @@ import { RESEARCH_TABS, type ResearchTab } from './tabs'
 const LABEL: Record<ResearchTab, string> = {
   research: 'research.tab.overview',
   ideas: 'ideas.title',
+  submissions: 'submissions.title',
   papers: 'papers.title',
 }
 
@@ -23,6 +24,7 @@ export function ResearchLayout({
 }) {
   const { t } = useTranslation()
   const openPage = useUIStore(state => state.openPage)
+  const openSubmission = useUIStore(state => state.openSubmission)
 
   return (
     <>
@@ -42,7 +44,12 @@ export function ResearchLayout({
               type="button"
               role="tab"
               aria-selected={id === tab}
-              onClick={() => openPage(id)}
+              // A second click leads from the page of a paper to all of them.
+              onClick={() =>
+                id === tab && id === 'submissions'
+                  ? openSubmission(null)
+                  : openPage(id)
+              }
               className="bar-tab"
             >
               {t(LABEL[id])}

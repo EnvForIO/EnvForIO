@@ -29,6 +29,8 @@ interface UIState {
   ideaSection: IdeaSection | null
   /** A new idea being typed. */
   ideaDraft: string
+  /** The submission whose page is open; null: all of them. */
+  submissionId: number | null
   /** The paper the Library opens with (set by a link to it). */
   focusPaperId: number | null
   /** The text in its notes to go on after, if a link asked for that. */
@@ -73,6 +75,8 @@ interface UIState {
   openTask: (task: { id: number; projectId: number | null }) => void
   /** `section`: at this part of it. */
   openIdea: (id: number, section?: IdeaSection) => void
+  /** The page of one submission; null: the list. */
+  openSubmission: (id: number | null) => void
   openPaper: (id: number, notesAfter?: string) => void
   openNote: (path: string, focus?: NoteFocus) => void
   /** The open note is at another path now, or gone; or it is one of the
@@ -103,6 +107,7 @@ export type MainPage =
   | 'stats'
   | 'research'
   | 'ideas'
+  | 'submissions'
   | 'papers'
   | 'paperMap'
   | 'notes'
@@ -132,6 +137,7 @@ export const useUIStore = create<UIState>()(
       ideaFilter: NO_FILTER,
       ideaSection: null,
       ideaDraft: '',
+      submissionId: null,
       focusPaperId: null,
       paperNotesAfter: null,
       notePath: null,
@@ -264,6 +270,20 @@ export const useUIStore = create<UIState>()(
           },
           undefined,
           'openIdea'
+        ),
+
+      openSubmission: id =>
+        set(
+          {
+            page: 'submissions',
+            researchTab: 'submissions',
+            submissionId: id,
+            selectedProjectId: null,
+            selectedTaskId: null,
+            rightSidebarVisible: false,
+          },
+          undefined,
+          'openSubmission'
         ),
 
       openPaper: (id, notesAfter) =>

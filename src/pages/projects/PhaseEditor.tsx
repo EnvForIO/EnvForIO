@@ -3,7 +3,8 @@
  * budget ("40h") per row, prefilled from the template and the deadline.
  */
 import { useTranslation } from 'react-i18next'
-import { PlusIcon, XIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { FieldInput } from '@/components/FieldInput'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'

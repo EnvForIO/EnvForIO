@@ -1,7 +1,7 @@
 /**
  * The top of My Day: what happened since the user last worked, a line each
- * that opens to be answered in place, where they stopped, and how long today is. Each part is there only
- * when it has something to say; on a quiet day the tasks come first.
+ * that opens to be answered in place, what submissions ask for, where they
+ * stopped, and how long today is. Each part is there only when it has something to say; on a quiet day the tasks come first.
  */
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import type { DayNews, JobRecord } from '@/lib/tauri-bindings'
 import { TodayHours } from '@/pages/plans/TodayHours'
+import { MyDayLines } from '@/pages/submissions/around/MyDayLines'
 import { MachinesLine } from './MachinesLine'
 import { MovedDeadlineRow } from './MovedDeadlineRow'
 import { sinceText } from './since'
@@ -27,9 +28,10 @@ const RUNS = 2 // in sight; more would push the tasks off the page
 
 export function DayStart() {
   const { data: ended = [] } = useEndedJobs()
-  const { data: news } = useDayNews(ended.map(job => job.id))
+  const { data: news, isError } = useDayNews(ended.map(job => job.id))
   const stopped = useWhereStopped(news?.began)
-  if (!news) return null
+  // A paper's deadline does not go with the news that cannot be read.
+  if (!news) return isError ? <MyDayLines /> : null
 
   const runs = ended.filter(job => news.runIds.includes(job.id))
   const { since } = news
@@ -43,6 +45,7 @@ export function DayStart() {
           <MachinesLine />
         </div>
       )}
+      <MyDayLines />
       {stopped.length > 0 && <WhereStopped stopped={stopped} />}
       <TodayHours />
     </>

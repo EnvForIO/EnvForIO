@@ -8,6 +8,7 @@ import { usePlaceTask } from '@/api/calendar'
 import type { Task } from '@/lib/tauri-bindings'
 import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
+import { useDeadlineOf } from '@/pages/submissions/around/use-marks'
 import { useUIStore } from '@/store/ui-store'
 import { endTaskDrag, PALE_WHILE_DRAGGED, startTaskDrag } from '../drag-task'
 import { BLOCK } from './block'
@@ -40,6 +41,7 @@ export function TaskBlock({
   style: React.CSSProperties & { height: number }
 }) {
   const place = usePlaceTask()
+  const deadline = useDeadlineOf(task.id)
   const selectTask = useUIStore(state => state.selectTask)
   const block = useRef<HTMLButtonElement>(null)
   const { start } = taskSpan(task)
@@ -67,7 +69,7 @@ export function TaskBlock({
       ref={block}
       type="button"
       draggable
-      {...tip([task.title, time].join('\n'))}
+      {...tip([task.title, deadline, time].filter(Boolean).join('\n'))}
       onDragStart={e => {
         startTaskDrag(e, task)
         const { top } = e.currentTarget.getBoundingClientRect()

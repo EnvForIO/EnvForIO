@@ -21,6 +21,7 @@ import { notice } from '@/lib/notice'
 import type { Idea, IdeaStatus, IdeaStep } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { DayText } from '@/components/DayText'
+import { useAskWhere } from '@/pages/submissions/around/idea'
 import { RemoveButton } from './Part'
 import { USUAL_STEPS } from './steps'
 
@@ -34,6 +35,7 @@ export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
   const deleteStep = useDeleteIdeaStep()
   const addStep = useAddIdeaStep()
   const save = useSaveIdea(idea.id)
+  const askWhere = useAskWhere(idea)
   const offerUndo = useDeleteAndOfferUndo()
   const [text, setText] = useKeptText(`steps ${idea.id}`)
   const list = useGlide<HTMLDivElement>(idea.id)
@@ -47,7 +49,10 @@ export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
       id: `idea-status-${idea.id}`,
       action: {
         label: t('ideas.setSubmitted'),
-        onClick: () => void save({ status: 'Submitted' }),
+        onClick: () =>
+          void save({ status: 'Submitted' }).then(isSaved => {
+            if (isSaved) askWhere()
+          }),
       },
     })
   }

@@ -1,0 +1,55 @@
+/** A line of a submission's history in words: the step, and its detail. */
+import type { TFunction } from 'i18next'
+import { inText } from '@/lib/day-label'
+import type { SubmissionEvent, VenueKind } from '@/lib/tauri-bindings'
+import { kindName } from '../dates'
+import { dueText } from '../due'
+import { ASKS, momentIn, SENT } from './timeline'
+
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** "Major revision, response letter due Mar 3 23:59", "Rebuttal sent".
+ *  `round`: the one it was in, "" for the first. */
+export function eventText(
+  { what, detail, decision }: SubmissionEvent,
+  venue: VenueKind,
+  t: TFunction,
+  round = ''
+): string {
+  if (what === 'ScoreChanged' && detail !== '') return detail // "Reviewer 2: 4 to 5"
+  // With the conference it goes on to, it was not left to rest.
+  if (what === 'LetRest' && detail !== '')
+    return t('submissions.list.plannedFor', { venue: detail })
+  if (what === 'Coauthor' && detail === 'no')
+    return t('submissions.paper.event.TakenBack')
+
+  const at = momentIn(detail)
+  const when =
+    at === null ? null : inText(dueText(at)).replaceAll(' ', '\u00a0')
+  if (what === 'DueAt') {
+    const text =
+      when === null
+        ? t('submissions.paper.event.DueAt')
+        : t('submissions.paper.eventBy.DueAt', { at: when })
+    return round === ''
+      ? text
+      : t('submissions.paper.eventIn', { step: text, round })
+  }
+
+  const sent = SENT[what]
+  // The venue's words say what they came with. Never the name of an event as
+  // Rust has it.
+  const step =
+    decision ||
+    (sent
+      ? t(`submissions.paper.sent.${sent}.${venue}`)
+      : t(`submissions.paper.event.${what}`, {
+          defaultValue: t('submissions.paper.event.other'),
+        }))
+  if (sent === 'Revise' && detail !== '')
+    return t('submissions.paper.eventRound', { step, round: detail })
+  const asked = ASKS[what]
+  return asked && when !== null
+    ? `${step}, ${lower(kindName(asked, venue, t))} ${when}`
+    : step
+}

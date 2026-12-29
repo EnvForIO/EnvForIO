@@ -1,7 +1,8 @@
 /** The search field above the tree. Down and Enter go to the results. */
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SearchIcon, XIcon } from 'lucide-react'
+import { SearchIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { isEnter } from '@/lib/keys'
 import { IconButton } from '@/components/IconButton'
 import { RESULTS_ID } from './NoteSearchResults'

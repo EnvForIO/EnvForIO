@@ -12,6 +12,7 @@ use crate::entity::idea::{Idea, IdeaStatus};
 use crate::errors::{AppError, AppResult};
 use crate::service::conferences;
 use crate::service::ideas::query::{self as ideas, IdeaFilter};
+use crate::service::submissions::projects::sent;
 
 /// Ideas someone is working on right now.
 const ACTIVE: [IdeaStatus; 3] = [
@@ -150,9 +151,13 @@ pub fn deadlines(conn: &Connection, today: &str, overdue_days: u64) -> AppResult
             r.get::<_, String>(4)?,
         ))
     })?;
+    let sent = sent(conn)?;
     let mut list = Vec::new();
     for row in rows {
         let (kind, id, title, detail, day) = row?;
+        if kind == "Project" && sent.contains(&id) {
+            continue;
+        }
         let kind = match kind.as_str() {
             "Idea" => DeadlineKind::Idea,
             "Project" => DeadlineKind::Project,

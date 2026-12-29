@@ -128,7 +128,14 @@ export async function saveEdit<Row, Change>(
   }
 }
 
-/** Says that something was not saved, and offers to try again. */
+const isInvalid = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'type' in error &&
+  error.type === 'Invalid'
+
+/** Says that something was not saved, and offers to try again, unless what was
+ *  typed is what is wrong: that can only fail again. */
 export function tellFailed(
   error: unknown,
   tryAgain: () => void,
@@ -137,7 +144,9 @@ export function tellFailed(
   toast.error(i18n.t('save.failed', { why: errorText(error) }), {
     id,
     duration: Infinity, // the text may exist nowhere else by now
-    action: { label: i18n.t('save.tryAgain'), onClick: tryAgain },
+    action: isInvalid(error)
+      ? undefined
+      : { label: i18n.t('save.tryAgain'), onClick: tryAgain },
   })
 }
 

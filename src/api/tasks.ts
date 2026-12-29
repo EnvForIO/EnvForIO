@@ -65,6 +65,7 @@ export function useTaskSync(): void {
       void queryClient.invalidateQueries({ queryKey: taskKeys.all })
       // Idea writes announce themselves the same way (see api/ideas.ts).
       void queryClient.invalidateQueries({ queryKey: ['ideas'] })
+      void queryClient.invalidateQueries({ queryKey: ['submissions'] })
     })
     return () => {
       void unlisten.then(stop => stop())
@@ -303,6 +304,7 @@ export function useUndo() {
     const what = unwrapResult(await commands.undo(change))
     await queryClient.invalidateQueries({ queryKey: ['papers'] })
     await queryClient.invalidateQueries({ queryKey: ['calendars'] })
+    await queryClient.invalidateQueries({ queryKey: ['submissions'] })
     return what
   })
 }

@@ -13,6 +13,8 @@ import type { Thing } from '@/lib/history/recent'
 import { noteName } from '@/lib/note-path'
 import { NO_FILTER } from '@/pages/ideas/status'
 import { useLibrary } from '@/pages/papers/use-library'
+import { useSubmissions } from '@/api/submissions'
+import { submissionRow } from '@/pages/submissions/around/palette'
 import type { Group, Row } from './rows'
 import { ideaRow, noteRow, paperRow, projectRow, taskRow } from './thing-rows'
 
@@ -27,6 +29,7 @@ export function useRecent(): Group {
   const { data: projects = [] } = useProjects()
   const today = useToday()
   const { data: notes } = useNoteTree()
+  const { data: submissions = [] } = useSubmissions()
 
   const rowOf = (thing: Thing): Row | undefined => {
     switch (thing.kind) {
@@ -46,6 +49,10 @@ export function useRecent(): Group {
       case 'project': {
         const project = projects.find(p => p.id === thing.id)
         return project && projectRow(project, t)
+      }
+      case 'submission': {
+        const sent = submissions.find(s => s.id === thing.id)
+        return sent && today ? submissionRow(sent, today, t) : undefined
       }
       case 'note':
         return notes?.notes.includes(thing.id)

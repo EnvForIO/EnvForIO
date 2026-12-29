@@ -5,7 +5,8 @@
  * on it is none on the row around it.
  */
 import { useTranslation } from 'react-i18next'
-import { CheckIcon, CopyIcon } from 'lucide-react'
+import { CopyIcon } from 'lucide-react'
+import { CheckIcon } from '@/components/marks'
 import { IconButton } from '@/components/IconButton'
 import { useCopy } from '@/hooks/use-copy'
 import { tip } from '@/lib/tip'

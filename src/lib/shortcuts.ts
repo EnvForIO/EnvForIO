@@ -55,6 +55,28 @@ export const SHORTCUTS: ShortcutGroup[] = [
     ],
   },
   {
+    titleKey: 'submissions.title',
+    rows: [
+      {
+        keys: ['ArrowUp', 'ArrowDown'],
+        labelKey: 'submissions.around.keys.other',
+      },
+      {
+        keys: ['ArrowRight', 'ArrowLeft'],
+        labelKey: 'submissions.around.keys.fold',
+      },
+      { keys: ['Enter'], labelKey: 'submissions.around.keys.open' },
+      { keys: ['N'], labelKey: 'submissions.around.keys.note' },
+      { keys: ['O'], labelKey: 'submissions.around.keys.site' },
+      { keys: ['Delete'], labelKey: 'submissions.around.keys.delete' },
+      { keys: ['P'], labelKey: 'submissions.around.keys.point' },
+      {
+        keys: ['Alt+ArrowUp', 'Alt+ArrowDown'],
+        labelKey: 'submissions.around.keys.move',
+      },
+    ],
+  },
+  {
     titleKey: 'papers.title',
     rows: [
       { keys: ['ArrowUp', 'ArrowDown'], labelKey: 'shortcuts.otherPaper' },

@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { CalendarSwitch } from '@/pages/submissions/around/CalendarSwitch'
 import { AddCalendar } from './AddCalendar'
 import { CalendarRow } from './CalendarRow'
 
@@ -50,32 +51,31 @@ export function CalendarsDialog({
           <DialogDescription>{t('calendars.description')}</DialogDescription>
         </DialogHeader>
 
-        {calendars.length > 0 && (
-          <div className="flex flex-col gap-1">
-            {calendars.map(calendar => (
-              <CalendarRow
-                key={calendar.id}
-                calendar={calendar}
-                onImport={close}
-              />
-            ))}
-            {calendars.some(c => c.fileName === null) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-ms-3 self-start"
-                loading={refresh.isPending}
-                onClick={() =>
-                  refresh.mutate(undefined, {
-                    onError: e => toast.error(errorText(e)),
-                  })
-                }
-              >
-                {t('calendars.refresh')}
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-col gap-1 empty:hidden">
+          <CalendarSwitch />
+          {calendars.map(calendar => (
+            <CalendarRow
+              key={calendar.id}
+              calendar={calendar}
+              onImport={close}
+            />
+          ))}
+          {calendars.some(c => c.fileName === null) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ms-3 self-start"
+              loading={refresh.isPending}
+              onClick={() =>
+                refresh.mutate(undefined, {
+                  onError: e => toast.error(errorText(e)),
+                })
+              }
+            >
+              {t('calendars.refresh')}
+            </Button>
+          )}
+        </div>
 
         <AddCalendar onImport={close} />
       </DialogContent>

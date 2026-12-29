@@ -12,5 +12,6 @@ pub mod monitor;
 pub mod note;
 pub mod paper;
 pub mod project;
+pub mod submission;
 pub mod task;
 pub mod zotero;

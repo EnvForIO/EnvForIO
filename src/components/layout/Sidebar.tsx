@@ -1,5 +1,5 @@
 /**
- * The left sidebar, as tall as the window: fold button on top, the lists
+ * The left sidebar, as tall as the window: fold button and logo on top, the lists
  * and pages, the projects, the running timer, and Preferences at the foot.
  * Folded it is a rail of icons; open, its edge can be dragged. On macOS the
  * window buttons are at its top.
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { PanelLeftIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { MacOSWindowControls } from '@/components/titlebar/MacOSWindowControls'
 import { Button } from '@/components/ui/button'
+import { Wordmark } from '@/components/Wordmark'
 import { useIsMacOS } from '@/hooks/use-platform'
 import { useRail } from '@/hooks/use-rail'
 import { useWidth } from '@/hooks/use-width'
@@ -55,10 +56,17 @@ export function Sidebar() {
       >
         <div
           data-tauri-drag-region
-          className={cn('app-sidebar-top', !isOpen && 'justify-center px-0')}
+          className={cn(
+            'app-sidebar-top @container',
+            !isOpen && 'justify-center px-0'
+          )}
         >
           {hasLights && <MacOSWindowControls className="px-1.5" />}
           {(isOpen || !hasLights) && foldButton}
+          {/* Not where it would touch the magnifier: narrow, or large text. */}
+          {isOpen && !hasLights && (
+            <Wordmark className="ms-2 hidden h-4.5 text-primary @min-[10.5rem]:block" />
+          )}
           {isOpen && (
             <Button
               variant="ghost"

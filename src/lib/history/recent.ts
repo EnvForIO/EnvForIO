@@ -1,9 +1,10 @@
-/** The things opened last: papers, ideas, notes, projects and tasks. */
+/** The things opened last: papers, ideas, notes, projects, submissions
+ *  and tasks. */
 import { PASSING } from './trail'
 
 export type Thing =
   | { kind: 'paper' | 'note'; id: string }
-  | { kind: 'idea' | 'project' | 'task'; id: number }
+  | { kind: 'idea' | 'project' | 'task' | 'submission'; id: number }
 
 export interface Opened {
   thing: Thing

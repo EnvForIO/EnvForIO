@@ -63,6 +63,8 @@ export function sourceText(s: FoundSentence, t: TFunction): string {
         t('sentences.run', { name: s.title }),
         s.at ? day(s.at, t) : ''
       )
+    case 'Submission':
+      return t('sentences.submission', { title: s.title })
   }
 }
 

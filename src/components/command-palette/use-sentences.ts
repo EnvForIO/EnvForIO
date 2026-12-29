@@ -13,6 +13,7 @@ import {
   LightbulbIcon,
   MessageSquareTextIcon,
   NotebookPenIcon,
+  SendIcon,
   SquarePenIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -35,6 +36,7 @@ const ICON: Record<SentenceKind, LucideIcon> = {
   Note: SquarePenIcon,
   Idea: LightbulbIcon,
   Run: ActivityIcon,
+  Submission: SendIcon,
   Paper: FileTextIcon,
 }
 

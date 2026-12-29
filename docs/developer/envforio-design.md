@@ -43,6 +43,7 @@ Where it is defined: tokens for every window in `src/theme-variables.css`, the f
 - **Glass** (`.glass`, 92 % solid, 94 in dark) is the material of the control layer: the palette, and the card of the paper picked on a map. It leaves every text readable over anything. Nothing else has it.
 - **Corners and heights**: 4px for ticks and chips, 8px for controls and rows, 12px for blocks and what floats. Two shadows: `--float` (menus, popovers, toasts) and `--float-high` (dialogs). Dialogs are 420px (a question), 560px (a form) or 720px (a table) wide.
 - **Parts after Astryx** (Meta's design system, MIT; the code is ours): `ui/tabs`, `ui/banner` (a notice in a page), `ui/empty` (an empty pane: what, why, next step), `ui/progress-bar`, toasts and tooltips in the opposite of the page's colours.
+- **Brush**: the logo (`components/Wordmark.tsx`), the tick and the cross (`CheckIcon`, `XIcon` in `components/marks.tsx`, not Lucide's) are strokes of a brush. No text is: it is hard to read when small. The Reader, the mini mode's own buttons and the window's buttons keep theirs.
 - **Bare icons** (a star, a cross in a row) are an `IconButton` (`src/components/IconButton.tsx`): it looks like the icon alone, takes clicks on 28px and has a tip and a name.
 - **Tips**: one tooltip per window, `components/ui/tips.tsx`. A control has one through `title` on a `Button`, `label` on an `IconButton`, or `{...tip(text, keys)}` (`lib/tip.ts`) on anything else; not the browser's `title`. It also shows the whole text of whatever `truncate` or `line-clamp-*` cuts off, so that needs no `title`; `data-no-tip` turns it off. A button that is off for a known reason takes `whyDisabled`, not `disabled`.
 - **Hover cards**: `components/ui/hover-card.tsx`, one card for a group of things, only to read. Used for a GPU (`components/monitor/GpuCard.tsx`) and for a link in a note (`pages/notes/LinkCard.tsx`, which only looks things up and never calls `followLink`).
@@ -79,6 +80,12 @@ Where it is defined: tokens for every window in `src/theme-variables.css`, the f
 - **What earlier runs say of a run** (`service/machines/earlier.rs`): the idea it may be for and whether it was unusually short (`domain/usual_run.rs`) are worked out on reading and never stored. Only that the user wants no idea on a run is (`idea_declined`), so a suggestion taken off does not return.
 - **Results of runs** are columns of the `jobs` row (`service/machines/records.rs`), written one field at a time (`JobChange`), so a text saved late cannot undo a choice. Deleting an idea only clears the connection. A job that is no longer followed (machine removed, backup restored) is deleted unless the user wrote on it; then it stays with `followed = 0`, and the next reading that shows it takes it up again. Switching alerts off drops the running jobs without words and goes on with the others. Text fields for runs are `components/monitor/jobs/RunText.tsx`, which also saves when its row goes away while typing.
 - **The start of My Day** (`pages/tasks/day-start/`): news since the user last worked, where they stopped, and the day's number. "Last worked" is the last use of the main window before a night (`domain/use_times.rs`): the app lives in the tray, so neither its start nor its window tells. Clearing a run there sets `jobs.off_my_day` and leaves Monitor alone. A moved deadline is one a download changed (`service/conferences/moved.rs`), not any difference. Where writing stopped is kept as the words before that place, not as a position (`domain/notes/last_words.rs`): the text may change elsewhere.
+- **Submissions elsewhere in the app** (`pages/submissions/around/`): every line about a paper comes from `list_submissions` and `get_submission_news`, and its words from `submissions/words.ts`, so all places say the same. What is due comes one by one from `dueItems` (`due-items.ts`): what the venue asks for now (`needs`), and each open date the user added (`openDates` in `submissions/dates.ts`), so a paper can have several. On My Day and the calendar a deadline stands on the day to finish on, and its text says the hour; one without an hour has the whole day and is late the day after. On the overview the end of the row is the deadline itself ("Thu 04:00", `dueLabel`), said once, and the day to finish on is under it. Only a date of the kind Other is ticked on My Day (**Done**): the others are done by noting that they were sent. My Day has at most four lines (`MyDayLines`): the first two things to do (`toDo`: what can still be met today or tomorrow, then late, without a date, within 7 days), what to look at, one project to ask about. What a coauthor has (what the venue asks for, not the user's own dates) is on the calendar and the overview, but is never amber or red on the calendar and never on My Day. An idea's status is only ever offered (`offerFor`), on its page until answered and once in a message; Done waits until no date is open either. "Not yet", the calendar's switch and offers turned down are kept on this PC (`kept.ts`). The sidebar has no mark for it: only the task lists have a count there, and Monitor, with runs to answer, has none either.
+- **Submissions in mini mode** (`pages/duo/papers/`): counts, order and dates come from the page (`list/tally.ts`, `words.ts`); only the short form is its own (`short-next.ts`). The title has its line alone at every width, the venue and what is next stand under it, and the role dots have a column of 18px, so all titles begin at one edge. It lies on the desktop, where others see it: a paper's line never has a decision, a score only if the user wants it, and of what a venue asks for the day, not the name; that is in the tip. The third tab may take no room from the day beside it (`CardTabs.tsx` measures); Tasks and Month are as they were.
+- **Asking and keeping** (submissions, `NoteStep.tsx` and the small forms on a paper's page): the answers to one question are equal chips and none of them sends; under them stand only the fields of the chosen one, then one **Save**. A popover with a button keeps only by the button or Enter: a click outside closes it and keeps the draft for the next opening, Escape drops it. One with nothing but numbers saves on leaving. One region has one filled button: while the question is open, that of the bar is quiet.
+- **The bar at the head of a paper** has a row for each thing to do, with its own actions beside it, so that no button is about something else than the words before it.
+- **Marks in a paper's dates**: a ring of 16px is for what the user does and can be ticked, a dot of 8px for a day of the venue. Size and colour never say "next" by themselves, and a date that is missing is not amber: amber is soon, red late.
+- **Submission dates on the calendar** (`around/marks.ts`, `MarkChip`): a paper plane in the place of a task's ring, no fill, before events and tasks, so that a full day hides them last. In the hours of a week they are on top, not blocks: they take no time. A submission's own open task on the day to finish replaces the mark there; the mark of a deadline at night is then on the day it ends, and one that ends the same day gives its hour to the task (`hourOn`), so nothing stands twice and the hour is always seen. They are not counted, dragged, ticked or exported, and mini mode does not have them.
 - **How long today is** is worked out in one place, `domain/today_hours.rs` with `service/plans/hours.rs`: the safety line's shares plus the tasks of My Day the line does not know. The number over the list and the day strip both read it. What could wait is tried out with the whole calculation, because the safety line fills room with other work.
 - **The machines on My Day** (`pages/tasks/day-start/MachinesLine.tsx`) show what was read anyway, with the time of the oldest part (`components/monitor/jobs/glance.ts`); they never start a reading.
 - **Notes** has two cards: the tree and search, and the note in a column of about 72 characters with **Linked from** at its right, which is not there when no note links here and goes below the note in a narrow window. The title is as large as a first heading in the text.
@@ -100,41 +107,55 @@ Where it is defined: tokens for every window in `src/theme-variables.css`, the f
 
 One word for one thing, in the app, its messages and the user guide. Short sentences, sentence case, American spelling, no exclamation marks. A button says what it does ("Delete phase"), an empty list says the next step, and an error says what to do. Not every name in the code follows (`Job`, `Module`, `OpenTodo`, `Preferences`): these are the words on screen.
 
-| Say                  | For                                                                         | Not                        |
-| -------------------- | --------------------------------------------------------------------------- | -------------------------- |
-| task                 | anything to do, also one that belongs to an idea                            | todo, to-do                |
-| subtask              | a task under a task                                                         | child, step                |
-| step                 | a line of an idea's checklist                                               | subtask                    |
-| phase                | a part of a project, with or without an end date                            | module                     |
-| project, idea, paper | the three things that hold work, thoughts and reading                       |                            |
-| idea states          | Spark, Researching, In progress, Writing, Submitted, Done, On hold, Dropped | other names for them       |
-| active idea          | one that is Researching, In progress or Writing                             | being worked on            |
-| unfinished idea      | one that is not Done or Dropped                                             | open idea                  |
-| run                  | one start of a script of the user's, going or ended                         | job                        |
-| program              | anything on a GPU, whoever started it                                       | process, job               |
-| machine              | anything Monitor reads: this PC, WSL or a server                            | host, node                 |
-| server               | a machine reached over SSH                                                  | SSH host                   |
-| GPU                  | a graphics card                                                             | card                       |
-| alerts               | the notifications when a run ends                                           | reminders                  |
-| due date             | when a task must be done                                                    | deadline                   |
-| deadline             | when a project, idea or conference round closes                             | due date                   |
-| late                 | past either of them; "Overdue" only as a project's state                    | over                       |
-| plan, do on          | to give a task a day, and that day                                          | schedule                   |
-| available time       | the hours of a day the user can work                                        | daily time, capacity       |
-| safety line          | the project work needed today to be on time                                 | quota, daily goal          |
-| done, finish         | the state, and what one does                                                | complete                   |
-| important            | marked with the star                                                        | flagged, starred           |
-| pin                  | kept at the top of a list                                                   | favorite                   |
-| delete               | the thing itself goes                                                       | remove                     |
-| remove               | it leaves this place and lives on elsewhere                                 | detach, disconnect, unlink |
-| add to an idea       | tie a run or a paper to an idea                                             | connect, link              |
-| link                 | an address, or `[[` in a note                                               |                            |
-| connect              | only for Zotero                                                             |                            |
-| Settings             | the dialog behind Ctrl+,                                                    | Preferences                |
-| Quick add            | the small box from Ctrl+Shift+.                                             | quick pane, quick capture  |
-| mini mode            | the small window with today's tasks                                         | Todo Duo, sticky, widget   |
-| search               | Ctrl+K                                                                      | command palette            |
-| image                | a file in a note                                                            | picture                    |
+| Say                                                 | For                                                                         | Not                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
+| task                                                | anything to do, also one that belongs to an idea                            | todo, to-do                |
+| subtask                                             | a task under a task                                                         | child, step                |
+| step                                                | a line of an idea's checklist                                               | subtask                    |
+| phase                                               | a part of a project, with or without an end date                            | module                     |
+| project, idea, paper                                | the three things that hold work, thoughts and reading                       |                            |
+| idea states                                         | Spark, Researching, In progress, Writing, Submitted, Done, On hold, Dropped | other names for them       |
+| active idea                                         | one that is Researching, In progress or Writing                             | being worked on            |
+| unfinished idea                                     | one that is not Done or Dropped                                             | open idea                  |
+| run                                                 | one start of a script of the user's, going or ended                         | job                        |
+| program                                             | anything on a GPU, whoever started it                                       | process, job               |
+| machine                                             | anything Monitor reads: this PC, WSL or a server                            | host, node                 |
+| server                                              | a machine reached over SSH                                                  | SSH host                   |
+| GPU                                                 | a graphics card                                                             | card                       |
+| alerts                                              | the notifications when a run ends                                           | reminders                  |
+| due date                                            | when a task must be done                                                    | deadline                   |
+| deadline                                            | when a project, idea or conference round closes                             | due date                   |
+| late                                                | past either of them; "Overdue" only as a project's state                    | over                       |
+| plan, do on                                         | to give a task a day, and that day                                          | schedule                   |
+| available time                                      | the hours of a day the user can work                                        | daily time, capacity       |
+| safety line                                         | the project work needed today to be on time                                 | quota, daily goal          |
+| done, finish                                        | the state, and what one does                                                | complete                   |
+| important                                           | marked with the star                                                        | flagged, starred           |
+| pin                                                 | kept at the top of a list                                                   | favorite                   |
+| delete                                              | the thing itself goes                                                       | remove                     |
+| remove                                              | it leaves this place and lives on elsewhere                                 | detach, disconnect, unlink |
+| add to an idea                                      | tie a run or a paper to an idea                                             | connect, link              |
+| link                                                | an address, or `[[` in a note                                               |                            |
+| connect                                             | only for Zotero                                                             |                            |
+| rebuttal due, response letter due, camera-ready due | the names of dates, as venues call them (`kindName`)                        | reply date                 |
+| decision                                            | what the venue decided, in its own words: "Major revision"                  | result, status             |
+| recommendation                                      | what one reviewer advises: "Weak accept"                                    | decision                   |
+| note the status                                     | what the user does after looking at the site                                | update, check, sync        |
+| R1, R2                                              | the first, the second revision the venue has                                | round 1, version 2         |
+| mark ... as sent                                    | the button; "sent" alone is a state                                         | submit, done               |
+| submission                                          | one paper at one venue; sent on, it is a new one                            | entry, manuscript          |
+| venue                                               | a conference or journal                                                     | outlet                     |
+| publisher                                           | whose site it was sent through: OpenReview, IEEE                            | platform, portal           |
+| open site                                           | open that site in the user's browser                                        | portal, sync, check now    |
+| noted                                               | what the user says the site said, with its day                              | updated, synced            |
+| reply                                               | the answer to reviews                                                       | rebuttal, response         |
+| final version                                       | what is sent after acceptance                                               | camera-ready               |
+| turned down                                         | in a sentence; the outcome is Rejected                                      | failed, lost               |
+| Settings                                            | the dialog behind Ctrl+,                                                    | Preferences                |
+| Quick add                                           | the small box from Ctrl+Shift+.                                             | quick pane, quick capture  |
+| mini mode                                           | the small window with today's tasks                                         | Todo Duo, sticky, widget   |
+| search                                              | Ctrl+K                                                                      | command palette            |
+| image                                               | a file in a note                                                            | picture                    |
 
 Dates are English whatever the system's language: `Jan 15`, and `14:05` with 24 hours (see "Dates"; in Rust `day::written`). Rust's messages start with a small letter and `errorText` makes them a sentence, so they never begin with a path or a name in small letters; a path stands in quotes. What SQLite or the network library says goes to the log, not to the user.
 

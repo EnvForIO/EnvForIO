@@ -7,7 +7,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { Button } from '@/components/ui/button'
 
 export function SelectionBar({

@@ -11,7 +11,8 @@
  */
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
+import { CheckIcon, XIcon } from '@/components/marks'
 import { errorText } from '@/api/error-text'
 import { FieldNote } from '@/components/FieldNote'
 import {

@@ -16,6 +16,8 @@ pub enum SentenceKind {
     Note,
     Idea,
     Run,
+    /// A point to answer a review with, its reply, or the submission's note.
+    Submission,
     /// A paper's own text.
     Paper,
 }
@@ -48,6 +50,10 @@ pub enum SentencePlace {
     Run {
         id: i64,
         ended: bool,
+    },
+    /// The page of a submission.
+    Submission {
+        id: i64,
     },
 }
 

@@ -1,5 +1,6 @@
 //! What the user wrote, to look for sentences in: notes, reading notes,
-//! ideas and what runs showed. Read anew for each search, so it is found as
+//! ideas, what runs showed, and the points and replies to reviews (not the
+//! reviews: those are confidential, and in another file). Read anew for each search, so it is found as
 //! soon as it is saved; that is a few hundred texts at most.
 
 use rusqlite::Connection;
@@ -112,7 +113,34 @@ pub fn saved(conn: &Connection) -> AppResult<Vec<Written>> {
     for run in runs {
         all.push(run?);
     }
+    all.extend(submissions(conn)?);
     Ok(all)
+}
+
+/// Under each paper's title: its points with their replies, its note, and
+/// what the user called its dates.
+fn submissions(conn: &Connection) -> AppResult<Vec<Written>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT s.id, s.title, w.text FROM submissions s JOIN (
+             SELECT submission_id, sort_order, trim(title || char(10) || reply, char(10)) AS text
+               FROM review_points
+             UNION ALL SELECT id, -1, note FROM submissions
+             UNION ALL SELECT submission_id, -2, name FROM submission_dates WHERE taken_by IS NULL
+         ) w ON w.submission_id = s.id WHERE w.text <> ''
+         ORDER BY s.submitted_on DESC, s.id DESC, w.sort_order",
+    )?;
+    let found = stmt.query_map([], |r| {
+        Ok(Written {
+            kind: SentenceKind::Submission,
+            title: r.get(1)?,
+            authors: String::new(),
+            year: None,
+            at: None,
+            text: r.get(2)?,
+            place: SentencePlace::Submission { id: r.get(0)? },
+        })
+    })?;
+    Ok(found.collect::<Result<_, _>>()?)
 }
 
 /// The notes that have enough of the words at all.

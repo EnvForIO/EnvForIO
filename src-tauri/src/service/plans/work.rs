@@ -7,6 +7,9 @@
 //! project's time is split instead of spread evenly to the deadline. Work
 //! outside dated phases is planned up to the project's deadline.
 //!
+//! Once the paper is sent, the project's deadline and the phases up to it ask
+//! for nothing: what is still open there is ordinary work.
+//!
 //! A task's own dates: a task planned for a day
 //! ("Do on", today or later) is asked for on that day; a task due before
 //! its phase or project ends is planned up to its due date. Either way its
@@ -30,6 +33,7 @@ use specta::Type;
 use crate::domain::day::day_of_timestamp;
 use crate::domain::safety_line::ProjectWork;
 use crate::errors::AppResult;
+use crate::service::submissions::projects::sent;
 
 /// Where a task's work is planned: a dated phase (its module id), or the
 /// project as a whole (None).
@@ -111,6 +115,7 @@ pub fn projects(conn: &Connection) -> AppResult<Vec<ProjectRow>> {
         "SELECT id, name, color, start_date, deadline, buffer_days FROM projects
          WHERE is_archived = 0 ORDER BY id",
     )?;
+    let sent = sent(conn)?;
     let rows = stmt.query_map([], |r| {
         Ok((
             r.get::<_, i64>(0)?,
@@ -124,8 +129,12 @@ pub fn projects(conn: &Connection) -> AppResult<Vec<ProjectRow>> {
     let mut out = Vec::new();
     for row in rows {
         let (id, name, color, start, deadline, buffer_days) = row?;
-        let deadline = deadline.as_deref().and_then(parse_date);
-        let phases = phases.remove(&id).unwrap_or_default();
+        let mut deadline = deadline.as_deref().and_then(parse_date);
+        let mut phases = phases.remove(&id).unwrap_or_default();
+        if sent.contains(&id) {
+            phases.retain(|phase| Some(phase.end) > deadline);
+            deadline = None;
+        }
         if deadline.is_none() && phases.is_empty() {
             continue;
         }

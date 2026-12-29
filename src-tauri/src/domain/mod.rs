@@ -26,6 +26,7 @@ pub mod notes;
 pub mod paper_ref;
 pub mod safety_line;
 pub mod ssh_config;
+pub mod submission;
 pub mod time_parse;
 pub mod today_hours;
 pub mod updates;

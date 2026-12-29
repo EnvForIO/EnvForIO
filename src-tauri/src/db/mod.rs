@@ -52,6 +52,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0030_day_start.sql"),
     include_str!("../../migrations/0031_calendar_files.sql"),
     include_str!("../../migrations/0032_paper_read_at.sql"),
+    include_str!("../../migrations/0033_submissions.sql"),
+    include_str!("../../migrations/0034_submission_dates.sql"),
+    include_str!("../../migrations/0035_deleting_steps.sql"),
+    include_str!("../../migrations/0036_dates_sent.sql"),
 ];
 
 /// Open the database file and migrate it, after saving a copy of it. Makes

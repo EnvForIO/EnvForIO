@@ -20,6 +20,7 @@ pub mod projects;
 pub mod research;
 pub mod settings;
 pub mod stats;
+pub mod submissions;
 pub mod tasks;
 pub mod timer;
 pub mod undo;

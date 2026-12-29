@@ -9,6 +9,7 @@ import { CalendarIcon } from 'lucide-react'
 import type { Task } from '@/lib/tauri-bindings'
 import { formatMinutes } from '@/lib/duration'
 import { cn } from '@/lib/utils'
+import { useDeadlineOf } from '@/pages/submissions/around/use-marks'
 import { useUIStore } from '@/store/ui-store'
 import { endTaskDrag, PALE_WHILE_DRAGGED, startTaskDrag } from './drag-task'
 import type { DueMark } from './due'
@@ -19,6 +20,7 @@ interface Props {
   color: string | undefined // the project's colour, if any
   due?: DueMark // on its due day rather than its scheduled one: how near
   isRoomy?: boolean // two lines for the title
+  hour?: string | null // when it stands for the deadline of a paper
   hasEstimate?: boolean // beside the title too, not only in the tooltip
 }
 
@@ -33,9 +35,11 @@ export function TaskChip({
   color,
   due,
   isRoomy = false,
+  hour = null,
   hasEstimate = false,
 }: Props) {
   const selectTask = useUIStore(state => state.selectTask)
+  const deadline = useDeadlineOf(task.id)
   const done = task.doneAt !== null
   const estimate =
     task.estimateMinutes === null ? null : formatMinutes(task.estimateMinutes)
@@ -44,7 +48,7 @@ export function TaskChip({
     <button
       type="button"
       draggable
-      {...tip([task.title, estimate].filter(Boolean).join('\n'))}
+      {...tip([task.title, deadline, estimate].filter(Boolean).join('\n'))}
       onDragStart={e => startTaskDrag(e, task)}
       onDragEnd={endTaskDrag}
       onClick={e => {
@@ -76,6 +80,9 @@ export function TaskChip({
         />
       )}
       <span className={isRoomy ? 'line-clamp-2 break-words' : 'truncate'}>
+        {hour && (
+          <span className="text-muted-foreground tabular-nums">{hour} </span>
+        )}
         {task.title}
       </span>
       {hasEstimate && estimate && (

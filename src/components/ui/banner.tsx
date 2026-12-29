@@ -9,8 +9,8 @@ import {
   CircleCheckIcon,
   InfoIcon,
   TriangleAlertIcon,
-  XIcon,
 } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 

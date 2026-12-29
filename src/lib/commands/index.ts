@@ -7,6 +7,7 @@ import { helpCommands } from './help-commands'
 import { navigationCommands } from './navigation-commands'
 import { pageCommands } from './page-commands'
 import { windowCommands } from './window-commands'
+import { submissionCommands } from '@/pages/submissions/around/commands'
 import { registerCommands } from './registry'
 
 /**
@@ -15,6 +16,7 @@ import { registerCommands } from './registry'
  */
 export function initializeCommandSystem(): void {
   registerCommands(pageCommands)
+  registerCommands(submissionCommands)
   registerCommands(navigationCommands)
   registerCommands(windowCommands)
   registerCommands(helpCommands)

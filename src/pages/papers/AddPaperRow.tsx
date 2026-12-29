@@ -4,7 +4,8 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2Icon, XIcon } from 'lucide-react'
+import { Loader2Icon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { toast } from 'sonner'
 import { errorText, useAddPaper } from '@/api/papers'
 import { AddRow } from '@/components/AddRow'
