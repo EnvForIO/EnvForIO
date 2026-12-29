@@ -28,7 +28,9 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-neutral p-0.5',
+        // On the page's own ground also in a popover: in dark that is lighter,
+        // and the words on the track would be too faint on it.
+        'inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-background bg-linear-(--track) p-0.5 [--track:var(--color-neutral),var(--color-neutral)]',
         className
       )}
     >

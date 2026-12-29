@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
-import { emit } from '@tauri-apps/api/event'
+import { emit, listen } from '@tauri-apps/api/event'
 import { followTheme } from '@/lib/theme-class'
 import { ThemeProviderContext, type Theme } from '@/lib/theme-context'
 import { usePreferences } from '@/services/preferences'
@@ -35,6 +35,16 @@ export function ThemeProvider({
   }, [preferences?.theme])
 
   useEffect(() => followTheme(theme), [theme])
+
+  // Chosen in another window: mini mode's two are open all the time.
+  useEffect(() => {
+    const unlisten = listen<{ theme: Theme }>('theme-changed', event =>
+      setTheme(event.payload.theme)
+    )
+    return () => {
+      void unlisten.then(stop => stop())
+    }
+  }, [])
 
   const value = {
     theme,
