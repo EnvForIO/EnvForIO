@@ -1,10 +1,11 @@
 /**
  * Which labels of a map are written and where: never over a circle or
- * another label, and beside the lines if there is a place. The papers
+ * another label, and beside the lines if there is a place. The dots
  * that matter most get theirs further off if need be, or over a few small
  * circles. What finds no place is left out until the
- * map is zoomed in or the paper is pointed at.
+ * map is zoomed in or the dot is pointed at.
  */
+import { gridOf } from './grid'
 import { ENDS, SIDE } from './viewport'
 
 export interface Circle {
@@ -14,7 +15,7 @@ export interface Circle {
   r: number
 }
 
-/** A line between two papers. */
+/** A line between two dots. */
 export interface Stroke {
   a: Circle
   b: Circle
@@ -86,6 +87,13 @@ function lineMeetsBox({ a, b }: Stroke, box: Box) {
   return from < to
 }
 
+const around = ({ x, y, r }: Circle): Box => ({
+  left: x - r,
+  right: x + r,
+  top: y - r,
+  bottom: y + r,
+})
+
 /** Below, above, beside and at the corners of the circle, best first. */
 function places(c: Circle, size: TextSize): Box[] {
   const { width, height } = size
@@ -110,7 +118,6 @@ function places(c: Circle, size: TextSize): Box[] {
 
 const AROUND = 16 // directions
 const FURTHEST = 3 // half lines of text away from the circle
-const REACH = 40 // px, as far as a label gets from its circle, and more
 
 /** All around the circle, each round half a line of text further off. */
 function placesFurtherOff(c: Circle, size: TextSize): Box[] {
@@ -140,7 +147,7 @@ export const labelBelow = (c: Circle, size: TextSize): Label =>
  */
 export function placeLabels(
   circles: Circle[],
-  sizeOf: (id: string) => TextSize,
+  sizeOf: (id: string) => TextSize | null, // null: only not written over
   always = 0,
   lines: Stroke[] = [],
   kept: Box[] = [] // what no label may lie under
@@ -151,35 +158,29 @@ export function placeLabels(
   const top = Math.min(...circles.map(c => c.y - c.r)) - ENDS
   const bottom = Math.max(...circles.map(c => c.y + c.r)) + ENDS
   const matters = new Set(circles.slice(0, always).map(c => c.id))
-  const taken: Box[] = [...kept]
+  const taken = gridOf<Box>()
+  for (const box of kept) taken.add(box, box)
+  // Only what is near enough to matter: a map can have thousands of dots.
+  const dots = gridOf<Circle>()
+  for (const c of circles) dots.add(c, around(c))
+  const strokes = gridOf<Stroke>()
+  for (const line of lines) strokes.addLine(line, line)
   const labels: Label[] = []
   for (const [i, circle] of circles.entries()) {
     const size = sizeOf(circle.id)
+    if (!size) continue
     const open = (box: Box) =>
       box.left >= left &&
       box.right <= right &&
       box.top >= top &&
       box.bottom <= bottom &&
-      !taken.some(other => boxesMeet(box, other))
-    // Only what is near enough to matter: a folder can have 600 papers.
-    const room: Box = {
-      left: circle.x - circle.r - size.width - REACH,
-      right: circle.x + circle.r + size.width + REACH,
-      top: circle.y - circle.r - size.height - REACH,
-      bottom: circle.y + circle.r + size.height + REACH,
-    }
-    const near = circles.filter(
-      c => c.id !== circle.id && boxMeetsCircle(room, c)
-    )
-    const nearLines = lines.filter(line => lineMeetsBox(line, room))
-    const hidden = (box: Box) =>
-      near
-        .filter(c => boxMeetsCircle(box, c))
-        .reduce((sum, c) => sum + (matters.has(c.id) ? Infinity : c.r ** 2), 0)
+      !taken.some(box, 2 * AIR, other => boxesMeet(box, other))
+    const isOver = (box: Box) => (c: Circle) =>
+      c.id !== circle.id && boxMeetsCircle(box, c)
     let place: Box | undefined
     for (const box of places(circle, size)) {
-      if (!open(box) || hidden(box)) continue
-      const isCrossed = nearLines.some(line => lineMeetsBox(line, box))
+      if (!open(box) || dots.some(box, 2, isOver(box))) continue
+      const isCrossed = strokes.some(box, 0, line => lineMeetsBox(line, box))
       if (!isCrossed || !place) place = box
       if (!isCrossed) break
     }
@@ -189,11 +190,19 @@ export function placeLabels(
         ...places(circle, size),
         ...placesFurtherOff(circle, size),
       ].filter(open)
+      const hidden = (box: Box) =>
+        dots
+          .near(box, 2)
+          .filter(isOver(box))
+          .reduce(
+            (sum, c) => sum + (matters.has(c.id) ? Infinity : c.r ** 2),
+            0
+          )
       const least = Math.min(...all.map(hidden))
       if (least <= MOST_HIDDEN) place = all.find(box => hidden(box) === least)
     }
     if (!place) continue
-    taken.push(place)
+    taken.add(place, place)
     labels.push(written(circle.id, place, size))
   }
   return labels

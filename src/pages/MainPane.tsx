@@ -14,6 +14,7 @@ import { MonitorPage } from './monitor/MonitorPage'
 import { ResearchLayout } from './research/ResearchLayout'
 import { ResearchPage } from './research/ResearchPage'
 import { isResearchTab } from './research/tabs'
+import { GraphPage } from './notes/graph/GraphPage'
 import { NotesPage } from './notes/NotesPage'
 import { ReaderPage } from './reader/ReaderPage'
 
@@ -52,6 +53,7 @@ export function MainPane() {
     )
   if (page === 'monitor') return <MonitorPage />
   if (page === 'notes') return <NotesPage />
+  if (page === 'noteGraph') return <GraphPage />
   if (page === 'reader') return <ReaderPage />
   return projectId === null ? (
     <TaskListPage />

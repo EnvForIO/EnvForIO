@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { layoutMap, radiusOf, type Placed } from './layout'
+import type { Placed } from '@/components/map/picture'
+import { layoutMap, radiusOf } from './layout'
 import { mapOf, paper } from './test-map'
 
 /** One paper with `count` around it, each tied to one before it. */

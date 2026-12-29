@@ -5,6 +5,8 @@
 //! The link shows the number of the result that was typed, else the run's
 //! title.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Local, TimeZone};
 use rusqlite::Connection;
 
@@ -12,7 +14,7 @@ use super::refs;
 use crate::domain::day::{month_day, written_to_stay};
 use crate::domain::notes::number::{has, meant};
 use crate::entity::job::JobRecord;
-use crate::entity::note::{LinkKind, LinkSuggestion};
+use crate::entity::note::{LinkKind, LinkSuggestion, LinkTarget};
 use crate::errors::AppResult;
 use crate::service::machines::records;
 
@@ -95,6 +97,23 @@ pub(super) fn find(conn: &Connection, reference: &str) -> AppResult<Option<i64>>
     Ok(all.into_iter().find(|(_, k)| k == reference).map(|r| r.0))
 }
 
+/// The runs of these links, each `(target, key)`, by target, with their titles.
+pub(super) fn named(
+    conn: &Connection,
+    wanted: Vec<(String, String)>,
+) -> AppResult<HashMap<String, (LinkTarget, String)>> {
+    let all = keys(conn)?.into_iter().rev(); // the first one counts
+    let all: HashMap<_, _> = all.map(|(id, key)| (key, id)).collect();
+    let mut found = HashMap::new();
+    for (written, key) in wanted {
+        if let Some(&id) = all.get(&key) {
+            let title = title(&records::get(conn, id)?);
+            found.insert(written, (LinkTarget::Run { id }, title));
+        }
+    }
+    Ok(found)
+}
+
 pub(super) fn key_of(conn: &Connection, id: i64) -> AppResult<Option<String>> {
     let all = keys(conn)?;
     Ok(all.into_iter().find(|(run, _)| *run == id).map(|r| r.1))
@@ -105,7 +124,6 @@ mod tests {
     use super::super::refs::{follow, leads_to, suggest};
     use super::*;
     use crate::db::open_in_memory;
-    use crate::entity::note::LinkTarget;
 
     /// Two runs of one sweep, started in the same moment.
     fn runs() -> Connection {

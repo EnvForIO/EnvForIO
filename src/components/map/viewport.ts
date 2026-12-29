@@ -2,7 +2,7 @@
  * Which part of a map is in view: a point of the map at (x, y) is drawn at
  * (x * k + view.x, y * k + view.y). Views change by gliding, see `glide`.
  */
-import type { Placed } from './layout'
+import type { Placed } from './picture'
 
 export interface View {
   k: number
@@ -18,19 +18,21 @@ export interface Size {
   bottom: number // px at the bottom that something lies over
 }
 
-const SMALLEST = 0.2
+export const SMALLEST = 0.2 // a large map may ask for less: `least`
 const LARGEST = 4
 const FIT_LARGEST = 1.35 // a map of three papers does not fill the page
 // px kept free around the circles, for labels
 export const SIDE = 64
 export const ENDS = 40 // above and below
 
-const clamp = (k: number) => Math.min(LARGEST, Math.max(SMALLEST, k))
+const clamp = (k: number, least: number) =>
+  Math.min(LARGEST, Math.max(least, k))
 
-/** All papers in view. */
+/** Everything in view. */
 export function fit(
   placed: Placed[],
-  { width, height, covered, bottom: under }: Size
+  { width, height, covered, bottom: under }: Size,
+  least = SMALLEST
 ): View {
   const left = Math.min(...placed.map(p => p.x - p.r))
   const right = Math.max(...placed.map(p => p.x + p.r))
@@ -43,7 +45,8 @@ export function fit(
       Math.min(
         (free - 2 * (SIDE + 8)) / (right - left),
         freeHeight / (bottom - top)
-      )
+      ),
+      least
     ),
     FIT_LARGEST
   )
@@ -62,8 +65,14 @@ export function controlsIn(view: View, { width, height, covered }: Size) {
 }
 
 /** Larger or smaller, with the point (x, y) of the screen staying put. */
-export function zoomAt(view: View, factor: number, x: number, y: number): View {
-  const k = clamp(view.k * factor)
+export function zoomAt(
+  view: View,
+  factor: number,
+  x: number,
+  y: number,
+  least = SMALLEST
+): View {
+  const k = clamp(view.k * factor, least)
   const change = k / view.k
   return { k, x: x - (x - view.x) * change, y: y - (y - view.y) * change }
 }
@@ -75,12 +84,18 @@ type Wheel = Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'>
  * browsers send as Ctrl and the wheel) zooms. Browsers do not say which
  * device it is: a mouse wheel turns in whole steps of 100 or more, straight.
  */
-export function wheel(view: View, e: Wheel, x: number, y: number): View {
+export function wheel(
+  view: View,
+  e: Wheel,
+  x: number,
+  y: number,
+  least = SMALLEST
+): View {
   const isMouse =
     e.deltaMode !== 0 ||
     (e.deltaX === 0 && Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY))
-  if (isMouse) return zoomAt(view, e.deltaY < 0 ? 1.25 : 1 / 1.25, x, y)
-  if (e.ctrlKey) return zoomAt(view, Math.exp(-e.deltaY / 100), x, y)
+  if (isMouse) return zoomAt(view, e.deltaY < 0 ? 1.25 : 1 / 1.25, x, y, least)
+  if (e.ctrlKey) return zoomAt(view, Math.exp(-e.deltaY / 100), x, y, least)
   return { ...view, x: view.x - e.deltaX, y: view.y - e.deltaY }
 }
 

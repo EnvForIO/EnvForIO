@@ -211,18 +211,21 @@ impl Notes {
         Ok(match found {
             Some(path) if state.is_note(path) => LinkTarget::Note { path: path.into() },
             Some(path) => LinkTarget::File { path: path.into() },
-            None => {
-                let name = without_md(target).unwrap_or(target);
-                let folder = match name.contains('/') {
-                    true => "",
-                    false => folder_of(from),
-                };
-                LinkTarget::Missing {
-                    path: join(folder, &format!("{name}.md")),
-                }
-            }
+            None => LinkTarget::Missing {
+                path: missing(from, target),
+            },
         })
     }
+}
+
+/// Where the note that `target` names in the note `from` would be made.
+pub(super) fn missing(from: &str, target: &str) -> String {
+    let name = without_md(target).unwrap_or(target);
+    let folder = match name.contains('/') {
+        true => "",
+        false => folder_of(from),
+    };
+    join(folder, &format!("{name}.md"))
 }
 
 impl State {

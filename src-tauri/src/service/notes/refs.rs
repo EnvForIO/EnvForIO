@@ -18,7 +18,7 @@
 //!   added, so a link to a paper also means something outside EnvForIO
 //! - runs by when they started and their process: see `run_refs`
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
@@ -151,6 +151,26 @@ impl PaperRef {
         same(&self.doi, reference) || (!self.added.is_empty() && self.added == reference)
     }
 
+    fn target(&self) -> LinkTarget {
+        match self.id {
+            Some(id) => LinkTarget::Paper { id },
+            None => LinkTarget::ZoteroItem {
+                key: self.zotero_key.clone().unwrap_or_default(),
+            },
+        }
+    }
+
+    /// Every reference that `is` this paper, as `normal` writes them.
+    fn references(&self) -> Vec<String> {
+        let with = |start: &str, id: &str| format!("{start}{}", id.to_lowercase());
+        let zotero = self.zotero_keys.split_whitespace();
+        let mut all: Vec<_> = zotero.map(|key| with(ZOTERO, key)).collect();
+        all.extend(self.doi.as_ref().map(|doi| with("", doi)));
+        all.extend(self.arxiv_id.as_ref().map(|id| with(ARXIV, id)));
+        all.extend(Some(self.added.clone()).filter(|added| !added.is_empty()));
+        all
+    }
+
     /// "LeCun 2015, Deep learning".
     fn label(&self) -> String {
         let by = match (self.author.as_str(), self.year) {
@@ -196,6 +216,81 @@ pub fn suggest(conn: &Connection, search: &str) -> AppResult<Vec<LinkSuggestion>
     all.extend(named.map(|p| offer(LinkKind::Project, "project", &p.added, p.title)));
     all.extend(run_refs::suggest(conn, &words, MOST_SUGGESTED)?);
     Ok(all)
+}
+
+/// Whether a `[[target]]` is one of these and not a note.
+pub(super) fn is_reference(target: &str) -> bool {
+    ["idea:", "project:", "paper:", "run:"]
+        .iter()
+        .any(|start| target.starts_with(start))
+}
+
+/// A paper's reference with the letters that may differ in small ones.
+fn normal(reference: &str) -> String {
+    let start = [ARXIV, ZOTERO]
+        .into_iter()
+        .find(|start| reference.starts_with(start))
+        .unwrap_or_default();
+    format!("{start}{}", reference[start.len()..].to_lowercase())
+}
+
+/// Where each reference leads and what that is called now, all at once.
+/// Those that lead to nothing any more are left out.
+pub(super) fn named(
+    conn: &Connection,
+    targets: &BTreeSet<&str>,
+) -> AppResult<HashMap<String, (LinkTarget, String)>> {
+    let of = |start: &str| -> Vec<(String, String)> {
+        let these = targets.iter().filter_map(|t| {
+            let key = t.strip_prefix(start)?;
+            Some((t.to_string(), key.to_string()))
+        });
+        these.collect()
+    };
+    let mut found = HashMap::new();
+
+    let mut add =
+        |wanted: Vec<(String, String)>, all: Vec<Titled>, target: fn(i64) -> LinkTarget| {
+            let all = all.into_iter().rev(); // the first one counts
+            let all: HashMap<_, _> = all.map(|t| (t.added, (t.id, t.title))).collect();
+            found.extend(wanted.into_iter().filter_map(|(written, key)| {
+                let (id, title) = all.get(&key)?;
+                Some((written, (target(*id), title.clone())))
+            }));
+        };
+    let wanted = of("idea:");
+    if !wanted.is_empty() {
+        add(wanted, ideas(conn)?, |id| LinkTarget::Idea { id });
+    }
+    let wanted = of("project:");
+    if !wanted.is_empty() {
+        add(wanted, projects(conn)?, |id| LinkTarget::Project { id });
+    }
+
+    let wanted = of("paper:");
+    if !wanted.is_empty() {
+        let all = papers(conn)?;
+        let mut by_reference = HashMap::new();
+        for paper in &all {
+            for reference in paper.references() {
+                by_reference.entry(reference).or_insert(paper);
+            }
+        }
+        found.extend(wanted.into_iter().filter_map(|(written, reference)| {
+            let paper = by_reference.get(&normal(&reference))?;
+            let name = match paper.title.is_empty() {
+                true => "Untitled".into(),
+                false => paper.title.clone(),
+            };
+            Some((written, (paper.target(), name)))
+        }));
+    }
+
+    let wanted = of("run:");
+    if !wanted.is_empty() {
+        found.extend(run_refs::named(conn, wanted)?);
+    }
+    Ok(found)
 }
 
 /// The part between the brackets, for the ideas and projects by number.
@@ -257,12 +352,7 @@ pub fn follow(conn: &Connection, target: &str) -> AppResult<Option<LinkTarget>> 
         find(projects(conn)?, key).map(|project| LinkTarget::Project { id: project.id })
     } else if let Some(reference) = target.strip_prefix("paper:") {
         let mut all = papers(conn)?.into_iter();
-        all.find(|p| p.is(reference)).map(|paper| match paper.id {
-            Some(id) => LinkTarget::Paper { id },
-            None => LinkTarget::ZoteroItem {
-                key: paper.zotero_key.unwrap_or_default(),
-            },
-        })
+        all.find(|p| p.is(reference)).map(|paper| paper.target())
     } else if let Some(key) = target.strip_prefix("run:") {
         run_refs::find(conn, key)?.map(|id| LinkTarget::Run { id })
     } else {

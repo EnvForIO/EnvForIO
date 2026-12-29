@@ -2,6 +2,7 @@
 
 mod arrange;
 mod editing;
+mod graph;
 mod harm;
 mod left;
 mod random;

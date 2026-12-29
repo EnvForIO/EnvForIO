@@ -3,17 +3,19 @@
  * frames only while something moves; a map at rest costs nothing.
  *
  * How it should feel was learned from d3-zoom (steps by a factor, a quarter
- * of a second), force-graph (a paper is dragged after 5 px, and the motion
+ * of a second), force-graph (a dot is dragged after 5 px, and the motion
  * runs only as long as needed) and sigma.js (a pan runs on a little).
  */
-import type { LibraryMap } from '@/lib/tauri-bindings'
 import {
+  isOutside,
   noCaptions,
   placeCaptions,
   setCaptions,
   stepCaptions,
 } from './captions'
+import { readColours, type ReadColours } from './colours'
 import { draw } from './draw'
+import type { Picture } from './picture'
 import {
   after,
   emptyScene,
@@ -21,16 +23,16 @@ import {
   hold,
   letGo,
   light,
-  paperAt,
-  showMap,
+  dotAt,
+  showPicture,
   step,
   unpin,
 } from './scene'
-import { readColours } from './shade'
 import {
   fit,
   glide,
   isSameView,
+  SMALLEST,
   wheel,
   zoomAt,
   type Size,
@@ -42,7 +44,8 @@ const ZOOM = 0.075 // s, for the wheel; it glides about four times that long
 const TRAVEL = 0.12 // s, for the buttons and a new map
 const RUN_ON = 0.11 // s of a pan's speed that it runs on
 const ON_TIME = 0.03 // s between two frames
-const LEAVE = 70 // ms before a paper left by the pointer goes dark
+const EDGE = 24 // px from the edge where a dot counts as out of sight
+const LEAVE = 70 // ms before a dot left by the pointer goes dark
 
 export interface StageEvents {
   onSelect: (id: string | null) => void
@@ -50,24 +53,30 @@ export interface StageEvents {
 }
 
 export interface Stage {
-  show: (map: LibraryMap, isFast: boolean) => void
+  /** `keepsView`: the user may have zoomed in, and it is the same map. */
+  show: (picture: Picture, isFast: boolean, keepsView?: boolean) => void
   light: (id: string | null, selected: string | null) => void
   wait: (id: string | null) => void
   resize: (size: Size) => void
   zoom: (factor: number) => void
+  /** Moves the map if a dot is out of sight, or under what lies over the
+   *  lowest `under` px. */
+  reveal: (id: string, under: number) => void
   showAll: () => void
   stop: () => void
 }
 
 type Drag =
   | { on: 'map'; x: number; y: number; at: number; vx: number; vy: number }
-  | { on: 'paper'; id: string; dx: number; dy: number }
+  | { on: 'dot'; id: string; dx: number; dy: number }
 
 /** Null where there is no canvas to draw on (tests). */
 export function createStage(
   canvas: HTMLCanvasElement,
   tip: HTMLElement,
-  { onSelect, onPoint }: StageEvents
+  { onSelect, onPoint }: StageEvents,
+  ofDots: ReadColours,
+  least = SMALLEST // zoom
 ): Stage | null {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
@@ -75,8 +84,8 @@ export function createStage(
   const captions = noCaptions()
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const { fontFamily: font } = getComputedStyle(canvas)
-  let colours = readColours(canvas, ctx)
-  let map: LibraryMap | null = null
+  let colours = readColours(canvas, ctx, ofDots)
+  let titles = new Map<string, string>()
   let size: Size | null = null
   let view: View = { k: 1, x: 0, y: 0 }
   let target = view
@@ -85,7 +94,7 @@ export function createStage(
   let selected: string | null = null
   let waiting: { id: string; turn: number } | null = null
   let over: string | null = null
-  let start: { x: number; y: number; paper: string | null } | null = null
+  let start: { x: number; y: number; dot: string | null } | null = null
   let drag: Drag | null = null
   let leaving = 0
   let isDropped = false // just put down: its title would be in the way
@@ -93,7 +102,7 @@ export function createStage(
   let last = 0
   let curtain = 0 // frames before the first map opens
   let isStill = false // since the last frame
-  let isRest = true // the labels fit where the papers are now
+  let isRest = true // the labels fit where the dots are now
 
   // -------------------------------------------------------------------------
   // Frames
@@ -116,8 +125,8 @@ export function createStage(
       view = glide(view, target, after(dt, pace))
       isMoving = true
     }
-    if (!isMoving && !drag && !isRest) {
-      isRest = true
+    if ((!isMoving && !drag && !isRest) || isOutside(captions, view, size)) {
+      isRest = isRest || (!isMoving && !drag)
       placeCaptions(captions, scene, target, size)
     }
     if (stepCaptions(captions, scene.lit, calm.matches ? 1 : dt))
@@ -158,8 +167,8 @@ export function createStage(
     placeTip()
   }
 
-  // The title of the paper under the pointer: labels only have a name and a
-  // year, and a group can write twenty papers in one year.
+  // The whole title of the dot under the pointer: a label is cut short, and
+  // not every dot has one.
   function placeTip() {
     const body = over === null ? undefined : scene.bodies.get(over)
     const isShown =
@@ -197,7 +206,7 @@ export function createStage(
 
   function showAll(time = TRAVEL) {
     isFitted = true
-    if (size && scene.bodies.size > 0) go(fit(all(), size), time)
+    if (size && scene.bodies.size > 0) go(fit(all(), size, least), time)
   }
 
   // -------------------------------------------------------------------------
@@ -224,7 +233,7 @@ export function createStage(
       return
     }
     over = id
-    tip.textContent = map?.papers.find(p => p.id === id)?.title ?? ''
+    tip.textContent = titles.get(id) ?? ''
     onPoint(id)
     wake()
   }
@@ -233,7 +242,7 @@ export function createStage(
     if (e.button !== 0) return
     const at = point(e)
     const spot = onMap(at)
-    start = { ...at, paper: paperAt(scene, spot.x, spot.y, view.k)?.id ?? null }
+    start = { ...at, dot: dotAt(scene, spot.x, spot.y, view.k)?.id ?? null }
     target = view // a touch stops a glide
   }
 
@@ -247,15 +256,15 @@ export function createStage(
     const body = id === null ? undefined : scene.bodies.get(id)
     const spot = onMap(from)
     drag = body
-      ? { on: 'paper', id: body.id, dx: body.x - spot.x, dy: body.y - spot.y }
+      ? { on: 'dot', id: body.id, dx: body.x - spot.x, dy: body.y - spot.y }
       : { on: 'map', ...point(e), at: e.timeStamp, vx: 0, vy: 0 }
   }
 
   function onMove(e: PointerEvent) {
     const at = point(e)
     if (start && !drag && Math.hypot(at.x - start.x, at.y - start.y) > DRAG)
-      begin(e, start, start.paper)
-    if (drag?.on === 'paper') {
+      begin(e, start, start.dot)
+    if (drag?.on === 'dot') {
       const spot = onMap(at)
       hold(scene, drag.id, spot.x + drag.dx, spot.y + drag.dy)
       isRest = false
@@ -276,15 +285,15 @@ export function createStage(
       wake()
     } else if (!start) {
       const spot = onMap(at)
-      const body = paperAt(scene, spot.x, spot.y, view.k)
+      const body = dotAt(scene, spot.x, spot.y, view.k)
       canvas.style.cursor = body ? 'pointer' : 'grab'
       setOver(body?.id ?? null)
     }
   }
 
   function onUp(e: PointerEvent) {
-    // On a paper: select it. Beside them: select nothing.
-    if (start && !drag && e.type === 'pointerup') onSelect(start.paper)
+    // On a dot: select it. Beside them: select nothing.
+    if (start && !drag && e.type === 'pointerup') onSelect(start.dot)
     if (drag?.on === 'map' && e.timeStamp - drag.at < 60 && !calm.matches)
       go(
         {
@@ -294,7 +303,7 @@ export function createStage(
         },
         RUN_ON
       )
-    if (drag?.on === 'paper') isDropped = true
+    if (drag?.on === 'dot') isDropped = true
     letGo(scene)
     start = drag = null
     canvas.style.cursor = 'grab'
@@ -310,7 +319,7 @@ export function createStage(
     if (scene.bodies.size === 0) return
     const { x, y } = point(e)
     isFitted = false
-    const to = wheel(target, e, x, y)
+    const to = wheel(target, e, x, y, least)
     // Fingers on a touchpad are smooth already; a glide would lag behind.
     if (to.k === target.k)
       view = { ...view, x: view.x - e.deltaX, y: view.y - e.deltaY }
@@ -318,7 +327,7 @@ export function createStage(
   }
 
   const readAgain = () => {
-    colours = readColours(canvas, ctx)
+    colours = readColours(canvas, ctx, ofDots)
     wake()
   }
   const contrast = ['(prefers-contrast: more)', '(forced-colors: active)'].map(
@@ -336,18 +345,18 @@ export function createStage(
   canvas.addEventListener('wheel', onWheel, { passive: false })
 
   return {
-    show(next, isFast) {
-      map = next
+    show(next, isFast, keepsView = false) {
+      titles = new Map(next.dots.map(dot => [dot.id, dot.title]))
       const isFirst = scene.bodies.size === 0
       over = null
       start = drag = null
-      showMap(scene, next, isFast)
+      showPicture(scene, next, isFast)
       setCaptions(captions, next, (text, px, weight) => {
         ctx.font = `${weight} ${px}px ${font}`
         return ctx.measureText(text).width
       })
       isRest = false
-      showAll()
+      if (isFitted || !keepsView) showAll()
       if (isFirst) {
         view = target
         curtain = 3
@@ -375,7 +384,27 @@ export function createStage(
       if (!size) return
       isFitted = false
       const x = (size.width - size.covered) / 2
-      go(zoomAt(target, factor, x, size.height / 2), TRAVEL)
+      go(zoomAt(target, factor, x, size.height / 2, least), TRAVEL)
+    },
+    reveal(id, under) {
+      const body = scene.bodies.get(id)
+      if (!body || !size) return
+      const { x, y } = scene.calmIn > 0 ? body.home : body
+      const [left, top] = [x * target.k + target.x, y * target.k + target.y]
+      const right = size.width - size.covered
+      const bottom = size.height - under
+      const isInSight =
+        left > EDGE && left < right - EDGE && top > EDGE && top < bottom - EDGE
+      if (isInSight) return
+      isFitted = false
+      go(
+        {
+          ...target,
+          x: target.x + right / 2 - left,
+          y: target.y + bottom / 2 - top,
+        },
+        TRAVEL
+      )
     },
     showAll() {
       unpin(scene)

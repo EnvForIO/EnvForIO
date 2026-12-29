@@ -118,6 +118,7 @@ export type {
   Noted,
   NotedSubmission,
   NotesFolder,
+  NotesGraph,
   NotesNotice,
   NotesState,
   OpenNote,

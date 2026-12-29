@@ -6,7 +6,7 @@ EnvForIO is a desktop app for researchers. It covers tasks, planning back from d
 
 The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas, Submissions and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the search.
 
-**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, submissions, papers, maps, notes and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
+**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, submissions, papers, maps, notes, the graph and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
 
 **Nothing is lost by looking elsewhere**: while EnvForIO runs, Research opens the tab you left; Library keeps its folder, search, selection and scroll position; Ideas its idea, filter and scroll position; and each note its scroll position and cursor.
 
@@ -292,6 +292,12 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 - **Marked text**: `==like this==` is shown as if marked with a pen.
 - **Code** between ` ``` ` lines has **Copy** at its top right.
 - **Images**: paste or drop one. It is saved in `assets` at the top of the folder. An image from the web loads only when you click **Load image**, because loading it tells its site that you read the note. That then counts for images from the same site while the note is open.
+- **Graph** shows how your notes hang together: each note is a dot, each `[[link]]` a line, and the ideas, papers, projects and past runs you link to are dots of other colors. Open it with the button above the tree, with **Graph of your notes** in Ctrl+K, or right-click a note and choose **Show in graph**. The same folder always gives the same picture, and nothing of it is stored.
+  - **All notes** shows the whole folder; notes without links stand in rows below. With some hundreds of notes, those that link to each other most stand together in groups. **Around one** shows what is one or two steps from a note: the one you picked, else the one open on the Notes page.
+  - A larger dot has more links. A hollow one is a note you link to that is not written yet; **Create note** makes it.
+  - Click a dot to see shortly what it is, with **Open note** (or idea, paper, project, run) and **Center here**. Point at a dot to light up what it is linked to. Drag, zoom and move as on a paper map.
+  - The words below the graph say what the colors mean. Click one to hide or show that kind, or the notes without links.
+  - The list on the left has the same things, with their number of links, and around a note what it links to and what links to it. The search looks in names and fades the rest of the picture; Enter picks the first one found, Down goes on in the list. Of notes with the same name the folder is shown too.
 - **Search** above the tree looks through all notes as you type and shows the notes; Ctrl+K shows the sentences. A note must have every word, in any order. A link counts as the text you see, not the address behind it.
 - **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. A new or empty one starts with your line for today from My Day; one that has a text is never changed, and the line stays on My Day. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
 - **The week's note**: **Draft this week's note** or **Draft last week's note** in Ctrl+K, or **Draft week note** on Stats for the week shown there, writes a note for the group meeting as `Weekly/2026-W53.md` (Monday to Sunday, by ISO week). It has the week's runs with what they showed by idea, those not answered yet, finished tasks by project or idea, papers you marked as read or took notes on, open questions, and what is due in the two weeks after. Tasks that belong to no project or idea stay out. Parts with nothing in them are left out, and days start when yours do. It is a plain note to edit. If there is one already it is opened as it is; when something is new since, a message offers to add it at the end.
@@ -308,6 +314,13 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 | Delete            | Move to the recycle bin        |
 | Ctrl+N            | New note, anywhere on the page |
 | Ctrl+Shift+F      | Search, anywhere on the page   |
+
+| In the graph's list | Action                       |
+| ------------------- | ---------------------------- |
+| Up, Down            | Pick another one             |
+| Enter               | Open it                      |
+| Escape              | Pick none                    |
+| Ctrl+Shift+F        | Search, anywhere on the page |
 
 Formulas go between `$` signs in a line, or between `$$` on lines of their own. Plain LaTeX works as you know it; the shortcuts are extra, and Ctrl+Z takes one back. Inside a formula:
 

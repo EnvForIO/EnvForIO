@@ -12,6 +12,7 @@ import {
   type ZoteroItem,
 } from '@/lib/tauri-bindings'
 import { paperIdOf } from '@/pages/papers/map/model'
+import { pathOf, useGraphStore } from '@/pages/notes/graph/graph-store'
 import { useMapStore } from '@/pages/papers/map/map-store'
 import { useJobStore } from '@/store/job-store'
 import { useLibraryStore } from '@/store/library-store'
@@ -23,12 +24,14 @@ type UI = ReturnType<typeof useUIStore.getState>
 type Library = ReturnType<typeof useLibraryStore.getState>
 type Job = ReturnType<typeof useJobStore.getState>
 type Map = ReturnType<typeof useMapStore.getState>
+type Graph = ReturnType<typeof useGraphStore.getState>
 
 export interface Place {
   ui: Partial<UI> & Pick<UI, 'page' | 'selectedTaskId'>
   library?: Pick<Library, 'focusItemKey' | 'view' | 'typed' | 'chosen'> &
     Pick<Library, 'onMap' | 'own'>
   map?: Pick<Map, 'paper' | 'picked'>
+  graph?: Pick<Graph, 'centre' | 'picked'>
   job?: Pick<Job, 'openMachine' | 'pastOpen'>
 }
 
@@ -75,6 +78,11 @@ export function currentPlace(): Place {
       }
     case 'paperMap':
       return { ...and(), map: pick(useMapStore.getState(), 'paper', 'picked') }
+    case 'noteGraph':
+      return {
+        ...and(),
+        graph: pick(useGraphStore.getState(), 'centre', 'picked'),
+      }
     case 'research':
       return and('researchTab')
     case 'monitor':
@@ -88,10 +96,11 @@ export function currentPlace(): Place {
 }
 
 /** Puts a place back on screen. */
-export function show({ ui, library, map, job }: Place): void {
+export function show({ ui, library, map, graph, job }: Place): void {
   if (library)
     useLibraryStore.setState({ ...library, reveal: library.chosen.cursor })
   if (map) useMapStore.setState(map)
+  if (graph) useGraphStore.setState(graph)
   if (job) useJobStore.setState(job)
   if (ui.page === 'notes') useNotesStore.getState().setSearch('')
   useUIStore.setState({ ...ui, noteFocus: null, paperNotesAfter: null })
@@ -136,7 +145,7 @@ export function thingOf(place: Place, client: QueryClient): Thing | null {
 
 /** "page:thing": two places with the same name are the same place. */
 export function nameOf(place: Place, client: QueryClient): string {
-  const { ui, library, map, job } = place
+  const { ui, library, map, graph, job } = place
   const of = (thing: unknown) => (thing == null ? '' : `:${String(thing)}`)
   switch (ui.page) {
     case null:
@@ -153,6 +162,8 @@ export function nameOf(place: Place, client: QueryClient): string {
       return `papers:${openPaper(place, client) ?? JSON.stringify(library?.view)}`
     case 'paperMap':
       return `paperMap${of(map?.paper?.id)}`
+    case 'noteGraph':
+      return `noteGraph:${graph?.centre ?? 'all'}`
     case 'submissions':
       // All of them are a stop too, as in the Monitor.
       return `submissions:${ui.submissionId ?? 'all'}`
@@ -188,7 +199,7 @@ export async function isThere(
   place: Place,
   client: QueryClient
 ): Promise<boolean> {
-  const { ui, library, map } = place
+  const { ui, library, map, graph } = place
   if (ui.page === null && ui.selectedProjectId != null) {
     const projects = await commands.listProjects()
     return (
@@ -207,6 +218,9 @@ export async function isThere(
   if (ui.page === 'notes' && ui.notePath != null)
     return (await commands.listNotes()).notes.includes(ui.notePath)
   if (map?.paper) return hasPaper(map.paper.id)
+  const centre = graph?.centre ? pathOf(graph.centre) : null
+  if (centre !== null)
+    return (await commands.listNotes()).notes.includes(centre)
   if (library) {
     const id = openPaper(place, client)
     return id === null || hasPaper(id)

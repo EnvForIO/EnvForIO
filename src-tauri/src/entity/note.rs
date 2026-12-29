@@ -177,6 +177,22 @@ pub struct LinkSuggestion {
     pub kind: LinkKind,
 }
 
+/// A dot of the graph: a note, or something that notes link to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct GraphNode {
+    pub id: String,
+    pub name: String,
+    pub target: LinkTarget,
+}
+
+/// The notes and what they link to; see `service::notes::graph`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct NotesGraph {
+    pub nodes: Vec<GraphNode>, // the notes first, by path
+    /// From a note to what it links to, as places in `nodes`.
+    pub links: Vec<[u32; 2]>,
+}
+
 /// Where a link in a note leads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type")]

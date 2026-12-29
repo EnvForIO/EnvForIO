@@ -1,13 +1,6 @@
 import { expect, it } from 'vitest'
-import {
-  colourOf,
-  css,
-  readColours,
-  shadeOf,
-  toneOf,
-  type Colours,
-  type Rgb,
-} from './shade'
+import { css, readColours, type Rgb } from '@/components/map/colours'
+import { colourOf, shadeOf, toneOf, type Shades } from './shade'
 
 const years = { from: 2000, to: 2030 }
 const steps: Rgb[] = [
@@ -17,7 +10,7 @@ const steps: Rgb[] = [
   [90, 0, 0],
 ]
 const grey: Rgb = [9, 9, 9]
-const colours = { steps, unknown: grey } as unknown as Colours
+const colours: Shades = { steps, unknown: grey }
 
 const inYear = (year: number | null) => colourOf(toneOf(year, years), colours)
 
@@ -43,6 +36,10 @@ it('reads the theme through the canvas, however the colours are written', () => 
     },
   }
   document.documentElement.style.setProperty('--background', '#fff')
-  const read = readColours(document.documentElement, ctx)
+  const read = readColours(
+    document.documentElement,
+    ctx,
+    read => () => read('--foreground')
+  )
   expect(read.background).toEqual([255, 255, 255])
 })

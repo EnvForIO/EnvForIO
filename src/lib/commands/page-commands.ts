@@ -10,11 +10,13 @@ import {
   LightbulbIcon,
   RefreshCwIcon,
   SquarePenIcon,
+  WaypointsIcon,
 } from 'lucide-react'
 import { openDailyNote, startNote } from '@/api/notes'
 import { draftWeekNote } from '@/api/week-note'
 import { syncZotero } from '@/api/zotero'
 import { queryClient } from '@/lib/query-client'
+import { openGraph, openGraphAround } from '@/pages/notes/graph/graph-store'
 import { SIDEBAR_PAGES, START_PAGES } from '@/lib/sidebar-pages'
 import { commands } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
@@ -98,5 +100,27 @@ export const pageCommands: AppCommand[] = [
     icon: SquarePenIcon,
     group: 'pages',
     execute: () => startNote(''),
+  },
+  {
+    id: 'note-graph',
+    labelKey: 'noteGraph.open',
+    descriptionKey: 'notes.title',
+    icon: WaypointsIcon,
+    group: 'pages',
+    keywords: ['graph', 'map', 'links', 'notes', 'network'],
+    execute: openGraph,
+  },
+  {
+    id: 'note-graph-around',
+    labelKey: 'noteGraph.openAround',
+    descriptionKey: 'notes.title',
+    icon: WaypointsIcon,
+    group: 'pages',
+    keywords: ['graph', 'map', 'links', 'local', 'network'],
+    execute: () => {
+      const { notePath } = useUIStore.getState()
+      if (notePath !== null) openGraphAround(notePath)
+    },
+    isAvailable: () => useUIStore.getState().notePath !== null,
   },
 ]

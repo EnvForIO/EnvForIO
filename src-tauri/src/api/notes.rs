@@ -11,12 +11,12 @@ use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::note::{
     FolderCount, LastNote, LinkSuggestion, LinkTarget, LinkingNote, MovedNote, NoteHits, NotePeek,
-    NoteStatus, NoteTree, NotesState, OpenNote,
+    NoteStatus, NoteTree, NotesGraph, NotesState, OpenNote,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::day_start;
 use crate::service::days;
-use crate::service::notes::{refs, Notes};
+use crate::service::notes::{graph, refs, Notes};
 
 async fn waiting<T: Send + 'static>(
     app: AppHandle,
@@ -196,6 +196,18 @@ pub async fn list_linking_notes(app: AppHandle, to: LinkTarget) -> AppResult<Vec
         }
         let leads = refs::leads_to(&handle.state::<AppState>().db(), &to)?;
         Ok(notes.referring(leads))
+    })
+    .await
+}
+
+/// The notes with everything they link to, for the graph.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_notes_graph(app: AppHandle) -> AppResult<NotesGraph> {
+    let handle = app.clone();
+    waiting(app, move |notes| {
+        let web = notes.web(); // first: never while holding the database
+        graph::graph(&handle.state::<AppState>().db(), web)
     })
     .await
 }

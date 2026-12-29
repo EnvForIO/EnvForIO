@@ -1,17 +1,13 @@
 /**
- * The picture of a map: papers as circles, larger when more papers of the
- * library cite them and coloured by year, with lines between those tied. A
- * canvas, driven by `stage.ts`; React only tells it what to show.
- *
- * It is hidden from screen readers. The lists beside it have the same papers
- * and everything one can do with them.
+ * The picture of a map of papers: circles, larger when more papers of the
+ * library cite them and coloured by year, with lines between those tied, and
+ * below it what that means. The lists beside it have the same papers.
  */
-import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { MapStage } from '@/components/map/MapStage'
 import type { LibraryMap } from '@/lib/tauri-bindings'
-import { MapControls } from './MapControls'
 import { MapLegend } from './MapLegend'
-import { createStage, type Stage } from './stage'
+import { pictureOf } from './picture'
+import { paperColours } from './shade'
 
 export function MapCanvas({
   map,
@@ -36,75 +32,24 @@ export function MapCanvas({
   onSelect: (id: string | null) => void
   onPoint: (id: string | null) => void
 }) {
-  const { t } = useTranslation()
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const tip = useRef<HTMLDivElement>(null)
-  const [stage, setStage] = useState<Stage | null>(null)
-
-  // What a click does may change with every render; the stage stays.
-  const events = useRef({ onSelect, onPoint })
-  useEffect(() => {
-    events.current = { onSelect, onPoint }
-  }, [onSelect, onPoint])
-  useEffect(() => {
-    if (!canvas.current || !tip.current) return
-    const created = createStage(canvas.current, tip.current, {
-      onSelect: id => events.current.onSelect(id),
-      onPoint: id => events.current.onPoint(id),
-    })
-    setStage(created)
-    return () => created?.stop()
-  }, [])
-
-  useEffect(() => {
-    const element = canvas.current
-    if (!element || !stage) return
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return
-      const { width, height } = entry.contentRect
-      if (width > 0 && height > 0)
-        stage.resize({ width, height, covered, bottom })
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [stage, covered, bottom])
-
-  // Only another map is shown anew, not the same one opened another way.
-  const fast = useRef(isFast)
-  useEffect(() => {
-    fast.current = isFast
-  }, [isFast])
-  useEffect(() => stage?.show(map, fast.current), [stage, map])
-  useEffect(
-    () => stage?.light(pointed ?? selected, selected),
-    [stage, map, pointed, selected]
-  )
-  useEffect(() => stage?.wait(waiting), [stage, waiting])
-
+  const picture = pictureOf(map)
   return (
     <div
       style={{ top }}
       className="absolute inset-x-0 bottom-0 flex flex-col select-none"
     >
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <canvas
-          ref={canvas}
-          aria-hidden="true"
-          className="absolute inset-0 size-full touch-none"
-        />
-        <div
-          ref={tip}
-          aria-hidden="true"
-          className="pointer-events-none absolute start-0 top-0 max-w-64 rounded-md bg-popover/95 px-2.5 py-1.5 text-center text-xs text-balance text-popover-foreground opacity-0 shadow-lg transition-opacity duration-100 data-[shown=true]:opacity-100 data-[shown=true]:delay-150 data-[shown=true]:duration-150"
-        />
-        <MapControls
-          label={t('paperMap.zoom.label')}
-          end={covered}
-          onIn={() => stage?.zoom(1.5)}
-          onOut={() => stage?.zoom(1 / 1.5)}
-          onFit={() => stage?.showAll()}
-        />
-      </div>
+      <MapStage
+        picture={picture}
+        colours={paperColours}
+        isFast={isFast}
+        covered={covered}
+        bottom={bottom}
+        selected={selected}
+        pointed={pointed}
+        waiting={waiting}
+        onSelect={onSelect}
+        onPoint={onPoint}
+      />
       <MapLegend map={map} end={covered} />
     </div>
   )

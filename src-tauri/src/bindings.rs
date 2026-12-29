@@ -237,6 +237,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::reveal_note,
         notes::search_notes,
         notes::list_linking_notes,
+        notes::get_notes_graph,
         notes::suggest_note_links,
         week_note::open_week_note,
         week_note::add_to_week_note,

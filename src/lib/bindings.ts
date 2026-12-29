@@ -2122,6 +2122,17 @@ async listLinkingNotes(to: LinkTarget) : Promise<Result<LinkingNote[], AppError>
 }
 },
 /**
+ * The notes with everything they link to, for the graph.
+ */
+async getNotesGraph() : Promise<Result<NotesGraph, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_notes_graph") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * What to offer after `[[` in the note `from`.
  */
 async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSuggestion[], AppError>> {
@@ -2687,6 +2698,10 @@ uuid: string; name: string; usage: number | null; memoryUsed: number | null; mem
  */
 processes: GpuProcess[] }
 /**
+ * A dot of the graph: a note, or something that notes link to.
+ */
+export type GraphNode = { id: string; name: string; target: LinkTarget }
+/**
  * Ordered from best to worst, so the worst phase is the max.
  */
 export type Health = "Done" | "Unestimated" | "NoDailyTime" | "OnTrack" | "Tight" | "Behind" | "Overdue"
@@ -2994,6 +3009,14 @@ export type NotedSubmission = { submission: Submission;
  */
 undo: number | null }
 export type NotesFolder = { path: string; name: string }
+/**
+ * The notes and what they link to; see `service::notes::graph`.
+ */
+export type NotesGraph = { nodes: GraphNode[]; 
+/**
+ * From a note to what it links to, as places in `nodes`.
+ */
+links: ([number, number])[] }
 /**
  * Something that happened to the user's files and that they must know.
  */

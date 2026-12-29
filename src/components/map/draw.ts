@@ -1,6 +1,6 @@
-/** Draws a scene on a canvas: the lines, then the papers and their labels. */
+/** Draws a scene on a canvas: the lines, then the dots and their labels. */
 import type { Body, Scene, Thread } from './scene'
-import { colourOf, css, type Colours, type Rgb } from './shade'
+import { css, type Colours, type Rgb } from './colours'
 import type { View } from './viewport'
 
 export interface Caption {
@@ -11,11 +11,11 @@ export interface Caption {
   weight: number
   strength: number // of its colour, 0..1
   shown: number // 0..1
-  x: number // from the middle of its paper, px
+  x: number // from the middle of its dot, px
   y: number
 }
 
-export interface Picture {
+export interface Frame {
   scene: Scene
   view: View
   colours: Colours
@@ -28,9 +28,11 @@ export interface Picture {
 
 const TURN = 2 * Math.PI
 const LIT = 0.75 // opacity of a lit line
+const BESIDE = 24 // px, what a dot has around it: rings, a glow
+const LABEL = 260 // px from a dot to the far end of its name, at most
 const READABLE = 0.6 // of a name's strength, whatever fades
 
-/** How much a paper fades: not beyond what more contrast asks for. */
+/** How much a dot fades: not beyond what more contrast asks for. */
 const lightOf = (body: Body, colours: Colours) =>
   Math.max(body.light, colours.lines)
 
@@ -38,19 +40,38 @@ export function draw(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  picture: Picture
+  picture: Frame
 ): void {
   const { scene, captions } = picture
   ctx.clearRect(0, 0, width, height)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
+  const isInSight = ({ x, y }: { x: number; y: number }, by: number) =>
+    x > -by && x < width + by && y > -by && y < height + by
+  const { view } = picture
   // The lit ones last, so nothing dimmed lies over them.
-  const bodies = [...scene.bodies.values()].sort(
-    (a, b) => a.light - b.light || b.r - a.r
-  )
-  for (const line of scene.lines) drawLine(ctx, line, picture)
-  for (const body of bodies) drawPaper(ctx, body, picture)
-  for (const caption of captions) drawLabel(ctx, caption, picture)
+  const bodies = [...scene.bodies.values()]
+    .filter(body => isInSight(onScreen(body, view), BESIDE + body.r * view.k))
+    .sort((a, b) => a.light - b.light || b.r - a.r)
+  for (const line of scene.lines) {
+    const from = scene.bodies.get(line.a)
+    const to = scene.bodies.get(line.b)
+    if (!from || !to) continue
+    const [a, b] = [onScreen(from, view), onScreen(to, view)]
+    const isBeside =
+      Math.max(a.x, b.x) < 0 ||
+      Math.min(a.x, b.x) > width ||
+      Math.max(a.y, b.y) < 0 ||
+      Math.min(a.y, b.y) > height
+    if (!isBeside) drawLine(ctx, { line, from, to, a, b }, picture.colours)
+  }
+  for (const body of bodies) drawDot(ctx, body, picture)
+  for (const caption of captions) {
+    const body = scene.bodies.get(caption.id)
+    if (caption.shown < 0.01 || !body) continue
+    const at = onScreen(body, view)
+    if (isInSight(at, LABEL)) drawLabel(ctx, caption, body, picture)
+  }
 }
 
 const onScreen = ({ x, y }: { x: number; y: number }, view: View) => ({
@@ -58,23 +79,26 @@ const onScreen = ({ x, y }: { x: number; y: number }, view: View) => ({
   y: y * view.k + view.y,
 })
 
+interface Point {
+  x: number
+  y: number
+}
+
 function drawLine(
   ctx: CanvasRenderingContext2D,
-  line: Thread,
-  { scene, view, colours }: Picture
+  {
+    line,
+    from,
+    to,
+    a,
+    b,
+  }: { line: Thread; from: Body; to: Body; a: Point; b: Point }, // on screen
+  colours: Colours
 ) {
-  const from = scene.bodies.get(line.a)
-  const to = scene.bodies.get(line.b)
-  if (!from || !to) return
-  // Fainter where the two are only about the same thing.
-  const rest = line.cites ? 0.16 + 0.2 * line.weight : 0.05 + 0.2 * line.weight
-  const least = colours.lines * (line.cites ? 1 : 0.5)
   const dimmed =
-    Math.max(rest, least) *
+    Math.max(line.ink, colours.lines * line.least) *
     Math.min(lightOf(from, colours), lightOf(to, colours))
   const shown = line.shown * from.shown * to.shown
-  const a = onScreen(from, view)
-  const b = onScreen(to, view)
   const stroke = (colour: Rgb, alpha: number, lineWidth: number) => {
     if (alpha < 0.01) return
     ctx.strokeStyle = css(colour, alpha)
@@ -88,11 +112,7 @@ function drawLine(
   stroke(colours.accent, shown * LIT * line.lit, 1.5)
 }
 
-function drawPaper(
-  ctx: CanvasRenderingContext2D,
-  body: Body,
-  picture: Picture
-) {
+function drawDot(ctx: CanvasRenderingContext2D, body: Body, picture: Frame) {
   const { view, colours, selected, waiting } = picture
   const alpha = body.shown * lightOf(body, colours)
   if (alpha < 0.01) return
@@ -113,12 +133,13 @@ function drawPaper(
   }
 
   if (body.isCentre) disc(0, 0, r + 11, css(colours.accent, 0.16 * alpha))
-  // The lines end a little before the paper.
+  // The lines end a little before the dot.
   disc(0, 0, r + 1.75, css(colours.background, Math.min(1, body.shown * 1.5)))
-  disc(0, 0, r, css(colourOf(body.tone, picture.colours), alpha))
+  if (body.isHollow) ring(Math.max(0, r - 1), css(colours.of(body), alpha))
+  else disc(0, 0, r, css(colours.of(body), alpha))
 
   let edge = r + 3.5
-  if (body.hasNotes) {
+  if (body.hasRing) {
     ring(edge, css(colours.text, alpha))
     edge += 4
   }
@@ -130,12 +151,11 @@ function drawPaper(
 function drawLabel(
   ctx: CanvasRenderingContext2D,
   caption: Caption,
-  { scene, view, colours, font, isStill }: Picture
+  body: Body,
+  { scene, view, colours, font, isStill }: Frame
 ) {
-  const body = scene.bodies.get(caption.id)
-  if (!body) return
-  // Later than its paper, so an opening map does not flicker with text.
-  // Its name fades less than the paper, so it can still be read.
+  // Later than its dot, so an opening map does not flicker with text.
+  // Its name fades less than the dot, so it can still be read.
   const light = READABLE + (1 - READABLE) * lightOf(body, colours)
   const alpha = caption.shown * body.shown ** 3 * light
   if (alpha < 0.02) return

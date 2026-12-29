@@ -58,10 +58,12 @@ function NavItem({ view, icon: Icon }: { view: TaskView; icon: LucideIcon }) {
 
 function PageItem({ page, icon: Icon }: { page: MainPage; icon: LucideIcon }) {
   const { t } = useTranslation()
-  // Research stays lit on any of its tabs and on a paper's map.
+  // Research stays lit on any of its tabs and on a paper's map, Notes on
+  // its graph.
   const open = useUIStore(
     state =>
       state.page === page ||
+      (page === 'notes' && state.page === 'noteGraph') ||
       (page === 'research' &&
         (isResearchTab(state.page) || state.page === 'paperMap'))
   )
