@@ -13,6 +13,7 @@ use super::{day, days, noting, own_dates, points, query, reminders, reviews, tas
 use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::domain::submission::steps::Place;
+use crate::domain::submission::venue;
 use crate::entity::submission::{NewSubmission, Noted, Step, SubmissionChange};
 use crate::errors::{AppError, AppResult};
 use crate::service::ideas;
@@ -71,6 +72,7 @@ pub fn add(
         projects::query::get(conn, project)?;
     }
     let mut idea = sent.idea_id;
+    let mut project = sent.project_id;
     if let Some(previous) = sent.previous_id {
         let previous = query::get(conn, previous)?;
         if let Some(next) = previous.next {
@@ -79,6 +81,12 @@ pub fn add(
                 "that submission was sent on to {venue} already"
             )));
         }
+        // Sent where it was planned to go: that project is its own.
+        let plan = query::plan_of(conn, previous.id)?;
+        let plan = plan.filter(|(_, planned)| {
+            planned.eq_ignore_ascii_case(&venue) || venue::is_same(planned, &venue)
+        });
+        project = project.or(plan.map(|(id, _)| id));
         idea = idea.or(previous.idea.map(|idea| idea.id));
     }
     if let Some(idea) = idea {
@@ -98,7 +106,7 @@ pub fn add(
                 sent.number.trim(),
                 site,
                 idea,
-                sent.project_id,
+                project,
                 sent.previous_id,
                 sent.author,
                 sent.is_corresponding,

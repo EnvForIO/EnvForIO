@@ -110,6 +110,7 @@ export type {
   Need,
   NewPoint,
   NewSubmission,
+  NextVenue,
   NewTask,
   NoteHit,
   NotePeek,

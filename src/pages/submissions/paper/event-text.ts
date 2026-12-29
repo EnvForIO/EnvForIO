@@ -1,7 +1,11 @@
 /** A line of a submission's history in words: the step, and its detail. */
 import type { TFunction } from 'i18next'
 import { inText } from '@/lib/day-label'
-import type { SubmissionEvent, VenueKind } from '@/lib/tauri-bindings'
+import type {
+  Submission,
+  SubmissionEvent,
+  VenueKind,
+} from '@/lib/tauri-bindings'
 import { kindName } from '../dates'
 import { dueText } from '../due'
 import { ASKS, momentIn, SENT } from './timeline'
@@ -17,8 +21,7 @@ export function eventText(
   round = ''
 ): string {
   if (what === 'ScoreChanged' && detail !== '') return detail // "Reviewer 2: 4 to 5"
-  // With the venue it goes on to, it was not left to rest.
-  if (what === 'LetRest' && detail !== '')
+  if (what === 'Planned')
     return t('submissions.list.plannedFor', { venue: detail })
   if (what === 'Coauthor' && detail === 'no')
     return t('submissions.paper.event.TakenBack')
@@ -52,4 +55,19 @@ export function eventText(
   return asked && when !== null
     ? `${step}, ${lower(kindName(asked, venue, t))} ${when}`
     : step
+}
+
+/** Of a plan for another venue. Only the last one can still hold, and it is
+ *  called as its project is now. `events`: all of the paper's. */
+export function planText(
+  event: SubmissionEvent,
+  events: SubmissionEvent[],
+  { plannedFor, next }: Submission,
+  t: TFunction
+): string {
+  const isLast = !events.some(e => e.what === 'Planned' && e.id > event.id)
+  const venue = plannedFor ?? event.detail
+  return isLast && (plannedFor !== null || next !== null)
+    ? t('submissions.list.plannedFor', { venue })
+    : t('submissions.list.wasPlannedFor', { venue: event.detail })
 }

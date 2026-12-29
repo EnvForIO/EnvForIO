@@ -78,12 +78,12 @@ function Plan({
   idea,
   onClose,
 }: Planned & { onClose: () => void }) {
-  const planned = usePlanned(s)
+  const planner = usePlanned(s)
   return (
     <ProjectDialog
       open
       onOpenChange={open => !open && onClose()}
-      onMade={() => void planned(idea.id)}
+      planner={planner}
       fromIdea={{
         picked: null,
         ideaId: idea.id,

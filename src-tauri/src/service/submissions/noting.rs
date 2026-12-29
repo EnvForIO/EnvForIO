@@ -7,7 +7,7 @@ use rusqlite::{params, Connection};
 
 use super::history::{check_order, event};
 use super::mutation::{check_time, past_day};
-use super::{days, local, own_dates, query, tasks};
+use super::{days, local, own_dates, projects, query, tasks};
 use crate::db::together;
 use crate::domain::submission::replay;
 use crate::domain::submission::steps::{self, Place};
@@ -28,6 +28,7 @@ fn name(step: &Step) -> &'static str {
         Step::Rejected { .. } => "Rejected",
         Step::Withdrawn => "Withdrawn",
         Step::LetRest => "LetRest",
+        Step::Planned { .. } => "Planned",
         Step::WroteToEditor => "WroteToEditor",
         Step::Coauthor { .. } => "Coauthor",
     }
@@ -129,7 +130,7 @@ pub fn note(
         let taken = own_dates::take_over(conn, id, &noted.step, &mut to)?;
         save(conn, id, &to)?;
         let detail = match noted.step {
-            Step::LetRest => query::get(conn, id)?.planned_for.unwrap_or_default(),
+            Step::Planned { project_id } => projects::venue_by_id(conn, project_id)?,
             _ => detail(&noted.step, &to),
         };
         let line = event(conn, id, date, name(&noted.step), &detail)?;
@@ -164,7 +165,8 @@ fn keep(conn: &Connection, line: i64, noted: &Noted, at: &Place, to: &Place) -> 
     let is_sent = noted.step == Step::RevisionSent;
     conn.execute(
         "UPDATE submission_events SET decision = ?2, reply = ?3, due_at = ?4, due_given = ?5,
-             dated = ?6, noted_at = ?7, look_on = ?8, reviews_in = ?9, reviews_of = ?10
+             dated = ?6, noted_at = ?7, look_on = ?8, reviews_in = ?9, reviews_of = ?10,
+             project_id = ?11
           WHERE id = ?1",
         params![
             line,
@@ -181,6 +183,10 @@ fn keep(conn: &Connection, line: i64, noted: &Noted, at: &Place, to: &Place) -> 
             look_on,
             at.reviews_in.filter(|_| is_sent),
             at.reviews_of.filter(|_| is_sent),
+            match noted.step {
+                Step::Planned { project_id } => Some(project_id),
+                _ => None,
+            },
         ],
     )?;
     Ok(())
@@ -195,7 +201,8 @@ fn is_over(at: &Place, step: &Step) -> bool {
         | Step::Rejected { .. }
         | Step::Withdrawn
         | Step::FinalSent
-        | Step::LetRest => true,
+        | Step::LetRest
+        | Step::Planned { .. } => true,
         Step::WithEditor | Step::InReview | Step::ReviewsOut { reply: false, .. } => {
             let was_sent = matches!(
                 at.stage,

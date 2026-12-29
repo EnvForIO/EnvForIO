@@ -1,12 +1,11 @@
 /**
- * "Delete <project>?" with its task count. Used by the project page's
+ * "Delete <project>?" and what goes with it. Used by the project page's
  * delete button and the sidebar's right-click menu. Deleting the project
- * that is open goes back to My Day, so the main pane is never left blank.
+ * that is open goes back to My Day, so the main pane is never left blank. Undo
+ * brings back all that went with it.
  */
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useDeleteProject } from '@/api/projects'
-import { errorText } from '@/api/papers'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
 import type { Project } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 
@@ -28,16 +28,18 @@ interface Props {
 export function DeleteProjectDialog({ project, onClose }: Props) {
   const { t } = useTranslation()
   const deleteProject = useDeleteProject()
+  const offerUndo = useDeleteAndOfferUndo()
 
   const confirm = () => {
     if (!project) return
-    deleteProject.mutate(project.id, {
-      onSuccess: () => {
+    offerUndo(
+      project.name,
+      deleteProject.mutateAsync(project.id).then(change => {
         const { selectedProjectId, selectView } = useUIStore.getState()
         if (selectedProjectId === project.id) selectView('MyDay')
-      },
-      onError: error => toast.error(errorText(error)),
-    })
+        return change
+      })
+    )
   }
 
   return (
@@ -51,9 +53,7 @@ export function DeleteProjectDialog({ project, onClose }: Props) {
             {t('projects.deleteTitle', { name: project?.name ?? '' })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('projects.deleteDescription', {
-              count: project?.taskCount ?? 0,
-            })}
+            {t('projects.deleteDescription')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

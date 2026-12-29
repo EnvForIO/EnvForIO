@@ -126,6 +126,7 @@ fn told(what: &str, venue: VenueKind) -> Option<&'static str> {
         "Rejected" => "the paper was rejected",
         "Withdrawn" => "the paper was withdrawn",
         "LetRest" => "the paper was put to rest",
+        "Planned" => "the paper was planned for another venue",
         _ => return None,
     })
 }

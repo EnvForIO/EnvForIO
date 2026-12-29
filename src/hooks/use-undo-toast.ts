@@ -22,6 +22,9 @@ function inPlaceOfLast(change: number): string {
   return shown
 }
 
+/** The id of the message that offers to undo this change. */
+const offerOf = (change: number) => `offer ${change}`
+
 /** What happened, by name: it may be on another page, or long ago. */
 function told(undone: Undone, t: TFunction): string {
   const { what, outcome, isRedo } = undone
@@ -50,6 +53,7 @@ export function useUndoAndTell() {
     void undo.mutateAsync(change).then(
       undone => {
         if (undone === null) return void toast(t('undo.nothing'))
+        toast.dismiss(offerOf(undone.undid)) // it says that it happened
         notice(told(undone, t), {
           id: inPlaceOfLast(undone.back),
           description: undone.note ?? undefined,
@@ -74,6 +78,7 @@ export function useOfferUndo() {
   return (text: string, change: number | null) =>
     change !== null &&
     notice(text, {
+      id: offerOf(change),
       action: { label: t('undo.undo'), onClick: () => undo(change) },
     })
 }

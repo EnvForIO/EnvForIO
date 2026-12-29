@@ -411,7 +411,10 @@ async updateProject(id: number, input: ProjectInput, phases: PhaseEnd[]) : Promi
     else return { status: "error", error: e  as any };
 }
 },
-async deleteProject(id: number) : Promise<Result<null, AppError>> {
+/**
+ * Returns the change's id, for Undo.
+ */
+async deleteProject(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_project", { id }) };
 } catch (e) {
@@ -1228,6 +1231,18 @@ async noteSubmission(id: number, noted: Noted) : Promise<Result<NotedSubmission,
 async sendSubmissionDate(submissionId: number, id: number | null, date: SubmissionDateInput, noted: Noted) : Promise<Result<NotedSubmission, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("send_submission_date", { submissionId, id, date, noted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Plans a paper that was turned down for its next venue: the project, the
+ * idea and the history in one change.
+ */
+async planNextVenue(id: number, next: NextVenue) : Promise<Result<PlannedNext, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plan_next_venue", { id, next }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2969,6 +2984,14 @@ export type NewSubmission = { title: string; venue: string; kind: VenueKind; sub
  */
 toRevise: boolean }
 export type NewTask = { title: string; view: TaskView; projectId: number | null; moduleId: number | null; ideaId?: number | null; scheduledDate: string | null; dueDate: string | null; estimate: string | null }
+/**
+ * Where a paper that was turned down goes next: a project for the idea.
+ */
+export type NextVenue = { ideaId: number; 
+/**
+ * One that is there already; else a new one, by what follows.
+ */
+projectId: number | null; input: ProjectInput; template: string; phases: PhaseInput[]; round: RoundRef | null }
 export type NoteHit = { path: string; name: TextPart[]; 
 /**
  * The line that matches best; empty when only the name does.
@@ -3105,6 +3128,14 @@ export type PhaseEnd = { id: number; endDate: string }
  * is a phase; the budget is typed like an estimate ("40h").
  */
 export type PhaseInput = { name: string; endDate: string | null; budget: string | null }
+/**
+ * A plan that was made.
+ */
+export type PlannedNext = { projectId: number; venue: string; 
+/**
+ * The change's id, for Undo; None when nothing changed.
+ */
+undo: number | null }
 export type PlanningSettings = { dayStart: string; level: boolean; earliestFirst: boolean }
 export type PointChange = { title: string } | 
 /**
@@ -3448,7 +3479,7 @@ export type UndoOutcome = "Changed" | "Gone" | "Back"
 /**
  * What an undo did, for its message.
  */
-export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; back: number }
+export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; undid: number; back: number }
 export type UpdateCheck = { 
 /**
  * The running version, e.g. "0.1.0".

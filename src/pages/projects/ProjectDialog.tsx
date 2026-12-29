@@ -43,6 +43,7 @@ import { checkMinutes } from '@/lib/checks'
 import { useUIStore } from '@/store/ui-store'
 import { ColorPicker } from '@/components/ColorPicker'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
+import type { Planner } from '@/pages/submissions/list/use-planned'
 import { ConferencePicker, type Picked } from './ConferencePicker'
 import { PhaseEditor } from './PhaseEditor'
 import { PhaseMove } from './PhaseMove'
@@ -75,7 +76,8 @@ interface Props {
   project?: Project // edit this one; omit to create
   deadline?: string // a new one for it, to start with
   fromIdea?: FromIdea
-  onMade?: () => void // a new one, or the one its conference has already
+  /** Makes it as the plan of a paper, all in one change. */
+  planner?: Planner
 }
 
 /** What picking a round sets: the name and the paper deadline's day here. */
@@ -93,7 +95,7 @@ export function ProjectDialog({
   project,
   deadline,
   fromIdea,
-  onMade,
+  planner,
 }: Props) {
   const { t } = useTranslation()
   const { data: templates = [] } = useProjectTemplates()
@@ -164,6 +166,20 @@ export function ProjectDialog({
             stage: picked.round.stageIndex,
           }
         : undefined
+    if (planner && fromIdea) {
+      const { ideaId } = fromIdea
+      void planner
+        .plan({
+          ideaId,
+          projectId: null,
+          input: form,
+          template,
+          phases,
+          round: round ?? null,
+        })
+        .then(isPlanned => isPlanned && done())
+      return
+    }
     createProject.mutate(
       { input: form, template, phases, round, ideaId: fromIdea?.ideaId },
       {
@@ -171,7 +187,6 @@ export function ProjectDialog({
           // Without a round only the project was made, not its tie.
           if (!round && fromIdea)
             linkIdea.mutate({ id: fromIdea.ideaId, projectId: created.id })
-          onMade?.()
           selectProject(created.id)
           setForm(blank)
           setPicked(null)
@@ -188,7 +203,8 @@ export function ProjectDialog({
     template === 'conference' &&
     picked !== null &&
     picked.round.edition.projectId !== null
-  const error = (project ? updateProject : createProject).error
+  const making = planner ?? createProject
+  const { error, isPending } = project ? updateProject : making
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -322,7 +338,7 @@ export function ProjectDialog({
               )}
             </>
           )}
-          {error && (
+          {error != null && (
             <p className="text-sm text-destructive">
               {t('projects.saveFailed')} {errorText(error)}
             </p>
@@ -337,7 +353,11 @@ export function ProjectDialog({
                 : t('projects.needName')}
             </p>
           )}
-          <Button onClick={submit} disabled={form.name.trim() === ''}>
+          <Button
+            onClick={submit}
+            loading={isPending}
+            disabled={form.name.trim() === ''}
+          >
             {project
               ? t('projects.save')
               : isThere

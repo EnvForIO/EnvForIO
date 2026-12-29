@@ -32,7 +32,13 @@ struct Row {
     counts: (Option<u32>, Option<u32>),
 }
 
-fn step(what: &str, detail: &str, reply: Option<bool>, decision: String) -> Option<Step> {
+fn step(
+    what: &str,
+    detail: &str,
+    reply: Option<bool>,
+    decision: String,
+    project: Option<i64>,
+) -> Option<Step> {
     Some(match what {
         "NoChange" => Step::NoChange,
         "WithEditor" => Step::WithEditor,
@@ -55,6 +61,9 @@ fn step(what: &str, detail: &str, reply: Option<bool>, decision: String) -> Opti
         "Rejected" => Step::Rejected { decision },
         "Withdrawn" => Step::Withdrawn,
         "LetRest" => Step::LetRest,
+        "Planned" => Step::Planned {
+            project_id: project.unwrap_or(0), // it is gone
+        },
         "WroteToEditor" => Step::WroteToEditor,
         "Coauthor" => Step::Coauthor {
             has_it: detail == "yes",
@@ -74,7 +83,8 @@ fn rows(conn: &Connection, submission: i64) -> AppResult<Vec<Row>> {
         let noted_at = r.get::<_, Option<i64>>("noted_at")?.unwrap_or_default();
         let look_on: Option<String> = r.get("look_on")?;
         let due_at = r.get("due_at")?;
-        let step = step(&what, &detail, r.get("reply")?, r.get("decision")?);
+        let project = r.get("project_id")?;
+        let step = step(&what, &detail, r.get("reply")?, r.get("decision")?, project);
         let line = match step {
             Some(step) => Some(Line {
                 id: r.get("id")?,

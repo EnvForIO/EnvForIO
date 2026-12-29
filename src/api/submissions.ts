@@ -15,9 +15,11 @@ import {
   commands,
   unwrapResult,
   type NewSubmission,
+  type NextVenue,
   type Noted,
   type SubmissionDateInput,
 } from '@/lib/tauri-bindings'
+import { stored } from '@/lib/user-colors'
 import { tellOtherWindows } from './tasks'
 
 export const submissionKeys = {
@@ -108,6 +110,13 @@ export const useNoteSubmission = () =>
           : await commands.noteSubmission(id, noted)
       )
   )
+
+/** Where a paper that was turned down goes next. */
+export const usePlanNextVenue = () =>
+  useWrite(async ({ id, next }: { id: number; next: NextVenue }) => {
+    const input = { ...next.input, color: stored(next.input.color) }
+    return unwrapResult(await commands.planNextVenue(id, { ...next, input }))
+  })
 
 /** Asked for each idea of a project; without an idea, for the project. */
 export const useDeclineSubmission = () =>

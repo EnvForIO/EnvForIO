@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
   waitForToastsToClose,
 } from '@/test/test-utils'
@@ -22,6 +23,7 @@ const undone = (change: Partial<Undone> = {}) => ({
     titles: ['Phase 1'],
     note: null,
     isRedo: false,
+    undid: 9,
     back: 12,
     ...change,
   },
@@ -107,6 +109,24 @@ function Last() {
   const undo = useUndoAndTell()
   return <button onClick={() => undo()}>undo last</button>
 }
+
+it('takes "Deleted" away once Ctrl+Z has undone that', async () => {
+  vi.mocked(commands.undo).mockResolvedValue(undone({ undid: 30 }))
+  render(
+    <>
+      <Row title="C" change={30} />
+      <Last />
+      <Toaster />
+    </>
+  )
+  fireEvent.click(screen.getByText('delete C'))
+  await screen.findByText('Deleted "C"')
+  fireEvent.click(screen.getByText('undo last'))
+  await screen.findByText('Brought back: Phase 1')
+  await waitFor(() =>
+    expect(screen.queryByText('Deleted "C"')).not.toBeInTheDocument()
+  )
+})
 
 it('says how to go on when the last change cannot be undone', async () => {
   vi.mocked(commands.undo).mockRejectedValueOnce(new Error('Edit task (gone)'))

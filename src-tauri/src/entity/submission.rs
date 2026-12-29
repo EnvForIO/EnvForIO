@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::job::JobIdea;
+use crate::entity::conference::RoundRef;
+use crate::service::projects::mutation::{PhaseInput, ProjectInput};
 
 /// An enum without data that is stored by its name.
 macro_rules! named {
@@ -253,6 +255,11 @@ pub enum Step {
     },
     Withdrawn,
     LetRest,
+    /// Planned for another venue: noted with the plan (`planning.rs`), never by itself.
+    #[serde(skip)]
+    Planned {
+        project_id: i64,
+    },
     WroteToEditor,
     Coauthor {
         #[serde(rename = "hasIt")]
@@ -268,6 +275,29 @@ pub struct Noted {
     pub step: Step,
     pub since: Option<String>,
     pub look_on: Option<String>,
+}
+
+/// Where a paper that was turned down goes next: a project for the idea.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NextVenue {
+    pub idea_id: i64,
+    /// One that is there already; else a new one, by what follows.
+    pub project_id: Option<i64>,
+    pub input: ProjectInput,
+    pub template: String,
+    pub phases: Vec<PhaseInput>,
+    pub round: Option<RoundRef>, // of a conference
+}
+
+/// A plan that was made.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedNext {
+    pub project_id: i64,
+    pub venue: String,
+    /// The change's id, for Undo; None when nothing changed.
+    pub undo: Option<i64>,
 }
 
 /// A submission after a step.

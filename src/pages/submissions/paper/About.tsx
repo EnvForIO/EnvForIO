@@ -53,7 +53,7 @@ export function About({
         />
         <Dates submission={s} events={events} onSave={onSave} />
       </div>
-      <History events={events} venue={s.kind} />
+      <History submission={s} events={events} />
     </div>
   )
   if (!canFold) return <div className="mt-4">{all}</div>

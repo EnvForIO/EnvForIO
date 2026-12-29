@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import i18n from '@/i18n/config'
-import type { Review, ReviewPoint } from '@/lib/tauri-bindings'
+import type { Review, ReviewPoint, Submission } from '@/lib/tauri-bindings'
 import { aoeText, dueText, dueTyped, momentOf, readDue } from '../due'
-import { eventText } from './event-text'
+import { eventText, planText } from './event-text'
 import { matchTexts } from './match-texts'
 import { readNumber } from './numbers'
 import { numberedItems } from './numbered'
@@ -183,6 +183,36 @@ it('reads numbers', () => {
   expect(readNumber('2.5', true)).toBeUndefined()
 })
 
+it('says of each plan whether it still is one', () => {
+  const t = i18n.t.bind(i18n)
+  const line = (id: number, detail: string) => ({
+    id,
+    date: '2026-12-28',
+    what: 'Planned',
+    detail,
+    decision: '',
+  })
+  const events = [line(1, 'Neuro Letters'), line(2, 'Second Journal')]
+  const texts = (s: { plannedFor: string | null; next: null | object }) =>
+    events.map(e => planText(e, events, s as Submission, t))
+  const was = 'Was planned for Neuro Letters'
+  expect(texts({ plannedFor: 'Second Journal', next: null })).toEqual([
+    was,
+    'Planned for Second Journal',
+  ])
+  // Its project has another name now.
+  expect(texts({ plannedFor: 'Brain', next: null })[1]).toBe(
+    'Planned for Brain'
+  )
+  expect(texts({ plannedFor: null, next: null })).toEqual([
+    was,
+    'Was planned for Second Journal',
+  ])
+  expect(texts({ plannedFor: null, next: {} })[1]).toBe(
+    'Planned for Second Journal'
+  )
+})
+
 it('says a step with its detail in words', () => {
   const t = i18n.t.bind(i18n)
   const text = (what: string, detail: string, decision = '', round = '') =>
@@ -206,7 +236,6 @@ it('says a step with its detail in words', () => {
   expect(text('Coauthor', 'yes')).toBe('A coauthor has it')
   expect(text('Coauthor', 'no')).toBe('Taken back from the coauthor')
   expect(text('ScoreChanged', 'Reviewer 2: 4 to 5')).toBe('Reviewer 2: 4 to 5')
-  expect(text('LetRest', 'BETA 2027')).toBe('Planned for BETA 2027')
   expect(text('Odd', 'x')).toBe('Updated')
   const reviews = { id: 1, date: '', what: 'ReviewsOut', detail: at }
   expect(eventText({ ...reviews, decision: '' }, 'Conference', t)).toBe(

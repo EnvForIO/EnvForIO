@@ -370,7 +370,7 @@ fn what_is_gone_in_the_meantime_is_not_missed() {
     remove(&mut conn, &mut stack, "ideas", idea);
     ideas::mutation::delete_tag(&conn, tag).unwrap();
     papers::mutation::delete(&conn, paper).unwrap();
-    projects::mutation::delete(&mut conn, 1).unwrap();
+    projects::mutation::delete(&conn, 1).unwrap();
     // Others get their ids: the idea must not end up with those.
     assert_eq!(
         ideas::mutation::create_tag(&conn, "cold", "#0000ff")
@@ -429,7 +429,7 @@ fn a_deletion_that_cannot_be_undone_does_not_hold_back_what_it_held() {
     conn.execute(place, [t]).unwrap();
     remove(&mut conn, &mut stack, "tasks", t);
     remove(&mut conn, &mut stack, "modules", 1);
-    projects::mutation::delete(&mut conn, 1).unwrap();
+    projects::mutation::delete(&conn, 1).unwrap();
 
     assert!(refusal(&mut stack, &mut conn).contains("belonged to is gone"));
     assert_eq!(undo(&mut stack, &mut conn), "tasks");
@@ -472,7 +472,7 @@ fn a_task_comes_back_to_where_its_idea_is_now() {
     .unwrap();
     for (row, project) in [(sub, 2), (todo, 1)] {
         remove(&mut conn, &mut stack, "tasks", row);
-        ideas::mutation::set_project(&mut conn, idea, Some(project)).unwrap();
+        ideas::mutation::set_project(&conn, idea, Some(project)).unwrap();
         undo(&mut stack, &mut conn);
         for id in [todo, sub] {
             let t = query::get(&conn, id).unwrap();
@@ -717,7 +717,7 @@ fn a_moved_deadline_and_its_phases_are_one_undo() {
         buffer_days: 0,
         is_archived: false,
     };
-    let id = mutation::create(&mut conn, &input, "conference", None)
+    let id = mutation::create(&conn, &input, "conference", None)
         .unwrap()
         .id;
     let modules = projects::query::modules(&conn, id).unwrap();

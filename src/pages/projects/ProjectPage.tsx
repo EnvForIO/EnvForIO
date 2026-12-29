@@ -3,7 +3,7 @@
  * module or phase with its tasks, the ungrouped tasks and an "add module"
  * box) in a column, or the board (To do / Doing / Done) over the whole width.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useAddModule,
@@ -25,7 +25,13 @@ import { ProjectBoard } from './ProjectBoard'
 import { ProjectHeader } from './ProjectHeader'
 
 export function ProjectPage({ projectId }: { projectId: number }) {
-  const project = useProjects().data?.find(p => p.id === projectId)
+  const { data: projects, isFetching } = useProjects()
+  const project = projects?.find(p => p.id === projectId)
+  // Undone, or deleted elsewhere: the pane is never left blank.
+  const isGone = projects !== undefined && !isFetching && !project
+  useEffect(() => {
+    if (isGone) useUIStore.getState().selectView('MyDay')
+  }, [isGone])
   if (!project) return null
   return <ProjectView key={project.id} project={project} />
 }

@@ -13,17 +13,19 @@ use crate::entity::submission::{
 };
 use crate::errors::{AppError, AppResult};
 
-/// `plan`: the project the idea is in now. It is where the paper goes next with
-/// a deadline after it was turned down (`plan_is_later`), or when it was made
-/// for a journal after that was noted (`plan_is_new`): a journal has no
-/// deadline of its own, and may be the same one again.
+/// `plan`: the project the idea is in now. The paper goes there next when the
+/// user planned it so (`plan_is_chosen`: the last such step says that project),
+/// or when it is a paper's project with a deadline after this one was turned
+/// down, made on the idea's page. Archived it is no plan.
 const SELECT: &str = "SELECT s.*, i.title AS idea_title,
         plan.id AS plan_id, plan.name AS plan_name,
-        coalesce(plan.deadline > s.stage_since, 0) AS plan_is_later,
-        coalesce(plan.template = 'journal' AND unixepoch(plan.created_at) >=
-            (SELECT max(d.noted_at) / 1000 FROM submission_events d
-              WHERE d.submission_id = s.id AND d.what IN ('Rejected', 'Withdrawn')), 0)
-            AS plan_is_new,
+        plan.id IS (SELECT e.project_id FROM submission_events e
+                     WHERE e.submission_id = s.id AND e.what = 'Planned'
+                     ORDER BY e.id DESC LIMIT 1) AS plan_is_chosen,
+        coalesce(plan.deadline > s.stage_since, 0)
+            AND (plan.template IN ('conference', 'journal') OR EXISTS
+                (SELECT 1 FROM conference_projects c WHERE c.project_id = plan.id))
+            AS plan_is_later,
         p.venue AS previous_venue, p.outcome AS previous_outcome,
         n.id AS next_id, n.venue AS next_venue, n.outcome AS next_outcome
    FROM submissions s
@@ -123,37 +125,58 @@ fn submission(r: &Row) -> rusqlite::Result<Submission> {
 struct Plan {
     project: i64,
     name: String,
-    is_new: bool,
+    is_chosen: bool,
 }
 
 /// A row as it is read: the submission, and where it is planned to go.
 type Read = (Submission, Option<Plan>);
 
 fn read(r: &Row) -> rusqlite::Result<Read> {
-    let is_new = r.get("plan_is_new")?;
+    let is_chosen = r.get("plan_is_chosen")?;
     let plan = match r.get("plan_id")? {
-        Some(project) if is_new || r.get("plan_is_later")? => Some(Plan {
+        Some(project) if is_chosen || r.get("plan_is_later")? => Some(Plan {
             project,
             name: r.get("plan_name")?,
-            is_new,
+            is_chosen,
         }),
         _ => None,
     };
     Ok((submission(r)?, plan))
 }
 
-/// Calls the plans by their conferences. One that is for the same venue is
-/// not another plan, unless it was made since.
+/// The venue of a plan. One for the same venue is not another plan, unless
+/// the user chose it.
+fn venue_of_plan(conn: &Connection, s: &Submission, plan: &Plan) -> AppResult<Option<String>> {
+    let venue = projects::venue_of(conn, plan.project, &plan.name)?;
+    let is_other = plan.is_chosen || !venue::is_same(&venue, &s.venue);
+    Ok(is_other.then_some(venue))
+}
+
+/// Calls the plans by their venues. With a plan there is no choice to make.
 fn name_plans(conn: &Connection, read: Vec<Read>) -> AppResult<Vec<Submission>> {
     let named = read.into_iter().map(|(mut s, plan)| {
         if let Some(plan) = plan {
-            let venue = projects::venue_of(conn, plan.project, &plan.name)?;
-            let is_other = plan.is_new || !venue::is_same(&venue, &s.venue);
-            s.planned_for = is_other.then_some(venue);
+            s.planned_for = venue_of_plan(conn, &s, &plan)?;
+        }
+        if s.planned_for.is_some() {
+            (s.needs, s.with_coauthor, s.is_my_turn) = (None, false, false);
         }
         Ok(s)
     });
     named.collect()
+}
+
+/// The project that a paper is planned in, and the venue it is for.
+pub(super) fn plan_of(conn: &Connection, id: i64) -> AppResult<Option<(i64, String)>> {
+    let mut stmt = conn.prepare_cached(&format!("{SELECT} WHERE s.id = ?1"))?;
+    let rows = stmt.query_map([id], read)?;
+    for row in rows.collect::<Result<Vec<Read>, _>>()? {
+        if let (s, Some(plan)) = row {
+            let venue = venue_of_plan(conn, &s, &plan)?;
+            return Ok(venue.map(|venue| (plan.project, venue)));
+        }
+    }
+    Ok(None)
 }
 
 /// Adds the user's dates and the scores of the last round that has any, and

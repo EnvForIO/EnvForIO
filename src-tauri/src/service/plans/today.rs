@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn finishing_work_today_does_not_lower_the_line_and_the_first_line_is_kept() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         let today = crate::domain::day::today();
         let deadline = (parse_date(&today).unwrap() + chrono::Duration::days(1)).to_string();
         let input = ProjectInput {
@@ -131,7 +131,7 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        let p = projects::create(&mut conn, &input, "blank", None).unwrap();
+        let p = projects::create(&conn, &input, "blank", None).unwrap();
         let a = projects::add_task(&conn, p.id, None, "a", &Some("2h".into())).unwrap();
         projects::add_task(&conn, p.id, None, "b", &Some("2h".into())).unwrap();
 

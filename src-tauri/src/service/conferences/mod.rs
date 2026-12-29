@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use chrono::{Local, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::db::together;
 use crate::entity::conference::{Conference, ConferenceList, Edition, ProjectRound, RoundRef};
 use crate::entity::project::Project;
 use crate::errors::{AppError, AppResult};
@@ -140,22 +141,24 @@ fn edition(conn: &Connection, key: &str, edition_id: &str) -> AppResult<(String,
 /// Making a project for an edition that has one opens that one instead.
 /// From an idea, the idea is linked to the project (its todos join it).
 pub fn create_project(
-    conn: &mut Connection,
+    conn: &Connection,
     input: &ProjectInput,
     phases: &[PhaseInput],
     round: &RoundRef,
     today: &str,
     idea_id: Option<i64>,
 ) -> AppResult<Project> {
-    let project = create_once(conn, input, phases, round, today)?;
-    if let Some(idea) = idea_id {
-        ideas::set_project(conn, idea, Some(project.id))?;
-    }
-    project_query::get(conn, project.id)
+    together(conn, || {
+        let project = create_once(conn, input, phases, round, today)?;
+        if let Some(idea) = idea_id {
+            ideas::set_project(conn, idea, Some(project.id))?;
+        }
+        project_query::get(conn, project.id)
+    })
 }
 
 fn create_once(
-    conn: &mut Connection,
+    conn: &Connection,
     input: &ProjectInput,
     phases: &[PhaseInput],
     round: &RoundRef,
@@ -312,9 +315,8 @@ mod tests {
 
     #[test]
     fn a_conference_project_takes_the_rounds_deadline_and_the_dialogs_phases() {
-        let mut conn = loaded();
-        let p =
-            create_project(&mut conn, &input(), &phases(), &nips(0), "2026-11-20", None).unwrap();
+        let conn = loaded();
+        let p = create_project(&conn, &input(), &phases(), &nips(0), "2026-11-20", None).unwrap();
         let stage = &parse_all(SAMPLE).unwrap()[0].editions[0].stages[0];
         assert_eq!(p.name, "NeurIPS 2099");
         assert_eq!(p.deadline, local_day(stage.deadline_at.unwrap()));
@@ -334,11 +336,11 @@ mod tests {
         assert_eq!(listed.editions[0].project_id, Some(p.id));
 
         // Again: the same project.
-        let again = create_project(&mut conn, &input(), &[], &nips(0), "2026-11-20", None).unwrap();
+        let again = create_project(&conn, &input(), &[], &nips(0), "2026-11-20", None).unwrap();
         assert_eq!(again.id, p.id);
 
         // Deleting the project frees the edition.
-        projects::delete(&mut conn, p.id).unwrap();
+        projects::delete(&conn, p.id).unwrap();
         assert_eq!(
             list(&conn, 2026).unwrap().conferences[1].editions[0].project_id,
             None
@@ -351,15 +353,8 @@ mod tests {
         let mut conn = loaded();
         let idea = crate::service::ideas::mutation::create(&mut conn, "Sparse attention").unwrap();
         crate::service::ideas::notes::add_todo(&conn, idea.id, "run baseline", None).unwrap();
-        let p = create_project(
-            &mut conn,
-            &input(),
-            &[],
-            &nips(0),
-            "2026-11-20",
-            Some(idea.id),
-        )
-        .unwrap();
+        let p =
+            create_project(&conn, &input(), &[], &nips(0), "2026-11-20", Some(idea.id)).unwrap();
         assert_eq!(
             crate::service::ideas::query::get(&conn, idea.id)
                 .unwrap()
@@ -371,14 +366,14 @@ mod tests {
 
     #[test]
     fn unannounced_or_past_deadlines_cannot_be_planned() {
-        let mut conn = loaded();
+        let conn = loaded();
         let miccai = RoundRef {
             key: "miccai".into(),
             edition_id: "miccai99".into(),
             stage: 0,
         };
-        assert!(create_project(&mut conn, &input(), &[], &miccai, "2026-11-20", None).is_err());
-        assert!(create_project(&mut conn, &input(), &[], &nips(0), "2100-01-01", None).is_err());
-        assert!(create_project(&mut conn, &input(), &[], &nips(5), "2026-11-20", None).is_err());
+        assert!(create_project(&conn, &input(), &[], &miccai, "2026-11-20", None).is_err());
+        assert!(create_project(&conn, &input(), &[], &nips(0), "2100-01-01", None).is_err());
+        assert!(create_project(&conn, &input(), &[], &nips(5), "2026-11-20", None).is_err());
     }
 }

@@ -124,7 +124,7 @@ mod tests {
             edition_id: "nips99".into(),
             stage: 0,
         };
-        let p = create_project(&mut conn, &input, &[], &round, "2026-11-20", None).unwrap();
+        let p = create_project(&conn, &input, &[], &round, "2026-11-20", None).unwrap();
         let old = p.deadline.unwrap();
 
         // The same list again, and a project moved by hand: no news.

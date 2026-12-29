@@ -9,14 +9,15 @@ use crate::config::AppState;
 use crate::domain::day::day_of_ms;
 use crate::domain::submission::reading;
 use crate::entity::submission::{
-    FoundReview, NewPoint, NewSubmission, Noted, NotedSubmission, PointChange, Review,
-    ReviewChange, ReviewDraft, ReviewPoint, Reviews, Step, Submission, SubmissionChange,
-    SubmissionDate, SubmissionDateInput, SubmissionEvent, SubmissionNews, VenueGuess, VenueKind,
+    FoundReview, NewPoint, NewSubmission, NextVenue, Noted, NotedSubmission, PlannedNext,
+    PointChange, Review, ReviewChange, ReviewDraft, ReviewPoint, Reviews, Step, Submission,
+    SubmissionChange, SubmissionDate, SubmissionDateInput, SubmissionEvent, SubmissionNews,
+    VenueGuess, VenueKind,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::submissions::{
-    again, aside, history, mutation, news, noting, own_dates, points, projects, query, reminders,
-    reviews, tasks, texts, venues,
+    again, aside, history, mutation, news, noting, own_dates, planning, points, projects, query,
+    reminders, reviews, tasks, texts, venues,
 };
 
 /// EnvForIO's day, and Unix ms.
@@ -120,6 +121,7 @@ fn step_label(step: &Step, venue: VenueKind) -> &'static str {
         Step::Rejected { .. } => "Note the rejection",
         Step::Withdrawn => "Note the withdrawal",
         Step::LetRest => "Let it rest",
+        Step::Planned { .. } => "Plan for another venue",
         Step::WroteToEditor => "Note that I wrote to the editor",
         Step::Coauthor { has_it: true } => "Leave it to a coauthor",
         Step::Coauthor { has_it: false } => "Take it back from a coauthor",
@@ -165,6 +167,34 @@ pub fn send_submission_date(
         query::get(db, submission_id)
     })?;
     Ok(NotedSubmission { submission, undo })
+}
+
+/// Plans a paper that was turned down for its next venue: the project, the
+/// idea and the history in one change.
+#[tauri::command]
+#[specta::specta]
+pub fn plan_next_venue(
+    state: State<'_, AppState>,
+    id: i64,
+    next: NextVenue,
+) -> AppResult<PlannedNext> {
+    let (today, now) = now();
+    let touched = planning::touched(&state.db(), id, next.idea_id)?;
+    let label = match next.template.as_str() {
+        "journal" => "Plan for a journal",
+        "conference" => "Plan for a conference",
+        _ => "Plan for another venue",
+    };
+    let ((project_id, venue), undo) =
+        state.changing_rows(label, &touched.tasks, &touched.rows, |db| {
+            let project = planning::plan(db, id, &next, today, now)?;
+            Ok((project, projects::venue_by_id(db, project)?))
+        })?;
+    Ok(PlannedNext {
+        project_id,
+        venue,
+        undo,
+    })
 }
 
 /// Returns the change's id, for Undo.
