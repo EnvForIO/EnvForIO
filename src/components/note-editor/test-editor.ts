@@ -4,11 +4,16 @@
  */
 import { undo } from '@codemirror/commands'
 import { EditorView, runScopeHandlers } from '@codemirror/view'
+import { afterEach } from 'vitest'
 import type { NoteEditorProps } from './host'
 import { createState } from './setup'
 
 // jsdom does no layout, and CodeMirror measures its text.
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+
+// An open editor goes on drawing by itself, also when jsdom is gone.
+const open: EditorView[] = []
+afterEach(() => open.splice(0).forEach(view => view.destroy()))
 
 export function openNote(text: string, props: Partial<NoteEditorProps> = {}) {
   const at = text.indexOf('|')
@@ -26,6 +31,7 @@ export function openNote(text: string, props: Partial<NoteEditorProps> = {}) {
     parent: document.body,
     state: createState(at < 0 ? text : text.replace('|', ''), () => host),
   })
+  open.push(view)
   view.dispatch({ selection: { anchor: Math.max(at, 0) } })
 
   const type = (text: string) => {
