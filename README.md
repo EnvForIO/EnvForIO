@@ -1,4 +1,4 @@
-# EnvForIO
+<h1><img src="docs/wordmark.svg" alt="EnvForIO" height="70"></h1>
 
 A desktop workspace for researchers. EnvForIO keeps your tasks, your paper deadlines, your research ideas and the machines your experiments run on in one Windows app, and works out each morning how much you need to do today to make every deadline.
 

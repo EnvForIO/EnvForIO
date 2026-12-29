@@ -6,7 +6,7 @@
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { toast } from 'sonner'
 import { errorText } from '@/api/error-text'
 import { useAddTask, useToday } from '@/api/tasks'

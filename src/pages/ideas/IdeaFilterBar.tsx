@@ -4,7 +4,8 @@
  * stand between the user and the ideas all day. A chosen tag shows, and one click removes it.
  */
 import { useTranslation } from 'react-i18next'
-import { ChevronDownIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { useIdeas, useTags } from '@/api/ideas'
 import {
   Popover,

@@ -3,7 +3,7 @@
  * one, or leave the project as it is. Its page keeps saying so (RoundBanner).
  */
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { toast } from 'sonner'
 import { useClearDayNews } from '@/api/day-start'
 import { errorText } from '@/api/error-text'

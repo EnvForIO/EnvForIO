@@ -3,7 +3,8 @@
  * waits for, where and until when; then, for a day, what came of it.
  */
 import { useTranslation } from 'react-i18next'
-import { BellIcon, BellRingIcon, XIcon } from 'lucide-react'
+import { BellIcon, BellRingIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { useAskForCards, useEndCardRequest } from '@/api/card-request'
 import { tip } from '@/lib/tip'
 import type { CardRequest, FoundCards } from '@/lib/tauri-bindings'

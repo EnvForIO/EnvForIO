@@ -11,9 +11,9 @@ import {
   StarIcon,
   SunIcon,
   Trash2Icon,
-  XIcon,
   type LucideIcon,
 } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { useIdea } from '@/api/ideas'
 import { useSaveTask, useTask } from '@/api/tasks'
 import { MarkdownNotes } from '@/components/MarkdownNotes'

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { XIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { useChangeJob, useDismissEndedJobs } from '@/api/jobs'
 import { IconButton } from '@/components/IconButton'
 import { Button } from '@/components/ui/button'

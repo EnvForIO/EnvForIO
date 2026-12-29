@@ -5,7 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PlusIcon, XIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
+import { XIcon } from '@/components/marks'
 import { IconButton } from '@/components/IconButton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'

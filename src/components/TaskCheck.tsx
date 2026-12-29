@@ -5,7 +5,7 @@
  * A native checkbox drawn with appearance: none, inside a label that gives it
  * a 28px target (modern-web-guidance `checkbox`).
  */
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon } from '@/components/marks'
 import { cn } from '@/lib/utils'
 
 export function TaskCheck({
@@ -39,8 +39,7 @@ export function TaskCheck({
       />
       <CheckIcon
         aria-hidden="true"
-        className="pointer-events-none absolute size-3 text-primary-foreground opacity-0 peer-checked:opacity-100"
-        strokeWidth={3}
+        className="pointer-events-none absolute size-3.5 text-primary-foreground opacity-0 peer-checked:opacity-100"
       />
     </label>
   )

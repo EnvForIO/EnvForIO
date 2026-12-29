@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Wordmark } from '@/components/Wordmark'
 import { monthName } from '@/lib/day-label'
 import { formatMinutes } from '@/lib/duration'
 import { parseDate } from '@/pages/tasks/dates'
@@ -71,7 +72,7 @@ export function YearReview({ offset, open, onOpenChange }: Props) {
           className="flex flex-col gap-5 rounded-xl bg-primary p-6 text-primary-foreground"
         >
           <div>
-            <p className="text-sm font-medium opacity-80">EnvForIO</p>
+            <Wordmark className="mb-2 h-6" />
             <p className="text-3xl font-bold">
               {t('review.headline', { year })}
             </p>
