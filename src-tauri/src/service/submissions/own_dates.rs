@@ -10,15 +10,21 @@
 //! - what is sent without being asked for is done
 //! - a decision ends what was planned before it (`is_over`). The rows stay as
 //!   they are: they count again when it is deleted, or the paper goes on
-//! - with an hour, `day` is the day of that moment here
+//! - with an hour, `day` is the day of that moment here, wherever that is now
+//! - in older data a date does not know the step that sent it: it is found when
+//!   it is read (`unsaid`), and kept once the history changes (`keep_unsaid`)
+
+use std::collections::HashMap;
 
 use chrono::{Local, NaiveDate, NaiveTime, TimeZone};
 use rusqlite::{params, Connection, Row};
 
+use super::history::has_place;
 use super::mutation::{check_time, past_day};
 use super::{day, finish_on, local, query};
 use crate::domain::submission::replay::{self, Fate, Held};
 use crate::domain::submission::steps::Place;
+use crate::domain::submission::unsaid::{self, Done};
 use crate::entity::submission::{
     Need, Step, SubmissionDate, SubmissionDateInput, SubmissionDateKind as Kind, VenueOutcome,
 };
@@ -30,8 +36,11 @@ const COLUMNS: &str = "id, submission_id, kind, name, day, due_at, done_on,
 const LONGEST: usize = 200; // characters of a name
 
 fn read(r: &Row) -> rusqlite::Result<SubmissionDate> {
-    let day: String = r.get(4)?;
-    let due_at = r.get(5)?;
+    let written: String = r.get(4)?;
+    let due_at: Option<i64> = r.get(5)?;
+    // The user may be in another time zone since.
+    let here = due_at.and_then(local).map(|at| at.date().to_string());
+    let day = here.unwrap_or(written);
     Ok(SubmissionDate {
         id: r.get(0)?,
         submission_id: r.get(1)?,
@@ -52,7 +61,12 @@ pub fn list(conn: &Connection, only: Option<i64>) -> AppResult<Vec<SubmissionDat
           WHERE taken_by IS NULL AND (?1 IS NULL OR submission_id = ?1) ORDER BY day, due_at, id"
     ))?;
     let rows = stmt.query_map([only], read)?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    let mut all: Vec<SubmissionDate> = rows.collect::<Result<_, _>>()?;
+    let found = find_unsaid(conn, only)?;
+    for date in &mut all {
+        date.sent_by = date.sent_by.or_else(|| found.get(&date.id).copied());
+    }
+    Ok(all)
 }
 
 pub fn get(conn: &Connection, id: i64) -> AppResult<SubmissionDate> {
@@ -186,6 +200,84 @@ pub fn change(
 pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
     if conn.execute("DELETE FROM submission_dates WHERE id = ?1", [id])? == 0 {
         return Err(AppError::not_found("date", id));
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Older data
+
+/// Of the dates that do not say it, the step that sent each: (date, step).
+fn find_unsaid(conn: &Connection, only: Option<i64>) -> AppResult<HashMap<i64, i64>> {
+    // Every step that sends has a 0 there since 35; the older ones got a 1.
+    let mut stmt = conn.prepare_cached(
+        "SELECT submission_id, id, kind, day, done_on FROM submission_dates d
+          WHERE done_on IS NOT NULL AND done_by IS NULL AND taken_by IS NULL
+            AND kind IN ('Reply', 'Revise') AND (?1 IS NULL OR submission_id = ?1)
+            AND EXISTS (SELECT 1 FROM submission_events e
+                         WHERE e.submission_id = d.submission_id AND e.due_given = 1
+                           AND e.what = iif(d.kind = 'Reply', 'ReplySent', 'RevisionSent'))",
+    )?;
+    let rows = stmt.query_map([only], |r| {
+        let (day, on) = (r.get(3)?, r.get(4)?);
+        let (id, kind) = (r.get(1)?, r.get(2)?);
+        Ok((r.get(0)?, Done { id, kind, day, on }))
+    })?;
+    let mut dates: HashMap<i64, Vec<Done>> = HashMap::new();
+    for row in rows {
+        let (submission, date) = row?;
+        dates.entry(submission).or_default().push(date);
+    }
+    let mut found = HashMap::new();
+    for (submission, dates) in dates {
+        found.extend(unsaid::steps_of(&dates, &old_steps(conn, submission)?));
+    }
+    Ok(found)
+}
+
+fn old_steps(conn: &Connection, submission: i64) -> AppResult<Vec<unsaid::Step>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, date, what, detail, due_given = 1 AND NOT EXISTS
+                (SELECT 1 FROM submission_dates d WHERE d.done_by = e.id)
+           FROM submission_events e WHERE submission_id = ?1 ORDER BY id",
+    )?;
+    let mut rows = stmt.query([submission])?;
+    let mut steps = Vec::new();
+    while let Some(r) = rows.next()? {
+        let what: String = r.get(2)?;
+        if !has_place(&what) {
+            continue;
+        }
+        let (kind, round) = match what.as_str() {
+            "ReplySent" => (Some(Kind::Reply), None),
+            "RevisionSent" => {
+                let detail: String = r.get(3)?; // "R2"
+                let number = detail.strip_prefix('R').and_then(|n| n.parse().ok());
+                (Some(Kind::Revise), Some(number.unwrap_or(0)))
+            }
+            _ => (None, None),
+        };
+        let is_open: bool = r.get(4)?;
+        steps.push(unsaid::Step {
+            id: r.get(0)?,
+            date: r.get(1)?,
+            sends: kind.filter(|_| is_open),
+            round,
+        });
+    }
+    Ok(steps)
+}
+
+/// Before the history changes, for the steps tell which date is whose: writes
+/// down what `find_unsaid` finds. From then on it is as with a newer one.
+pub(super) fn keep_unsaid(conn: &Connection, submission: i64) -> AppResult<()> {
+    for (date, step) in find_unsaid(conn, Some(submission))? {
+        conn.execute(
+            "UPDATE submission_dates SET done_by = ?2,
+                 done_on = (SELECT date FROM submission_events WHERE id = ?2)
+              WHERE id = ?1",
+            [date, step],
+        )?;
     }
     Ok(())
 }

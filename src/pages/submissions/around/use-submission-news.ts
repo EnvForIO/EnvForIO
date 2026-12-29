@@ -1,7 +1,8 @@
 /**
  * For the whole main window, once: a click on a notification opens its paper,
  * and right after a paper was added or decided the status the idea could have
- * next is offered (`offerFor`; the idea's page keeps the offer).
+ * next is offered (`offerFor`; the idea's page keeps the offer). Messages that
+ * are no longer true go (`told.ts`).
  */
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,11 +10,11 @@ import { listen } from '@tauri-apps/api/event'
 import { saveIdea } from '@/api/ideas'
 import { useSubmissions } from '@/api/submissions'
 import i18n from '@/i18n/config'
-import { notice } from '@/lib/notice'
 import { commands, type Submission } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 import { openDates } from '../dates'
 import { offerFor } from './idea'
+import { dropUntrue, noticeWhile } from './told'
 import { currentOf } from './turn'
 
 /** Emitted by `desktop::notices` in Rust. */
@@ -33,6 +34,7 @@ export function useSubmissionNotices(): void {
   useEffect(() => {
     const last = before.current
     before.current = all
+    if (all) dropUntrue(all)
     if (!all || !last) return
     for (const s of all) {
       const old = last.find(one => one.id === s.id)
@@ -52,11 +54,17 @@ export function useSubmissionNotices(): void {
     async function offer(ideaId: number, all: Submission[]) {
       const idea = await commands.getIdea(ideaId)
       if (idea.status !== 'ok') return
-      const current = currentOf(all, s => s.idea?.id === ideaId)
-      const next = offerFor(idea.data.status, current)
+      const { status } = idea.data
+      const offerIn = (all: Submission[]) =>
+        offerFor(
+          status,
+          currentOf(all, s => s.idea?.id === ideaId)
+        )
+      const next = offerIn(all)
       if (!next) return
       const t = i18n.t.bind(i18n)
-      notice(
+      noticeWhile(
+        all => offerIn(all)?.key === next.key,
         t(`submissions.around.offer.${next.status}`, {
           venue: next.submission.venue,
         }),

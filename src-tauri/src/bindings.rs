@@ -137,6 +137,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         submissions::add_submission,
         submissions::change_submission,
         submissions::note_submission,
+        submissions::send_submission_date,
         submissions::delete_submission,
         submissions::list_submission_events,
         submissions::add_submission_date,

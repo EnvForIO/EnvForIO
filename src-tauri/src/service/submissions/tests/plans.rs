@@ -195,3 +195,54 @@ fn a_planned_paper_goes_on_from_where_it_was_turned_down() {
     assert!(asked(&app).is_empty());
     assert_eq!(app.get(old).planned_for, None);
 }
+
+#[test]
+fn a_journal_can_be_next_with_a_date_or_without() {
+    for deadline in [None, Some("2027-03-01")] {
+        let mut app = late();
+        app.db
+            .execute("UPDATE ideas SET project_id = NULL", [])
+            .unwrap();
+        let new = NewSubmission {
+            idea_id: Some(1),
+            kind: VenueKind::Journal,
+            ..sent("Small things", "Journal of Things", "2026-09-01")
+        };
+        let old = app.send(&new).unwrap().id;
+        let plan = |app: &App, id: i64, name: &str, template: &str, made: &str| {
+            let sql = "INSERT INTO projects (id, name, template, deadline, created_at, updated_at)
+                           VALUES (?1, ?2, ?3, ?4, ?5, '')";
+            let made = chrono::DateTime::from_timestamp_millis(ms(made)).unwrap();
+            let row = rusqlite::params![id, name, template, deadline, made.to_rfc3339()];
+            app.db.execute(sql, row).unwrap();
+            let link = "UPDATE ideas SET project_id = ?1 WHERE id = 1";
+            app.db.execute(link, [id]).unwrap();
+        };
+        let decision = String::new();
+        app.note(old, Step::Rejected { decision }).unwrap();
+        let next = |app: &App| app.get(old).planned_for;
+        // No date and not of a journal, or from before the paper was rejected.
+        if deadline.is_none() {
+            plan(&app, 7, "My thesis", "thesis", "2026-12-28 11:00");
+            assert_eq!(next(&app), None);
+            plan(&app, 8, "IEEE TMI", "journal", "2026-12-01 10:00");
+            assert_eq!(next(&app), None);
+        }
+        plan(&app, 9, "IEEE TMI", "journal", "2026-12-28 10:05");
+        assert_eq!(next(&app).as_deref(), Some("IEEE TMI"));
+        app.note(old, Step::LetRest).unwrap();
+        let events = query::events(&app.db, old).unwrap();
+        assert_eq!(events[0].detail, "IEEE TMI");
+        // Sent again to the same journal, as a new paper.
+        plan(&app, 10, "Journal of Things", "journal", "2026-12-28 10:06");
+        assert_eq!(next(&app).as_deref(), Some("Journal of Things"));
+        // Once it is sent there, it is no plan.
+        let next_one = NewSubmission {
+            previous_id: Some(old),
+            kind: VenueKind::Journal,
+            ..sent("Small things", "Journal of Things", "2026-12-28")
+        };
+        app.send(&next_one).unwrap();
+        assert_eq!(next(&app), None);
+    }
+}

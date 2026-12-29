@@ -4,7 +4,7 @@ import { useToday } from '@/api/tasks'
 import { useTranslation } from 'react-i18next'
 import type { Submission } from '@/lib/tauri-bindings'
 import { deedText, lookOn, usualLook } from '../list/steps'
-import { useNote } from '../list/use-note'
+import { useNote, type WithDate } from '../list/use-note'
 import { SENT_BY, type Asked } from './timeline'
 
 export function useSent(s: Submission) {
@@ -16,7 +16,11 @@ export function useSent(s: Submission) {
     /** Today, from the bar or a ring. */
     now: (what: Asked) => note.did(SENT_BY[what]),
     /** Resolves to null once it is kept, else to why not. */
-    on: (what: Asked, day: string): Promise<string | null> =>
+    on: (
+      what: Asked,
+      day: string,
+      withDate?: WithDate
+    ): Promise<string | null> =>
       today
         ? note.send(
             { type: SENT_BY[what] },
@@ -27,7 +31,8 @@ export function useSent(s: Submission) {
                 what === 'SendFinal'
                   ? null
                   : lookOn(usualLook(s, today), today),
-            }
+            },
+            withDate
           )
         : Promise.resolve(null),
   }

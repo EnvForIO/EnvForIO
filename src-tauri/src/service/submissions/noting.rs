@@ -11,7 +11,7 @@ use super::{days, local, own_dates, query, tasks};
 use crate::db::together;
 use crate::domain::submission::replay;
 use crate::domain::submission::steps::{self, Place};
-use crate::entity::submission::{Noted, Step, SubmissionStage};
+use crate::entity::submission::{Noted, Step, SubmissionDateInput, SubmissionStage};
 use crate::errors::{AppError, AppResult};
 
 fn name(step: &Step) -> &'static str {
@@ -63,6 +63,30 @@ pub(super) fn detail(step: &Step, to: &Place) -> String {
     }
 }
 
+/// Sends what a date of the user's own was for, all as one change: the date is
+/// saved first, as a new one or the one with `id`, and the step ends it. That
+/// way until when it was due is known. Refused, nothing is kept.
+pub fn send_date(
+    conn: &Connection,
+    submission: i64,
+    id: Option<i64>,
+    date: &SubmissionDateInput,
+    noted: &Noted,
+    today: NaiveDate,
+    now: i64,
+) -> AppResult<()> {
+    if date.done_on.is_some() {
+        return Err(AppError::invalid("the step says when it was sent"));
+    }
+    together(conn, || {
+        match id {
+            Some(id) => own_dates::change(conn, id, date, today)?,
+            None => own_dates::add(conn, submission, date, today).map(|_| ())?,
+        }
+        note(conn, submission, noted, today, now)
+    })
+}
+
 pub fn note(
     conn: &Connection,
     id: i64,
@@ -99,6 +123,7 @@ pub fn note(
     let mut to = steps::note(&at, &noted, today, now).map_err(AppError::invalid)?;
     check_words(&to.decision)?;
     together(conn, || {
+        own_dates::keep_unsaid(conn, id)?;
         let today = today.to_string();
         let date = noted.since.as_deref().unwrap_or(&today);
         let taken = own_dates::take_over(conn, id, &noted.step, &mut to)?;

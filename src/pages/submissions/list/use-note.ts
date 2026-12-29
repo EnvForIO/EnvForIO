@@ -1,6 +1,7 @@
 /**
  * Notes a step of a paper and says so, with Undo: a click may have been on
- * the wrong one. An acceptance stays on the screen for longer.
+ * the wrong one. An acceptance stays on the screen for longer, and none of
+ * them longer than the step itself (`told.ts`).
  */
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -9,8 +10,13 @@ import { useNoteSubmission } from '@/api/submissions'
 import { useToday } from '@/api/tasks'
 import { useUndoAndTell } from '@/hooks/use-undo-toast'
 import { formatDate } from '@/lib/day-label'
-import { notice } from '@/lib/notice'
-import type { Step, Submission } from '@/lib/tauri-bindings'
+import type {
+  NotedSubmission,
+  Step,
+  Submission,
+  SubmissionDateInput,
+} from '@/lib/tauri-bindings'
+import { noticeWhile } from '../around/told'
 import { kindName } from '../dates'
 import { dayInText } from '../words'
 import { deedText, lookOn, usualLook, type Deed } from './steps'
@@ -41,6 +47,24 @@ function lookAfter(deed: Deed, s: Submission, today: string): string | null {
   }
 }
 
+/** Whether what `step` left behind is still so. A later step is noted later;
+ *  one that is deleted leaves the time of the one before it. */
+const isStillSo =
+  (step: Step, { id, notedAt }: Submission) =>
+  (all: Submission[]): boolean => {
+    const now = all.find(s => s.id === id)
+    if (!now || now.notedAt < notedAt) return false
+    if (step.type === 'Accepted') return now.outcome === 'Accepted'
+    // Who does it is no news of the venue, and leaves the time as it is.
+    return step.type !== 'Coauthor' || now.withCoauthor === step.hasIt
+  }
+
+/** A date of the user's own that is saved together with a step. */
+export interface WithDate {
+  dateId: number | null // null: a new one
+  date: SubmissionDateInput
+}
+
 export function useNote(s: Submission) {
   const { t } = useTranslation()
   const today = useToday()
@@ -51,18 +75,21 @@ export function useNote(s: Submission) {
   const send = async (
     step: Step,
     message: string,
-    when: { since?: string | null; lookOn: string | null }
+    when: { since?: string | null; lookOn: string | null },
+    withDate?: WithDate
   ): Promise<string | null> => {
-    let undoId: number | null
+    let done: NotedSubmission
     try {
       const { since = null, lookOn } = when
       const noted = { step, since, lookOn }
-      undoId = (await mutateAsync({ id: s.id, noted })).undo
+      done = await mutateAsync({ id: s.id, noted, withDate })
     } catch (error) {
       return errorText(error)
     }
+    const { submission, undo: undoId } = done
     const isAccepted = step.type === 'Accepted'
-    notice(message, {
+    noticeWhile(isStillSo(step, submission), message, {
+      id: `noted ${s.id} ${Date.now()}`,
       type: isAccepted ? 'success' : undefined,
       duration: isAccepted ? GOOD_NEWS : undefined,
       description:

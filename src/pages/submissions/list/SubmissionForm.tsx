@@ -1,7 +1,7 @@
 /**
  * The form of a new submission: its title, the venue and the day it was sent,
  * which is often long ago. All else is told by the venue's name or folded
- * away.
+ * away. A paper that was turned down can also be planned instead (`PlanNext`).
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,8 +26,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { isEnter } from '@/lib/keys'
-import { useCreateIdea, useIdeas } from '@/api/ideas'
-import { NO_FILTER } from '@/pages/ideas/status'
 import type { Submission, VenueKind } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
@@ -35,7 +33,6 @@ import type { SubmissionPrefill } from '../dialog-store'
 import {
   draftFrom,
   filled,
-  ideaNamed,
   isUnderWay,
   missingIn,
   sentOnOf,
@@ -47,6 +44,7 @@ import { KnownDates } from './KnownDates'
 import { MoreFields } from './MoreFields'
 import { PastDay } from './PastDay'
 import { PickIdea } from './PickIdea'
+import { PlanNext, type PlannedIdea } from './PlanNext'
 import { PublisherField } from './PublisherField'
 import { useGuess } from './use-guess'
 
@@ -66,13 +64,13 @@ export function SubmissionForm({
   papers: Submission[]
   today: string
   onClose: () => void
-  onPlan: (idea: { id: number; title: string }) => void
+  onPlan: (idea: PlannedIdea) => void // for a conference
   onTyped: () => void // there is something to lose
 }) {
   const { t } = useTranslation()
   const id = useId()
   const [draft, setDraft] = useState(() => draftFrom(prefill, previous))
-  const [plans, setPlans] = useState(false)
+  const [way, setWay] = useState<'sent' | VenueKind>('sent')
   const [hasMore, setHasMore] = useState(false)
   const guess = useGuess(draft.venue)
   const add = useAddSubmission()
@@ -86,20 +84,11 @@ export function SubmissionForm({
   const { kind, publisher, site } = filled(draft, guess)
   const { ideaId } = draft
   const sentOn = sentOnOf(draft, kind, today)
-  const isPlan = plans
-  const { data: ideas } = useIdeas(NO_FILTER)
-  const createIdea = useCreateIdea()
-  const idea = ideas?.find(i => i.id === ideaId)
-  const missing = isPlan
-    ? idea
-      ? null
-      : 'idea'
-    : missingIn(draft, kind, today)
+  const missing = missingIn(draft, kind, today)
   const why =
     missing === null ? undefined : t(`submissions.add.missing.${missing}`)
 
   const submit = () => {
-    if (isPlan) return idea && onPlan(idea)
     if (missing !== null || sentOn === null || add.isPending) return
     add.mutate(toNew({ ...draft, sentOn }, guess), {
       onSuccess: added => {
@@ -127,48 +116,37 @@ export function SubmissionForm({
           </DialogDescription>
         )}
       </DialogHeader>
-      <div className="dialog-scroll grid max-h-[70vh] gap-4">
-        {previous && (
-          <Segmented
-            className="justify-self-start"
-            label={t('submissions.add.elsewhere')}
-            value={isPlan ? 'plan' : 'sent'}
-            options={[
-              { value: 'sent', label: t('submissions.add.sent') },
-              { value: 'plan', label: t('submissions.add.plan') },
-            ]}
-            onChange={to => setPlans(to === 'plan')}
-          />
-        )}
-        {isPlan ? (
-          <div className="grid justify-items-start gap-3 pb-1 text-ui">
-            <p className="text-muted-foreground">
-              {t(
-                idea ? 'submissions.add.planHint' : 'submissions.add.planIdea'
-              )}
-            </p>
-            <PickIdea
-              title={draft.title}
-              ideaId={ideaId}
-              onPick={to => set({ ideaId: to?.id ?? null })}
-            />
-            {!idea && !ideaNamed(ideas ?? [], draft.title) && (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={createIdea.isPending}
-                onClick={() =>
-                  createIdea.mutate(draft.title, {
-                    onSuccess: made => set({ ideaId: made.id }),
-                  })
-                }
-              >
-                {t('submissions.add.newIdea')}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
+      {previous && (
+        <Segmented
+          className="justify-self-start"
+          label={t('submissions.add.elsewhere')}
+          value={way}
+          options={[
+            { value: 'sent', label: t('submissions.add.sent') },
+            {
+              value: 'Conference',
+              label: t('submissions.add.plan.Conference'),
+            },
+            { value: 'Journal', label: t('submissions.add.plan.Journal') },
+          ]}
+          onChange={setWay}
+        />
+      )}
+      {previous && way !== 'sent' ? (
+        <PlanNext
+          kind={way}
+          previous={previous}
+          title={draft.title}
+          ideaId={ideaId}
+          today={today}
+          onIdea={to => set({ ideaId: to })}
+          onTyped={onTyped}
+          onConference={onPlan}
+          onClose={onClose}
+        />
+      ) : (
+        <>
+          <div className="dialog-scroll grid max-h-[70vh] gap-4">
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between gap-4">
                 <Label htmlFor={`${id}-title`} className="shrink-0">
@@ -280,20 +258,20 @@ export function SubmissionForm({
                 onEnter={onEnter}
               />
             )}
-          </>
-        )}
-        {add.error && (
-          <p role="alert" className="text-ui text-destructive">
-            {t('submissions.add.failed', { why: errorText(add.error) })}
-          </p>
-        )}
-      </div>
-      <DialogFooter className="items-center">
-        <p className="text-xs text-muted-foreground">{why}</p>
-        <Button loading={add.isPending} whyDisabled={why} onClick={submit}>
-          {t(isPlan ? 'submissions.add.planIt' : 'submissions.add.add')}
-        </Button>
-      </DialogFooter>
+            {add.error && (
+              <p role="alert" className="text-ui text-destructive">
+                {t('submissions.add.failed', { why: errorText(add.error) })}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="items-center">
+            <p className="text-xs text-muted-foreground">{why}</p>
+            <Button loading={add.isPending} whyDisabled={why} onClick={submit}>
+              {t('submissions.add.add')}
+            </Button>
+          </DialogFooter>
+        </>
+      )}
     </>
   )
 }

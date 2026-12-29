@@ -6,10 +6,10 @@
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/api/submissions'
 import { useToday } from '@/api/tasks'
-import { notice } from '@/lib/notice'
 import type { Idea, IdeaStatus, Submission } from '@/lib/tauri-bindings'
 import { useSubmissionDialog, type SubmissionPrefill } from '../dialog-store'
 import { openDates } from '../dates'
+import { noticeWhile } from './told'
 import { currentOf, whereText } from './turn'
 
 /** Where the papers of an idea are, the one that counts first. */
@@ -47,7 +47,9 @@ export function useAskWhere(idea: Idea): () => void {
   const [last] = useIdeaSubmissions(idea.id)
   return () => {
     if (last?.counts) return
-    notice(t('submissions.around.askWhere'), {
+    const isOpen = (all: Submission[]) =>
+      !currentOf(all, s => s.idea?.id === idea.id)[0]?.counts
+    noticeWhile(isOpen, t('submissions.around.askWhere'), {
       id: `idea-sent-${idea.id}`,
       action: {
         label: t('submissions.around.add'),

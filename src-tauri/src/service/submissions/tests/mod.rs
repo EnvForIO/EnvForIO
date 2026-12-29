@@ -3,12 +3,15 @@
 
 mod deleting;
 mod halfway;
+mod old_dates;
 mod plans;
 mod reminders;
 mod replies;
 mod reviewed;
 mod rounds;
+mod sending;
 mod steps;
+mod walk;
 
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
 use rusqlite::Connection;

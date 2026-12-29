@@ -17,7 +17,7 @@ export function eventText(
   round = ''
 ): string {
   if (what === 'ScoreChanged' && detail !== '') return detail // "Reviewer 2: 4 to 5"
-  // With the conference it goes on to, it was not left to rest.
+  // With the venue it goes on to, it was not left to rest.
   if (what === 'LetRest' && detail !== '')
     return t('submissions.list.plannedFor', { venue: detail })
   if (what === 'Coauthor' && detail === 'no')

@@ -145,6 +145,28 @@ pub fn note_submission(
     Ok(NotedSubmission { submission, undo })
 }
 
+/// Saves a date of the user's own, a new one or the one with `id`, and notes
+/// the step that sent what it was for: one change, with one Undo.
+#[tauri::command]
+#[specta::specta]
+pub fn send_submission_date(
+    state: State<'_, AppState>,
+    submission_id: i64,
+    id: Option<i64>,
+    date: SubmissionDateInput,
+    noted: Noted,
+) -> AppResult<NotedSubmission> {
+    let (today, now) = now();
+    let label = step_label(&noted.step, query::get(&state.db(), submission_id)?.kind);
+    let (submission, undo) = changing_with_undo(&state, label, submission_id, |db| {
+        reminders::while_changing(db, submission_id, today, now, || {
+            noting::send_date(db, submission_id, id, &date, &noted, today, now)
+        })?;
+        query::get(db, submission_id)
+    })?;
+    Ok(NotedSubmission { submission, undo })
+}
+
 /// Returns the change's id, for Undo.
 #[tauri::command]
 #[specta::specta]

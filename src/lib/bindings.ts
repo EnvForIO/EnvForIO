@@ -1222,6 +1222,18 @@ async noteSubmission(id: number, noted: Noted) : Promise<Result<NotedSubmission,
 }
 },
 /**
+ * Saves a date of the user's own, a new one or the one with `id`, and notes
+ * the step that sent what it was for: one change, with one Undo.
+ */
+async sendSubmissionDate(submissionId: number, id: number | null, date: SubmissionDateInput, noted: Noted) : Promise<Result<NotedSubmission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("send_submission_date", { submissionId, id, date, noted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Returns the change's id, for Undo.
  */
 async deleteSubmission(id: number) : Promise<Result<number, AppError>> {

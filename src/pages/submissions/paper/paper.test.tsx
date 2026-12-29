@@ -49,6 +49,7 @@ const db = vi.hoisted(() => ({
   notes: [] as unknown[],
   events: [] as SubmissionEvent[],
   dues: [] as (number | null)[], // of the steps changed
+  writes: 0, // of dates and steps: each is one Undo
   kept: [] as ReviewDraft[],
   read: [] as ReviewDraft[], // out of a pasted text
   fail: false,
@@ -78,7 +79,26 @@ vi.mock('@/lib/tauri-bindings', async original => {
       changeSubmission: (_: number, change: Partial<Submission>) =>
         late(() => Object.assign(db.paper, change)),
       noteSubmission: (_: number, noted: unknown) =>
-        late(() => (db.notes.push(noted), { submission: db.paper, undo: 7 })),
+        late(() => {
+          db.writes++
+          db.notes.push(noted)
+          return { submission: db.paper, undo: 7 }
+        }),
+      sendSubmissionDate: (
+        _: number,
+        id: number | null,
+        date: SubmissionDateInput,
+        noted: unknown
+      ) =>
+        late(() => {
+          db.writes++
+          if (db.fail) throw { type: 'Invalid', message: 'not on that day' }
+          const known = db.paper.dates.find(d => d.id === id)
+          const sent = { ...letter(date.day), ...known, ...date }
+          db.paper.dates = [...db.paper.dates.filter(d => d !== known), sent]
+          db.notes.push(noted)
+          return { submission: db.paper, undo: 7 }
+        }),
       addPoint: ({ reviewId, title, quote }: NewPoint) =>
         late(() => {
           if (db.failAdd.includes(++db.adds))
@@ -123,6 +143,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
         }),
       addSubmissionDate: (_: number, date: SubmissionDateInput) =>
         late(() => {
+          db.writes++
           const added = {
             ...date,
             id: db.paper.dates.length + 1,
@@ -135,6 +156,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
         }),
       changeSubmissionDate: (id: number, date: SubmissionDateInput) =>
         late(() => {
+          db.writes++
           db.paper.dates = db.paper.dates.map(d =>
             d.id === id ? { ...d, ...date } : d
           )
@@ -186,6 +208,7 @@ const settle = (ms = 200) =>
 beforeEach(async () => {
   db.events = []
   db.dues = []
+  db.writes = 0
   db.kept = []
   db.read = []
   db.fail = false
@@ -727,6 +750,29 @@ it('notes the sending of a new date with the day it was due', async () => {
   expect(db.notes).toMatchObject([
     { step: { type: 'RevisionSent' }, since: '2026-12-28' },
   ])
+  expect(db.writes).toBe(1) // one Undo takes both back
+})
+
+it('changes the day a letter was due and sends it at once, or neither', async () => {
+  const away = { kind: 'Journal', stage: 'InReview', needs: null } as const
+  await given({ ...away, dates: [letter('2027-02-26')] })
+  fireEvent.click(dates().getByRole('button', { name: /^Change Response/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already done' }))
+  type('Day and hour', 'Jan 10, 2027')
+  db.fail = true
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await settle(300)
+  expect(screen.getByText(/ot on that day/)).toBeVisible()
+  expect(db.paper.dates).toMatchObject([{ day: '2027-02-26' }])
+  db.fail = false
+  db.writes = 0
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await settle(300)
+  expect(db.paper.dates).toMatchObject([{ day: '2027-01-10' }])
+  expect(db.notes).toMatchObject([
+    { step: { type: 'RevisionSent' }, since: '2026-12-28' },
+  ])
+  expect(db.writes).toBe(1)
 })
 
 it('forgets what was typed once it is kept', async () => {

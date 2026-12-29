@@ -329,6 +329,13 @@ fn renumber(conn: &Connection, submission: i64, before: &Again, after: &Again) -
 /// Deletes a line of the history, whatever its day, and what it did.
 pub fn delete(conn: &Connection, id: i64, today: NaiveDate) -> AppResult<()> {
     let of = submission_of_event(conn, id)?;
+    together(conn, || {
+        own_dates::keep_unsaid(conn, of)?;
+        delete_one(conn, of, id, today)
+    })
+}
+
+fn delete_one(conn: &Connection, of: i64, id: i64, today: NaiveDate) -> AppResult<()> {
     let all = rows(conn, of)?;
     let Some(i) = all.iter().position(|row| row.id == id) else {
         return Err(AppError::not_found("step", id));
@@ -350,40 +357,38 @@ pub fn delete(conn: &Connection, id: i64, today: NaiveDate) -> AppResult<()> {
             .collect()
     };
     let ended = tasks::ended_by(conn, id)?;
-    together(conn, || {
-        let mut ids = vec![id];
-        if gone
-            .line
-            .as_ref()
-            .is_some_and(|line| asks(&line.step).is_some())
-        {
-            ids.extend(changes(&all[i + 1..]));
-        } else if gone.what == DUE {
-            match changes(&all[i + 1..]).first() {
-                Some(next) => {
-                    conn.execute(
-                        "UPDATE submission_events SET due_was = ?2 WHERE id = ?1",
-                        params![next, gone.due_was],
-                    )?;
-                }
-                None => take_back(conn, &all[..i], gone)?,
+    let mut ids = vec![id];
+    if gone
+        .line
+        .as_ref()
+        .is_some_and(|line| asks(&line.step).is_some())
+    {
+        ids.extend(changes(&all[i + 1..]));
+    } else if gone.what == DUE {
+        match changes(&all[i + 1..]).first() {
+            Some(next) => {
+                conn.execute(
+                    "UPDATE submission_events SET due_was = ?2 WHERE id = ?1",
+                    params![next, gone.due_was],
+                )?;
             }
+            None => take_back(conn, &all[..i], gone)?,
         }
-        for id in ids {
-            remove(conn, id)?;
-        }
-        let after = again(&rows(conn, of)?, &held);
-        apply(conn, of, &before, &after, today)?;
-        // Asked for again, and no later round has sent it: the task goes on.
-        let is_sent_later = all[i + 1..].iter().any(|row| {
-            let is_sent = matches!(row.what.as_str(), "ReplySent" | "RevisionSent");
-            is_sent && after.now.taken.contains(&row.id)
-        });
-        match tasks::is_asked(&after.now.place) && !is_sent_later {
-            true => tasks::reopen(conn, of, &ended),
-            false => tasks::hand_on(conn, of, id, ended),
-        }
-    })
+    }
+    for id in ids {
+        remove(conn, id)?;
+    }
+    let after = again(&rows(conn, of)?, &held);
+    apply(conn, of, &before, &after, today)?;
+    // Asked for again, and no later round has sent it: the task goes on.
+    let is_sent_later = all[i + 1..].iter().any(|row| {
+        let is_sent = matches!(row.what.as_str(), "ReplySent" | "RevisionSent");
+        is_sent && after.now.taken.contains(&row.id)
+    });
+    match tasks::is_asked(&after.now.place) && !is_sent_later {
+        true => tasks::reopen(conn, of, &ended),
+        false => tasks::hand_on(conn, of, id, ended),
+    }
 }
 
 /// What has no place in the order of the steps.
