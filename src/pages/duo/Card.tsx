@@ -1,27 +1,29 @@
 /**
- * The Todo Duo card, with two tabs: Todo (the todos of one day, today
+ * The Todo Duo card, with three tabs: Todo (the todos of one day, today
  * until the month picks another, with an add box; today's are My Day's)
- * and Month (the calendar with busy days and deadlines). Drag it by the
- * header. The tab is remembered on this machine.
+ * Month (the calendar with busy days and deadlines) and Submissions (how
+ * the user's papers are). Drag it by the header. The tab is remembered on this machine.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCreateDayTask, useDayTasks, useToday } from '@/api/tasks'
 import { DayText } from '@/components/DayText'
-import { cn } from '@/lib/utils'
 import { topTasks } from '@/pages/tasks/nest'
 import { CardEvents } from './CardEvents'
 import { CardMonth } from './CardMonth'
 import { CardRow } from './CardRow'
+import { CardTabs, type Tab } from './CardTabs'
+import { CardPapers } from './papers/CardPapers'
 import { selectDuoDay, useSelectedDuoDay } from './events'
 import { isEnter } from '@/lib/keys'
 
-type Tab = 'todo' | 'month'
+const TABS: Tab[] = ['todo', 'month', 'papers']
 const TAB_KEY = 'duo-card-tab'
 
 function savedTab(): Tab {
   try {
-    return localStorage.getItem(TAB_KEY) === 'month' ? 'month' : 'todo'
+    const saved = localStorage.getItem(TAB_KEY)
+    return TABS.find(tab => tab === saved) ?? 'todo'
   } catch {
     return 'todo'
   }
@@ -58,10 +60,23 @@ export function Card() {
         data-tauri-drag-region
         className="flex items-center gap-2 px-2 pb-2"
       >
-        <span data-tauri-drag-region className="flex-1 truncate font-semibold">
-          {day && <DayText date={day} />}
-        </span>
-        {day !== today && today && (
+        {tab === 'papers' ? (
+          // Whole or not at all: what does not fit is on a second, unseen line.
+          <span
+            data-tauri-drag-region
+            className="flex h-[1lh] flex-1 flex-wrap overflow-hidden font-semibold before:h-[1lh] before:content-['']"
+          >
+            {today && <DayText date={today} />}
+          </span>
+        ) : (
+          <span
+            data-tauri-drag-region
+            className="flex-1 truncate font-semibold"
+          >
+            {day && <DayText date={day} />}
+          </span>
+        )}
+        {tab !== 'papers' && day !== today && today && (
           <button
             type="button"
             onClick={() => selectDuoDay(today)}
@@ -70,27 +85,12 @@ export function Card() {
             {t('duo.backToToday')}
           </button>
         )}
-        <div className="flex rounded-md bg-foreground/8 p-0.5 text-xs">
-          {(['todo', 'month'] as const).map(name => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={tab === name}
-              onClick={() => switchTo(name)}
-              className={cn(
-                'rounded px-2 py-0.5',
-                tab === name
-                  ? 'segment-on bg-[var(--duo-surface)] font-medium shadow-sm'
-                  : 'text-muted-foreground'
-              )}
-            >
-              {t(`duo.tab.${name}`)}
-            </button>
-          ))}
-        </div>
+        <CardTabs tab={tab} onChange={switchTo} />
       </header>
 
-      {tab === 'month' ? (
+      {tab === 'papers' ? (
+        today && <CardPapers today={today} />
+      ) : tab === 'month' ? (
         today &&
         day && <CardMonth key={day.slice(0, 7)} today={today} day={day} />
       ) : (
