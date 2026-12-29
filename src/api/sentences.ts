@@ -81,5 +81,7 @@ export async function openPlace(place: SentencePlace): Promise<void> {
       return place.ended
         ? useJobStore.getState().showRun(place.id)
         : ui.openPage('monitor')
+    case 'submission':
+      return ui.openSubmission(place.id)
   }
 }

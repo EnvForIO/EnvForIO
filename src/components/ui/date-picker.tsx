@@ -24,7 +24,7 @@ import {
   shortDay,
 } from '@/lib/day-label'
 import { isEnter } from '@/lib/keys'
-import { readDay } from '@/lib/read-day'
+import { readDay, readPastDay } from '@/lib/read-day'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import {
@@ -40,6 +40,9 @@ interface DatePickerProps {
   onChange?: (date: Date | undefined) => void
   placeholder?: string
   className?: string
+  /** For a day that has been: "oct 8" is the last one, none is to come, and
+   *  the field cannot be emptied. */
+  past?: boolean
   /** The button that opens it, instead of the field with the day. */
   children?: React.ReactNode
 }
@@ -49,6 +52,7 @@ function DatePicker({
   onChange,
   placeholder,
   className,
+  past = false,
   children,
 }: DatePickerProps) {
   const { t } = useTranslation()
@@ -61,7 +65,8 @@ function DatePicker({
   const planningDay = useToday()
   const today = planningDay ? parseDate(planningDay) : new Date()
 
-  const typed = readDay(text, planningDay)
+  const readText = past ? readPastDay : readDay
+  const typed = readText(text, planningDay)
   const read = typed === null ? undefined : parseDate(typed)
 
   const show = (first = '') => {
@@ -73,7 +78,7 @@ function DatePicker({
   const type = (next: string) => {
     setText(next)
     setIsWrong(false)
-    const day = readDay(next, planningDay)
+    const day = readText(next, planningDay)
     if (day !== null) setMonth(parseDate(day))
   }
   const pick = (date: Date | undefined) => {
@@ -86,8 +91,15 @@ function DatePicker({
 
   const quick = [
     { label: t('tasks.today'), date: addDays(today, 0) },
-    { label: t('tasks.tomorrow'), date: addDays(today, 1) },
-    { label: t('tasks.nextMonday'), date: nextMonday(today) },
+    ...(past
+      ? [
+          { label: t('tasks.yesterday'), date: addDays(today, -1) },
+          { label: t('date.weekAgo'), date: addDays(today, -7) },
+        ]
+      : [
+          { label: t('tasks.tomorrow'), date: addDays(today, 1) },
+          { label: t('tasks.nextMonday'), date: nextMonday(today) },
+        ]),
   ]
 
   const onTriggerKey = (e: React.KeyboardEvent) => {
@@ -170,14 +182,20 @@ function DatePicker({
             value={text}
             onChange={e => type(e.target.value)}
             onKeyDown={onInputKey}
-            placeholder={value ? shortDay(value, today) : t('date.example')}
+            placeholder={
+              value
+                ? shortDay(value, today)
+                : t(past ? 'date.pastExample' : 'date.example')
+            }
             aria-label={t('date.type')}
             aria-invalid={isWrong || undefined}
             aria-describedby={noteId}
             className="h-7 w-full bg-transparent text-ui outline-none placeholder:text-muted-foreground"
           />
           <FieldNote id={noteId} isWrong={isWrong}>
-            {isWrong ? t('date.unreadable') : read && fullDay(read)}
+            {isWrong
+              ? t(past ? 'date.notPast' : 'date.unreadable')
+              : read && fullDay(read)}
           </FieldNote>
         </div>
         <div className="flex gap-1 px-2 pt-2">
@@ -193,15 +211,17 @@ function DatePicker({
               {label}
             </Button>
           ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flex-1 px-2 text-xs"
-            disabled={!value}
-            onClick={() => pick(undefined)}
-          >
-            {t('tasks.clearDate')}
-          </Button>
+          {!past && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="flex-1 px-2 text-xs"
+              disabled={!value}
+              onClick={() => pick(undefined)}
+            >
+              {t('tasks.clearDate')}
+            </Button>
+          )}
         </div>
         <div onKeyDownCapture={onGridKey}>
           <Calendar
@@ -214,7 +234,12 @@ function DatePicker({
             onMonthChange={setMonth}
             captionLayout="dropdown"
             // Without it the year dropdown ends the calendar at this December.
-            endMonth={new Date(new Date().getFullYear() + YEARS_AHEAD, 11)}
+            endMonth={
+              past
+                ? today
+                : new Date(new Date().getFullYear() + YEARS_AHEAD, 11)
+            }
+            disabled={past ? { after: today } : undefined}
             // The day clicked: of the chosen one the first argument is empty.
             onSelect={(_, day) => pick(day)}
           />

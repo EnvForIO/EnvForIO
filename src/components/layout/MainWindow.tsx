@@ -1,8 +1,10 @@
+import { CheckIcon } from '@/components/marks'
 import { AppBar } from './AppBar'
 import { Sidebar } from './Sidebar'
 import { MainPane } from '@/pages/MainPane'
 import { TaskDetailsPane } from '@/pages/tasks/TaskDetails'
 import { CommandPalette } from '@/components/command-palette/CommandPalette'
+import { SubmissionDialog } from '@/pages/submissions/list/SubmissionDialog'
 import { NoticeClock } from '@/components/NoticeClock'
 import { PreferencesDialog } from '@/components/preferences/PreferencesDialog'
 import { Toaster } from 'sonner'
@@ -42,6 +44,7 @@ export function MainWindow() {
 
       {/* Global UI Components (hidden until triggered) */}
       <CommandPalette />
+      <SubmissionDialog />
       <PreferencesDialog />
       <NoticeClock />
       <Toaster
@@ -50,6 +53,7 @@ export function MainWindow() {
           theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : 'system'
         }
         className="app-toaster toaster group"
+        icons={{ success: <CheckIcon className="size-5" /> }}
         toastOptions={{
           // Inverted, so a toast is seen over any page (Astryx's Toast).
           classNames: {

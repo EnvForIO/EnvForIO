@@ -15,6 +15,7 @@ import {
   useProjectTemplates,
   useUpdateProject,
 } from '@/api/projects'
+import { useSetIdeaProject } from '@/api/ideas'
 import { errorText } from '@/api/papers'
 import { useToday } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -61,6 +63,10 @@ const blank: ProjectInput = {
 export interface FromIdea {
   picked: Picked | null
   ideaId: number
+  /** Its title, to say whose project it will be. */
+  idea?: string
+  /** What it is called until a round is picked. */
+  name?: string
 }
 
 interface Props {
@@ -69,6 +75,7 @@ interface Props {
   project?: Project // edit this one; omit to create
   deadline?: string // a new one for it, to start with
   fromIdea?: FromIdea
+  onMade?: () => void // a new one, or the one its conference has already
 }
 
 /** What picking a round sets: the name and the paper deadline's day here. */
@@ -86,11 +93,13 @@ export function ProjectDialog({
   project,
   deadline,
   fromIdea,
+  onMade,
 }: Props) {
   const { t } = useTranslation()
   const { data: templates = [] } = useProjectTemplates()
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
+  const linkIdea = useSetIdeaProject()
   const selectProject = useUIStore(state => state.selectProject)
   const [picked, setPicked] = useState<Picked | null>(fromIdea?.picked ?? null)
   const { data: projects = [] } = useProjects()
@@ -99,7 +108,7 @@ export function ProjectDialog({
       ? { ...project, deadline: deadline ?? project.deadline }
       : fromIdea?.picked
         ? { ...blank, ...fromRound(fromIdea.picked) }
-        : blank
+        : { ...blank, name: fromIdea?.name ?? '' }
   )
   const form = { ...draft, color: draft.color || nextColor(projects) }
   const [template, setTemplate] = useState(fromIdea ? 'conference' : 'blank')
@@ -159,6 +168,10 @@ export function ProjectDialog({
       { input: form, template, phases, round, ideaId: fromIdea?.ideaId },
       {
         onSuccess: created => {
+          // Without a round only the project was made, not its tie.
+          if (!round && fromIdea)
+            linkIdea.mutate({ id: fromIdea.ideaId, projectId: created.id })
+          onMade?.()
           selectProject(created.id)
           setForm(blank)
           setPicked(null)
@@ -168,6 +181,13 @@ export function ProjectDialog({
       }
     )
   }
+  // A conference has one project: another paper joins it, and what could be
+  // set here is set there.
+  const isThere =
+    !project &&
+    template === 'conference' &&
+    picked !== null &&
+    picked.round.edition.projectId !== null
   const error = (project ? updateProject : createProject).error
 
   return (
@@ -175,8 +195,15 @@ export function ProjectDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {project ? t('projects.edit') : t('projects.new')}
+            {project
+              ? t('projects.edit')
+              : t(isThere && fromIdea ? 'projects.join' : 'projects.new')}
           </DialogTitle>
+          {fromIdea?.idea && (
+            <DialogDescription>
+              {t('submissions.add.ofIdea', { title: fromIdea.idea })}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <div className="dialog-scroll grid max-h-[70vh] gap-4">
           {!project && (
@@ -207,75 +234,93 @@ export function ProjectDialog({
               <ConferencePicker picked={picked} onPick={pick} />
             </div>
           )}
-          <div className="grid gap-1.5">
-            <Label>{t('projects.name')}</Label>
-            <Input
-              value={form.name}
-              onChange={e => set({ name: e.target.value })}
-              autoFocus
-            />
-          </div>
-          <ColorPicker value={form.color} onChange={color => set({ color })} />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>{t('projects.startDate')}</Label>
-              <DatePicker
-                value={date(form.startDate)}
-                onChange={d => set({ startDate: d ? formatDate(d) : null })}
-                placeholder={t('projects.fromToday')}
+          {isThere && picked && (
+            <p className="text-ui">
+              {t(fromIdea ? 'projects.joinsThere' : 'projects.isThere', {
+                name: `${picked.conference.title} ${picked.round.edition.year}`,
+              })}
+            </p>
+          )}
+          {!isThere && (
+            <>
+              <div className="grid gap-1.5">
+                <Label>{t('projects.name')}</Label>
+                <Input
+                  value={form.name}
+                  onChange={e => set({ name: e.target.value })}
+                  autoFocus
+                />
+              </div>
+              <ColorPicker
+                value={form.color}
+                onChange={color => set({ color })}
               />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t('projects.deadline')}</Label>
-              {/* A conference round sets the deadline; ccfddl decides it. */}
-              {picked && !project ? (
-                <p className="flex h-9 items-center rounded-md bg-muted px-3 text-ui text-muted-foreground">
-                  {form.deadline && <DayText date={form.deadline} />}
-                </p>
-              ) : (
-                <DatePicker
-                  value={date(form.deadline)}
-                  onChange={d => set({ deadline: d ? formatDate(d) : null })}
-                  placeholder={t('projects.noDeadline')}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>{t('projects.startDate')}</Label>
+                  <DatePicker
+                    value={date(form.startDate)}
+                    onChange={d => set({ startDate: d ? formatDate(d) : null })}
+                    placeholder={t('projects.fromToday')}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>{t('projects.deadline')}</Label>
+                  {/* A conference round sets the deadline; ccfddl decides it. */}
+                  {picked && !project ? (
+                    <p className="flex h-9 items-center rounded-md bg-muted px-3 text-ui text-muted-foreground">
+                      {form.deadline && <DayText date={form.deadline} />}
+                    </p>
+                  ) : (
+                    <DatePicker
+                      value={date(form.deadline)}
+                      onChange={d =>
+                        set({ deadline: d ? formatDate(d) : null })
+                      }
+                      placeholder={t('projects.noDeadline')}
+                    />
+                  )}
+                </div>
+              </div>
+              {project && form.deadline && (
+                <PhaseMove
+                  movable={movable}
+                  modules={modules}
+                  deadline={form.deadline}
+                  isOn={movesPhases}
+                  onChange={setMovesPhases}
                 />
               )}
-            </div>
-          </div>
-          {project && form.deadline && (
-            <PhaseMove
-              movable={movable}
-              modules={modules}
-              deadline={form.deadline}
-              isOn={movesPhases}
-              onChange={setMovesPhases}
-            />
-          )}
-          <div className="grid gap-1.5">
-            <Label>{t('projects.bufferDays')}</Label>
-            <Input
-              type="number"
-              min={0}
-              value={form.bufferDays}
-              onChange={e =>
-                set({ bufferDays: Math.max(0, Number(e.target.value) || 0) })
-              }
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('projects.bufferDaysHint')}
-            </p>
-          </div>
-          {!project && (
-            <div className="grid gap-1.5">
-              <Label>{t('projects.phases')}</Label>
-              <PhaseEditor
-                phases={phases}
-                deadline={form.deadline}
-                onChange={setEdited}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('projects.phasesHint')}
-              </p>
-            </div>
+              <div className="grid gap-1.5">
+                <Label>{t('projects.bufferDays')}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={form.bufferDays}
+                  onChange={e =>
+                    set({
+                      bufferDays: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t('projects.bufferDaysHint')}
+                </p>
+              </div>
+              {!project && (
+                <div className="grid gap-1.5">
+                  <Label>{t('projects.phases')}</Label>
+                  <PhaseEditor
+                    phases={phases}
+                    deadline={form.deadline}
+                    onChange={setEdited}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('projects.phasesHint')}
+                  </p>
+                </div>
+              )}
+            </>
           )}
           {error && (
             <p className="text-sm text-destructive">
@@ -293,7 +338,11 @@ export function ProjectDialog({
             </p>
           )}
           <Button onClick={submit} disabled={form.name.trim() === ''}>
-            {project ? t('projects.save') : t('projects.create')}
+            {project
+              ? t('projects.save')
+              : isThere
+                ? t(fromIdea ? 'projects.join' : 'projects.openThere')
+                : t('projects.create')}
           </Button>
         </DialogFooter>
       </DialogContent>

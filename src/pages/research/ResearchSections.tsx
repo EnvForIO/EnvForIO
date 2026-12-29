@@ -60,14 +60,18 @@ export function Row({
   icon: Icon,
   title,
   detail,
+  note = '',
   date = null,
+  end,
   today,
   onClick,
 }: {
   icon: LucideIcon
   title: string
   detail: string // may be empty
+  note?: string // after it, never cut off
   date?: string | null
+  end?: React.ReactNode // in the place of the date
   today?: string
   onClick: () => void
 }) {
@@ -81,12 +85,13 @@ export function Row({
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 wrap-anywhere">{title}</span>
         {detail !== '' && (
-          <span className="block truncate text-xs text-muted-foreground">
-            {detail}
+          <span className="flex gap-3 text-xs text-muted-foreground">
+            <span className="truncate">{detail}</span>
+            {note && <span className="shrink-0">{note}</span>}
           </span>
         )}
       </span>
-      {date && today && <When date={date} today={today} />}
+      {end ?? (date && today && <When date={date} today={today} />)}
     </button>
   )
 }

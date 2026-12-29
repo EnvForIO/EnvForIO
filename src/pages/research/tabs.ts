@@ -1,11 +1,12 @@
 /**
- * The pages behind the sidebar's one Research entry, shown as tabs: the overview, ideas and the paper library.
+ * The pages behind the sidebar's one Research entry, shown as tabs: the overview, ideas, submissions and the paper library.
  */
 import type { MainPage } from '@/store/ui-store'
 
 export const RESEARCH_TABS = [
   'research',
   'ideas',
+  'submissions',
   'papers',
 ] as const satisfies readonly MainPage[]
 

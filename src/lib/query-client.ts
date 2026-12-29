@@ -32,7 +32,8 @@ export const queryClient = new QueryClient({
 // Ask again whenever a page of these opens, and show the cached answer until
 // then. A refetch marks only what is on screen; one still under way for a page
 // just left can land afterwards and make an old list count as fresh (a paper
-// brought back by Undo was missing from the Library).
-for (const queryKey of [['ideas'], ['papers']]) {
+// brought back by Undo was missing from the Library). A submission also has
+// the name of its idea and its points as tasks, which change elsewhere.
+for (const queryKey of [['ideas'], ['papers'], ['submissions']]) {
   queryClient.setQueryDefaults(queryKey, { refetchOnMount: 'always' })
 }

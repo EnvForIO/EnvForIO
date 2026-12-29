@@ -56,6 +56,8 @@ export function currentPlace(): Place {
       return and('calendarDate', 'calendarMode')
     case 'ideas':
       return and('researchTab', 'focusIdeaId', 'ideaFilter')
+    case 'submissions':
+      return and('researchTab', 'submissionId')
     case 'notes':
       return and('notePath')
     case 'papers':
@@ -125,6 +127,8 @@ export function thingOf(place: Place, client: QueryClient): Thing | null {
     return { kind: 'project', id: selectedProjectId }
   if (ui.page === 'ideas' && focusIdeaId != null)
     return { kind: 'idea', id: focusIdeaId }
+  if (ui.page === 'submissions' && ui.submissionId != null)
+    return { kind: 'submission', id: ui.submissionId }
   if (ui.page === 'notes' && notePath) return { kind: 'note', id: notePath }
   const paper = ui.page === 'papers' ? openPaper(place, client) : null
   return paper === null ? null : { kind: 'paper', id: paper }
@@ -149,6 +153,9 @@ export function nameOf(place: Place, client: QueryClient): string {
       return `papers:${openPaper(place, client) ?? JSON.stringify(library?.view)}`
     case 'paperMap':
       return `paperMap${of(map?.paper?.id)}`
+    case 'submissions':
+      // All of them are a stop too, as in the Monitor.
+      return `submissions:${ui.submissionId ?? 'all'}`
     case 'monitor':
       // Always with a thing: the bare name of a page is no stop (`trail.ts`).
       return `monitor:${job?.openMachine ?? (job?.pastOpen ? 'past' : 'all')}`
@@ -192,6 +199,10 @@ export async function isThere(
   if (ui.page === 'ideas' && ui.focusIdeaId != null) {
     const id = ui.focusIdeaId
     return answers(() => commands.getIdea(id))
+  }
+  if (ui.page === 'submissions' && ui.submissionId != null) {
+    const id = ui.submissionId
+    return answers(() => commands.getSubmission(id))
   }
   if (ui.page === 'notes' && ui.notePath != null)
     return (await commands.listNotes()).notes.includes(ui.notePath)

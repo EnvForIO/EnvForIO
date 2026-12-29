@@ -8,6 +8,7 @@ import { CalendarPage } from './calendar/CalendarPage'
 import { StatsPage } from './stats/StatsPage'
 import { IdeasPage } from './ideas/IdeasPage'
 import { PapersPage } from './papers/PapersPage'
+import { SubmissionsTab } from './submissions/SubmissionsTab'
 import { PaperMapPage } from './papers/map/PaperMapPage'
 import { MonitorPage } from './monitor/MonitorPage'
 import { ResearchLayout } from './research/ResearchLayout'
@@ -24,6 +25,7 @@ export function MainPane() {
       <ResearchLayout tab={page}>
         {page === 'research' && <ResearchPage />}
         {page === 'ideas' && <IdeasPage />}
+        {page === 'submissions' && <SubmissionsTab />}
         {page === 'papers' && <PapersPage />}
       </ResearchLayout>
     )
