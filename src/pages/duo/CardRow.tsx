@@ -33,10 +33,23 @@ import type { Task, TaskUpdate } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { formatDate, isOverdue, parseDate } from '@/pages/tasks/dates'
 import { isEnter } from '@/lib/keys'
+import { scaled } from '@/lib/text-size'
 
 const tomorrowOf = (today: string) => {
   const d = parseDate(today)
   return formatDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
+}
+
+const MENU = 208 // px, the width all menus have at least (`menu-styles.ts`)
+const EDGE = 4
+
+/** The menu opens beside the pointer, to either side. In a card hardly wider
+ *  than the menu there can be room on neither: then it begins further left. */
+function keepMenuInside(event: { clientX: number }): void {
+  const width = scaled(MENU) + EDGE
+  const last = window.innerWidth - width
+  if (event.clientX > last && event.clientX < width)
+    event.clientX = Math.max(0, last - EDGE)
 }
 
 export function CardRow({ task, day }: { task: Task; day: string }) {
@@ -63,7 +76,7 @@ export function CardRow({ task, day }: { task: Task; day: string }) {
 
   return (
     <ContextMenu modal={false}>
-      <ContextMenuTrigger asChild>
+      <ContextMenuTrigger asChild onContextMenu={keepMenuInside}>
         <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent data-[state=open]:bg-foreground/5">
           <TaskCheck
             title={task.title}

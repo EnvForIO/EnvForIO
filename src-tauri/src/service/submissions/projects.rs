@@ -19,7 +19,7 @@ use crate::entity::job::JobIdea;
 use crate::entity::submission::VenueOutcome;
 use crate::errors::{AppError, AppResult};
 use crate::service::conferences::project_round;
-use crate::service::settings;
+use crate::service::{projects, settings};
 
 const DECLINED: &str = "submissions_declined";
 const EARLY: i64 = 30; // days a paper may be sent before the deadline
@@ -99,6 +99,11 @@ pub fn venue_of(conn: &Connection, project: i64, name: &str) -> AppResult<String
         Some(round) => format!("{} {}", round.title, round.edition.year),
         None => name.to_string(),
     })
+}
+
+pub fn venue_by_id(conn: &Connection, project: i64) -> AppResult<String> {
+    let name = projects::query::get(conn, project)?.name;
+    venue_of(conn, project, &name)
 }
 
 /// The ideas of the project without a paper among `papers` for its

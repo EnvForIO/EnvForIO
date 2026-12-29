@@ -8,11 +8,13 @@ use rusqlite::{params, Connection, Row, ToSql};
 use super::{earlier, jobs, target};
 use crate::domain::day;
 use crate::entity::job::{JobChange, JobIdea, JobRecord, RunFilter};
+use crate::entity::monitor::RunCode;
 use crate::errors::{AppError, AppResult};
 use crate::service::ideas;
 
 const RECORD: &str = "SELECT j.id, j.machine_kind, j.machine_name, j.pid, j.name, j.gpus,
-       j.started_at, j.last_seen_at, j.ended_at, j.aim, j.result, j.outcome, j.link, i.id, i.title
+       j.started_at, j.last_seen_at, j.ended_at, j.aim, j.result, j.outcome, j.link, i.id, i.title,
+       j.code_folder, j.code_commit, j.code_branch, j.code_changed, j.code_read_at
        FROM jobs j LEFT JOIN ideas i ON i.id = j.idea_id";
 const NEWEST_FIRST: &str = "ORDER BY coalesce(j.ended_at, j.last_seen_at) DESC, j.id DESC";
 
@@ -24,6 +26,19 @@ fn day_of(ms: i64) -> String {
         Some(at) => day::day_of(at.naive_local(), day::day_start()).to_string(),
         None => day::today(),
     }
+}
+
+fn code(r: &Row) -> rusqlite::Result<Option<RunCode>> {
+    let Some(commit) = r.get(16)? else {
+        return Ok(None);
+    };
+    Ok(Some(RunCode {
+        folder: r.get(15)?,
+        commit,
+        branch: r.get(17)?,
+        changed: r.get(18)?,
+        read_at: r.get(19)?,
+    }))
 }
 
 fn record(r: &Row) -> rusqlite::Result<JobRecord> {
@@ -52,8 +67,10 @@ fn record(r: &Row) -> rusqlite::Result<JobRecord> {
             }),
             None => None,
         },
-        suggested_idea: None, // these two: see `earlier`
+        code: code(r)?,
+        suggested_idea: None, // these three: see `earlier`
         short: None,
+        commit_before: None,
     })
 }
 
@@ -98,11 +115,12 @@ pub fn dismiss(conn: &Connection, ids: &[i64]) -> AppResult<Vec<JobRecord>> {
     ended(conn)
 }
 
+const SHORTEST_COMMIT: usize = 6;
 const BELOW_KEPT: usize = 20; // it is not to be the end of the list
 
 /// The newest `limit` past runs that `filter` picks. Every word of its search
-/// has to be found: in the script, the machine, the idea or the user's own
-/// text.
+/// has to be found: in the script, the machine, the idea, the user's own text
+/// or the branch, or be the beginning of the commit.
 pub fn past(conn: &Connection, filter: &RunFilter, limit: usize) -> AppResult<Vec<JobRecord>> {
     let search = filter.search.to_lowercase();
     let words: Vec<&str> = search.split_whitespace().collect();
@@ -113,7 +131,17 @@ pub fn past(conn: &Connection, filter: &RunFilter, limit: usize) -> AppResult<Ve
         let text = [&job.name, machine, idea, &job.aim, &job.result, &job.link]
             .join("\n")
             .to_lowercase();
-        words.iter().all(|word| text.contains(word))
+        let code = job.code.as_ref();
+        let branch = code.and_then(|c| c.branch.as_ref());
+        let branch = branch.map_or(String::new(), |b| b.to_lowercase());
+        let in_code = |word: &str| {
+            // Shorter ones are meant for results: "72" is in many commits.
+            let is_commit = word.len() >= SHORTEST_COMMIT;
+            branch.contains(word) || is_commit && code.is_some_and(|c| c.commit.starts_with(word))
+        };
+        words
+            .iter()
+            .all(|word| text.contains(word) || in_code(word))
     };
     let mut all = rows(
         conn,

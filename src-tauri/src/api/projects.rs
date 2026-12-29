@@ -30,7 +30,7 @@ pub fn create_project(
     template: String,
     phases: Vec<PhaseInput>,
 ) -> AppResult<Project> {
-    mutation::create(&mut state.db(), &input, &template, Some(&phases))
+    mutation::create(&state.db(), &input, &template, Some(&phases))
 }
 
 /// Saves a project, and new ends for the `phases` that move with its
@@ -50,10 +50,13 @@ pub fn update_project(
     })
 }
 
+/// Returns the change's id, for Undo.
 #[tauri::command]
 #[specta::specta]
-pub fn delete_project(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    mutation::delete(&mut state.db(), id)
+pub fn delete_project(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
+    let tasks = mutation::tasks_to_delete(&state.db(), id)?;
+    let parts: [(&str, &[i64]); 2] = [("projects", &[id]), ("tasks", &tasks)];
+    state.removing_parts("Delete project", &parts, |db| mutation::delete(db, id))
 }
 
 #[tauri::command]

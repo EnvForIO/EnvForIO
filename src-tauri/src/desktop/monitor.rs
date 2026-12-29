@@ -3,6 +3,10 @@
 //! batch to every window: a window says so when it shows readings and again
 //! when it stops (closed, hidden or minimized).
 //!
+//! A card on the desktop watches slowly: with only such watchers every machine
+//! is read twice a minute, on one lasting connection. One window that shows
+//! Monitor makes it once a second for all.
+//!
 //! With no watchers it reads, once a minute, only the machines somebody
 //! waits for (`wanted`): those with alerts on and a job of the user's still
 //! running, and those of a request for free cards. One that is both is read
@@ -38,23 +42,33 @@ const INTERVAL: Duration = Duration::from_secs(1);
 /// With no watchers: seconds between a machine's readings, and how often
 /// the thread looks whether one has come.
 const SLOW: u64 = 60;
+/// With only cards watching: seconds between a machine's readings.
+const GLANCE: u64 = 30;
 const LOOK: Duration = Duration::from_secs(5);
 
+/// How closely a window watches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Pace {
+    Glance, // a card on the desktop
+    Live,   // the Monitor page
+}
+
+type Watchers = HashMap<String, Pace>; // by the window's label
 type Sources = Vec<(MonitorTarget, Box<dyn MonitorSource>)>;
 
 pub struct Monitor {
     sources: Mutex<Sources>,
-    watchers: Mutex<HashSet<String>>,
+    watchers: Mutex<Watchers>,
     wake: Condvar,
     latest: Mutex<Vec<MachineSample>>,
 }
 
 impl Monitor {
-    /// A window starts (`on`) or stops showing readings.
-    pub fn watch(&self, window: &str, on: bool) {
+    /// A window starts or, with None, stops showing readings.
+    pub fn watch(&self, window: &str, pace: Option<Pace>) {
         let mut watchers = self.watchers.lock().unwrap();
-        if on {
-            watchers.insert(window.to_string());
+        if let Some(pace) = pace {
+            watchers.insert(window.to_string(), pace);
             self.wake.notify_all();
         } else {
             watchers.remove(window);
@@ -99,8 +113,9 @@ impl Monitor {
         self.latest.lock().unwrap().clone()
     }
 
-    fn is_watched(&self) -> bool {
-        !self.watchers.lock().unwrap().is_empty()
+    /// That of the window that watches closest.
+    fn pace(&self) -> Option<Pace> {
+        closest(&self.watchers.lock().unwrap())
     }
 
     fn wait_for_watchers(&self) {
@@ -113,14 +128,31 @@ impl Monitor {
         drop(self.wake.wait_while(watchers, |w| w.is_empty()).unwrap());
     }
 
-    /// Sleep for `time`, or until a window starts watching.
-    fn wait_a_while(&self, time: Duration) {
+    /// Sleep for `time`, or until a window watches closer than `now`.
+    fn wait_a_while(&self, time: Duration, now: Option<Pace>) {
         let watchers = self.watchers.lock().unwrap();
         drop(
             self.wake
-                .wait_timeout_while(watchers, time, |w| w.is_empty())
+                .wait_timeout_while(watchers, time, |w| closest(w) <= now)
                 .unwrap(),
         );
+    }
+
+    /// One look at the machines, at the pace of who watches; None when there
+    /// is nobody to read for. `wanted`: those to read while nobody watches.
+    fn look(
+        &self,
+        pace: Option<Pace>,
+        wanted: impl FnOnce() -> HashSet<MonitorTarget>,
+    ) -> Option<Vec<MachineSample>> {
+        match pace {
+            Some(Pace::Live) => Some(self.sample(1, |_| true)),
+            Some(Pace::Glance) => Some(self.sample(GLANCE, |_| true)),
+            None => {
+                let wanted = wanted();
+                (!wanted.is_empty()).then(|| self.sample(SLOW, |target| wanted.contains(target)))
+            }
+        }
     }
 
     /// Reads the machines `wanted` picks, `seconds` apart; pauses the rest.
@@ -140,6 +172,10 @@ impl Monitor {
         }
         batch
     }
+}
+
+fn closest(watchers: &Watchers) -> Option<Pace> {
+    watchers.values().max().copied()
 }
 
 /// The machines to read while no window shows them.
@@ -193,7 +229,7 @@ fn follow_request<R: Runtime>(app: &AppHandle<R>, cards: &mut CardWatch, batch: 
 pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
     let monitor = Arc::new(Monitor {
         sources: Mutex::new(Vec::new()),
-        watchers: Mutex::new(HashSet::new()),
+        watchers: Mutex::default(),
         wake: Condvar::new(),
         latest: Mutex::new(Vec::new()),
     });
@@ -209,21 +245,18 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
             // to be read for it.
             follow_request(&app, &mut cards, &[]);
             loop {
-                let batch = if monitor.is_watched() {
-                    let batch = monitor.sample(1, |_| true);
+                let pace = monitor.pace();
+                let wanted = || wanted(&app.state::<AppState>().db()).unwrap_or_default();
+                let Some(batch) = monitor.look(pace, wanted) else {
+                    monitor.wait_for_watchers();
+                    continue;
+                };
+                if pace.is_some() {
                     if let Err(e) = app.emit(SAMPLES_EVENT, &batch) {
                         log::warn!("could not send monitor samples: {e}");
                     }
                     monitor.latest.lock().unwrap().clone_from(&batch);
-                    batch
-                } else {
-                    let wanted = wanted(&app.state::<AppState>().db()).unwrap_or_default();
-                    if wanted.is_empty() {
-                        monitor.wait_for_watchers();
-                        continue;
-                    }
-                    monitor.sample(SLOW, |target| wanted.contains(target))
-                };
+                }
                 match follow_jobs(&app.state::<AppState>(), &batch, &mut read) {
                     Ok(Some(told)) => {
                         let _ = app.emit(JOBS_ENDED, &told);
@@ -232,10 +265,9 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, machines: Vec<MonitorTarget>) {
                     Err(e) => log::warn!("could not follow jobs: {e}"),
                 }
                 follow_request(&app, &mut cards, &batch);
-                if monitor.is_watched() {
-                    thread::sleep(INTERVAL);
-                } else {
-                    monitor.wait_a_while(LOOK);
+                match monitor.pace() {
+                    Some(Pace::Live) => thread::sleep(INTERVAL),
+                    pace => monitor.wait_a_while(LOOK, pace),
                 }
             }
         })
@@ -268,23 +300,80 @@ mod tests {
         }
     }
 
+    /// A monitor of these hosts, and what each is asked.
+    fn faked(hosts: &[MonitorTarget; 2]) -> (Monitor, [Arc<Mutex<Vec<String>>>; 2]) {
+        let logs = hosts.clone().map(|_| Arc::new(Mutex::new(Vec::new())));
+        let mut sources: Sources = Vec::new();
+        for (host, log) in hosts.iter().zip(&logs) {
+            sources.push((host.clone(), Box::new(Fake(log.clone()))));
+        }
+        let monitor = Monitor {
+            sources: Mutex::new(sources),
+            watchers: Mutex::default(),
+            wake: Condvar::new(),
+            latest: Mutex::new(Vec::new()),
+        };
+        (monitor, logs)
+    }
+
+    #[test]
+    fn a_card_alone_reads_twice_a_minute_and_the_page_once_a_second() {
+        let ssh = |host: &str| MonitorTarget::Ssh { host: host.into() };
+        let (monitor, logs) = faked(&[ssh("asked"), ssh("other")]);
+        let look = || {
+            let wanted = || HashSet::from([ssh("asked")]);
+            assert!(monitor.look(monitor.pace(), wanted).is_some());
+            logs.each_ref()
+                .map(|log| std::mem::take(&mut *log.lock().unwrap()))
+        };
+        let glance = [vec!["every 30", "read"], vec!["every 30", "read"]];
+        let live = [vec!["every 1", "read"], vec!["every 1", "read"]];
+
+        monitor.watch("card-gpus", Some(Pace::Glance));
+        assert_eq!(look(), glance);
+        monitor.watch("main", Some(Pace::Live));
+        assert_eq!(look(), live);
+        monitor.watch("duo-card", Some(Pace::Glance));
+        assert_eq!(look(), live);
+        // The page is left or its window hidden: the cards go on.
+        monitor.watch("main", None);
+        assert_eq!(look(), glance);
+        monitor.watch("card-gpus", None);
+        assert_eq!(look(), glance);
+
+        // Nothing shows them: as without cards.
+        monitor.watch("duo-card", None);
+        assert_eq!(look(), [vec!["every 60", "read"], vec!["closed"]]);
+        assert!(monitor.look(monitor.pace(), HashSet::new).is_none());
+    }
+
+    #[test]
+    fn the_page_does_not_wait_for_a_slow_look_to_end() {
+        let (monitor, _) = faked(&[MonitorTarget::Local, MonitorTarget::Local]);
+        let monitor = Arc::new(monitor);
+        monitor.watch("card-gpus", Some(Pace::Glance));
+        let page = monitor.clone();
+        let opens = thread::spawn(move || page.watch("main", Some(Pace::Live)));
+        let start = std::time::Instant::now();
+        monitor.wait_a_while(Duration::from_secs(20), Some(Pace::Glance));
+        assert!(start.elapsed() < Duration::from_secs(10));
+        opens.join().unwrap();
+        // Another card changes nothing.
+        monitor.watch("duo-card", Some(Pace::Glance));
+        let start = std::time::Instant::now();
+        monitor.wait_a_while(Duration::from_millis(50), Some(Pace::Live));
+        assert!(start.elapsed() >= Duration::from_millis(50));
+    }
+
     #[test]
     fn unwatched_it_reads_only_the_servers_of_the_request_and_then_lets_go() {
         let db = open_in_memory();
         let ssh = |host: &str| MonitorTarget::Ssh { host: host.into() };
         let hosts = [ssh("asked"), ssh("other")];
-        let logs = hosts.clone().map(|_| Arc::new(Mutex::new(Vec::new())));
-        let mut sources: Sources = Vec::new();
-        for (host, log) in hosts.iter().zip(&logs) {
+        for host in &hosts {
             machines::add(&db, host).unwrap();
-            sources.push((host.clone(), Box::new(Fake(log.clone()))));
         }
-        let monitor = Monitor {
-            sources: Mutex::new(sources),
-            watchers: Mutex::new(HashSet::new()),
-            wake: Condvar::new(),
-            latest: Mutex::new(Vec::new()),
-        };
+        let (monitor, logs) = faked(&hosts);
         let pass = || {
             let wanted = wanted(&db).unwrap();
             monitor.sample(SLOW, |target| wanted.contains(target));

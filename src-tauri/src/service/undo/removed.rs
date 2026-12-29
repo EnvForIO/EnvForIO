@@ -18,7 +18,7 @@ use super::rows::{
     find, give_up_taken, insert, read, references, renumber, Key, NewIds, Reference, Row,
 };
 use crate::errors::{AppError, AppResult};
-use crate::service::timer;
+use crate::service::{submissions, timer};
 
 /// How putting rows back went.
 #[derive(Debug, Default)]
@@ -127,19 +127,28 @@ pub fn delete_again(tx: &Connection, parts: &[&[Key]]) -> AppResult<Vec<Removed>
         removed = collect()?;
     }
     let references = references(tx)?;
-    for (table, id) in found
-        .iter()
-        .flat_map(|(table, ids)| ids.iter().map(move |id| (table, id)))
-    {
-        for r in references.iter().filter(|r| r.to == *table && !r.cascade) {
+    let gone = || removed.iter().flat_map(|part| &part.rows);
+    for task in gone().filter(|row| row.table == "tasks") {
+        submissions::tasks::settle(tx, "id = ?1", task.id)?;
+    }
+    // Also what goes along: a to-do that stays was in a phase of the project.
+    for row in gone().filter(|row| row.has_id()) {
+        for r in references
+            .iter()
+            .filter(|r| r.to == row.table && !r.cascade)
+        {
             // The schema does not do this for every table, see `references`.
             let sql = format!(
                 "UPDATE {0} SET {1} = NULL WHERE {1} = ?1",
                 r.table, r.column
             );
-            tx.execute(&sql, params![id])?;
+            tx.execute(&sql, params![row.id])?;
         }
-        tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
+    }
+    for (table, ids) in &found {
+        for id in ids {
+            tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
+        }
     }
     Ok(removed)
 }
@@ -153,6 +162,11 @@ impl Removed {
             .filter(is_root)
             .filter_map(Row::title)
             .collect()
+    }
+
+    /// How many rows outside refer to these.
+    pub fn count_links(&self) -> usize {
+        self.links.len()
     }
 
     /// Those rows once they are back.

@@ -4,7 +4,7 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::monitor::MonitorTarget;
+use super::monitor::{MonitorTarget, RunCode};
 
 /// How the user judges a run. EnvForIO cannot tell a success from a crash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -73,6 +73,11 @@ pub struct JobRecord {
     /// user has not said so. Only ever offered.
     pub suggested_idea: Option<JobIdea>,
     pub short: Option<ShortRun>, // only when it was unusually short
+    /// None: its folder has no Git, or was not read.
+    pub code: Option<RunCode>,
+    /// The commit of the script's run before, from the same folder, when it
+    /// was another one.
+    pub commit_before: Option<String>,
 }
 
 /// How long the last runs of the same script took, beside one that was much

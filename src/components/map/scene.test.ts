@@ -1,16 +1,17 @@
 import { expect, it } from 'vitest'
 import type { LibraryMap } from '@/lib/tauri-bindings'
+import { pictureOf } from '@/pages/papers/map/picture'
+import { mapOf, paper } from '@/pages/papers/map/test-map'
 import {
+  dotAt,
   emptyScene,
   finish,
   hold,
   letGo,
   light,
-  paperAt,
-  showMap,
+  showPicture,
   step,
 } from './scene'
-import { mapOf, paper } from './test-map'
 
 const map = (centre: string, around: string[]): LibraryMap =>
   mapOf(
@@ -28,7 +29,7 @@ const first = map('A', ['B', 'C', 'D', 'E'])
 
 function open(content = first) {
   const scene = emptyScene()
-  showMap(scene, content, false)
+  showPicture(scene, pictureOf(content), false)
   return scene
 }
 /** Seconds until it rests, at 60 frames a second. */
@@ -73,7 +74,7 @@ it('keeps the papers of both maps moving, and fades the others', () => {
   const scene = open()
   finish(scene)
   const before = { ...body(scene, 'B') }
-  showMap(scene, map('B', ['A', 'X']), false)
+  showPicture(scene, pictureOf(map('B', ['A', 'X'])), false)
   expect(body(scene, 'B')).toMatchObject({ x: before.x, y: before.y, shown: 1 })
   expect(body(scene, 'C').isLeaving).toBe(true)
   expect(body(scene, 'X').shown).toBe(0)
@@ -106,8 +107,8 @@ it('finds the paper under the pointer', () => {
   const scene = open()
   finish(scene)
   const { x, y } = body(scene, 'C')
-  expect(paperAt(scene, x + 3, y, 1)?.id).toBe('C')
-  expect(paperAt(scene, 5000, 0, 1)).toBeNull()
+  expect(dotAt(scene, x + 3, y, 1)?.id).toBe('C')
+  expect(dotAt(scene, 5000, 0, 1)).toBeNull()
 })
 
 it('keeps papers without a line quiet beside those with one', () => {

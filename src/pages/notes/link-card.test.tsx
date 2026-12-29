@@ -22,6 +22,13 @@ const { follow, peek, run } = vi.hoisted(() => ({
     result: 'DSC 72.9',
     outcome: 'Worked',
     idea: { id: 1, title: 'Small organs' },
+    code: {
+      folder: '/home/me/seg',
+      commit: '9f3c2ab41d0e7c5582aa0b1c2d3e4f5061728394',
+      branch: 'main',
+      changed: 3,
+      readAt: 0,
+    },
   },
 }))
 vi.mock('@/lib/tauri-bindings', async original => {
@@ -125,7 +132,9 @@ it('shows what a run showed, and a click goes to that run', async () => {
   fireEvent.pointerOver(link())
   await wait(500)
   expect(card()).toHaveTextContent('EMA teacherWorked: DSC 72.9')
-  expect(card()).toHaveTextContent('train.py on labFor Small organs')
+  expect(card()).toHaveTextContent(
+    /train.py on lab9f3c2ab on main, 3 files changed, as of .*For Small organs/
+  )
   fireEvent.click(link())
   await wait(25)
   expect(useJobStore.getState()).toMatchObject({ pastOpen: true, openRun: 7 })

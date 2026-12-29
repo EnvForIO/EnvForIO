@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn a_day_has_its_deadlines_and_scheduled_time() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         // 2026-11-23 is a Monday.
         set_weekday(&conn, 0, Some(240)).unwrap();
         let input = ProjectInput {
@@ -222,7 +222,7 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        let p = projects::create(&mut conn, &input, "blank", None).unwrap();
+        let p = projects::create(&conn, &input, "blank", None).unwrap();
         let task = projects::add_task(&conn, p.id, None, "chapter 2", &Some("3h".into())).unwrap();
         conn.execute(
             "UPDATE tasks SET scheduled_date = '2026-11-23' WHERE id = ?1",

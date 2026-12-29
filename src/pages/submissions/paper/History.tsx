@@ -5,21 +5,25 @@ import { useTranslation } from 'react-i18next'
 import { DayText } from '@/components/DayText'
 import { IconButton } from '@/components/IconButton'
 import { XIcon } from '@/components/marks'
-import type { SubmissionEvent, VenueKind } from '@/lib/tauri-bindings'
+import type {
+  Submission,
+  SubmissionEvent,
+  VenueKind,
+} from '@/lib/tauri-bindings'
 import { Rest } from '@/pages/ideas/Part'
 import { split } from '@/pages/ideas/parts'
-import { eventText } from './event-text'
+import { eventText, planText } from './event-text'
 import { StepFact } from './StepFact'
 import { useDeleteStep } from './use-delete-step'
 
 const SHOWN = 5
 
 export function History({
+  submission: s,
   events,
-  venue,
 }: {
+  submission: Submission
   events: SubmissionEvent[]
-  venue: VenueKind
 }) {
   const { t } = useTranslation()
   const { deleteStep } = useDeleteStep()
@@ -36,8 +40,12 @@ export function History({
     <Line
       key={event.id}
       event={event}
-      venue={venue}
-      name={eventText(event, venue, t, roundAt(event))}
+      venue={s.kind}
+      name={
+        event.what === 'Planned'
+          ? planText(event, events, s, t)
+          : eventText(event, s.kind, t, roundAt(event))
+      }
       onDelete={deleteStep}
     />
   )

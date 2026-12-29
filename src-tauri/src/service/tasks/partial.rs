@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn the_rest_moves_to_the_next_work_day() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         let input = ProjectInput {
             name: "paper".into(),
             color: "#3b82f6".into(),
@@ -86,7 +86,7 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        let p = projects::create(&mut conn, &input, "conference", None).unwrap();
+        let p = projects::create(&conn, &input, "conference", None).unwrap();
         let t = projects::add_task(&conn, p.id, None, "draft intro", &Some("2h".into())).unwrap();
         set_weekday(&conn, 5, Some(0)).unwrap(); // Saturday is a rest day
 

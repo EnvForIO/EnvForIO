@@ -11,7 +11,7 @@
 //! - times come from this PC's clock, which can be set forward: the same
 //!   script that has run at least as long as the job had is that job
 
-use crate::entity::monitor::Sample;
+use crate::entity::monitor::{RunCode, Sample};
 
 const SURE_MS: i64 = 10_000;
 /// Two and a half slow readings. A launcher that starts its next worker
@@ -26,6 +26,7 @@ pub struct RunningJob {
     pub gpus: Vec<u32>,
     pub members: Vec<u32>,       // its programs' own process ids
     pub started_at: Option<i64>, // None: the machine does not tell
+    pub code: Option<RunCode>,   // the first that was read of its programs
 }
 
 /// A job followed so far.
@@ -38,6 +39,7 @@ pub struct FollowedJob {
     pub started_at: i64,
     pub last_seen_at: i64,
     pub missed_at: Option<i64>,
+    pub has_code: bool, // kept already
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +74,8 @@ pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> 
                 Some(job) => {
                     job.started_at = job.started_at.into_iter().chain(started_at).min();
                     job.members.push(p.pid);
+                    let codes = job.code.take().into_iter().chain(p.code.clone());
+                    job.code = codes.min_by_key(|code| code.read_at);
                     if !job.gpus.contains(&gpu.index) {
                         job.gpus.push(gpu.index);
                     }
@@ -86,6 +90,7 @@ pub fn running(sample: &Sample, my_names: &[String]) -> Option<Vec<RunningJob>> 
                     gpus: vec![gpu.index],
                     members: vec![p.pid],
                     started_at,
+                    code: p.code.clone(),
                 }),
             }
         }
@@ -140,6 +145,7 @@ mod tests {
             started_at: 0,
             last_seen_at: 600_000,
             missed_at,
+            has_code: false,
         }
     }
 
@@ -150,6 +156,7 @@ mod tests {
             gpus: vec![0],
             members: vec![pid],
             started_at: Some(started_at),
+            code: None,
         }
     }
 

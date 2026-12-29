@@ -3,7 +3,7 @@
 //! not read; only the GPUs' programs are looked
 //! up, for their user and run time.
 
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
     CpuRefreshKind, DiskRefreshKind, Disks, MemoryRefreshKind, Pid, ProcessRefreshKind,
@@ -23,6 +23,8 @@ pub struct LocalSource {
     nvidia: Option<Nvidia>,
     users: Option<Users>,
     last: Instant,
+    every: u64, // seconds between readings
+    latest: Option<Sample>,
 }
 
 impl LocalSource {
@@ -36,6 +38,8 @@ impl LocalSource {
             nvidia: Nvidia::open(),
             users: None, // read the first time a GPU program shows up
             last: Instant::now(),
+            every: 1,
+            latest: None,
         }
     }
 
@@ -108,6 +112,9 @@ impl MonitorSource for LocalSource {
 
     fn sample(&mut self) -> Option<Sample> {
         let elapsed = self.last.elapsed();
+        if self.every > 1 && self.latest.is_some() && elapsed < Duration::from_secs(self.every) {
+            return self.latest.clone();
+        }
         self.last = Instant::now();
         let (mut gpus, programs_unknown) =
             self.nvidia.as_ref().map(Nvidia::sample).unwrap_or_default();
@@ -132,7 +139,7 @@ impl MonitorSource for LocalSource {
             (r + u.read_bytes, w + u.written_bytes)
         });
 
-        Some(Sample {
+        self.latest = Some(Sample {
             at_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_millis() as u64)
@@ -156,13 +163,29 @@ impl MonitorSource for LocalSource {
             drives: self.drives(),
             programs_unknown,
             error: None,
-        })
+        });
+        self.latest.clone()
+    }
+
+    fn every(&mut self, seconds: u64) {
+        self.every = seconds;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_slowly_it_gives_the_same_reading_until_the_next_is_due() {
+        let mut source = LocalSource::new();
+        source.every(30);
+        let first = source.sample();
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(source.sample(), first);
+        source.every(1);
+        assert_ne!(source.sample().unwrap().at_ms, first.unwrap().at_ms);
+    }
 
     /// Reads this machine; ignored by default because CI machines differ.
     #[test]

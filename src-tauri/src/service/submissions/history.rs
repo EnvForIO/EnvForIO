@@ -126,8 +126,14 @@ fn told(what: &str, venue: VenueKind) -> Option<&'static str> {
         "Rejected" => "the paper was rejected",
         "Withdrawn" => "the paper was withdrawn",
         "LetRest" => "the paper was put to rest",
+        "Planned" => "the paper was planned for another venue",
         _ => return None,
     })
+}
+
+/// Does it have a place in the order of the steps?
+pub(super) fn has_place(what: &str) -> bool {
+    told(what, VenueKind::Journal).is_some()
 }
 
 /// May the step `what` have this day? `id`: its line, None for one that is
@@ -144,9 +150,9 @@ pub(super) fn check_order(
     let mut steps = query::events(conn, submission)?;
     steps.sort_by_key(|step| step.id);
     // What has no place in the order still comes after the paper was sent.
-    let has_place = told(what, venue).is_some();
-    steps.retain(|step| match has_place {
-        true => told(&step.what, venue).is_some(),
+    let is_in_order = has_place(what);
+    steps.retain(|step| match is_in_order {
+        true => has_place(&step.what),
         false => step.what == SUBMITTED,
     });
     let is_it = |step: &SubmissionEvent| match id {
@@ -180,6 +186,7 @@ pub(super) fn check_order(
 /// has happened yet.
 pub(super) fn sent_on(conn: &Connection, id: i64, day: &str) -> AppResult<()> {
     check_order(conn, id, SUBMITTED, None, day)?;
+    own_dates::keep_unsaid(conn, id)?;
     conn.execute(
         "UPDATE submissions SET submitted_on = ?2,
              stage_since = iif(stage = 'Submitted' OR stage_since < ?2, ?2, stage_since)
@@ -262,6 +269,7 @@ pub fn change_event(
         return Err(AppError::invalid("the paper was not sent by then"));
     }
     together(conn, || {
+        own_dates::keep_unsaid(conn, of)?;
         let before = again::replayed(conn, of)?;
         set_event(conn, id, &date, decision)?;
         // The history shows it to the minute.

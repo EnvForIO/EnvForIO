@@ -172,12 +172,8 @@ fn a_planned_paper_goes_on_from_where_it_was_turned_down() {
         .execute("UPDATE ideas SET project_id = 1 WHERE id = 1", [])
         .unwrap();
     assert_eq!(app.get(old).planned_for.as_deref(), Some("BETA 2027"));
-    app.note(old, Step::LetRest).unwrap();
-    let events = query::events(&app.db, old).unwrap();
-    assert_eq!(
-        (events[0].what.as_str(), events[0].detail.as_str()),
-        ("LetRest", "BETA 2027")
-    );
+    // Planned on the idea's page: there is nothing left to choose.
+    assert_eq!(app.get(old).needs, None);
 
     app.now = ms("2026-12-28 10:00");
     let ask = asked(&app).remove(0);

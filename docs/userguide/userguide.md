@@ -6,7 +6,7 @@ EnvForIO is a desktop app for researchers. It covers tasks, planning back from d
 
 The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas, Submissions and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the search.
 
-**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, submissions, papers, maps, notes and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
+**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, submissions, papers, maps, notes, the graph and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
 
 **Nothing is lost by looking elsewhere**: while EnvForIO runs, Research opens the tab you left; Library keeps its folder, search, selection and scroll position; Ideas its idea, filter and scroll position; and each note its scroll position and cursor.
 
@@ -30,7 +30,7 @@ The button at the top of the sidebar folds it to a row of icons. Drag the gap be
 
 Settings → Appearance has the theme and the **Text size**: Small, Default or Large, for all windows.
 
-Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
+Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode**, **Show cards** (if a card of mini mode has its own window) and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
 
 | Shortcut     | Action                                                                       |
 | ------------ | ---------------------------------------------------------------------------- |
@@ -84,7 +84,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
   - **Time**: the parent's estimate is a budget, like a phase's. Subtasks with an estimate count their own; those without share what is left of the parent's. A subtask with no dates of its own follows the parent's, and is not listed in **To plan** (its parent is). A parent with no estimate counts its subtasks' total.
 - **Timer**: the play button on a task row starts it (starting another stops the first). Stopping adds the time to the task. **Finish part of it** finishes the part you did and moves the rest to the next work day.
 - **Task menu**: right-click a task (in a list, a project or its board) to open it, plan it for today, tomorrow or next week (Monday), mark it as important, pin or finish it, or delete it (with its subtasks).
-- **Undo**: Ctrl+Z undoes the last change. Finishing a task shows a short message with an Undo button too. The Undo button that appears after deleting something brings back that very thing: a task, an idea, a step, link, task, problem or log entry of an idea, a paper or a phase of a project. An idea comes back with its steps, notes, log, tasks and papers. The button stays for ten seconds. The message names what was undone, as it may be on another page, and has a **Redo** button. While a menu or a dialog is open Ctrl+Z does nothing. A project's saved changes can be undone, too, a moved deadline together with its phases. Undo keeps the last 50 changes until EnvForIO closes.
+- **Undo**: Ctrl+Z undoes the last change. Finishing a task shows a short message with an Undo button too. The Undo button that appears after deleting something brings back that very thing: a task, an idea, a step, link, task, problem or log entry of an idea, a paper, a project with its tasks or a phase of one. An idea comes back with its steps, notes, log, tasks and papers. The button stays for ten seconds. The message names what was undone, as it may be on another page, and has a **Redo** button. While a menu or a dialog is open Ctrl+Z does nothing. A project's saved changes can be undone, too, a moved deadline together with its phases. Undo keeps the last 50 changes until EnvForIO closes.
   - Undo never removes work done after the change: subtasks, recorded time and later edits stay. If a new task has been used since, undo leaves it; delete it instead.
   - If a change cannot be undone, EnvForIO says why, and the next Ctrl+Z goes on with the change before it.
   - A deleted paper that you have added again comes back without the DOI or arXiv id the new one has; the message says so.
@@ -94,7 +94,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 
 The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small window: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
 
-The card has three tabs:
+The card has four tabs. In a narrow card they are signs instead of words; point at one for its name.
 
 - **Tasks**: the day's tasks (today's are those of My Day), with an add box that plans the new task for that day, and above them its events from your calendars; those that are over are behind **2 over**. Click an event to open the day in the main window.
 - **Month**: the month calendar.
@@ -102,11 +102,25 @@ The card has three tabs:
   - **Dots**: deadlines that day (projects and tasks due, so a conference project's deadline and abstract too).
   - **Click** a day to list it below and to set the Tasks tab to it.
   - **Double-click** a day to open the main calendar there.
-- **Submissions**: how many papers you have, how many are in review and accepted, and up to five of them with what is next: the day something is due, "Finish Wed" before a deadline at night, or how long you have waited. Point at a paper for all of it, also your role, which the dots show; click it to open its page in the main window. In a narrow card the tab is a paper plane, and with **Back to today** beside the day it may be gone until you are back.
+- **Submissions**: how many papers you have, how many are in review and accepted, and up to five of them with what is next: the day something is due, "Finish Wed" before a deadline at night, or how long you have waited. Point at a paper for all of it, also your role, which the dots show; click it to open its page in the main window.
   - **Which papers**: by itself the card shows what needs you first, then what has the next date. **Choose papers** lets you tick up to five and put them in your order (the arrows, or Alt+Up and Alt+Down); **Automatic** goes back. A paper you sent on to another venue stays, with the new one. If a paper that is not on the card needs you, the card says "1 more needs you".
   - **What others may see**: the card never says what a venue decided, and no scores unless you tick **Show scores**. **Hide titles** shows the venue and the number instead.
+- **GPUs**: how many GPUs of your machines are free, busy and yours, a line for each machine with a block per GPU (dark blue-green is yours, pale blue-green someone else's, green free), and your runs with how long they have taken. Point at a machine for the numbers of its free GPUs; click it, or a run, to open it in Monitor.
+  - While you see this card, EnvForIO reads your machines every 30 seconds, over one SSH connection each. With Monitor open it is every second, as always. When neither is on the screen, they are read only for alerts and for a request for free GPUs.
+  - Your first three runs stand above the machines, however many there are.
+  - A machine that has not been read for a minute and a half shows its last reading in gray with its time ("as of 14:05"), and one that does not answer says so; neither is counted. **Try again** knocks at once.
 
-Settings → Appearance sets its background, font and text size; its text also follows the text size of the whole app.
+### Cards in their own windows
+
+The button at the end of the card's top line, an arrow out of a square, gives the open tab a window of its own: Tasks, Month, Submissions and GPUs can each stand anywhere on your desktop. Drag a card by its top line and its edges.
+
+- The cards stay when you go back to the main window, and they are there again when EnvForIO starts, in the same place and size. If their screen is gone, they come to your main screen.
+- The **pin** keeps a card on top of other windows. **Show cards** in the tray menu brings all of them out from under other windows; it is there while a card has its own window.
+- The **cross** puts a card back into mini mode. The next time it opens where it stood. A task you have half typed goes along.
+- A day you click in Month is the day of Tasks, wherever the two are. A card in its own window shows today again the next morning.
+- Others may see your desktop: the GPUs card shows the names of your servers and the titles of your runs.
+
+Settings → Appearance sets the background, font and text size of mini mode and of all cards; their text also follows the text size of the whole app.
 
 ## Projects and the safety line
 
@@ -232,7 +246,8 @@ A tab of Research for the papers you sent to conferences and journals: where eac
 - **Several rounds**: note the decision, and mark the response letter (for a conference the revision) as sent each time; every round keeps its dates and its decision. R1 is the first version you sent again, R2 the second; it stands beside the status until you send the next. **Mark response letter as sent** is there whenever its date is open, also if you never noted that the venue asked. The version can be corrected on the paper's page.
 - **Noted by mistake**: click a line in **History** to correct its day, the venue's words or the due date. Every step but **Submitted** can also be deleted, the last one or an earlier one, also months later. Click its day among the dates and choose **Delete**, or use the cross at its line in **History**. The paper is then as if you had never noted it: its status, its round and what is due follow the steps that are left. Your reviews, scores, points, replies and own dates stay. The message has **Undo**, and Ctrl+Z works until EnvForIO closes.
 - **Decision and scores**: write the decision in the venue's words ("Major revision"), for conferences and journals. Without words of its own the outcome stands there. A reviewer can have a score, a recommendation ("Weak accept") or both, also without the words of the review. When you paste the reviews later, each is offered to the reviewer it seems to belong to; **New reviewer** is the other choice.
-- **Night deadlines**: when a deadline is early in the morning, you see both: "Rebuttal due Tue 04:00, finish Mon". Times are in your time zone.
+- **Turned down**: **Submit elsewhere** asks whether you sent it on already or plan to. **Plan for a conference** makes a project with the conference's deadline. **Plan for a journal** needs only the journal's name, and takes a target date of your own if you want one. If the conference or journal has a project already, the paper is added to that one. The paper then says "Planned for" that venue; one **Undo** takes back the project and all that came with it, unless you have worked in it since. If you delete or archive the project, the paper asks **Choose where next** again. Once you have sent it, **Submit elsewhere** has the venue filled in, and the project says where the paper is.
+- **Night deadlines**: when a deadline is early in the morning, you see both: "Rebuttal due Tue 04:00, finish Mon". Times are in your time zone, also those noted before you traveled to another one.
 - **Leave it to a coauthor** takes a paper off what waits for you. Its date stays on the calendar.
 
 **On My Day** you see, only when there is something to say:
@@ -278,6 +293,12 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 - **Marked text**: `==like this==` is shown as if marked with a pen.
 - **Code** between ` ``` ` lines has **Copy** at its top right.
 - **Images**: paste or drop one. It is saved in `assets` at the top of the folder. An image from the web loads only when you click **Load image**, because loading it tells its site that you read the note. That then counts for images from the same site while the note is open.
+- **Graph** shows how your notes hang together: each note is a dot, each `[[link]]` a line, and the ideas, papers, projects and past runs you link to are dots of other colors. Open it with the button above the tree, with **Graph of your notes** in Ctrl+K, or right-click a note and choose **Show in graph**. The same folder always gives the same picture, and nothing of it is stored.
+  - **All notes** shows the whole folder; notes without links stand in rows below. With some hundreds of notes, those that link to each other most stand together in groups. **Around one** shows what is one or two steps from a note: the one you picked, else the one open on the Notes page.
+  - A larger dot has more links. A hollow one is a note you link to that is not written yet; **Create note** makes it.
+  - Click a dot to see shortly what it is, with **Open note** (or idea, paper, project, run) and **Center here**. Point at a dot to light up what it is linked to. Drag, zoom and move as on a paper map.
+  - The words below the graph say what the colors mean. Click one to hide or show that kind, or the notes without links.
+  - The list on the left has the same things, with their number of links, and around a note what it links to and what links to it. The search looks in names and fades the rest of the picture; Enter picks the first one found, Down goes on in the list. Of notes with the same name the folder is shown too.
 - **Search** above the tree looks through all notes as you type and shows the notes; Ctrl+K shows the sentences. A note must have every word, in any order. A link counts as the text you see, not the address behind it.
 - **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. A new or empty one starts with your line for today from My Day; one that has a text is never changed, and the line stays on My Day. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
 - **The week's note**: **Draft this week's note** or **Draft last week's note** in Ctrl+K, or **Draft week note** on Stats for the week shown there, writes a note for the group meeting as `Weekly/2026-W53.md` (Monday to Sunday, by ISO week). It has the week's runs with what they showed by idea, those not answered yet, finished tasks by project or idea, papers you marked as read or took notes on, open questions, and what is due in the two weeks after. Tasks that belong to no project or idea stay out. Parts with nothing in them are left out, and days start when yours do. It is a plain note to edit. If there is one already it is opened as it is; when something is new since, a message offers to add it at the end.
@@ -294,6 +315,13 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 | Delete            | Move to the recycle bin        |
 | Ctrl+N            | New note, anywhere on the page |
 | Ctrl+Shift+F      | Search, anywhere on the page   |
+
+| In the graph's list | Action                       |
+| ------------------- | ---------------------------- |
+| Up, Down            | Pick another one             |
+| Enter               | Open it                      |
+| Escape              | Pick none                    |
+| Ctrl+Shift+F        | Search, anywhere on the page |
 
 Formulas go between `$` signs in a line, or between `$$` on lines of their own. Plain LaTeX works as you know it; the shortcuts are extra, and Ctrl+Z takes one back. Inside a formula:
 
@@ -337,9 +365,12 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - **Add a title**, beside a run's name when you point at it, opens a field below it for what the run is testing: write "Per-class threshold, seed 3" and it is called that everywhere, with its script in small print. This works on every server, with alerts or without, while it goes on or after it ended; the pencil beside a title changes it. Without a title a run is called by its script and when it started; EnvForIO never keeps a command's arguments, as they can hold keys.
     - Without alerts, a run with a title is followed only while Monitor is open. When it is found to have ended, it is listed under **Ended**, but there is no notification.
   - **What a run showed**: under an ended run, type a sentence and press Enter or **Save**. The run leaves the list and is kept in **Past runs** with your answer. On the way you can mark it **Worked**, **Failed** or **Unclear** and add it to an idea, whose Results then show it. The cross clears a run without an answer.
-    - **Suggested idea**: a run is offered the idea of its script's last run on the same server. Saving the answer adds the run to it, **Add** does so at once, **Pick another** chooses another idea, and the cross takes the suggestion away. Nothing is added before that. The folder a script runs in is not known, so two scripts of the same name on a server count as one.
+    - **Suggested idea**: a run is offered the idea of its script's last run on the same server. Saving the answer adds the run to it, **Add** does so at once, **Pick another** chooses another idea, and the cross takes the suggestion away. Nothing is added before that. Two scripts of the same name on a server count as one, whatever folder they run in.
     - **Unusually short**: a run that took less than a quarter of what its script usually takes is marked, with the usual time, once there are at least three earlier runs to compare with (the last ten count). It may have finished or not: that is not known.
-  - **Past runs** (top right of My runs): every ended run, newest first, by day, each with its title and what it showed. Click one to change anything you wrote, or to add a link to its page (on W&B, for example). **Copy link** gives a link to paste into any note, and **Linked from** lists the notes that have one. Show only those **Not answered**, those that **Worked**, **Failed** or are **Unclear**, or those of one idea; search by title, result, script, server, idea or link. Deleting an idea keeps its runs.
+  - **The code it ran**: for a run on a server or in WSL that was started in a Git repository, small print beside its place says the commit, the branch and how many files had changes that were not committed: "9f3c2ab on main, 3 files changed". Click it for the full commit, with a button to copy it, the folder, and when this was read. The same is on a run in Past runs, in an idea's Results and on the card of a link to it.
+    - It is what EnvForIO found when it first saw the run, which can be later than its start. From five minutes on the line says so, "as of 15:07", and the code may have changed in between. Once kept it never changes. For a run without Git, or whose folder could not be read, nothing is shown.
+    - New files Git does not know are not counted. **Changes not known** means that Git did not answer in time or could not tell. EnvForIO only reads: it asks Git once for each of your own programs, and no file names, commit messages or remote addresses leave the server. Filters of a repository could write into it, so EnvForIO switches them off: Git LFS always, others (nbstripout, for example) if the server has Git 2.41 or newer. In such a repository the number of changed files can be too high.
+  - **Past runs** (top right of My runs): every ended run, newest first, by day, each with its title and what it showed, and **Commit changed to …** when the script's run before it, from the same folder, had another commit. Click one to change anything you wrote, or to add a link to its page (on W&B, for example). **Copy link** gives a link to paste into any note, and **Linked from** lists the notes that have one. Show only those **Not answered**, those that **Worked**, **Failed** or are **Unclear**, or those of one idea; search by title, result, script, server, idea, link, branch or the first six or more characters of a commit. Deleting an idea keeps its runs.
   - **Free now**: GPUs with no program on them, under 5 % use and under 10 % memory for the last 10 seconds. The line under the page's title counts every GPU once, on both views: **in use** (yours, or computing for someone), **held but idle** (its memory is taken but it has not computed for 10 seconds, so it is not free) and **free**.
     - **Tell me when GPUs are free**: say how many you need, if you like how much memory each, and on which servers. EnvForIO then looks at those servers once a minute, also from the tray, and sends one Windows notification when one server has them all free. Clicking it while it is on screen opens Monitor with those GPUs outlined; the line above the free GPUs says which they are for a day, or until you put it away.
     - GPUs have to stay free for two minutes to count, so that the short pause between two runs of somebody else does not call you. If they are free already, the form says so and there is nothing to wait for.
@@ -379,5 +410,5 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
-  - Theme, language, shortcuts and the look of mini mode are kept in another file and are not part of it.
+  - Theme, language, shortcuts, the look of mini mode and the places of its cards are kept in other files and are not part of it.
   - The words of the reviews you pasted are not part of it either (see Submissions).

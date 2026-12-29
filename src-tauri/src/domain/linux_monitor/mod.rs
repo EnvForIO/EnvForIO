@@ -21,9 +21,14 @@
 //! @end
 //! ```
 //!
-//! and once, before the loop, `@info` with the host name, kernel, CPU model
+//! Beside the loop, once for each new program of this account's own, comes what
+//! Git says of the folder it runs in. It can come in the middle of any of the
+//! lines above, so it has marks of its own: see `code`.
+//!
+//! And once, before the loop, `@info` with the host name, kernel, CPU model
 //! and thread count, one per line.
 
+pub mod code;
 pub mod compute;
 mod own;
 pub mod parse;

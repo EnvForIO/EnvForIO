@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SquarePenIcon } from 'lucide-react'
+import { SquarePenIcon, WaypointsIcon } from 'lucide-react'
 import {
   getLastNote,
   setNotesPageOpen,
@@ -23,6 +23,7 @@ import { useWidth } from '@/hooks/use-width'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
+import { openGraph } from './graph/graph-store'
 import { NoteSearchField } from './NoteSearchField'
 import { NoteSearchResults } from './NoteSearchResults'
 import { NoteTree } from './NoteTree'
@@ -114,6 +115,15 @@ function Workspace({
             onClick={newNote}
           >
             <SquarePenIcon />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('noteGraph.open')}
+            title={t('noteGraph.open')}
+            onClick={openGraph}
+          >
+            <WaypointsIcon />
           </Button>
         </div>
       </BarSlot>

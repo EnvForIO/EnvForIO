@@ -36,9 +36,9 @@ mod tests {
 
     #[test]
     fn a_template_creates_its_phases() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         // input(): starts 2026-11-20, deadline 2026-12-20.
-        let p = mutation::create(&mut conn, &input("ICML paper"), "conference", None).unwrap();
+        let p = mutation::create(&conn, &input("ICML paper"), "conference", None).unwrap();
         assert_eq!(
             phases(&conn, p.id),
             [
@@ -50,23 +50,23 @@ mod tests {
         // Phases replace milestone tasks: nothing to do is made up.
         assert!(query::tasks(&conn, p.id).unwrap().is_empty());
         // Modules without dates stay plain modules.
-        let thesis = mutation::create(&mut conn, &input("Thesis"), "thesis", None).unwrap();
+        let thesis = mutation::create(&conn, &input("Thesis"), "thesis", None).unwrap();
         assert!(phases(&conn, thesis.id)
             .iter()
             .all(|(_, end)| end.is_none()));
         assert!(matches!(
-            mutation::create(&mut conn, &input("x"), "nope", None),
+            mutation::create(&conn, &input("x"), "nope", None),
             Err(AppError::Invalid { .. })
         ));
     }
 
     #[test]
     fn phases_too_early_or_without_a_deadline_get_no_date() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         // Proposal phases end 30, 7 and 0 days before; the first is before the start.
         let mut soon = input("Soon");
         soon.deadline = Some("2026-12-10".into());
-        let p = mutation::create(&mut conn, &soon, "proposal", None).unwrap();
+        let p = mutation::create(&conn, &soon, "proposal", None).unwrap();
         assert_eq!(
             phases(&conn, p.id),
             [
@@ -77,13 +77,13 @@ mod tests {
         );
         let mut open = input("Open");
         open.deadline = None;
-        let p = mutation::create(&mut conn, &open, "journal", None).unwrap();
+        let p = mutation::create(&conn, &open, "journal", None).unwrap();
         assert!(phases(&conn, p.id).iter().all(|(_, end)| end.is_none()));
     }
 
     #[test]
     fn the_dialogs_phases_and_later_edits_are_kept() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         let edited = [
             mutation::PhaseInput {
                 name: "Experiments".into(),
@@ -96,7 +96,7 @@ mod tests {
                 budget: None,
             },
         ];
-        let p = mutation::create(&mut conn, &input("p"), "conference", Some(&edited)).unwrap();
+        let p = mutation::create(&conn, &input("p"), "conference", Some(&edited)).unwrap();
         let modules = query::modules(&conn, p.id).unwrap();
         assert_eq!(modules[0].budget_minutes, Some(2400));
         assert_eq!(modules[1].end_date, None);
@@ -116,27 +116,27 @@ mod tests {
             end_date: None,
             budget: None,
         }];
-        assert!(mutation::create(&mut conn, &input("p"), "blank", Some(&bad)).is_err());
+        assert!(mutation::create(&conn, &input("p"), "blank", Some(&bad)).is_err());
     }
 
     #[test]
     fn input_is_checked() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         let mut bad = input("x");
         bad.color = "blue".into();
-        assert!(mutation::create(&mut conn, &bad, "blank", None).is_err());
+        assert!(mutation::create(&conn, &bad, "blank", None).is_err());
         let mut bad = input("x");
         bad.start_date = Some("2027-01-01".into());
-        assert!(mutation::create(&mut conn, &bad, "blank", None).is_err());
+        assert!(mutation::create(&conn, &bad, "blank", None).is_err());
         let mut bad = input("x");
         bad.buffer_days = -1;
-        assert!(mutation::create(&mut conn, &bad, "blank", None).is_err());
+        assert!(mutation::create(&conn, &bad, "blank", None).is_err());
     }
 
     #[test]
     fn totals_follow_task_estimates() {
-        let mut conn = open_in_memory();
-        let p = mutation::create(&mut conn, &input("thesis"), "thesis", None).unwrap();
+        let conn = open_in_memory();
+        let p = mutation::create(&conn, &input("thesis"), "thesis", None).unwrap();
         let module = query::modules(&conn, p.id).unwrap()[0].id;
         let a = mutation::add_task(&conn, p.id, Some(module), "outline", &Some("1h30m".into()))
             .unwrap();
@@ -164,8 +164,8 @@ mod tests {
 
     #[test]
     fn deleting_cleans_up() {
-        let mut conn = open_in_memory();
-        let p = mutation::create(&mut conn, &input("grant"), "grant", None).unwrap();
+        let conn = open_in_memory();
+        let p = mutation::create(&conn, &input("grant"), "grant", None).unwrap();
         let module = query::modules(&conn, p.id).unwrap()[0].id;
         let t = mutation::add_task(&conn, p.id, Some(module), "budget table", &None).unwrap();
 
@@ -173,14 +173,14 @@ mod tests {
         assert_eq!(tasks::query::get(&conn, t.id).unwrap().module_id, None);
         assert_eq!(query::tasks(&conn, p.id).unwrap().len(), 1);
 
-        mutation::delete(&mut conn, p.id).unwrap();
+        mutation::delete(&conn, p.id).unwrap();
         assert!(query::list(&conn).unwrap().is_empty());
         assert!(matches!(
             tasks::query::get(&conn, t.id),
             Err(AppError::NotFound { .. })
         ));
         assert!(matches!(
-            mutation::delete(&mut conn, p.id),
+            mutation::delete(&conn, p.id),
             Err(AppError::NotFound { .. })
         ));
     }

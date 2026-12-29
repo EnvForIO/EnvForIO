@@ -1,13 +1,15 @@
 /**
  * Machine monitoring. The overview lists machines the user added; Rust
  * reads all of them once a second while some window watches and sends a
- * batch, which useMonitorFeed puts in the monitor store.
+ * batch, which useMonitorFeed puts in the monitor store. For a card on the
+ * desktop (useGlanceFeed) it reads them twice a minute.
  */
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow, type Window } from '@tauri-apps/api/window'
 import { targetId } from '@/components/monitor/machine'
+import { useInvalidateOn } from '@/hooks/useInvalidateOn'
 import {
   commands,
   unwrapResult,
@@ -18,8 +20,13 @@ import { useMonitorStore } from '@/store/monitor-store'
 
 /** Emitted by `desktop::monitor` in Rust. */
 const SAMPLES_EVENT = 'monitor-samples'
+/** Emitted by `api::monitor`: the machines or the user's names. */
+const MACHINES_CHANGED = 'machines-changed'
+/** Emitted by `desktop::duo`: mini mode is on the screen again. */
+const DUO_SHOWN = 'duo-shown'
 
 const keys = {
+  all: ['monitor'] as const,
   machines: ['monitor', 'machines'] as const,
   targets: ['monitor', 'targets'] as const,
   myNames: ['monitor', 'my-names'] as const,
@@ -106,7 +113,16 @@ async function isShown(appWindow: Window): Promise<boolean> {
  * Hiding sends no event: every batch asks again. Showing brings focus, and
  * restoring a minimised window at least a resize.
  */
-export function useMonitorFeed() {
+export const useMonitorFeed = () => useFeed(commands.monitorWatch)
+
+/** The same for a card on the desktop, which is content with a reading twice a
+ *  minute. It also follows the machines, which change in another window. */
+export function useGlanceFeed() {
+  useFeed(commands.monitorGlance)
+  useInvalidateOn(MACHINES_CHANGED, keys.all)
+}
+
+function useFeed(tellRust: (on: boolean) => Promise<void>) {
   useEffect(() => {
     const { push } = useMonitorStore.getState()
     const appWindow = getCurrentWindow()
@@ -114,7 +130,7 @@ export function useMonitorFeed() {
     const watch = async () => {
       const shown = await isShown(appWindow)
       // Unmounted while asking: the clean-up has already stopped watching.
-      if (mounted) await commands.monitorWatch(shown)
+      if (mounted) await tellRust(shown)
     }
     const check = () => void watch()
     void commands.monitorLatest().then(push)
@@ -124,15 +140,17 @@ export function useMonitorFeed() {
     })
     const stopFocus = appWindow.onFocusChanged(check)
     const stopResize = appWindow.onResized(check)
+    const stopShown = listen(DUO_SHOWN, check)
     check()
     document.addEventListener('visibilitychange', check)
     return () => {
       mounted = false
       document.removeEventListener('visibilitychange', check)
-      void commands.monitorWatch(false)
+      void tellRust(false)
       void stop.then(unlisten => unlisten())
       void stopFocus.then(unlisten => unlisten())
       void stopResize.then(unlisten => unlisten())
+      void stopShown.then(unlisten => unlisten())
     }
-  }, [])
+  }, [tellRust])
 }

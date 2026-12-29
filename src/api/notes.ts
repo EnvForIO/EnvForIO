@@ -42,6 +42,7 @@ const noteKeys = {
   status: (session: number) => ['notes', 'written', 'status', session] as const,
   linking: (to: LinkTarget) => ['notes', 'written', 'linking', to] as const,
   last: ['notes', 'written', 'last'] as const,
+  graph: ['notes', 'written', 'graph'] as const,
   search: (search: string) => ['notes', 'written', 'search', search] as const,
   behind: (from: string, target: string) =>
     ['notes', 'written', 'behind', from, target] as const,
@@ -222,6 +223,15 @@ export const useLinkingNotes = (to: LinkTarget) =>
   useQuery({
     queryKey: noteKeys.linking(to),
     queryFn: async () => unwrapResult(await commands.listLinkingNotes(to)),
+  })
+
+/** All notes with what they link to. The names of ideas, papers, projects and
+ *  runs are in it too, so it is read again each time it is opened. */
+export const useNotesGraph = () =>
+  useQuery({
+    queryKey: noteKeys.graph,
+    queryFn: async () => unwrapResult(await commands.getNotesGraph()),
+    staleTime: 0,
   })
 
 /** Notes with every word of `search`; keeps the last ones while typing. */

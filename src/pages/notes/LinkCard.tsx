@@ -14,8 +14,9 @@ import { useProjects } from '@/api/projects'
 import { useZoteroItem } from '@/api/zotero'
 import { NotePeek } from '@/components/note-editor'
 import { folderOf, noteName } from '@/lib/note-path'
-import type { Paper, ZoteroItem } from '@/lib/tauri-bindings'
+import type { LinkTarget, Paper, ZoteroItem } from '@/lib/tauri-bindings'
 import { dateInText, shortDate } from '@/pages/tasks/dates'
+import { saysItsName } from './own-title'
 import { RunCard } from './RunCard'
 
 const SLOW = 150 // ms
@@ -74,11 +75,26 @@ function Behind({ from, target }: { from: string; target: string }) {
   const { t } = useTranslation()
   const { data: link, error } = useLinkBehind(from, target)
   if (error) return <Quiet>{t('linkCard.unreadable')}</Quiet>
-  switch (link?.type) {
-    case undefined:
-      return <Reading />
+  if (!link) return <Reading />
+  return <AboutTarget link={link} heading={/#(.+)/.exec(target)?.[1]} />
+}
+
+/** What a link leads to, in short. Also on the graph of the notes. */
+export function AboutTarget({
+  link,
+  heading,
+  isNamedOnce = false,
+}: {
+  link: LinkTarget
+  heading?: string
+  isNamedOnce?: boolean // without a note's name at the start of its text
+}) {
+  const { t } = useTranslation()
+  switch (link.type) {
     case 'Note':
-      return <Note path={link.path} heading={/#(.+)/.exec(target)?.[1]} />
+      return (
+        <Note path={link.path} heading={heading} isNamedOnce={isNamedOnce} />
+      )
     case 'Paper':
       return <OwnPaper id={link.id} />
     case 'ZoteroItem':
@@ -103,12 +119,21 @@ function Behind({ from, target }: { from: string; target: string }) {
   }
 }
 
-function Note({ path, heading }: { path: string; heading?: string }) {
+function Note({
+  path,
+  heading,
+  isNamedOnce,
+}: {
+  path: string
+  heading?: string
+  isNamedOnce: boolean
+}) {
   const { t } = useTranslation()
   const today = useToday()
   const { data: note, error } = useNotePeek(path, heading ?? null)
   if (error) return <Quiet>{t('linkCard.unreadable')}</Quiet>
   if (!note) return <Reading />
+  const isTwice = isNamedOnce && saysItsName(note.text, noteName(path))
   return (
     <About
       title={noteName(path)}
@@ -116,7 +141,7 @@ function Note({ path, heading }: { path: string; heading?: string }) {
         folderOf(path),
         note.changedOn && shortDate(note.changedOn, today),
       ]}
-      text={note.text}
+      text={isTwice ? note.text.replace(/^\s*#+[ \t].*\n?/, '') : note.text}
     />
   )
 }

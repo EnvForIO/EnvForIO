@@ -277,15 +277,15 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        let p = projects::create(&mut conn, &input, "blank", None).unwrap();
-        set_project(&mut conn, idea.id, Some(p.id)).unwrap();
+        let p = projects::create(&conn, &input, "blank", None).unwrap();
+        set_project(&conn, idea.id, Some(p.id)).unwrap();
         add_todo(&conn, idea.id, "added later", None).unwrap();
         let in_project = crate::service::projects::query::tasks(&conn, p.id).unwrap();
         assert_eq!(in_project.len(), 4);
         assert!(in_project.iter().all(|t| t.idea_id == Some(idea.id)));
 
         // Deleting the project keeps the idea's todos.
-        projects::delete(&mut conn, p.id).unwrap();
+        projects::delete(&conn, p.id).unwrap();
         assert_eq!(todos(&conn, idea.id).unwrap().len(), 4);
         assert_eq!(
             super::super::query::get(&conn, idea.id).unwrap().project_id,

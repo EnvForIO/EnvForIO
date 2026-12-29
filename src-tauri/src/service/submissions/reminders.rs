@@ -6,6 +6,7 @@
 //! Notable rules:
 //! - each is said once. What was said is in the `settings` table, so a
 //!   restart, a sleep or a clock that is set changes nothing
+//! - "tomorrow" is not said any more once that day has come
 //! - what was past already when the user wrote the date is never said
 //! - what came due while EnvForIO was closed is said at the next start, if it
 //!   still holds
@@ -46,6 +47,7 @@ pub struct Reminder {
 struct Line {
     key: String, // what was said is known by it
     at: NaiveDateTime,
+    until: Option<NaiveDate>, // from this day on its text is wrong
     text: String,
     is_due: bool, // a deadline, else something to look at
 }
@@ -105,6 +107,7 @@ fn with_hour(
     let line = |hours: &i64| Line {
         key: format!("{key}{hours}h {due_at}"),
         at: remind_at(due, *hours),
+        until: None,
         text: text.to_string(),
         is_due: true,
     };
@@ -161,6 +164,7 @@ fn of_own(
     let line = |on: NaiveDate, when: &str| Line {
         key: format!("{key}{when} {day}"),
         at: on.and_time(morning),
+        until: on.succ_opt(),
         text: format!("{}: {what}{is} {when}", s.venue),
         is_due: true,
     };
@@ -205,6 +209,7 @@ fn to_look_at(s: &Submission, made: &str, today: NaiveDate) -> Option<Line> {
     Some(Line {
         key: format!("{made} look {since}"),
         at: since.and_time(NaiveTime::from_hms_opt(MORNING, 0, 0)?),
+        until: None,
         text,
         is_due: false,
     })
@@ -238,9 +243,10 @@ pub fn take(conn: &Connection, today: NaiveDate, now: i64) -> AppResult<Option<R
             let come = deadline.lines.into_iter().filter(|line| line.at <= time);
             let come: Vec<Line> = come.collect();
             // Both have come while the computer slept: the nearer one says it.
-            let is_news = come
-                .first()
-                .is_some_and(|line| !seen.contains(line.key.as_str()));
+            let is_news = come.first().is_some_and(|line| {
+                let holds = line.until.is_none_or(|day| time.date() < day);
+                holds && !seen.contains(line.key.as_str())
+            });
             new.extend(come.iter().map(|line| line.key.clone()));
             if is_news && !deadline.is_past {
                 lines.extend(come.into_iter().next().map(|line| (s.id, line)));

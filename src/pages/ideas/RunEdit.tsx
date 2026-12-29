@@ -7,6 +7,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChangeJob, useDismissEndedJobs } from '@/api/jobs'
+import { RunCode } from '@/components/monitor/jobs/RunCode'
 import { RunLink } from '@/components/monitor/jobs/RunLink'
 import { OutcomePicker } from '@/components/monitor/jobs/RunMarks'
 import { runTitle, shortText } from '@/components/monitor/jobs/run-title'
@@ -77,6 +78,7 @@ export function RunEdit({
           <RunLink job={run} />
         </div>
       </div>
+      <RunCode run={run} />
       {run.short && (
         <p className="text-xs text-soon">{shortText(run.short, t)}</p>
       )}

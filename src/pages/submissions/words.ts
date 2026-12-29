@@ -149,8 +149,8 @@ export const notedText = (s: Submission, today: string, t: TFunction): string =>
     day: dayInText(formatDate(new Date(s.notedAt)), today),
   })
 
-/** The conference a paper that was turned down goes on to; not once it was
- *  sent there. */
+/** The conference or journal a paper that was turned down goes on to; not
+ *  once it was sent there. */
 export const plannedFor = (s: Submission): string | null =>
   s.next === null ? s.plannedFor : null
 

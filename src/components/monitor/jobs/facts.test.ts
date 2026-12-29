@@ -4,6 +4,7 @@ import type {
   GpuSample,
   JobRecord,
   MonitorTarget,
+  RunCode,
   Sample,
 } from '@/lib/tauri-bindings'
 import {
@@ -49,6 +50,7 @@ const program = (
   mine: false,
   name: '',
   job: 0,
+  code: null,
   ...change,
 })
 
@@ -159,6 +161,27 @@ describe('the three questions', () => {
       },
       { name: 'eval.py', gpus: [0], runningSecs: 9 },
     ])
+  })
+
+  it('takes the code that was read first of the programs of a run', () => {
+    const read = (pid: number, readAt: number | null) => {
+      const code: RunCode = {
+        folder: '/seg',
+        commit: 'a'.repeat(40),
+        branch: 'main',
+        changed: 0,
+        readAt: readAt ?? 0,
+      }
+      return { ...rank(pid, 50), code: readAt === null ? null : code }
+    }
+    const processes = [
+      read(101, null),
+      read(102, 9),
+      read(103, 5),
+      read(104, 7),
+    ]
+    const [job] = myJobs(readCards([now(lab, gpu(0, { processes }))], []))
+    expect(job?.code?.readAt).toBe(5)
   })
 
   it('takes the names the user says are theirs', () => {

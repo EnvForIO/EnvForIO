@@ -22,7 +22,10 @@ const note = vi.fn()
 const show = (papers: Submission[]) => {
   Object.assign(commands, {
     listSubmissions: () => Promise.resolve({ status: 'ok', data: papers }),
-    noteSubmission: note.mockResolvedValue({ status: 'ok', data: papers[0] }),
+    noteSubmission: note.mockResolvedValue({
+      status: 'ok',
+      data: { submission: papers[0], undo: null },
+    }),
   })
   render(<SubmissionsPage />)
 }

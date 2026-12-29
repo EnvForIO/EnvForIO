@@ -5,6 +5,7 @@ import { createNotesFolder, getLastNote, openNotesFolder } from '@/api/notes'
 import { errorText } from '@/api/papers'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
+import { useGraphStore } from './graph/graph-store'
 
 /** Asks for a folder with the system's dialog; null when closed. */
 export const askForFolder = (): Promise<string | null> =>
@@ -14,6 +15,7 @@ async function go(change: () => Promise<unknown>): Promise<void> {
   try {
     await change()
     useNotesStore.getState().forget()
+    useGraphStore.getState().forget()
     useUIStore.getState().setNotePath(await getLastNote())
   } catch (error) {
     toast.error(errorText(error))

@@ -1,7 +1,8 @@
 /**
  * Where the papers of a map rest. A force layout (d3-force) from fixed
  * starting places that runs to its end at once, so the same map always
- * looks the same. How papers get there is the business of `scene.ts`.
+ * looks the same. How papers get there is the business of
+ * `components/map/scene.ts`.
  */
 import {
   forceCollide,
@@ -14,14 +15,8 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from 'd3-force'
+import type { Placed } from '@/components/map/picture'
 import type { LibraryMap, MapLink, MapPaper } from '@/lib/tauri-bindings'
-
-export interface Placed {
-  id: string
-  x: number // the centre is at 0, 0
-  y: number
-  r: number
-}
 
 // d3-force's own type leaves x and y open; here they are always set.
 interface Node extends Omit<SimulationNodeDatum, 'x' | 'y'>, Placed {

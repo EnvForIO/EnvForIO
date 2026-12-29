@@ -6,6 +6,8 @@
 //! - `needs` says what has to be done, also while a coauthor does it
 //! - a decision keeps the venue's words until the next one, which has its own
 //!   or none: an accepted paper is not left with "Major revision"
+//! - a plan for another venue leaves the choice open: while there is a plan it
+//!   is not asked for, and it is again once the plan is gone (`query.rs`)
 //! - after a step of the user's own the site is looked at again: on the
 //!   venue's dates, on the day the user picks, else in a month. When they
 //!   have just read the site and pick no day, they want no reminder
@@ -52,6 +54,9 @@ fn refusal(at: &Place, step: &Step) -> Option<&'static str> {
         }
         Step::LetRest if at.needs != Some(Need::ChooseNext) => {
             Some("only a rejected paper can be let rest")
+        }
+        Step::Planned { .. } if at.outcome.is_none() || is_accepted => {
+            Some("the paper is still at this venue")
         }
         Step::Withdrawn if at.outcome.is_some() && !is_accepted => {
             Some("the paper is no longer at this venue")
@@ -168,6 +173,7 @@ pub fn note(at: &Place, noted: &Noted, today: NaiveDate, now: i64) -> Result<Pla
             to.decision.clear(); // it was the user who decided
         }
         Step::FinalSent | Step::LetRest => to.need(None, None),
+        Step::Planned { .. } => to.need(Some(Need::ChooseNext), None),
         Step::WroteToEditor => {
             to.wrote_editor_on = Some(since.map_or_else(|| today.to_string(), str::to_string));
         }

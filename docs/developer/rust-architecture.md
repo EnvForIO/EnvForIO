@@ -16,7 +16,7 @@ src-tauri/src/
 ├── entity/          # Row types per table and how to read them
 ├── domain/          # Pure computation: no database, no Tauri
 ├── db/              # Opening SQLite and running migrations
-├── desktop/         # Tray, Todo Duo windows, monitor thread, background refresh
+├── desktop/         # Tray, Todo Duo windows, cards in their own windows, monitor thread, background refresh
 ├── providers/       # Swappable data sources (machine monitor)
 ├── commands/        # Older commands: preferences, quick_pane, recovery, notifications
 └── types.rs         # Preferences types, quick-pane shortcut constant

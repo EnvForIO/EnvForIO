@@ -8,6 +8,10 @@
 :root {
   /* Panel background; the style settings (material) override it. */
   --duo-surface: color-mix(in oklab, var(--background) 85%, transparent);
+  /* A GPU somebody else uses and a free one, as Monitor's --m-taken and
+     --m-free; a block is small here, so the free one is stronger. */
+  --duo-taken: color-mix(in oklab, var(--primary) 25%, var(--card));
+  --duo-free: color-mix(in oklab, var(--level-ok-fill) 70%, var(--card));
 }
 
 html,

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::{query, templates};
+use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::entity::project::{Module, Project};
 use crate::entity::task::Task;
@@ -82,7 +83,7 @@ pub fn default_phases(
 /// Creates a project and its modules. `phases` None = the template's, dated
 /// from the deadline; the dialog sends them after the user has edited them.
 pub fn create(
-    conn: &mut Connection,
+    conn: &Connection,
     input: &ProjectInput,
     template: &str,
     phases: Option<&[PhaseInput]>,
@@ -108,28 +109,29 @@ pub fn create(
         ));
     }
     let now = now_timestamp();
-    // One transaction: a project never exists without its modules.
-    let tx = conn.transaction()?;
-    let bottom: f64 = tx.query_row(
-        "SELECT coalesce(max(sort_order), 0) + 1 FROM projects",
-        [],
-        |r| r.get(0),
-    )?;
-    tx.execute(
+    // Together: a project never exists without its modules.
+    together(conn, || {
+        let tx = conn;
+        let bottom: f64 = tx.query_row(
+            "SELECT coalesce(max(sort_order), 0) + 1 FROM projects",
+            [],
+            |r| r.get(0),
+        )?;
+        tx.execute(
         "INSERT INTO projects (name, color, template, start_date, deadline, buffer_days, sort_order, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
         params![name, input.color, template.id, input.start_date, input.deadline, input.buffer_days, bottom, now],
     )?;
-    let id = tx.last_insert_rowid();
-    for (i, (name, end_date, budget)) in modules.iter().enumerate() {
-        tx.execute(
-            "INSERT INTO modules (project_id, name, sort_order, end_date, budget_minutes)
+        let id = tx.last_insert_rowid();
+        for (i, (name, end_date, budget)) in modules.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO modules (project_id, name, sort_order, end_date, budget_minutes)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![id, name, i as f64, end_date, budget],
-        )?;
-    }
-    tx.commit()?;
-    query::get(conn, id)
+                params![id, name, i as f64, end_date, budget],
+            )?;
+        }
+        query::get(conn, id)
+    })
 }
 
 /// A phase that moves with the project's deadline.
@@ -182,22 +184,37 @@ pub fn update(
     query::get(conn, id)
 }
 
+/// A task `t` of the project ?1 that goes with it: not a to-do of an idea, nor
+/// a step of one.
+const OWN: &str = "t.project_id = ?1 AND t.idea_id IS NULL AND NOT EXISTS
+    (SELECT 1 FROM tasks above WHERE above.id = t.parent_id AND above.idea_id IS NOT NULL)";
+
+/// The tasks that go with a project, without the steps that go with them.
+pub fn tasks_to_delete(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT t.id FROM tasks t WHERE {OWN} AND NOT EXISTS
+            (SELECT 1 FROM tasks above WHERE above.id = t.parent_id AND above.project_id = ?1)"
+    ))?;
+    let ids = stmt.query_map([id], |r| r.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
+}
+
 /// Delete a project with its modules and tasks (and the tasks' steps).
 /// Todos of an idea linked to it stay with the idea, back in the task pool.
-pub fn delete(conn: &mut Connection, id: i64) -> AppResult<()> {
-    let tx = conn.transaction()?;
-    tx.execute(
-        "UPDATE tasks SET project_id = NULL, module_id = NULL
-         WHERE project_id = ?1 AND idea_id IS NOT NULL",
-        params![id],
-    )?;
-    submissions::tasks::settle(&tx, "project_id = ?1", id)?;
-    tx.execute("DELETE FROM tasks WHERE project_id = ?1", params![id])?;
-    if tx.execute("DELETE FROM projects WHERE id = ?1", params![id])? == 0 {
-        return Err(AppError::not_found("project", id)); // dropping tx rolls back
-    }
-    tx.commit()?;
-    Ok(())
+pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
+    together(conn, || {
+        let of_ideas = format!(
+            "UPDATE tasks AS t SET project_id = NULL, module_id = NULL
+              WHERE t.project_id = ?1 AND NOT ({OWN})"
+        );
+        conn.execute(&of_ideas, params![id])?;
+        submissions::tasks::settle(conn, "project_id = ?1", id)?;
+        conn.execute("DELETE FROM tasks WHERE project_id = ?1", params![id])?;
+        if conn.execute("DELETE FROM projects WHERE id = ?1", params![id])? == 0 {
+            return Err(AppError::not_found("project", id)); // takes all back
+        }
+        Ok(())
+    })
 }
 
 // ---------------------------------------------------------------------------

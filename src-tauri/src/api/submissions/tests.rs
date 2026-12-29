@@ -77,6 +77,13 @@ fn every_command_answers() {
     let change = delete_submission_date(state(), form).unwrap();
     undo(state(), Some(change)).unwrap();
     assert_eq!(get_submission(state(), id).unwrap().dates.len(), 1);
+    let letter = SubmissionDateInput {
+        kind: SubmissionDateKind::Revise,
+        ..date("")
+    };
+    let sent = send_submission_date(state(), id, None, letter, step(Step::RevisionSent));
+    undo(state(), sent.unwrap().undo).unwrap();
+    assert_eq!(get_submission(state(), id).unwrap().dates.len(), 1);
     let sent = list_submission_events(state(), id).unwrap().pop().unwrap();
     let moved = change_submission_event(state(), sent.id, "2026-01-08".into(), String::new(), None);
     assert_eq!(moved.unwrap().date, "2026-01-08");

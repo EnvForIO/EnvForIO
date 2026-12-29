@@ -53,6 +53,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
         titles: [],
         note: null,
         isRedo: false,
+        undid: 42,
         back: 43,
       }),
       listLinkingNotes: ok([]),

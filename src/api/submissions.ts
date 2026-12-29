@@ -15,9 +15,11 @@ import {
   commands,
   unwrapResult,
   type NewSubmission,
+  type NextVenue,
   type Noted,
   type SubmissionDateInput,
 } from '@/lib/tauri-bindings'
+import { stored } from '@/lib/user-colors'
 import { tellOtherWindows } from './tasks'
 
 export const submissionKeys = {
@@ -84,11 +86,37 @@ export const useAddSubmission = () =>
     unwrapResult(await commands.addSubmission(sent))
   )
 
-/** Gives the submission as it is then, and the change's id for Undo. */
+/** Gives the submission as it is then, and the change's id for Undo.
+ *  `withDate`: a date of the user's own that the step sends, saved with it. */
 export const useNoteSubmission = () =>
-  useWrite(async ({ id, noted }: { id: number; noted: Noted }) =>
-    unwrapResult(await commands.noteSubmission(id, noted))
+  useWrite(
+    async ({
+      id,
+      noted,
+      withDate,
+    }: {
+      id: number
+      noted: Noted
+      withDate?: { dateId: number | null; date: SubmissionDateInput }
+    }) =>
+      unwrapResult(
+        withDate
+          ? await commands.sendSubmissionDate(
+              id,
+              withDate.dateId,
+              withDate.date,
+              noted
+            )
+          : await commands.noteSubmission(id, noted)
+      )
   )
+
+/** Where a paper that was turned down goes next. */
+export const usePlanNextVenue = () =>
+  useWrite(async ({ id, next }: { id: number; next: NextVenue }) => {
+    const input = { ...next.input, color: stored(next.input.color) }
+    return unwrapResult(await commands.planNextVenue(id, { ...next, input }))
+  })
 
 /** Asked for each idea of a project; without an idea, for the project. */
 export const useDeclineSubmission = () =>

@@ -1,5 +1,5 @@
 //! Undo for changes to tasks, projects and submissions, and for deleting
-//! those, ideas and their parts, papers and modules.
+//! those, plans for a next venue, ideas and their parts, papers and modules.
 //!
 //! A change is remembered as what it changed (`edited`), a deletion as the
 //! rows it took (`removed`). The list lives in memory and holds the last 50
@@ -61,7 +61,8 @@ pub struct Undone {
     pub titles: Vec<String>, // what it was about
     pub note: Option<String>,
     pub is_redo: bool,
-    pub back: i64, // the change to undo for the opposite: Redo, or Undo after that
+    pub undid: i64, // the change that was undone: a message that offers it can go
+    pub back: i64,  // the change to undo for the opposite: Redo, or Undo after that
 }
 
 #[derive(Debug, Default)]
@@ -268,6 +269,7 @@ impl UndoStack {
             note: (!without.is_empty())
                 .then(|| format!("Without its {without}, another one has it now.")),
             is_redo,
+            undid: id,
             back: self.last_id,
         })
     }
@@ -332,9 +334,13 @@ impl UndoStack {
                 }
                 Did::Restored(_) if restored.is_empty() => {} // with the first
                 Did::Restored(_) => {
+                    // Among edits, they are only a part of the change.
+                    let is_whole = done.titles.is_empty();
                     for removed in delete_again(&tx, &std::mem::take(&mut restored))? {
-                        done.outcome = UndoOutcome::Gone;
-                        done.titles.extend(removed.titles());
+                        if is_whole {
+                            done.outcome = UndoOutcome::Gone;
+                            done.titles.extend(removed.titles());
+                        }
                         done.opposite.push(Did::Removed(removed));
                     }
                 }

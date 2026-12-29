@@ -1,18 +1,14 @@
 /**
- * The moving parts of a map: every paper is a weight on a spring that holds
+ * The moving parts of a map: every dot is a weight on a spring that holds
  * it at its place, and lines pass on a part of any pull. No drawing and no
  * browser here, so it can be tested.
  *
- * - A new map grows out of its centre, the closest papers first.
- * - From one map to another, papers of both travel; the others fade out and
+ * - A new map grows out of its centre, the closest dots first.
+ * - From one map to another, dots of both travel; the others fade out and
  *   in a little nearer to the centre, so going back looks like the reverse.
- * - A dragged paper stays where it is put; its neighbours give way.
+ * - A dragged dot stays where it is put; its neighbours give way.
  */
-import type { LibraryMap } from '@/lib/tauri-bindings'
-import { layoutMap, type Placed } from './layout'
-import { linesOf, type Line } from './lines'
-import { yearsOf } from './model'
-import { toneOf } from './shade'
+import type { Line, Picture, Placed } from './picture'
 
 export interface Body extends Placed {
   vx: number
@@ -25,14 +21,17 @@ export interface Body extends Placed {
   isLeaving: boolean
   isHeld: boolean // under the pointer
   isPinned: boolean // was put here
-  tone: number | null // of its colour: 0 is the oldest paper, 1 the newest
+  kind: string | null // these two say its colour
+  tone: number | null
   // Size and colour differ from map to map, so they travel as well.
   goal: { r: number; tone: number | null }
-  hasNotes: boolean
+  hasRing: boolean
+  isHollow: boolean
   isCentre: boolean
+  force: { x: number; y: number } // on it, in this step
 }
 
-/** A line that fades with its papers and lights up with one of them. */
+/** A line that fades with its dots and lights up with one of them. */
 export interface Thread extends Line {
   shown: number
   lit: number
@@ -43,7 +42,7 @@ interface Mood {
   pull: number // of the spring to its place, 1/s²
   damping: number // 1/s
   fade: number // s
-  isLoose: boolean // lines pull too, papers push each other
+  isLoose: boolean // lines pull too, dots push each other
 }
 
 // Damped below critical everywhere: things arrive with a little give.
@@ -56,10 +55,10 @@ const LINE_PULL = 95
 const PUSH = 420 // between circles that touch
 const GAP = 7
 const STEP = 1 / 125 // s, short enough for the stiffest spring
-const DIM = 0.45 // the others fade, but stay to be found again
+export const DIM = 0.45 // the others fade, but stay to be found again
 const LIGHT = 0.075 // s, soft enough not to flicker, short enough to follow
 const SHAPE = 0.14 // s, for size and colour
-const STAGGER = 0.24 // s between the first paper to start and the last
+const STAGGER = 0.24 // s between the first dot to start and the last
 
 export interface Scene {
   bodies: Map<string, Body>
@@ -67,7 +66,7 @@ export interface Scene {
   mood: Mood
   calmIn: number // s until lines pull again after an opening
   lit: string | null
-  near: Set<string> | null // the lit paper and those tied to it, if any
+  near: Set<string> | null // the lit dot and those tied to it, if any
 }
 
 export const emptyScene = (): Scene => ({
@@ -83,13 +82,13 @@ export const emptyScene = (): Scene => ({
 // Changing what is on it
 
 /** Shows a map: grown from nothing, or out of the one shown before. */
-export function showMap(scene: Scene, map: LibraryMap, isFast: boolean): void {
+export function showPicture(
+  scene: Scene,
+  { centre, dots, lines: wanted }: Picture,
+  isFast: boolean
+): void {
   const isFirst = scene.bodies.size === 0
-  const { papers } = map
-  const places = layoutMap(map)
-  const ids = new Set(papers.map(p => p.id))
-  const years = yearsOf(papers)
-  const tied = new Set(map.links.flatMap(link => [link.a, link.b]))
+  const ids = new Set(dots.map(dot => dot.id))
 
   for (const body of scene.bodies.values()) {
     if (ids.has(body.id)) continue
@@ -97,17 +96,11 @@ export function showMap(scene: Scene, map: LibraryMap, isFast: boolean): void {
     body.isHeld = body.isPinned = false
     body.home = { x: body.x * 0.8, y: body.y * 0.8 }
   }
-  papers.forEach((paper, i) => {
-    const place = places[i]
-    if (!place) return
-    const { x, y, r } = place
-    const tone = toneOf(paper.year, years)
-    // Without a line, beside a map that has some: there, but quiet.
-    const isLoose = tied.size > 0 && !tied.has(paper.id) && !paper.hasNotes
-    const rest = isLoose && map.centre === null ? DIM : 1
-    const old = scene.bodies.get(paper.id)
-    scene.bodies.set(paper.id, {
-      id: paper.id,
+  dots.forEach((dot, i) => {
+    const { id, x, y, r, tone, rest } = dot
+    const old = scene.bodies.get(id)
+    scene.bodies.set(id, {
+      id,
       x: old?.x ?? (isFirst ? 0 : x * 0.8),
       y: old?.y ?? (isFirst ? 0 : y * 0.8),
       vx: old?.vx ?? 0,
@@ -115,7 +108,7 @@ export function showMap(scene: Scene, map: LibraryMap, isFast: boolean): void {
       r: old?.r ?? r,
       home: { x, y },
       wait: isFirst
-        ? (i / papers.length) * STAGGER * (isFast ? 0.4 : 1)
+        ? (i / dots.length) * STAGGER * (isFast ? 0.4 : 1)
         : old
           ? 0
           : 0.12,
@@ -125,14 +118,17 @@ export function showMap(scene: Scene, map: LibraryMap, isFast: boolean): void {
       isLeaving: false,
       isHeld: false,
       isPinned: false,
+      kind: dot.kind,
       tone: old?.tone ?? tone,
       goal: { r, tone },
-      hasNotes: paper.hasNotes,
-      isCentre: paper.id === map.centre,
+      hasRing: dot.hasRing,
+      isHollow: dot.isHollow,
+      isCentre: id === centre,
+      force: { x: 0, y: 0 },
     })
   })
   const before = new Map(scene.lines.map(l => [`${l.a} ${l.b}`, l]))
-  const lines = linesOf(map.links).map(line => {
+  const lines = wanted.map(line => {
     const key = `${line.a} ${line.b}`
     const shown = before.get(key)?.shown ?? 0
     before.delete(key)
@@ -248,16 +244,13 @@ export function step(scene: Scene, dt: number): boolean {
 function move(scene: Scene, dt: number): void {
   const { pull, damping, isLoose } = scene.mood
   const bodies = [...scene.bodies.values()]
-  const force = new Map(bodies.map(b => [b, { x: 0, y: 0 }]))
   for (const b of bodies) {
-    const f = force.get(b)
-    if (!f) continue
-    f.x = pull * (b.home.x - b.x) - damping * b.vx
-    f.y = pull * (b.home.y - b.y) - damping * b.vy
+    b.force.x = pull * (b.home.x - b.x) - damping * b.vx
+    b.force.y = pull * (b.home.y - b.y) - damping * b.vy
   }
   if (isLoose) {
     // A line passes on how far its other end is from home, so with every
-    // paper in its place nothing pulls.
+    // dot in its place nothing pulls.
     for (const { a, b, strength, isLeaving } of scene.lines) {
       if (isLeaving) continue
       const [p, q] = [scene.bodies.get(a), scene.bodies.get(b)]
@@ -265,24 +258,28 @@ function move(scene: Scene, dt: number): void {
       const by = LINE_PULL * (0.25 + 0.75 * strength)
       const x = by * (q.x - q.home.x - (p.x - p.home.x))
       const y = by * (q.y - q.home.y - (p.y - p.home.y))
-      add(force.get(p), x, y)
-      add(force.get(q), -x, -y)
+      add(p.force, x, y)
+      add(q.force, -x, -y)
     }
-    // By place and not with slices: a folder can have 600 papers.
+    // From left to right, so each is held only against its neighbours: a
+    // graph can have thousands of dots.
+    bodies.sort((a, b) => a.x - b.x)
+    const largest = bodies.reduce((most, b) => Math.max(most, b.r), 0)
     for (let i = 0; i < bodies.length; i++) {
       const p = bodies[i] as Body
       for (let j = i + 1; j < bodies.length; j++) {
         const q = bodies[j] as Body
         const x = q.x - p.x
+        if (x > p.r + largest + GAP) break
         const y = q.y - p.y
         const reach = p.r + q.r + GAP
-        if (x > reach || -x > reach || y > reach || -y > reach) continue
+        if (x > reach || y > reach || -y > reach) continue
         const distance = Math.hypot(x, y) || 1
         const into = reach - distance
         if (into <= 0) continue
         const by = (PUSH * into) / distance
-        add(force.get(p), -by * x, -by * y)
-        add(force.get(q), by * x, by * y)
+        add(p.force, -by * x, -by * y)
+        add(q.force, by * x, by * y)
       }
     }
   }
@@ -291,21 +288,15 @@ function move(scene: Scene, dt: number): void {
       b.wait -= dt
       continue
     }
-    const f = force.get(b)
-    if (!f || b.isPinned) continue
-    b.vx += f.x * dt
-    b.vy += f.y * dt
+    if (b.isPinned) continue
+    b.vx += b.force.x * dt
+    b.vy += b.force.y * dt
     b.x += b.vx * dt
     b.y += b.vy * dt
   }
 }
 
-function add(
-  force: { x: number; y: number } | undefined,
-  x: number,
-  y: number
-) {
-  if (!force) return
+function add(force: Body['force'], x: number, y: number) {
   force.x += x
   force.y += y
 }
@@ -327,11 +318,21 @@ export function finish(scene: Scene): void {
   }
   scene.mood = REST
   scene.calmIn = 0
-  for (let i = 0; i < 400; i++) move(scene, STEP)
+  const all = [...scene.bodies.values()]
+  if (all.some(body => body.isPinned)) {
+    // The others give way to what was dragged.
+    for (let i = 0; i < 400; i++) move(scene, STEP)
+    return
+  }
+  for (const body of all) {
+    body.x = body.home.x
+    body.y = body.home.y
+    body.vx = body.vy = 0
+  }
 }
 
-/** The paper at a point of the map; small ones are still easy to hit. */
-export function paperAt(
+/** The dot at a point of the map; small ones are still easy to hit. */
+export function dotAt(
   scene: Scene,
   x: number,
   y: number,

@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn a_task_moves_to_a_project_with_its_subtasks() {
-        let mut conn = open_in_memory();
+        let conn = open_in_memory();
         let input = crate::service::projects::mutation::ProjectInput {
             name: "paper".into(),
             color: "#3b82f6".into(),
@@ -92,7 +92,7 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        let project = crate::service::projects::mutation::create(&mut conn, &input, "blank", None)
+        let project = crate::service::projects::mutation::create(&conn, &input, "blank", None)
             .unwrap()
             .id;
         let t = mutation::create(&conn, "figures", TaskView::Tasks, TODAY).unwrap();

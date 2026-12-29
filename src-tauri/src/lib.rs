@@ -59,6 +59,9 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
                 }
             }
         }
+        if let Err(e) = desktop::cards::start(app) {
+            log::error!("Failed to open the cards on the desktop: {e}");
+        }
     }
     log::debug!(
         "App handle initialized for package: {}",
@@ -151,7 +154,17 @@ pub fn run() {
                     tauri_plugin_window_state::StateFlags::all()
                         - tauri_plugin_window_state::StateFlags::VISIBLE,
                 )
-                .with_denylist(&["quick-pane", "duo-capsule", "duo-card", "tray-menu"])
+                // The cards keep their own places (desktop/cards).
+                .with_denylist(&[
+                    "quick-pane",
+                    "duo-capsule",
+                    "duo-card",
+                    "tray-menu",
+                    "card-todo",
+                    "card-month",
+                    "card-papers",
+                    "card-gpus",
+                ])
                 .build(),
         );
     }
@@ -301,6 +314,7 @@ pub fn run() {
                 log::info!("Application exiting — performing cleanup");
 
                 desktop::notes::save_before_exit(app_handle);
+                desktop::cards::save_before_exit(app_handle);
 
                 // Hide the quick-pane panel to prevent crashes during teardown
                 #[cfg(target_os = "macos")]

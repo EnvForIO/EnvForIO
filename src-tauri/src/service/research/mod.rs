@@ -131,7 +131,7 @@ mod tests {
             buffer_days: 0,
             is_archived: false,
         };
-        conferences::create_project(&mut conn, &input, &[], &round, "2026-11-19", Some(idea.id))
+        conferences::create_project(&conn, &input, &[], &round, "2026-11-19", Some(idea.id))
             .unwrap();
         let kinds: Vec<_> = overview::overview(&conn, "2026-11-19")
             .unwrap()

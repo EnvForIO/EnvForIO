@@ -1,25 +1,24 @@
 /**
  * Adds a submission, from any page (`dialog-store.ts`). Mounted once, in the
  * main window. A paper that was turned down goes on from here too: it was
- * sent elsewhere already (`SubmissionForm`), or is planned for a conference
- * with the ideas' own Plan submission.
+ * sent elsewhere already (`SubmissionForm`), is planned for a journal
+ * (`PlanNext`), or for a conference with the ideas' own Plan submission.
  */
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { errorText } from '@/api/error-text'
-import { useSaveFact } from '@/api/submission-edits'
-import { useNoteSubmission, useSubmissions } from '@/api/submissions'
+import { useSubmissions } from '@/api/submissions'
 import { useToday } from '@/api/tasks'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Submission } from '@/lib/tauri-bindings'
 import { ProjectDialog } from '@/pages/projects/ProjectDialog'
 import { useSubmissionDialog } from '../dialog-store'
+import type { PlannedIdea } from './PlanNext'
 import { SubmissionForm } from './SubmissionForm'
+import { usePlanned } from './use-planned'
 
 /** The paper turned down that is planned for a conference. */
 interface Planned {
   previous: Submission
-  idea: { id: number; title: string }
+  idea: PlannedIdea
 }
 
 export function SubmissionDialog() {
@@ -79,23 +78,12 @@ function Plan({
   idea,
   onClose,
 }: Planned & { onClose: () => void }) {
-  const note = useNoteSubmission()
-  const save = useSaveFact(s.id)
-  /** With a plan there is no choice to make any more. The idea comes first:
-   *  the history says which conference by the idea's project. */
-  const goOn = async () => {
-    if (s.idea?.id !== idea.id) await save({ idea: idea.id })
-    if (s.needs !== 'ChooseNext') return
-    const step = { type: 'LetRest' } as const
-    await note
-      .mutateAsync({ id: s.id, noted: { step, since: null, lookOn: null } })
-      .catch((error: unknown) => toast.error(errorText(error)))
-  }
+  const planner = usePlanned(s)
   return (
     <ProjectDialog
       open
       onOpenChange={open => !open && onClose()}
-      onMade={() => void goOn()}
+      planner={planner}
       fromIdea={{
         picked: null,
         ideaId: idea.id,

@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import { useMachineLabel } from '../useMachineLabel'
 import { spanText } from './ended'
 import { OUTCOME_COLOR } from './outcome'
+import { RunCode } from './RunCode'
+import { shortCommit } from './run-code'
 import { RunIdea } from './RunIdea'
 import { CopyRunLink } from './CopyRunLink'
 import { RunLink } from './RunLink'
@@ -53,8 +55,18 @@ export function PastRun({
           className="flex w-full items-center gap-4 px-(--page-pad) py-2.5 text-start text-ui tabular-nums hover:bg-accent"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">
-              {run.aim || run.name}
+            <span className="flex min-w-0 items-baseline gap-3">
+              <span className="truncate font-medium">
+                {run.aim || run.name}
+              </span>
+              {/* Only when it is news; open, it is said in full below. */}
+              {run.code && run.commitBefore && !isOpen && (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {t('monitor.code.changedTo', {
+                    commit: shortCommit(run.code.commit),
+                  })}
+                </span>
+              )}
             </span>
             <span
               // Open, the same words stand in the fields below.
@@ -147,6 +159,7 @@ function Said({ run }: { run: JobRecord }) {
         <RunLink job={run} />
         <CopyRunLink id={run.id} />
       </div>
+      <RunCode run={run} />
       <RunMentions id={run.id} />
     </div>
   )

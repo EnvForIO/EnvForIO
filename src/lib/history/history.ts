@@ -10,6 +10,7 @@ import { devtools } from 'zustand/middleware'
 import { logger } from '@/lib/logger'
 import { movedPath } from '@/lib/note-path'
 import { queryClient } from '@/lib/query-client'
+import { movedIn, useGraphStore } from '@/pages/notes/graph/graph-store'
 import { useMapStore } from '@/pages/papers/map/map-store'
 import { useJobStore } from '@/store/job-store'
 import { useLibraryStore } from '@/store/library-store'
@@ -90,9 +91,13 @@ export function startHistory(): () => void {
     })
   }
   note()
-  const stops = [useUIStore, useLibraryStore, useMapStore, useJobStore].map(
-    store => store.subscribe(noteSoon)
-  )
+  const stops = [
+    useUIStore,
+    useLibraryStore,
+    useMapStore,
+    useGraphStore,
+    useJobStore,
+  ].map(store => store.subscribe(noteSoon))
   return () => stops.forEach(stop => stop())
 }
 
@@ -130,10 +135,16 @@ export const canGoForward = ({ steps, at }: Trail<Place>) =>
 export function followInHistory(from: string, to: string): void {
   useHistoryStore.setState(trail => ({
     steps: trail.steps.map(step => {
-      const { notePath } = step.place.ui
+      const { ui, graph } = step.place
+      const { notePath } = ui
+      if (graph)
+        return {
+          ...step,
+          place: { ...step.place, graph: movedIn(graph, from, to) },
+        }
       if (!notePath) return step
-      const ui = { ...step.place.ui, notePath: movedPath(notePath, from, to) }
-      return { ...step, place: { ...step.place, ui } }
+      const moved = { ...ui, notePath: movedPath(notePath, from, to) }
+      return { ...step, place: { ...step.place, ui: moved } }
     }),
     recent: trail.recent.map(({ thing, since }) =>
       thing.kind === 'note'

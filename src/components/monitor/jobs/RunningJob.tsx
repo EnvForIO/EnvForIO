@@ -31,6 +31,14 @@ export function RunningJob({
     machine: label(job.target),
     gpus: job.gpus.join(', '),
   }
+  // Before anything is kept of it, what the reading itself says.
+  const code = record?.code
+    ? record
+    : {
+        code: job.code,
+        startedAt: now - (job.runningSecs ?? 0) * 1000,
+        commitBefore: null,
+      }
   const save = (text: string) =>
     record
       ? change.mutateAsync({ id: record.id, change: { aim: text } })
@@ -40,6 +48,7 @@ export function RunningJob({
     <RunHead
       title={aim || job.name}
       place={t(aim ? 'monitor.runs.script' : 'monitor.runs.place', place)}
+      run={code}
       aim={aim}
       ask={t('monitor.runs.askAim')}
       asked={t('monitor.runs.aimOf', { name: job.name })}

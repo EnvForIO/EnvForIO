@@ -152,7 +152,7 @@ pub fn set_idea_project(
     id: i64,
     project_id: Option<i64>,
 ) -> AppResult<Idea> {
-    mutation::set_project(&mut state.db(), id, project_id)
+    mutation::set_project(&state.db(), id, project_id)
 }
 
 #[tauri::command]

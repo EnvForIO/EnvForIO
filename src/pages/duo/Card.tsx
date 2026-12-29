@@ -1,119 +1,94 @@
 /**
- * The Todo Duo card, with three tabs: Todo (the todos of one day, today
- * until the month picks another, with an add box; today's are My Day's)
- * Month (the calendar with busy days and deadlines) and Submissions (how
- * the user's papers are). Drag it by the header. The tab is remembered on this machine.
+ * The Todo Duo card of mini mode, with a tab for each of its cards: Tasks,
+ * Month (the calendar with busy days and deadlines), Submissions (how the
+ * user's papers are) and GPUs. Drag it by the header. The tab is remembered
+ * on this machine. A card with a window of its own (`OwnCard`) has no tab here
+ * until it is put back.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useCreateDayTask, useDayTasks, useToday } from '@/api/tasks'
-import { DayText } from '@/components/DayText'
-import { topTasks } from '@/pages/tasks/nest'
-import { CardEvents } from './CardEvents'
-import { CardMonth } from './CardMonth'
-import { CardRow } from './CardRow'
-import { CardTabs, type Tab } from './CardTabs'
-import { CardPapers } from './papers/CardPapers'
-import { selectDuoDay, useSelectedDuoDay } from './events'
-import { isEnter } from '@/lib/keys'
+import { putBack, useCards } from '@/api/cards'
+import { useToday } from '@/api/tasks'
+import { commands, type DeskCard } from '@/lib/tauri-bindings'
+import { CardBody } from './CardBody'
+import { CardHead } from './CardHead'
+import { useSelectedDuoDay } from './events'
+import { LINK } from './papers/lines'
 
-const TABS: Tab[] = ['todo', 'month', 'papers']
 const TAB_KEY = 'duo-card-tab'
 
-function savedTab(): Tab {
+function savedTab(): string | null {
   try {
-    const saved = localStorage.getItem(TAB_KEY)
-    return TABS.find(tab => tab === saved) ?? 'todo'
+    return localStorage.getItem(TAB_KEY)
   } catch {
-    return 'todo'
+    return null
   }
 }
 
 export function Card() {
-  const { t } = useTranslation()
   const today = useToday()
   const day = useSelectedDuoDay(today)
-  const tasks = topTasks(useDayTasks(day).data ?? [])
-  const createTask = useCreateDayTask()
-  const [draft, setDraft] = useState('')
-  const [tab, setTab] = useState<Tab>(savedTab)
+  const cards = useCards()
+  const [wanted, setWanted] = useState(savedTab)
 
-  const switchTo = (next: Tab) => {
-    setTab(next)
+  const switchTo = (next: DeskCard) => {
+    setWanted(next)
     try {
       localStorage.setItem(TAB_KEY, next)
     } catch {
-      // Only a convenience: without storage the card opens on Todo.
+      // Only a convenience: without storage the card opens on Tasks.
     }
   }
 
-  const add = () => {
-    const title = draft.trim()
-    if (title === '' || !day) return
-    createTask.mutate({ title, date: day })
-    setDraft('')
-  }
+  const tabs = (cards ?? []).filter(c => !c.isOut).map(c => c.card)
+  const tab = tabs.find(one => one === wanted) ?? tabs[0]
 
   return (
     <div className="duo-panel flex h-full flex-col rounded-2xl bg-[var(--duo-surface)] p-3 text-foreground shadow-lg">
-      <header
-        data-tauri-drag-region
-        className="flex items-center gap-2 px-2 pb-2"
-      >
-        {tab === 'papers' ? (
-          // Whole or not at all: what does not fit is on a second, unseen line.
-          <span
-            data-tauri-drag-region
-            className="flex h-[1lh] flex-1 flex-wrap overflow-hidden font-semibold before:h-[1lh] before:content-['']"
-          >
-            {today && <DayText date={today} />}
-          </span>
-        ) : (
-          <span
-            data-tauri-drag-region
-            className="flex-1 truncate font-semibold"
-          >
-            {day && <DayText date={day} />}
-          </span>
-        )}
-        {tab !== 'papers' && day !== today && today && (
-          <button
-            type="button"
-            onClick={() => selectDuoDay(today)}
-            className="text-xs text-primary hover:underline"
-          >
-            {t('duo.backToToday')}
-          </button>
-        )}
-        <CardTabs tab={tab} onChange={switchTo} />
-      </header>
-
-      {tab === 'papers' ? (
-        today && <CardPapers today={today} />
-      ) : tab === 'month' ? (
-        today &&
-        day && <CardMonth key={day.slice(0, 7)} today={today} day={day} />
-      ) : (
+      {tab && today && day && (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {day && (
-              <CardEvents key={day} day={day} isEmpty={tasks.length === 0} />
-            )}
-            {day &&
-              tasks.map(task => (
-                <CardRow key={task.id} task={task} day={day} />
-              ))}
-          </div>
-
-          <input
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => isEnter(e) && add()}
-            placeholder={t('tasks.addPlaceholder')}
-            className="mt-2 rounded-lg bg-foreground/8 px-3 py-1.5 outline-none placeholder:text-muted-foreground"
+          <CardHead
+            tabs={tabs}
+            tab={tab}
+            today={today}
+            day={day}
+            onChange={switchTo}
           />
+          <CardBody card={tab} today={today} day={day} />
         </>
       )}
+      {cards && !tab && <AllOut cards={cards.map(c => c.card)} />}
+    </div>
+  )
+}
+
+/** Nothing left in here: where the cards are, and how to get them back. */
+function AllOut({ cards }: { cards: DeskCard[] }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      data-tauri-drag-region
+      className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
+    >
+      <p data-tauri-drag-region className="text-balance text-muted-foreground">
+        {t('duo.allOut')}
+      </p>
+      <div className="flex gap-4">
+        <button
+          type="button"
+          onClick={() => void commands.showCards()}
+          className={LINK}
+        >
+          {t('trayMenu.cards')}
+        </button>
+        <button
+          type="button"
+          onClick={() => cards.forEach(putBack)}
+          className={LINK}
+        >
+          {t('duo.putAllBack')}
+        </button>
+      </div>
     </div>
   )
 }

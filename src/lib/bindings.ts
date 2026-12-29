@@ -411,7 +411,10 @@ async updateProject(id: number, input: ProjectInput, phases: PhaseEnd[]) : Promi
     else return { status: "error", error: e  as any };
 }
 },
-async deleteProject(id: number) : Promise<Result<null, AppError>> {
+/**
+ * Returns the change's id, for Undo.
+ */
+async deleteProject(id: number) : Promise<Result<number, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_project", { id }) };
 } catch (e) {
@@ -695,6 +698,13 @@ async getResearchOverview() : Promise<Result<ResearchOverview, AppError>> {
  */
 async monitorWatch(on: boolean) : Promise<void> {
     await TAURI_INVOKE("monitor_watch", { on });
+},
+/**
+ * The same for a card on the desktop: every machine twice a minute, unless
+ * another window watches closer.
+ */
+async monitorGlance(on: boolean) : Promise<void> {
+    await TAURI_INVOKE("monitor_glance", { on });
 },
 async monitorLatest() : Promise<MachineSample[]> {
     return await TAURI_INVOKE("monitor_latest");
@@ -1209,6 +1219,30 @@ async changeSubmission(id: number, change: SubmissionChange) : Promise<Result<Su
 async noteSubmission(id: number, noted: Noted) : Promise<Result<NotedSubmission, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("note_submission", { id, noted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves a date of the user's own, a new one or the one with `id`, and notes
+ * the step that sent what it was for: one change, with one Undo.
+ */
+async sendSubmissionDate(submissionId: number, id: number | null, date: SubmissionDateInput, noted: Noted) : Promise<Result<NotedSubmission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("send_submission_date", { submissionId, id, date, noted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Plans a paper that was turned down for its next venue: the project, the
+ * idea and the history in one change.
+ */
+async planNextVenue(id: number, next: NextVenue) : Promise<Result<PlannedNext, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plan_next_venue", { id, next }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2115,6 +2149,17 @@ async listLinkingNotes(to: LinkTarget) : Promise<Result<LinkingNote[], AppError>
 }
 },
 /**
+ * The notes with everything they link to, for the graph.
+ */
+async getNotesGraph() : Promise<Result<NotesGraph, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_notes_graph") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * What to offer after `[[` in the note `from`.
  */
 async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSuggestion[], AppError>> {
@@ -2310,6 +2355,60 @@ async openMyDay() : Promise<void> {
     await TAURI_INVOKE("open_my_day");
 },
 /**
+ * Leave mini mode for the Monitor page, at one machine or at its start (the
+ * GPU card).
+ */
+async openMonitor(target: MonitorTarget | null) : Promise<void> {
+    await TAURI_INVOKE("open_monitor", { target });
+},
+/**
+ * The four cards: which have a window of their own, and which stay on top.
+ */
+async listCards() : Promise<CardState[]> {
+    return await TAURI_INVOKE("list_cards");
+},
+/**
+ * Take a card out of mini mode into its own window, showing `day`
+ * ("YYYY-MM-DD") if one is picked. Async: on Windows a window made on the
+ * main thread by a command waits for itself.
+ */
+async takeOutCard(card: DeskCard, day: string | null) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("take_out_card", { card, day }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Close a card's window; the card is a tab of mini mode again.
+ */
+async putCardBack(card: DeskCard) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("put_card_back", { card }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keep a card's window on top of the others, or not.
+ */
+async setCardPinned(card: DeskCard, isPinned: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_card_pinned", { card, isPinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Bring the cards out from under other windows (the tray menu).
+ */
+async showCards() : Promise<void> {
+    await TAURI_INVOKE("show_cards");
+},
+/**
  * The tray menu page's height in logical px; the window fits it and stays
  * anchored at the cursor. Does nothing on Linux, which keeps a native menu.
  */
@@ -2476,6 +2575,10 @@ found: FoundCards | null;
  * Over without: `until` has passed.
  */
 expired: boolean }
+/**
+ * What the pages know of a card.
+ */
+export type CardState = { card: DeskCard; isOut: boolean; isPinned: boolean }
 export type CardWish = { count: number; memoryGb: number | null; servers: MonitorTarget[] }
 export type CheckIns = { 
 /**
@@ -2525,6 +2628,7 @@ export type DayOverride = { date: string; minutes: number }
 export type DayResult = { date: string; line: number; done: number; met: boolean }
 export type Deadline = { kind: DeadlineKind; id: number; title: string; detail: string; date: string; daysLeft: number }
 export type DeadlineKind = "Idea" | "Project" | "Task" | "Conference"
+export type DeskCard = "todo" | "month" | "papers" | "gpus"
 export type DiskIoSample = { read: number; written: number }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
 export type DuoFont = "system" | "serif" | "mono"
@@ -2609,7 +2713,7 @@ export type GpuProcess = { pid: number; user: string; gpuMemory: number | null; 
  * Run by the account EnvForIO signs in with. Never set on this PC,
  * where Windows also counts the desktop's programs.
  */
-mine: boolean; name: string; job: number }
+mine: boolean; name: string; job: number; code: RunCode | null }
 export type GpuSample = { index: number; 
 /**
  * Names the card itself: this PC and its WSL see the same one. "" if unknown.
@@ -2620,6 +2724,10 @@ uuid: string; name: string; usage: number | null; memoryUsed: number | null; mem
  * are not what a researcher looks for here.
  */
 processes: GpuProcess[] }
+/**
+ * A dot of the graph: a note, or something that notes link to.
+ */
+export type GraphNode = { id: string; name: string; target: LinkTarget }
 /**
  * Ordered from best to worst, so the worst phase is the max.
  */
@@ -2716,7 +2824,16 @@ lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: s
  * The idea of the script's last run, while this one has none and the
  * user has not said so. Only ever offered.
  */
-suggestedIdea: JobIdea | null; short: ShortRun | null }
+suggestedIdea: JobIdea | null; short: ShortRun | null; 
+/**
+ * None: its folder has no Git, or was not read.
+ */
+code: RunCode | null; 
+/**
+ * The commit of the script's run before, from the same folder, when it
+ * was another one.
+ */
+commitBefore: string | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
 /**
  * The note the user was writing in last.
@@ -2867,6 +2984,14 @@ export type NewSubmission = { title: string; venue: string; kind: VenueKind; sub
  */
 toRevise: boolean }
 export type NewTask = { title: string; view: TaskView; projectId: number | null; moduleId: number | null; ideaId?: number | null; scheduledDate: string | null; dueDate: string | null; estimate: string | null }
+/**
+ * Where a paper that was turned down goes next: a project for the idea.
+ */
+export type NextVenue = { ideaId: number; 
+/**
+ * One that is there already; else a new one, by what follows.
+ */
+projectId: number | null; input: ProjectInput; template: string; phases: PhaseInput[]; round: RoundRef | null }
 export type NoteHit = { path: string; name: TextPart[]; 
 /**
  * The line that matches best; empty when only the name does.
@@ -2919,6 +3044,14 @@ export type NotedSubmission = { submission: Submission;
  */
 undo: number | null }
 export type NotesFolder = { path: string; name: string }
+/**
+ * The notes and what they link to; see `service::notes::graph`.
+ */
+export type NotesGraph = { nodes: GraphNode[]; 
+/**
+ * From a note to what it links to, as places in `nodes`.
+ */
+links: ([number, number])[] }
 /**
  * Something that happened to the user's files and that they must know.
  */
@@ -2995,6 +3128,14 @@ export type PhaseEnd = { id: number; endDate: string }
  * is a phase; the budget is typed like an estimate ("40h").
  */
 export type PhaseInput = { name: string; endDate: string | null; budget: string | null }
+/**
+ * A plan that was made.
+ */
+export type PlannedNext = { projectId: number; venue: string; 
+/**
+ * The change's id, for Undo; None when nothing changed.
+ */
+undo: number | null }
 export type PlanningSettings = { dayStart: string; level: boolean; earliestFirst: boolean }
 export type PointChange = { title: string } | 
 /**
@@ -3088,6 +3229,16 @@ export type Reviews = { reviews: Review[]; points: ReviewPoint[] }
  * Which round of which conference a new project is for.
  */
 export type RoundRef = { key: string; editionId: string; stage: number }
+/**
+ * The code a run was started from, as Git told it of the folder it runs in.
+ * Read when EnvForIO first saw the run, which can be later than its start:
+ * by then the folder may have moved on.
+ */
+export type RunCode = { folder: string; commit: string; branch: string | null; 
+/**
+ * Tracked files with changes not committed. None: Git did not tell.
+ */
+changed: number | null; readAt: number }
 /**
  * Which past runs to list. Empty: all of them.
  */
@@ -3328,7 +3479,7 @@ export type UndoOutcome = "Changed" | "Gone" | "Back"
 /**
  * What an undo did, for its message.
  */
-export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; back: number }
+export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; undid: number; back: number }
 export type UpdateCheck = { 
 /**
  * The running version, e.g. "0.1.0".

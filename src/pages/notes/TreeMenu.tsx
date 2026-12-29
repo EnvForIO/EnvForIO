@@ -6,6 +6,7 @@ import {
   PencilIcon,
   SquarePenIcon,
   Trash2Icon,
+  WaypointsIcon,
 } from 'lucide-react'
 import {
   ContextMenuContent,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/context-menu'
 import { folderOf } from '@/lib/note-path'
 import { useNotesStore } from '@/store/notes-store'
+import { openGraphAround } from './graph/graph-store'
 import type { TreeRow } from './tree'
 import type { TreeActions } from './useTreeActions'
 
@@ -44,6 +46,12 @@ export function TreeMenu({
         <FolderSearchIcon />
         {t('notes.reveal')}
       </ContextMenuItem>
+      {row && !row.isFolder && (
+        <ContextMenuItem onSelect={() => openGraphAround(row.path)}>
+          <WaypointsIcon />
+          {t('noteGraph.showIn')}
+        </ContextMenuItem>
+      )}
       {row && (
         <>
           <ContextMenuSeparator />

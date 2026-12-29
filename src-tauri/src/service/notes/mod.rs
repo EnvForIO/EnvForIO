@@ -12,6 +12,7 @@
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
 //! - `query.rs`    search, links, suggestions
+//! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
 //! - `refs.rs`     links to ideas, papers, projects (reads the database)
 //! - `run_refs.rs` links to runs; `mentions.rs` links in the notes kept in the
@@ -27,6 +28,7 @@ mod desk;
 mod editing;
 mod files;
 mod folder;
+pub mod graph;
 mod images;
 mod left;
 pub mod mentions;

@@ -20,7 +20,9 @@ const TOUCHED: &str = "updated_at";
 /// The timer's, see above.
 const TIMED: &str = "actual_minutes";
 /// The tables that a change can add rows to.
-const GROWING: [&str; 6] = [
+/// In this order they come back: a project before what is in it.
+const GROWING: [&str; 7] = [
+    "projects",
     "tasks",
     "submissions",
     "submission_events",
@@ -148,7 +150,10 @@ impl Before {
 /// Is a row still as it was when added? Its place in a list and its last
 /// change do not matter; a subtask, a timer session or an edit does.
 fn as_added(then: &Removed, now: &Removed) -> bool {
-    now.rows.len() == then.rows.len()
+    // The tasks of a project only refer to it, and would be left behind.
+    let is_filled = then.rows[0].table == "projects" && now.count_links() > then.count_links();
+    !is_filled
+        && now.rows.len() == then.rows.len()
         && then.rows[0]
             .columns
             .iter()

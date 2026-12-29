@@ -111,6 +111,7 @@ export type MainPage =
   | 'papers'
   | 'paperMap'
   | 'notes'
+  | 'noteGraph'
   | 'monitor'
   | 'reader'
 

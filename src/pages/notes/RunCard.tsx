@@ -1,9 +1,10 @@
 /** The card on a link to a run: its title, what it showed, and when and
- *  where it ran. */
+ *  where it ran, and from which code. */
 import { useTranslation } from 'react-i18next'
 import { useRun } from '@/api/jobs'
 import { endedText, ranText } from '@/components/monitor/jobs/ended'
 import { OUTCOME_COLOR } from '@/components/monitor/jobs/outcome'
+import { codeText } from '@/components/monitor/jobs/run-code'
 import { runTitle } from '@/components/monitor/jobs/run-title'
 import { useMachineLabel } from '@/components/monitor/useMachineLabel'
 
@@ -50,6 +51,11 @@ export function RunCard({ id }: { id: number }) {
         <p className="truncate">
           {t('linkCard.runOn', { name: run.name, machine: label(run.target) })}
         </p>
+        {run.code && (
+          <p className="line-clamp-2 break-words">
+            {codeText(run.code, run.startedAt, t, true)}
+          </p>
+        )}
         {run.idea && (
           <p className="truncate">
             {t('linkCard.runFor', { title: run.idea.title })}

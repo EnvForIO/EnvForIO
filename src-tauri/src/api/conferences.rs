@@ -50,7 +50,7 @@ pub fn create_conference_project(
     round: RoundRef,
     idea_id: Option<i64>,
 ) -> AppResult<Project> {
-    conferences::create_project(&mut state.db(), &input, &phases, &round, &today(), idea_id)
+    conferences::create_project(&state.db(), &input, &phases, &round, &today(), idea_id)
 }
 
 /// The conference round a project was made for, if any.

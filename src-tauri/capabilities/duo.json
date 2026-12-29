@@ -1,8 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "duo-capability",
-  "description": "Todo Duo widgets: the capsule and the todo card",
-  "windows": ["duo-capsule", "duo-card"],
+  "description": "Todo Duo widgets: the capsule, the card, and cards in windows of their own",
+  "windows": [
+    "duo-capsule",
+    "duo-card",
+    "card-todo",
+    "card-month",
+    "card-papers",
+    "card-gpus"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

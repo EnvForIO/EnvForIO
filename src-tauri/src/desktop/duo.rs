@@ -9,6 +9,8 @@
 //! other; it is ignored when the other is already where it should be, which is
 //! what stops the two from chasing each other.
 
+use super::cards;
+use crate::domain::card_place::{stand, Place};
 use tauri::webview::WebviewWindowBuilder;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WindowEvent,
@@ -16,6 +18,10 @@ use tauri::{
 
 pub const CAPSULE: &str = "duo-capsule";
 pub const CARD: &str = "duo-card";
+
+/// The card is on the screen again: its GPUs are read from now on. Windows
+/// itself tells a page nothing of it.
+const SHOWN: &str = "duo-shown";
 
 const GAP: f64 = 8.0; // logical pixels between capsule and card
 const SLACK: i32 = 1; // physical pixels of rounding we ignore
@@ -39,6 +45,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
                 }
                 Some((Ok(false), Ok(true))) => {
                     let _ = card_for_capsule.show();
+                    let _ = card_for_capsule.emit_to(CARD, SHOWN, ());
                     follow_capsule(&card_for_capsule);
                 }
                 _ => {}
@@ -157,24 +164,56 @@ pub fn hide_both<R: Runtime>(app: &AppHandle<R>) {
 // ---------------------------------------------------------------------------
 // Mini mode: the main window shrinks into the Todo Duo sticky and back.
 
-/// Hide the main window and show the sticky at its top-right corner,
-/// so it looks like the window shrank in place.
+/// Where the sticky goes: at the top-right corner of the main window, so it
+/// looks like the window shrank in place, but always whole on a screen that is
+/// there. A maximized window begins outside its screen, and the screen of one
+/// in the tray may be gone.
+fn beside_main<R: Runtime>(
+    main: &WebviewWindow<R>,
+    capsule: &WebviewWindow<R>,
+) -> Option<PhysicalPosition<i32>> {
+    let app = main.app_handle();
+    let scale = capsule.scale_factor().ok()?;
+    let own = capsule.outer_size().ok()?;
+    let card = app.get_webview_window(CARD)?.outer_size().ok()?;
+    let (at, size) = (main.outer_position().ok()?, main.outer_size().ok()?);
+    // A minimized window is at -32000: the sticky stays where it was last.
+    let (x, y) = if main.is_minimized().ok()? {
+        let at = capsule.outer_position().ok()?;
+        (at.x, at.y)
+    } else {
+        (at.x + size.width as i32 - own.width as i32, at.y)
+    };
+    let place = Place {
+        x,
+        y,
+        width: f64::from(own.width.max(card.width)) / scale,
+        height: f64::from(own.height + card.height) / scale + GAP,
+    };
+    let (rect, _) = stand(place, false, &cards::screens(app), &[])?;
+    Some(PhysicalPosition::new(rect.x, rect.y))
+}
+
+/// Hide the main window and show the sticky in its place.
 pub fn enter_mini_mode<R: Runtime>(app: &AppHandle<R>) {
     let main = app.get_webview_window("main");
     let capsule = app.get_webview_window(CAPSULE);
     if let (Some(main), Some(capsule)) = (&main, &capsule) {
-        if let (Ok(pos), Ok(size), Ok(capsule_size)) = (
-            main.outer_position(),
-            main.outer_size(),
-            capsule.outer_size(),
-        ) {
-            let x = pos.x + size.width as i32 - capsule_size.width as i32;
-            let _ = capsule.set_position(PhysicalPosition::new(x, pos.y));
+        // Minimized from the taskbar, it is nowhere either.
+        if capsule.is_minimized().unwrap_or(false) {
+            let _ = capsule.unminimize();
+        }
+        if let Some(at) = beside_main(main, capsule) {
+            let _ = capsule.set_position(at);
         }
     }
     for window in both(app) {
         let _ = window.show();
     }
+    if let Some(card) = app.get_webview_window(CARD) {
+        follow_capsule(&card);
+    }
+    let _ = app.emit_to(CARD, SHOWN, ());
     if let Some(main) = main {
         let _ = main.hide();
     }

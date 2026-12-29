@@ -21,6 +21,7 @@ import { folderOf, isWithin, movedPath, noteName } from '@/lib/note-path'
 import type { FolderCount } from '@/lib/tauri-bindings'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
+import { useGraphStore } from './graph/graph-store'
 import type { TreeRow } from './tree'
 
 interface FolderToDelete extends FolderCount {
@@ -29,6 +30,7 @@ interface FolderToDelete extends FolderCount {
 
 export function followMove(from: string, to: string): void {
   useNotesStore.getState().follow(from, to)
+  useGraphStore.getState().follow(from, to)
   followInHistory(from, to)
   const { notePath, setNotePath } = useUIStore.getState()
   if (!notePath) return

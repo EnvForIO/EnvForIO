@@ -49,3 +49,9 @@ export const useCardPapers = create<CardPapers>()((set, get) => ({
     }
   },
 }))
+
+// The card can move between mini mode and a window of its own, and each
+// window has its own store.
+window.addEventListener('storage', event => {
+  if (event.key === KEY) useCardPapers.setState(saved())
+})

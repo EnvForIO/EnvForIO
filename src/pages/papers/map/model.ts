@@ -2,6 +2,7 @@
  * What the picture and the lists of a map share: labels, order, years, and
  * who cites whom.
  */
+import { lengthOf, LONGEST, titleLines } from '@/components/map/title-lines'
 import type { LibraryMap, MapPaper, MapTarget } from '@/lib/tauri-bindings'
 import { authorsShort } from '../format'
 import type { Years } from './shade'
@@ -15,22 +16,10 @@ export function sorted(papers: MapPaper[], by: MapSort): MapPaper[] {
   return [...papers].sort((a, b) => (b[by] ?? -Infinity) - (a[by] ?? -Infinity))
 }
 
-const WIDE =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
-const LINE = 24 // letters in a line of a label
-const LINES = 2
-
-// Words a cut title must not end with.
-const LOOSE =
-  /(\s(a|an|the|of|for|in|on|to|by|with|and|via|using|from|at|over))+$/i
-
-const lengthOf = (text: string) =>
-  [...text].reduce((sum, c) => sum + (WIDE.test(c) ? 2 : 1), 0)
-
 /** A title's name for the paper, if it starts with one: "nnU-Net: a self-…". */
 function nameIn(title: string): string {
   const [name = ''] = title.split(/:\s|\s[–—]\s|：/)
-  const isName = name !== title && lengthOf(name) <= LINE * LINES
+  const isName = name !== title && lengthOf(name) <= LONGEST
   return isName && lengthOf(name) > 2 ? name : title
 }
 
@@ -39,23 +28,7 @@ function nameIn(title: string): string {
  * Not authors and year: those do not tell what it is about.
  */
 export function labelOf({ title }: MapPaper): string[] {
-  const name = nameIn(title.trim())
-  // Words, and characters where there are no spaces between words.
-  const parts = name.match(WIDE.test(name) ? /[\w-]+|\S|\s/g : /\S+/g) ?? []
-  const space = WIDE.test(name) ? '' : ' '
-  const lines: string[] = []
-  for (const part of parts) {
-    const line = lines.at(-1)
-    const longer = line === undefined ? part : line + space + part
-    if (line !== undefined && lengthOf(longer) <= LINE)
-      lines[lines.length - 1] = longer
-    else if (lines.length < LINES) lines.push(part)
-    else {
-      lines[LINES - 1] = `${(lines[LINES - 1] ?? '').replace(LOOSE, '')}…`
-      break
-    }
-  }
-  return lines
+  return titleLines(nameIn(title.trim()))
 }
 
 const MOST_CITED = 8
