@@ -19,6 +19,9 @@ export default defineConfig({
       Number(process.versions.node.split('.')[0]) >= 25
         ? ['--no-experimental-webstorage']
         : [],
+    // The slowest tests take 3 s on a fast PC, over the usual 5 s on CI. One that
+    // runs out of time goes on by itself and spoils those after it.
+    testTimeout: 20_000,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     exclude: [
