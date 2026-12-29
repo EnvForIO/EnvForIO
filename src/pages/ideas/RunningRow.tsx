@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChangeJob } from '@/api/jobs'
 import { duration } from '@/components/monitor/format'
+import { RunCode } from '@/components/monitor/jobs/RunCode'
 import { RunText } from '@/components/monitor/jobs/RunText'
 import { useMachineLabel } from '@/components/monitor/useMachineLabel'
 import { useNow } from '@/hooks/useNow'
@@ -69,6 +70,7 @@ export function RunningRow({
             autoFocus
             onSave={aim => change.mutateAsync({ id: run.id, change: { aim } })}
           />
+          <RunCode run={run} className="px-2 pt-1" />
         </div>
       )}
       <RemoveButton

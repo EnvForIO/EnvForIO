@@ -18,6 +18,7 @@ const program = (pid: number, more: Partial<GpuProcess> = {}): GpuProcess => ({
   mine: false,
   name: '',
   job: 0,
+  code: null,
   ...more,
 })
 const gpu = (index: number, more: Partial<GpuSample> = {}) =>

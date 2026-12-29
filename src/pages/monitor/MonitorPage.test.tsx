@@ -88,6 +88,8 @@ const old: JobRecord = {
   idea: null,
   suggestedIdea: null,
   short: null,
+  code: null,
+  commitBefore: null,
 }
 
 const gpu = (index: number, user: string | null, mine = false) =>
@@ -452,6 +454,34 @@ describe('MonitorPage', () => {
       '1{Enter}'
     )
     expect(commands.changeJob).toHaveBeenCalledWith(5, { aim: 'seed 31' })
+  })
+
+  it('says which code a run was started from, and marks a new commit', async () => {
+    const run: JobRecord = {
+      ...old,
+      commitBefore: 'b'.repeat(40),
+      code: {
+        folder: '/home/me/seg',
+        commit: '9f3c2ab'.padEnd(40, '0'),
+        branch: 'main',
+        changed: 3,
+        readAt: 0,
+      },
+    }
+    const jobs = { status: 'ok' as const, data: [run] }
+    vi.mocked(commands.listEndedJobs).mockResolvedValue(jobs)
+    vi.mocked(commands.listPastJobs).mockResolvedValue(jobs)
+    const user = userEvent.setup()
+    render(<MonitorPage />)
+    const line = '9f3c2ab on main, 3 files changed'
+    await user.click(await screen.findByRole('button', { name: line }))
+    expect(screen.getByText('/home/me/seg')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Past runs' }))
+    const news = await screen.findByText('Commit changed to 9f3c2ab')
+    await user.click(news)
+    expect(news).not.toBeInTheDocument() // said in full below
+    expect(screen.getByRole('button', { name: line })).toBeInTheDocument()
   })
 
   it('offers alerts once, and not again after "Not now"', async () => {

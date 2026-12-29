@@ -90,6 +90,7 @@ export function EndedRun({
       <RunHead
         title={title}
         place={t(job.aim ? 'monitor.runs.script' : 'monitor.runs.place', place)}
+        run={job}
         aim={job.aim}
         ask={t('monitor.runs.askAimEnded')}
         onAim={aim => change.mutateAsync({ id: job.id, change: { aim } })}

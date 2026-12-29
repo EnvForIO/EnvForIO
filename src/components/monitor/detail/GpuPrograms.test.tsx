@@ -14,6 +14,7 @@ const program = (pid: number, more: Partial<GpuProcess>): GpuProcess => ({
   mine: false,
   name: 'secret.py',
   job: 0,
+  code: null,
   ...more,
 })
 

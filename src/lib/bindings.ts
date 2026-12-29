@@ -2609,7 +2609,7 @@ export type GpuProcess = { pid: number; user: string; gpuMemory: number | null; 
  * Run by the account EnvForIO signs in with. Never set on this PC,
  * where Windows also counts the desktop's programs.
  */
-mine: boolean; name: string; job: number }
+mine: boolean; name: string; job: number; code: RunCode | null }
 export type GpuSample = { index: number; 
 /**
  * Names the card itself: this PC and its WSL see the same one. "" if unknown.
@@ -2716,7 +2716,16 @@ lastSeenAt: number; endedAt: number | null; date: string; aim: string; result: s
  * The idea of the script's last run, while this one has none and the
  * user has not said so. Only ever offered.
  */
-suggestedIdea: JobIdea | null; short: ShortRun | null }
+suggestedIdea: JobIdea | null; short: ShortRun | null; 
+/**
+ * None: its folder has no Git, or was not read.
+ */
+code: RunCode | null; 
+/**
+ * The commit of the script's run before, from the same folder, when it
+ * was another one.
+ */
+commitBefore: string | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
 /**
  * The note the user was writing in last.
@@ -3088,6 +3097,16 @@ export type Reviews = { reviews: Review[]; points: ReviewPoint[] }
  * Which round of which conference a new project is for.
  */
 export type RoundRef = { key: string; editionId: string; stage: number }
+/**
+ * The code a run was started from, as Git told it of the folder it runs in.
+ * Read when EnvForIO first saw the run, which can be later than its start:
+ * by then the folder may have moved on.
+ */
+export type RunCode = { folder: string; commit: string; branch: string | null; 
+/**
+ * Tracked files with changes not committed. None: Git did not tell.
+ */
+changed: number | null; readAt: number }
 /**
  * Which past runs to list. Empty: all of them.
  */

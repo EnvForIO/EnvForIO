@@ -15,6 +15,7 @@ import type {
   GpuSample,
   JobRecord,
   MonitorTarget,
+  RunCode,
   Sample,
   SeenJob,
 } from '@/lib/tauri-bindings'
@@ -135,6 +136,7 @@ export interface Job {
   memoryUsed: number
   memoryTotal: number // of its cards
   runningSecs: number | null
+  code: RunCode | null // the first that was read of its programs
 }
 
 /** The user's programs, those of one run together, longest running first. */
@@ -154,6 +156,7 @@ export function myJobs(cards: Card[]): Job[] {
         memoryUsed: 0,
         memoryTotal: 0,
         runningSecs: null,
+        code: null,
       }
       if (!job.gpus.includes(gpu.index)) {
         job.gpus.push(gpu.index)
@@ -164,6 +167,8 @@ export function myJobs(cards: Card[]): Job[] {
       if (process.runningSecs !== null) {
         job.runningSecs = Math.max(job.runningSecs ?? 0, process.runningSecs)
       }
+      const { code } = process
+      if (code && (!job.code || code.readAt < job.code.readAt)) job.code = code
       jobs.set(id, job)
     }
   }

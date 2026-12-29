@@ -13,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::base::MonitorSource;
 use super::process::{hidden, ssh_program};
+use crate::domain::linux_monitor::code::{self, Codes};
 use crate::domain::linux_monitor::compute;
 use crate::domain::linux_monitor::parse::{parse_info, parse_round, Info, Round};
 use crate::entity::monitor::{GpuInfo, MachineInfo, Sample};
@@ -140,7 +141,12 @@ impl RemoteSource {
 fn read_rounds(stdout: impl std::io::Read, shared: &Mutex<Shared>, last_error: &Mutex<String>) {
     let mut section = Vec::new();
     let mut previous: Option<(Round, Instant)> = None;
-    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+    let mut codes = Codes::new();
+    // As bytes: a name that is no UTF-8 must not end the session.
+    for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+        let read_at = i64::try_from(now_ms()).unwrap_or(i64::MAX);
+        let line = line.strip_suffix(b"\r").unwrap_or(&line);
+        let line = code::take(line, read_at, &mut codes);
         match line.as_str() {
             "@sample" => {
                 let mut s = shared.lock().unwrap();
@@ -150,7 +156,8 @@ fn read_rounds(stdout: impl std::io::Read, shared: &Mutex<Shared>, last_error: &
                 section.clear();
             }
             "@end" => {
-                let round = parse_round(&section.join("\n"));
+                let mut round = parse_round(&section.join("\n"));
+                code::attach(&mut round, &mut codes);
                 let now = Instant::now();
                 let mut s = shared.lock().unwrap();
                 let elapsed = previous
@@ -289,6 +296,67 @@ mod tests {
         working.retry();
         working.sample();
         assert_eq!(working.started, first);
+    }
+
+    /// The owner agreed to these questions and no others.
+    #[test]
+    fn the_script_asks_git_these_four_things_only() {
+        let code = unix_lines(SCRIPT);
+        let code = code.lines().map(str::trim).filter(|l| !l.starts_with('#'));
+        let asked: Vec<&str> = code
+            .clone()
+            .filter_map(|l| l.split_once("=$(")?.1.split_once("ask "))
+            .filter_map(|(_, question)| question.split(')').next())
+            .collect();
+        assert_eq!(
+            asked,
+            [
+                "rev-parse --verify HEAD",
+                "symbolic-ref --short -q HEAD",
+                "$NO_LFS status --porcelain --untracked-files=no --ignore-submodules",
+                "rev-parse --show-toplevel",
+            ]
+        );
+        let calls: Vec<&str> = code.filter(|l| l.contains(" git ")).collect();
+        assert_eq!(calls.len(), 2, "looked for, and called in one place");
+        assert!(calls[1].starts_with(
+            "timeout 5 git --no-optional-locks -c core.fsmonitor=false -C \"$DIR\" \"$@\""
+        ));
+        // No filter of the repository may run: it could write into .git.
+        assert!(SCRIPT.contains("$(export GIT_ATTR_SOURCE=$EMPTY; ask $NO_LFS status "));
+        assert!(SCRIPT.contains(
+            "NO_LFS='-c filter.lfs.clean= -c filter.lfs.process= -c filter.lfs.required=false'"
+        ));
+    }
+
+    #[test]
+    fn what_git_says_reaches_the_reading_and_breaks_none() {
+        let commit = "9f3c2ab41d0e7c5582aa0b1c2d3e4f5061728394";
+        let round = |inside: &str| {
+            format!(
+                "@sample\n@stat\ncpu 1 0 1{inside}0 9\n@gpu\n0, A100, 1, 1, 9, 5, 2, 4, 3, 1, GPU-a\n\
+                 @apps\nGPU-a, 42, 1\n@mine\n42 1 1000 python train.py\n@end\n"
+            )
+        };
+        let answer = format!("\x01code\t42\t{commit}\t-\tmain\t/home/me/seg\x02");
+        let read = |text: String| {
+            let shared = Mutex::new(Shared::default());
+            read_rounds(text.as_bytes(), &shared, &Mutex::new(String::new()));
+            let latest = shared.lock().unwrap().latest.clone().unwrap();
+            latest
+        };
+        let plain = read(round(""));
+        assert_eq!(plain.gpus[0].processes[0].code, None);
+        let told = read(round(&answer));
+        assert_eq!(told.cpu, plain.cpu);
+        let code = told.gpus[0].processes[0].code.clone().unwrap();
+        assert_eq!((code.commit.as_str(), code.changed), (commit, None));
+        // It stays in the rounds that follow.
+        let next = read(round(&answer) + &round(""));
+        assert_eq!(
+            next.gpus[0].processes[0].code.as_ref().unwrap().commit,
+            commit
+        );
     }
 
     /// Runs remote.sh through a local `sh -s` (the same path as ssh and

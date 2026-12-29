@@ -1,7 +1,8 @@
 //! What the other runs of the same script say of a run: the idea it may be
-//! for, and whether it was unusually short. The same script is the same name
-//! on the same server account. NOTE: not the same folder, which EnvForIO does
-//! not know: of a command it keeps the script's name only.
+//! for, whether it was unusually short, and whether its commit is another.
+//! The same script is the same name on the same server account. NOTE: not the
+//! same folder, which is known only of runs whose code was read. Commits are
+//! compared within one folder: in another copy a different one is no news.
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -23,6 +24,7 @@ pub fn compare(conn: &Connection, job: &mut JobRecord) -> AppResult<()> {
     if usual_run::names_a_script(&job.name) {
         job.suggested_idea = suggested_idea(conn, job.id)?;
         job.short = short(conn, job)?;
+        job.commit_before = commit_before(conn, job)?;
     }
     Ok(())
 }
@@ -71,6 +73,21 @@ fn short(conn: &Connection, job: &JobRecord) -> AppResult<Option<ShortRun>> {
         .query_map(params![job.id, SURE_MS, last], |r| r.get(0))?
         .collect::<Result<Vec<i64>, _>>()?;
     Ok(usual_run::short(ended_at - job.started_at, &lengths))
+}
+
+/// Of the run started last before this one, among those whose code was read.
+fn commit_before(conn: &Connection, job: &JobRecord) -> AppResult<Option<String>> {
+    let Some(code) = &job.code else {
+        return Ok(None);
+    };
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT r.code_commit {OTHERS}
+          WHERE me.id = ?1 AND r.code_folder = me.code_folder
+            AND (r.started_at, r.id) < (me.started_at, me.id)
+          ORDER BY r.started_at DESC, r.id DESC LIMIT 1"
+    ))?;
+    let before: Option<String> = stmt.query_row(params![job.id], |r| r.get(0)).optional()?;
+    Ok(before.filter(|commit| *commit != code.commit))
 }
 
 #[cfg(test)]
@@ -166,6 +183,35 @@ mod tests {
         assert_eq!(get(&conn, usual).unwrap().short, None);
         let elsewhere = run(&conn, "dgx", "train.py", 40, HOUR / 20);
         assert_eq!(get(&conn, elsewhere).unwrap().short, None);
+    }
+
+    #[test]
+    fn a_commit_is_set_against_that_of_the_run_before_from_the_same_folder() {
+        let conn = open_in_memory();
+        let from = |start: i64, host: &str, folder: &str, commit: &str| {
+            let id = run(&conn, host, "train.py", start, HOUR);
+            conn.execute(
+                "UPDATE jobs SET code_folder = ?2, code_commit = ?3, code_read_at = 0
+                  WHERE id = ?1",
+                params![id, folder, commit],
+            )
+            .unwrap();
+            id
+        };
+        let first = from(0, "lab", "/a", "one");
+        let same = from(10, "lab", "/a", "one");
+        run(&conn, "lab", "train.py", 15, HOUR); // its code was not read
+        from(16, "lab", "/copy", "three");
+        let new = from(20, "lab", "/a", "two");
+        let beside = from(20, "lab", "/a", "two"); // started together
+        let elsewhere = from(30, "dgx", "/a", "four");
+
+        let before = |id| get(&conn, id).unwrap().commit_before;
+        assert_eq!(before(first), None);
+        assert_eq!(before(same), None);
+        assert_eq!(before(new).as_deref(), Some("one"));
+        assert_eq!(before(beside), None);
+        assert_eq!(before(elsewhere), None);
     }
 
     #[test]

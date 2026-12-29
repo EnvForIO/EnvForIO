@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, ToSql};
 use super::{records, row};
 use crate::domain::job_end::{self, Fate, FollowedJob, RunningJob};
 use crate::entity::job::{JobChange, JobRecord, SeenJob};
-use crate::entity::monitor::{MonitorTarget, Sample};
+use crate::entity::monitor::{MonitorTarget, RunCode, Sample};
 use crate::errors::{AppError, AppResult};
 
 /// Shorter runs are tries, not worth an alert.
@@ -52,7 +52,8 @@ fn jobs_where(
 ) -> AppResult<Vec<FollowedJob>> {
     let (kind, name) = row(machine);
     let mut stmt = conn.prepare_cached(&format!(
-        "SELECT id, pid, name, gpus, started_at, last_seen_at, missed_at FROM jobs
+        "SELECT id, pid, name, gpus, started_at, last_seen_at, missed_at,
+                code_commit IS NOT NULL FROM jobs
           WHERE machine_kind = ?1 AND machine_name = ?2 AND {condition}"
     ))?;
     let rows = stmt.query_map(params![kind, name], |r| {
@@ -64,6 +65,7 @@ fn jobs_where(
             started_at: r.get(4)?,
             last_seen_at: r.get(5)?,
             missed_at: r.get(6)?,
+            has_code: r.get(7)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -87,7 +89,10 @@ pub fn follow(
     let mut ended = Vec::new();
     for job in &known {
         match job_end::fate(job, &seen, at) {
-            Fate::Running => touch(conn, job, &seen, at)?,
+            Fate::Running => {
+                touch(conn, job, &seen, at)?;
+                take_code(conn, job, &seen, at)?;
+            }
             Fate::Missing if job.missed_at.is_none() => {
                 conn.execute(
                     "UPDATE jobs SET missed_at = ?2 WHERE id = ?1",
@@ -101,7 +106,8 @@ pub fn follow(
     for job in &seen {
         let is_known = known.iter().any(|k| job_end::is_same(k, job, at));
         if !is_known && !take_up(conn, machine, job, at)? && every {
-            start(conn, machine, job, at)?;
+            let id = start(conn, machine, job, at)?;
+            keep_code(conn, id, job.code.as_ref())?;
         }
     }
     Ok(ended)
@@ -138,6 +144,7 @@ pub fn note(conn: &Connection, seen: &SeenJob, aim: &str) -> AppResult<()> {
         gpus: seen.gpus.clone(),
         members: seen.pids.clone(),
         started_at: seen.started_at,
+        code: None, // comes with the next reading
     };
     let running = unended(conn, &seen.target, true)?;
     let all = jobs_where(conn, &seen.target, "true ORDER BY started_at DESC")?;
@@ -169,7 +176,41 @@ fn take_up(
         params![left.id],
     )?;
     touch(conn, left, std::slice::from_ref(job), at)?;
+    keep_code(conn, left.id, job.code.as_ref())?;
     Ok(true)
+}
+
+/// Git answers some time after a program is first seen, or never.
+fn take_code(conn: &Connection, job: &FollowedJob, seen: &[RunningJob], at: i64) -> AppResult<()> {
+    if job.has_code {
+        return Ok(());
+    }
+    let same = seen.iter().filter(|s| job_end::is_same(job, s, at));
+    let first = same
+        .filter_map(|s| s.code.as_ref())
+        .min_by_key(|c| c.read_at);
+    keep_code(conn, job.id, first)
+}
+
+/// The first one stays: a later one is of a folder that may have moved on.
+fn keep_code(conn: &Connection, id: i64, code: Option<&RunCode>) -> AppResult<()> {
+    let Some(code) = code else {
+        return Ok(());
+    };
+    conn.execute(
+        "UPDATE jobs SET code_folder = ?2, code_commit = ?3, code_branch = ?4,
+                code_changed = ?5, code_read_at = ?6
+          WHERE id = ?1 AND code_commit IS NULL",
+        params![
+            id,
+            code.folder,
+            code.commit,
+            code.branch,
+            code.changed,
+            code.read_at
+        ],
+    )?;
+    Ok(())
 }
 
 /// Still there. Its cards add up: workers start and stop one by one.
@@ -343,6 +384,70 @@ mod tests {
         assert!(alerts::busy(&conn).unwrap().is_empty());
         assert_eq!(ended(&conn).unwrap(), done);
         assert!(dismiss(&conn, &[done[0].id]).unwrap().is_empty());
+    }
+
+    /// `reading` of a job seen for the first time, with what Git told of it.
+    fn with_code(at_ms: u64, secs: u64, code: Option<&RunCode>) -> Sample {
+        let mut sample = reading(at_ms, Some((7, secs)), &[0, 1]);
+        for gpu in &mut sample.gpus {
+            for process in &mut gpu.processes {
+                process.code = code.cloned();
+            }
+        }
+        sample
+    }
+
+    fn code(commit: &str, read_at: i64) -> RunCode {
+        RunCode {
+            folder: "/home/me/seg".into(),
+            commit: commit.into(),
+            branch: Some("main".into()),
+            changed: Some(3),
+            read_at,
+        }
+    }
+
+    #[test]
+    fn a_run_keeps_the_first_code_that_was_read_of_it() {
+        let conn = watched();
+        let read = |sample: &Sample| follow(&conn, &lab(), sample, &[], true).unwrap();
+        let kept = || records::running(&conn).unwrap()[0].code.clone();
+        let (first, later) = (code("aaaaaaa1", 601_000), code("bbbbbbb2", 700_000));
+
+        read(&with_code(600_000, 300, None));
+        assert_eq!(kept(), None);
+        // Git answers a second later, well before the row is touched again.
+        read(&with_code(601_000, 301, Some(&first)));
+        assert_eq!(kept(), Some(first.clone()));
+        read(&with_code(700_000, 400, Some(&later)));
+        read(&with_code(760_000, 460, None));
+        assert_eq!(kept(), Some(first.clone()));
+
+        read(&reading(14 * MIN, None, &[]));
+        let done = read(&reading(15 * MIN, None, &[]));
+        assert_eq!(done[0].code, Some(first));
+        let found = |word| past(&conn, word).unwrap().len();
+        assert_eq!((found("main"), found("AAAAAAA1"), found("aaa")), (1, 1, 0));
+    }
+
+    #[test]
+    fn a_run_written_on_gets_its_code_with_the_next_reading() {
+        let conn = open_in_memory();
+        add(&conn, &lab()).unwrap();
+        let read = |sample: &Sample| follow(&conn, &lab(), sample, &[], false).unwrap();
+        let first = code("aaaaaaa1", 590_000); // before it was written on
+        read(&with_code(600_000, 300, Some(&first)));
+        note(&conn, &seen(600_000, 300), "seed 3").unwrap();
+        read(&with_code(601_000, 301, Some(&first)));
+        assert_eq!(records::running(&conn).unwrap()[0].code, Some(first));
+
+        // Left without code and taken up again: what is found then.
+        conn.execute("UPDATE jobs SET code_commit = NULL", [])
+            .unwrap();
+        forget_all(&conn).unwrap();
+        let later = code("bbbbbbb2", 900_000);
+        read(&with_code(900_000, 600, Some(&later)));
+        assert_eq!(records::running(&conn).unwrap()[0].code, Some(later));
     }
 
     #[test]

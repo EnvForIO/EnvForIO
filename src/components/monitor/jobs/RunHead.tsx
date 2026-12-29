@@ -3,13 +3,16 @@
  * have the same columns: what it is called and where it ran, two times at
  * the right, then room for one icon. A click opens its machine. Pointing at
  * it shows, beside the name, the way to give it a title or to change it, in
- * a field below it.
+ * a field below it. The code it was started from is beside the place, and
+ * unfolds below as well.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PencilIcon } from 'lucide-react'
 import { IconButton } from '@/components/IconButton'
 import { cn } from '@/lib/utils'
+import { CodeFacts, CodeLine } from './RunCode'
+import type { CodeOf } from './run-code'
 import { RunText } from './RunText'
 
 const ON_DEMAND =
@@ -18,6 +21,7 @@ const ON_DEMAND =
 export function RunHead({
   title,
   place,
+  run,
   aim,
   ask,
   asked,
@@ -29,6 +33,7 @@ export function RunHead({
 }: {
   title: string
   place: string
+  run: CodeOf
   aim: string // the title the user gave it
   ask: string // in the empty field
   asked?: string // the field's name for screen readers
@@ -40,6 +45,8 @@ export function RunHead({
 }) {
   const { t } = useTranslation()
   const [writing, setWriting] = useState(false)
+  const [showsCode, setShowsCode] = useState(false)
+  const { code } = run
 
   return (
     <>
@@ -86,7 +93,18 @@ export function RunHead({
                 </IconButton>
               ))}
           </div>
-          <p className="truncate text-xs text-muted-foreground">{place}</p>
+          <div className="flex min-w-0 flex-wrap gap-x-3 text-xs text-muted-foreground">
+            <p className="max-w-full truncate">{place}</p>
+            {code && (
+              <CodeLine
+                code={code}
+                startedAt={run.startedAt}
+                isOpen={showsCode}
+                onToggle={() => setShowsCode(!showsCode)}
+                className="relative" // above the button that covers the line
+              />
+            )}
+          </div>
         </div>
         <span className="min-w-20 shrink-0 text-end">{long}</span>
         <span className="min-w-32 shrink-0 text-end text-xs text-muted-foreground">
@@ -108,6 +126,14 @@ export function RunHead({
             onSave={onAim}
           />
         </div>
+      )}
+      {code && showsCode && (
+        <CodeFacts
+          code={code}
+          startedAt={run.startedAt}
+          commitBefore={run.commitBefore}
+          className="px-2 pt-0.5 pb-2.5"
+        />
       )}
     </>
   )

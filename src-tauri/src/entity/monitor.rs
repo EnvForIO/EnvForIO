@@ -58,6 +58,20 @@ pub struct MemorySample {
     pub swap_total: u64,
 }
 
+/// The code a run was started from, as Git told it of the folder it runs in.
+/// Read when EnvForIO first saw the run, which can be later than its start:
+/// by then the folder may have moved on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RunCode {
+    pub folder: String,         // of the repository, on the machine
+    pub commit: String,         // in full
+    pub branch: Option<String>, // None: none checked out
+    /// Tracked files with changes not committed. None: Git did not tell.
+    pub changed: Option<u32>,
+    pub read_at: i64, // Unix milliseconds
+}
+
 /// A compute program on a GPU: PID, user, VRAM and run time. The user is
 /// empty when no source on the machine tells it. Only the user's own
 /// programs are named, and never with their arguments.
@@ -71,8 +85,9 @@ pub struct GpuProcess {
     /// Run by the account EnvForIO signs in with. Never set on this PC,
     /// where Windows also counts the desktop's programs.
     pub mine: bool,
-    pub name: String, // "train.py"; "" unless `mine`
-    pub job: u32,     // the same for the programs of one run; 0 unless `mine`
+    pub name: String,          // "train.py"; "" unless `mine`
+    pub job: u32,              // the same for the programs of one run; 0 unless `mine`
+    pub code: Option<RunCode>, // once read; only of `mine`
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Type)]

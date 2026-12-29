@@ -151,6 +151,7 @@ export type {
   ReviewPoint,
   Reviews,
   RoundRef,
+  RunCode,
   RunFilter,
   Sample,
   Score,

@@ -305,6 +305,7 @@ GPU-aaa, 777, [N/A]
                 mine: true,
                 name: "train.py".into(),
                 job: 4200,
+                code: None,
             }
         );
         // Hidden from ps (hidepid): the user comes from root's gpustat cache.
