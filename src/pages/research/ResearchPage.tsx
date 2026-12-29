@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { Section, Summary } from '@/components/ui/ledger'
+import { useWithSubmissions } from '@/pages/submissions/around/overview'
 import { useUIStore } from '@/store/ui-store'
 import { DeadlineList } from './Deadlines'
 import { StartHere } from './StartHere'
@@ -38,6 +39,7 @@ export function ResearchPage() {
   const today = useToday()
   const { data: o } = useResearchOverview()
   const openPage = useUIStore(state => state.openPage)
+  const deadlines = useWithSubmissions(o?.deadlines, today)
 
   const exportAll = () => {
     if (!today) return
@@ -65,7 +67,7 @@ export function ResearchPage() {
         }))
     : []
   const hasIdeas = o?.byStatus.some(([, count]) => count > 0)
-  const isFirstDay = !hasIdeas && o?.deadlines.length === 0
+  const isFirstDay = !hasIdeas && deadlines.length === 0
 
   return (
     <div className="pane flex h-full flex-col pt-(--page-top)">
@@ -123,7 +125,7 @@ export function ResearchPage() {
                       title={t('research.deadlines')}
                       className="max-[1149px]:order-1"
                     >
-                      <DeadlineList deadlines={o.deadlines} today={today} />
+                      <DeadlineList deadlines={deadlines} today={today} />
                     </Section>
                   )}
                   {o.problems.length > 0 && (

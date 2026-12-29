@@ -86,12 +86,15 @@ function newsOf(idea: Idea, around: Around, t: TFunction): string | null {
 export function listLine(
   idea: Idea,
   around: Around,
-  t: TFunction
+  t: TFunction,
+  where?: string // its paper is: "AAMAS 2027, reviews out"
 ): { when: When | null; news: string | null } {
   const isShelved = isPastDeadlines(idea.status) || idea.status === 'OnHold'
-  const due = whenOf(idea, around, t)
+  const due = where ? { text: where, urgency: null } : whenOf(idea, around, t)
   if (isShelved) {
-    const text = [t(`ideas.status.${idea.status}`), due?.text]
+    // Where the paper is says that it was submitted.
+    const isSaid = where !== undefined && idea.status === 'Submitted'
+    const text = [!isSaid && t(`ideas.status.${idea.status}`), due?.text]
     return {
       when: { text: text.filter(Boolean).join(', '), urgency: null },
       news: null,

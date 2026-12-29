@@ -1,5 +1,5 @@
 /**
- * The papers, ideas, tasks and runs that have every typed word, and the notes with
+ * The papers, ideas, submissions, tasks and runs that have every typed word, and the notes with
  * them in their name; the best few of each. Everything but the notes
  * and runs is already in memory once the palette is open, so it is there with the key
  * that was pressed. What a note or an idea says is found as a sentence instead
@@ -18,6 +18,7 @@ import type { Task, TextPart } from '@/lib/tauri-bindings'
 import { NO_FILTER } from '@/pages/ideas/status'
 import { bestMatches } from '@/pages/papers/library'
 import { useLibrary } from '@/pages/papers/use-library'
+import { useSubmissionGroup } from '@/pages/submissions/around/palette'
 import type { Group } from './rows'
 import { ideaRow, noteRow, paperRow, runRow, taskRow } from './thing-rows'
 
@@ -35,6 +36,7 @@ export function useThings(search: string): Group[] {
   const { data: notes } = useNoteSearch(search)
   // By title, result, script, machine and idea, newest first.
   const { data: runs = [] } = usePastJobs({ ...EVERY_RUN, search }, EACH)
+  const submissions = useSubmissionGroup(search, EACH)
   if (search.trim() === '') return []
 
   const projectOf = (task: Task) =>
@@ -86,6 +88,7 @@ export function useThings(search: string): Group[] {
       rank: foundIdeas[0]?.rank ?? 4,
       rows: foundIdeas.map(({ thing }) => ideaRow(thing, t)),
     },
+    submissions,
     {
       id: 'tasks',
       rank: foundTasks[0]?.rank ?? 4,

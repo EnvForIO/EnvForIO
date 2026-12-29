@@ -2,7 +2,8 @@
  * The top of a project's page: its name, then one line with how it is doing,
  * when it is due and how much is done. The rest (dates, hours, today's
  * share, the pace, a conference's round) is behind "Details", and Export and
- * Delete in the "..." menu. A project linked from an idea has a line back to it.
+ * Delete in the "..." menu. A project linked from an idea has a line
+ * back to it, and one a paper was sent from a line to that.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +33,8 @@ import { ExportDialog } from '@/pages/export/ExportDialog'
 import { ProjectHealthBadge } from '@/pages/plans/ProjectHealthBadge'
 import { dateWith, daysTo, fullDate } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
+import { ProjectPaper } from '@/pages/submissions/around/ProjectPaper'
+import { useIsSent } from '@/pages/submissions/around/use-is-sent'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { ProjectDialog } from './ProjectDialog'
 import { ProjectFacts } from './ProjectFacts'
@@ -107,6 +110,7 @@ export function ProjectHeader({ project }: { project: Project }) {
       </div>
 
       <FromIdea projectId={project.id} />
+      <ProjectPaper projectId={project.id} />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui text-muted-foreground">
         <ProjectHealthBadge projectId={project.id} />
@@ -145,16 +149,18 @@ export function ProjectHeader({ project }: { project: Project }) {
   )
 }
 
-/** "Due Jan 12, 15 days left"; the days only while work is left. */
+/** "Due Jan 12, 15 days left"; the days only while work is left, and
+ *  nothing is late once its paper was sent. */
 function Deadline({ project }: { project: Project }) {
   const { t } = useTranslation()
   const today = useToday()
   const health = useProjectHealth().data?.find(h => h.projectId === project.id)
+  const isMet = useIsSent(project) || health?.health === 'Done'
   if (!project.deadline || !today) return null
   const days = daysTo(project.deadline, today)
   // Today and tomorrow say it themselves.
   const left =
-    health?.health === 'Done' || days === 0 || days === 1
+    (days < 0 ? isMet : health?.health === 'Done') || days === 0 || days === 1
       ? null
       : days < 0
         ? t('projects.daysOver', { count: -days })
@@ -162,10 +168,7 @@ function Deadline({ project }: { project: Project }) {
   return (
     <span
       {...tip(fullDate(project.deadline))}
-      className={cn(
-        'tabular-nums',
-        days < 0 && health?.health !== 'Done' && 'text-destructive'
-      )}
+      className={cn('tabular-nums', days < 0 && !isMet && 'text-destructive')}
     >
       {[dateWith(t, 'due', project.deadline, today), left]
         .filter(Boolean)

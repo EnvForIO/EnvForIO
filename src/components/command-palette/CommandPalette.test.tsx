@@ -139,6 +139,7 @@ it('finds every Research tab under "research"', async () => {
     'ResearchOverview',
     'IdeasResearch',
     'LibraryResearch',
+    'SubmissionsResearch',
   ])
 })
 

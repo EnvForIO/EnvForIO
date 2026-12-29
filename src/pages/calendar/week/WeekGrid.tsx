@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useScaled } from '@/hooks/use-scaled'
 import type { CalendarEvent, Task } from '@/lib/tauri-bindings'
 import { usePlaceTask } from '@/api/calendar'
+import type { DayMark } from '@/pages/submissions/around/marks'
 import { DayCell } from '../DayCell'
 import { DayHours } from './DayHours'
 import { DAY, isWholeDay, taskSpan, eventSpan, type Block } from './lay-out'
@@ -23,6 +24,7 @@ interface Props {
   days: string[]
   today: string
   eventsOn: (date: string) => CalendarEvent[]
+  marksOn: (date: string) => DayMark[] // on top, also those with an hour
   tasksOn: (date: string) => Task[]
   notes: Map<string, string>
   overrides: Map<string, number>
@@ -31,7 +33,7 @@ interface Props {
 }
 
 export function WeekGrid({ days, today, eventsOn, tasksOn, ...props }: Props) {
-  const { notes, overrides, colors, onOpen } = props
+  const { marksOn, notes, overrides, colors, onOpen } = props
   const place = usePlaceTask()
   const scroller = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0) // of what is in sight, px
@@ -56,11 +58,14 @@ export function WeekGrid({ days, today, eventsOn, tasksOn, ...props }: Props) {
     return {
       date,
       blocks,
+      marks: marksOn(date),
       events: its.filter(isWholeDay),
       tasks: tasks.filter(task => !isTimed(task, date)),
     }
   })
-  const most = Math.max(...week.map(d => d.events.length + d.tasks.length))
+  const most = Math.max(
+    ...week.map(d => d.marks.length + d.events.length + d.tasks.length)
+  )
   const hasNote = days.some(date => notes.has(date))
   const lines = Math.min(MOST_ON_TOP, most + (hasNote ? 1 : 0))
   const top = Math.max(leastTop, head + chip * lines)
@@ -97,7 +102,7 @@ export function WeekGrid({ days, today, eventsOn, tasksOn, ...props }: Props) {
         className="sticky top-0 z-10 -ms-(--page-pad) grid grid-cols-7 gap-x-2 bg-background ps-(--page-pad)"
         style={{ height: top }}
       >
-        {week.map(({ date, events: whole, tasks }) => (
+        {week.map(({ date, events: whole, tasks, marks }) => (
           <DayCell
             key={date}
             date={date}
@@ -106,6 +111,7 @@ export function WeekGrid({ days, today, eventsOn, tasksOn, ...props }: Props) {
             tall={false}
             tasks={tasks}
             events={whole}
+            marks={marks}
             note={notes.get(date)}
             override={overrides.get(date)}
             colors={colors}

@@ -15,12 +15,14 @@ import { useCardAlert } from './api/card-request'
 import { useJobAlerts } from './api/jobs'
 import { useNotesSync } from './api/notes'
 import { useTaskSync } from './api/tasks'
+import { useSubmissionNotices } from './pages/submissions/around/use-submission-news'
 
 function App() {
   useSquareCornersEffect()
   useReportUse()
   useJobAlerts()
   useCardAlert()
+  useSubmissionNotices()
   useNotesSync() // refetch when notes are saved or changed by another program
   useTaskSync() // refetch when the Todo Duo widgets change tasks
 

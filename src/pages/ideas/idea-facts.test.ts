@@ -56,6 +56,15 @@ describe('listLine', () => {
     expect(line({ lastRunAt, openProblems: 2 })).toBe('2 open questions')
   })
 
+  it('says where its paper is instead of the deadline', () => {
+    const where = 'AAMAS 2027, reviews out'
+    const said = (status: Idea['status']) =>
+      listLine(idea({ status, venue: 'AAMAS' }), around, t, where).when?.text
+    expect(said('Submitted')).toBe(where)
+    expect(said('Writing')).toBe(where)
+    expect(said('Done')).toBe(`Done, ${where}`)
+  })
+
   it('says when it was touched, or where it ended', () => {
     expect(line({})).toBe('last touched Dec 19')
     expect(line({ status: 'Submitted', venue: 'CVPR 2027' })).toBe(

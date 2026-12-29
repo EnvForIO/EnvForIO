@@ -24,6 +24,7 @@ import { isEnter } from '@/lib/keys'
 import type { Idea } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import type { IdeaSection } from '@/store/ui-store'
+import { StatusOffer } from '@/pages/submissions/around/IdeaPaper'
 import { IdeaFacts } from './IdeaFacts'
 import { IdeaLinkedFrom } from './IdeaLinkedFrom'
 import { IdeaLinks } from './IdeaLinks'
@@ -95,6 +96,7 @@ function Page({
         stepsOpen={stepsOpen}
         onSteps={() => setStepsOpen(!stepsOpen)}
       />
+      <StatusOffer idea={idea} />
       {stepsOpen && (
         <div className="mt-1 mb-3">
           <IdeaSteps idea={idea} steps={parts.steps} />

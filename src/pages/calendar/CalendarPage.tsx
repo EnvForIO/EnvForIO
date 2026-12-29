@@ -4,7 +4,7 @@
  * Drag tasks between days and the list; double-click or right-click a day
  * for its note, its available time and a new task. Events of outside
  * calendars (ICS links and files, "Calendars" button, or drop a file) show
- * above tasks. A week is shown as hours (`week/WeekGrid`).
+ * above tasks, and the dates of submissions above both (`submissions/around`). A week is shown as hours (`week/WeekGrid`).
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,6 +38,7 @@ import { CalendarsDialog } from './CalendarsDialog'
 import { IcsImport } from './import/IcsImport'
 import { WeekGrid } from './week/WeekGrid'
 import { dayEnd, dayStart, eventsBeside } from './events'
+import { useMarks } from '@/pages/submissions/around/use-marks'
 import { ExportDialog } from '@/pages/export/ExportDialog'
 
 const MODES: CalendarMode[] = ['week', 'weeks', 'month']
@@ -86,9 +87,10 @@ function CalendarBody({ today }: { today: string }) {
           )
     )
   const eventsFor = (date: string) => eventsBeside(events, tasks, date)
+  const marksOn = useMarks(today, range.from, tasksOn)
   const month = parseDate(current).getMonth()
   const countOn = (date: string) =>
-    tasksOn(date).length + eventsFor(date).length
+    marksOn(date).length + tasksOn(date).length + eventsFor(date).length
 
   return (
     <div className="flex h-full flex-col">
@@ -161,6 +163,7 @@ function CalendarBody({ today }: { today: string }) {
               days={range.weeks.flat()}
               today={today}
               eventsOn={eventsFor}
+              marksOn={marksOn}
               tasksOn={tasksOn}
               notes={noteOn}
               overrides={overrideOn}
@@ -187,6 +190,7 @@ function CalendarBody({ today }: { today: string }) {
                   tall={false}
                   tasks={tasksOn(date)}
                   events={eventsFor(date)}
+                  marks={marksOn(date)}
                   note={noteOn.get(date)}
                   override={overrideOn.get(date)}
                   colors={colors}
