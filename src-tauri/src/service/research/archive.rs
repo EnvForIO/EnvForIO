@@ -1,5 +1,7 @@
 //! Every idea and paper as one JSON file: each idea with its notes, steps,
-//! links, todos, problems, log and attached papers, then the paper library.
+//! links, todos, problems, log and attached papers, then the paper library
+//! and the submissions. The words of reviews are not in it: they are
+//! confidential, and the file may be passed on.
 //! Read-only: EnvForIO does not import it back.
 
 use rusqlite::Connection;
@@ -7,10 +9,12 @@ use serde::Serialize;
 
 use crate::entity::idea::{Idea, IdeaLink, IdeaStep, Tag};
 use crate::entity::paper::{Paper, PaperRelation};
+use crate::entity::submission::{Review, ReviewPoint, Submission, SubmissionEvent};
 use crate::errors::{AppError, AppResult};
 use crate::service::ideas::notes::{self, IdeaLog, IdeaProblem, IdeaTodo};
 use crate::service::ideas::query::{self as ideas, IdeaFilter};
 use crate::service::papers::query::{self as papers, PaperFilter};
+use crate::service::submissions;
 
 // Kept from before the rename to EnvForIO, so older archives still read.
 const FORMAT: &str = "envio-research";
@@ -39,6 +43,18 @@ pub struct IdeaRecord {
     pub papers: Vec<AttachedPaper>,
 }
 
+/// `text` of a review and `quote` of a point are always null.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionRecord {
+    #[serde(flatten)]
+    pub submission: Submission,
+    pub history: Vec<SubmissionEvent>,
+    pub reviews: Vec<Review>,
+    #[serde(rename = "reviewPoints")] // `points` is how many
+    pub points: Vec<ReviewPoint>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Archive {
@@ -48,6 +64,21 @@ pub struct Archive {
     pub tags: Vec<Tag>,
     pub ideas: Vec<IdeaRecord>,
     pub papers: Vec<Paper>,
+    pub submissions: Vec<SubmissionRecord>,
+}
+
+fn submissions(conn: &Connection) -> AppResult<Vec<SubmissionRecord>> {
+    let all = submissions::query::list(conn)?.into_iter();
+    all.map(|submission| {
+        let id = submission.id;
+        Ok(SubmissionRecord {
+            submission,
+            history: submissions::query::events(conn, id)?,
+            reviews: submissions::reviews::rows(conn, id)?,
+            points: submissions::points::rows(conn, id)?,
+        })
+    })
+    .collect()
 }
 
 pub fn archive(conn: &Connection, exported_at: &str) -> AppResult<Archive> {
@@ -80,6 +111,7 @@ pub fn archive(conn: &Connection, exported_at: &str) -> AppResult<Archive> {
         tags: ideas::tags(conn)?,
         ideas: records,
         papers: papers::list(conn, &PaperFilter::default())?,
+        submissions: submissions(conn)?,
     })
 }
 

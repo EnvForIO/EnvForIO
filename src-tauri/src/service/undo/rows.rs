@@ -61,11 +61,15 @@ impl Row {
 
     pub fn key(&self) -> Key {
         // created_at has nanoseconds, and nothing changes it. A tag cannot
-        // be renamed. NOTE: modules have neither.
+        // be renamed. NOTE: modules, submission_events,
+        // submission_dates and review_points
+        // have neither.
         let stamp = match self.table.as_str() {
             "tags" => "name",
             "feed_items" => "guid",
             "jobs" => "started_at",
+            // When it was added, in ms; its `key` changes with its text.
+            "submission_reviews" => "sort_order",
             _ => "created_at",
         };
         Key {

@@ -672,7 +672,7 @@ async saveImage(path: string, bytes: number[]) : Promise<Result<null, AppError>>
 }
 },
 /**
- * Every idea and paper as one JSON file.
+ * Every idea, paper and submission as one JSON file.
  */
 async exportResearchJson(path: string) : Promise<Result<null, AppError>> {
     try {
@@ -1163,6 +1163,271 @@ async createConferenceProject(input: ProjectInput, phases: PhaseInput[], round: 
 async getProjectRound(projectId: number) : Promise<Result<ProjectRound | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_project_round", { projectId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * All of them, those that no longer count too; the last sent first.
+ */
+async listSubmissions() : Promise<Result<Submission[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_submissions") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getSubmission(id: number) : Promise<Result<Submission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_submission", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addSubmission(sent: NewSubmission) : Promise<Result<Submission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_submission", { sent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeSubmission(id: number, change: SubmissionChange) : Promise<Result<Submission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_submission", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Notes what the site says now, or what the user did.
+ */
+async noteSubmission(id: number, noted: Noted) : Promise<Result<NotedSubmission, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_submission", { id, noted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the change's id, for Undo.
+ */
+async deleteSubmission(id: number) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_submission", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listSubmissionEvents(id: number) : Promise<Result<SubmissionEvent[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_submission_events", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addSubmissionDate(submissionId: number, date: SubmissionDateInput) : Promise<Result<SubmissionDate, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_submission_date", { submissionId, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeSubmissionDate(id: number, date: SubmissionDateInput) : Promise<Result<SubmissionDate, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_submission_date", { id, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the change's id, for Undo.
+ */
+async deleteSubmissionDate(id: number) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_submission_date", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Another day for a step that was noted, other words for its decision, and
+ * another date for what it asked: None is no date.
+ */
+async changeSubmissionEvent(id: number, date: string, decision: string, dueAt: number | null) : Promise<Result<SubmissionEvent, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_submission_event", { id, date, decision, dueAt }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a step noted by mistake: the paper is as if it had never been
+ * noted. Returns the change's id, for Undo.
+ */
+async deleteSubmissionEvent(id: number) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_submission_event", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async guessVenue(venue: string) : Promise<Result<VenueGuess, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("guess_venue", { venue }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Reads reviewers and scores out of a pasted text; keeps nothing.
+ */
+async readReviews(text: string) : Promise<Result<ReviewDraft[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_reviews", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getReviews(submissionId: number) : Promise<Result<Reviews, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_reviews", { submissionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addReviews(submissionId: number, reviews: ReviewDraft[]) : Promise<Result<Reviews, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_reviews", { submissionId, reviews }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keeps pasted reviews: `added` are new, `found` are there already. One undo
+ * step; returns the change's id for it, None when nothing changed.
+ */
+async keepReviews(submissionId: number, added: ReviewDraft[], found: FoundReview[]) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_reviews", { submissionId, added, found }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeReview(id: number, change: ReviewChange) : Promise<Result<Review, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_review", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteReview(id: number) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_review", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The words of the reviews and the passages; scores, points and replies stay.
+ */
+async deleteReviewTexts(submissionId: number) : Promise<Result<Reviews, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_review_texts", { submissionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The file with the words of reviews was damaged and is kept here now. Only
+ * the first time this is asked.
+ */
+async takeLostReviews() : Promise<Result<string | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("take_lost_reviews") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addPoint(point: NewPoint) : Promise<Result<ReviewPoint, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_point", { point }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changePoint(id: number, change: PointChange) : Promise<Result<ReviewPoint, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_point", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deletePoint(id: number) : Promise<Result<number, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_point", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the change's id, for Undo; none if there was no task.
+ */
+async deleteTaskOfPoint(id: number) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_task_of_point", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async movePoints(submissionId: number, ids: number[]) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("move_points", { submissionId, ids }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getSubmissionNews() : Promise<Result<SubmissionNews, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_submission_news") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The user does not want to be asked about this project again, or about this
+ * idea in it.
+ */
+async declineSubmission(projectId: number, ideaId: number | null) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("decline_submission", { projectId, ideaId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2032,6 +2297,13 @@ async openCalendarDay(date: string) : Promise<void> {
     await TAURI_INVOKE("open_calendar_day", { date });
 },
 /**
+ * Leave mini mode for a submission's page (a paper on the Duo card), or with
+ * None for all of them.
+ */
+async openSubmission(id: number | null) : Promise<void> {
+    await TAURI_INVOKE("open_submission", { id });
+},
+/**
  * Bring the main window back on My Day (the tray menu's today row).
  */
 async openMyDay() : Promise<void> {
@@ -2177,6 +2449,10 @@ start_page?: StartPage;
  * How large all text is, in every window. Missing in files saved before it existed.
  */
 text_size?: TextSize }
+/**
+ * Where the user's name stands. Corresponding is told apart from it.
+ */
+export type AuthorPlace = "First" | "Second" | "Middle" | "Last"
 export type Backup = { name: string; kind: BackupKind; madeAt: number; size: number }
 export type BackupKind = "daily" | "update" | "restore"
 /**
@@ -2287,6 +2563,10 @@ export type FolderCount = { notes: number; others: number }
 export type ForecastDay = { date: string; minutes: number; capacity: number | null; meetings: number }
 export type FoundCards = { server: MonitorTarget; cards: FreeCard[]; at: number }
 export type FoundGroup = { total: number; best: FoundSentence[] }
+/**
+ * What a pasted text says of a review that is there already.
+ */
+export type FoundReview = { review: number; changes: ReviewChange[] }
 export type FoundSentence = { id: string; kind: SentenceKind; sentence: TextPart[]; 
 /**
  * What stands around it in the same text; "" where nothing does.
@@ -2572,6 +2852,20 @@ relinked: number;
  * read or written, or it is not certain that it is a link.
  */
 notRelinked: string[] }
+/**
+ * What the user has to do next.
+ */
+export type Need = "Reply" | "Revise" | "SendFinal" | "ChooseNext"
+export type NewPoint = { submissionId: number; reviewId: number | null; title: string; quote: string }
+/**
+ * A new submission. Only the first four have to be given.
+ */
+export type NewSubmission = { title: string; venue: string; kind: VenueKind; submittedOn: string; publisher: string; number: string; site: string; ideaId: number | null; projectId: number | null; previousId: number | null; author: AuthorPlace; isCorresponding: boolean; round: number; decisionOn: [string | null, string | null]; dates: SubmissionDateInput[]; 
+/**
+ * The venue has asked for a revision, which the user is writing: until the
+ * open Revise date in `dates`, if there is one.
+ */
+toRevise: boolean }
 export type NewTask = { title: string; view: TaskView; projectId: number | null; moduleId: number | null; ideaId?: number | null; scheduledDate: string | null; dueDate: string | null; estimate: string | null }
 export type NoteHit = { path: string; name: TextPart[]; 
 /**
@@ -2611,6 +2905,19 @@ otherVersion: string | null }
  * All folders and notes, sorted by path.
  */
 export type NoteTree = { folders: string[]; notes: string[] }
+/**
+ * `since`: the day it changed, today unless said. `look_on`: when to look
+ * again.
+ */
+export type Noted = { step: Step; since: string | null; lookOn: string | null }
+/**
+ * A submission after a step.
+ */
+export type NotedSubmission = { submission: Submission; 
+/**
+ * The change's id, for Undo; None when nothing changed.
+ */
+undo: number | null }
 export type NotesFolder = { path: string; name: string }
 /**
  * Something that happened to the user's files and that they must know.
@@ -2653,6 +2960,7 @@ recent: NotesFolder[]; notices: NotesNotice[] }
 export type OpenNote = { session: number; path: string; text: string }
 export type OpenProblem = { id: number; ideaId: number; ideaTitle: string; problem: string }
 export type OpenTodo = { id: number; ideaId: number; ideaTitle: string; title: string; dueDate: string | null }
+export type OtherSubmission = { id: number; venue: string; outcome: VenueOutcome | null }
 /**
  * How the user judges a run. EnvForIO cannot tell a success from a crash.
  */
@@ -2688,6 +2996,17 @@ export type PhaseEnd = { id: number; endDate: string }
  */
 export type PhaseInput = { name: string; endDate: string | null; budget: string | null }
 export type PlanningSettings = { dayStart: string; level: boolean; earliestFirst: boolean }
+export type PointChange = { title: string } | 
+/**
+ * The passage it is about; "" = none.
+ */
+{ quote: string } | { state: PointState } | { reply: string } | { sameAs: number | null } | { run: number | null } | 
+/**
+ * Makes a subtask of the reply's task, or takes it away again.
+ */
+{ asTask: boolean }
+export type PointRun = { id: number; title: string; result: string }
+export type PointState = "ToDo" | "Done" | "WontDo"
 export type Project = { id: number; name: string; color: string; template: string; startDate: string | null; deadline: string | null; bufferDays: number; planDate: string | null; isArchived: boolean; sortOrder: number; taskCount: number; doneCount: number; estimateMinutes: number; doneEstimateMinutes: number }
 export type ProjectHealth = { projectId: number; ratio: number; samples: number; remaining: number; predictedRemaining: number; neededPerDay: number | null; health: Health; 
 /**
@@ -2736,6 +3055,35 @@ export type RecoveryError =
  */
 export type Rescued = { backupOf: number | null; kept: string | null }
 export type ResearchOverview = { byStatus: ([IdeaStatus, number])[]; unfinished: number; openTodos: number; openProblems: number; toRead: number; active: Idea[]; deadlines: Deadline[]; todos: OpenTodo[]; problems: OpenProblem[] }
+export type Review = { id: number; round: number; reviewer: string; recommendation: string; 
+/**
+ * Of an area chair or an editor: its score is the submission's `overall`
+ * and not in the average.
+ */
+isMeta: boolean; score: number | null; scoreBefore: number | null; confidence: number | null; confidenceMax: number | null; 
+/**
+ * None: deleted, or a restored backup is older than the texts.
+ */
+text: string | null }
+export type ReviewChange = { reviewer: string } | { recommendation: string } | 
+/**
+ * The old score is kept beside the new one.
+ */
+{ score: number | null } | { confidence: [number | null, number | null] } | { text: string }
+/**
+ * One review as read from a pasted text, to be checked before it is kept.
+ */
+export type ReviewDraft = { reviewer: string; recommendation: string; 
+/**
+ * Not a reviewer's: a meta review, an editor's words, the letter itself.
+ */
+isMeta: boolean; score: number | null; scoreMax: number | null; confidence: number | null; confidenceMax: number | null; text: string }
+export type ReviewPoint = { id: number; reviewId: number | null; title: string; quote: string | null; state: PointState; reply: string; sameAs: number | null; 
+/**
+ * The venue it was taken along from, if any.
+ */
+from: string | null; run: PointRun | null; taskId: number | null }
+export type Reviews = { reviews: Review[]; points: ReviewPoint[] }
 /**
  * Which round of which conference a new project is for.
  */
@@ -2760,16 +3108,31 @@ export type Sample = { atMs: number; cpu: CpuSample; memory: MemorySample; gpus:
  * Why there are no readings: the connection failed or closed.
  */
 error: string | null }
+export type Score = { reviewer: string; score: number; before: number | null }
 /**
  * A running job as the Monitor page shows it, to write on it also where
  * nothing follows it (alerts off).
  */
 export type SeenJob = { target: MonitorTarget; pids: number[]; name: string; gpus: number[]; startedAt: number | null; seenAt: number }
+export type SentProject = { projectId: number; name: string; venue: string; deadline: string; 
+/**
+ * One entry for each idea of the project that has no submission yet.
+ */
+idea: JobIdea | null; 
+/**
+ * Where the idea's paper was turned down last. The new submission goes on
+ * from it, with the same place among the authors.
+ */
+previous: OtherSubmission | null; author: AuthorPlace; isCorresponding: boolean }
 export type SentenceKind = "Highlight" | 
 /**
  * What the user wrote on a highlight, or beside the text of a PDF.
  */
 "Comment" | "ReadingNotes" | "Note" | "Idea" | "Run" | 
+/**
+ * A point to answer a review with, its reply, or the submission's note.
+ */
+"Submission" | 
 /**
  * A paper's own text.
  */
@@ -2787,7 +3150,11 @@ export type SentencePlace =
  * Reading notes; `after` is the text up to the sentence's end, to find
  * the place again.
  */
-{ type: "paper"; id: number; after: string } | { type: "note"; path: string; after: string } | { type: "idea"; id: number; part: IdeaPart } | { type: "run"; id: number; ended: boolean }
+{ type: "paper"; id: number; after: string } | { type: "note"; path: string; after: string } | { type: "idea"; id: number; part: IdeaPart } | { type: "run"; id: number; ended: boolean } | 
+/**
+ * The page of a submission.
+ */
+{ type: "submission"; id: number }
 /**
  * How long the last runs of the same script took, beside one that was much
  * shorter. The rule is in `domain::usual_run`.
@@ -2810,6 +3177,95 @@ export type Stats = { from: string; to: string; done: number; minutes: number; p
  * Why what is too much cannot go to another day.
  */
 export type Stays = "Needed" | "Timed" | "Projects"
+/**
+ * What the user says the site says now, or what they did. Each is kept
+ * with its day.
+ */
+export type Step = { type: "NoChange" } | { type: "WithEditor" } | { type: "InReview" } | 
+/**
+ * `reply`: the authors may answer, until `due_at` if it is known.
+ */
+{ type: "ReviewsOut"; reply: boolean; dueAt: number | null } | { type: "ReplySent" } | { type: "RevisionAsked"; dueAt: number | null; decision: string } | { type: "RevisionSent" } | { type: "Accepted"; dueAt: number | null; decision: string } | { type: "FinalSent" } | { type: "Rejected"; decision: string } | { type: "Withdrawn" } | { type: "LetRest" } | { type: "WroteToEditor" } | { type: "Coauthor"; hasIt: boolean }
+/**
+ * One paper at one venue, as the list and its page show it.
+ */
+export type Submission = { id: number; title: string; venue: string; kind: VenueKind; publisher: string; number: string; site: string; idea: JobIdea | null; projectId: number | null; 
+/**
+ * The one before it, at the venue that turned it down.
+ */
+previous: OtherSubmission | null; 
+/**
+ * The one after it. Then this one no longer counts.
+ */
+next: OtherSubmission | null; author: AuthorPlace; isCorresponding: boolean; submittedOn: string; stage: SubmissionStage; stageSince: string; round: number; outcome: VenueOutcome | null; decision: string; dates: SubmissionDate[]; needs: Need | null; dueAt: number | null; 
+/**
+ * The day to finish on: that of `due_at`, or the one before when it
+ * ends at night.
+ */
+finishOn: string | null; withCoauthor: boolean; 
+/**
+ * It is the user's turn: something is needed and no coauthor does it.
+ */
+isMyTurn: boolean; 
+/**
+ * In the totals. Not turned down, withdrawn or sent on.
+ */
+counts: boolean; notedAt: number; lookOn: string | null; wroteEditorOn: string | null; reviewsOn: string | null; decisionFrom: string | null; decisionTo: string | null; reviewsIn: number | null; reviewsOf: number | null; scores: Score[]; average: number | null; scoreMax: number | null; overall: number | null; overallMax: number | null; note: string; taskId: number | null; 
+/**
+ * Turned down, and its idea is in the project of another conference now:
+ * that one, "BETA 2027".
+ */
+plannedFor: string | null; points: number; pointsDone: number }
+/**
+ * One edit of a submission's facts; one field at a time, so that a text
+ * saved late cannot undo a choice made meanwhile.
+ */
+export type SubmissionChange = { round: number } | 
+/**
+ * The last one, also in its line of the history.
+ */
+{ decision: string } | { title: string } | { venue: string } | { kind: VenueKind } | { publisher: string } | { number: string } | { site: string } | { idea: number | null } | { author: AuthorPlace } | { corresponding: boolean } | { submittedOn: string } | { dueAt: number | null } | { reviewsOn: string | null } | 
+/**
+ * From one day to another; the second None: one day.
+ */
+{ decisionOn: [string | null, string | null] } | { reviewCount: [number | null, number | null] } | { scoreMax: number | null } | { overall: [number | null, number | null] } | { note: string }
+/**
+ * A date the user added.
+ */
+export type SubmissionDate = { id: number; submissionId: number; kind: SubmissionDateKind; name: string; day: string; dueAt: number | null; 
+/**
+ * The day to finish on: `day`, or the one before when it ends at night.
+ */
+finishOn: string; doneOn: string | null; 
+/**
+ * The step in the history that sent it, though the venue had not asked:
+ * the two are one thing. None: the user ticked it, or it is open.
+ */
+sentBy: number | null }
+export type SubmissionDateInput = { kind: SubmissionDateKind; name: string; day: string; dueAt: number | null; doneOn: string | null }
+/**
+ * What a date of the user's is for: something the venue will ask for (a
+ * `Need`), known before it does, or anything else.
+ */
+export type SubmissionDateKind = "Reply" | "Revise" | "SendFinal" | "Other"
+export type SubmissionEvent = { id: number; date: string; what: string; detail: string; 
+/**
+ * What the venue decided, in its words: "Major revision"; "" = none said.
+ */
+decision: string }
+/**
+ * What My Day has to say about submissions.
+ */
+export type SubmissionNews = { 
+/**
+ * To look at today: the day asked for has come, or the venue's own.
+ */
+toLook: number[]; 
+/**
+ * Projects whose paper deadline has gone by without a submission.
+ */
+toAsk: SentProject[] }
+export type SubmissionStage = "Submitted" | "WithEditor" | "InReview" | "ReviewsOut" | "ReplySent" | "Revision" | "RevisionSent" | "Decided"
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
 /**
@@ -2890,6 +3346,12 @@ newer: boolean;
  * The page to download from: the release, or the releases list.
  */
 url: string }
+/**
+ * What can be told from a venue's name.
+ */
+export type VenueGuess = { kind: VenueKind | null; publisher: string; site: string }
+export type VenueKind = "Conference" | "Journal"
+export type VenueOutcome = "Accepted" | "Rejected" | "Withdrawn"
 /**
  * Minutes per weekday, Monday first; None = no limit.
  */

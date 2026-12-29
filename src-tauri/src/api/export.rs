@@ -38,7 +38,7 @@ pub fn export_ics(state: State<'_, AppState>, scope: ExportScope, path: String) 
     write(&path, format::ics(&rows, &stamp).as_bytes())
 }
 
-/// Every idea and paper as one JSON file.
+/// Every idea, paper and submission as one JSON file.
 #[tauri::command]
 #[specta::specta]
 pub fn export_research_json(state: State<'_, AppState>, path: String) -> AppResult<()> {

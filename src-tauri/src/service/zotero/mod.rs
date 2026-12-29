@@ -18,8 +18,8 @@ pub mod mutation;
 pub mod query;
 mod texts;
 
+use std::ops::DerefMut;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::MutexGuard;
 
 use rusqlite::Connection;
 
@@ -34,8 +34,8 @@ use crate::service::find::index::Index;
 /// the last reading as it was. `lock` is not held during the requests;
 /// `disconnects` counts the disconnects, to notice one made during them;
 /// `tell` hears how far the texts of the papers are.
-pub async fn refresh<'a>(
-    lock: impl Fn() -> MutexGuard<'a, Connection>,
+pub async fn refresh<C: DerefMut<Target = Connection>>(
+    lock: impl Fn() -> C,
     disconnects: &AtomicU64,
     base: &str,
     index: &Index,

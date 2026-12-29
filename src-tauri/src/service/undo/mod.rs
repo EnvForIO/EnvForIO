@@ -1,5 +1,5 @@
-//! Undo for changes to tasks and projects, and for deleting tasks, ideas and
-//! their parts, papers and modules.
+//! Undo for changes to tasks, projects and submissions, and for deleting
+//! those, ideas and their parts, papers and modules.
 //!
 //! A change is remembered as what it changed (`edited`), a deletion as the
 //! rows it took (`removed`). The list lives in memory and holds the last 50
@@ -101,10 +101,13 @@ impl UndoStack {
         // Also after an error: some changes are several writes, and what was
         // written before it can be undone.
         match before.compare(conn) {
-            Ok(Some(edited)) => {
-                self.push(label, Did::Edited(edited));
+            Ok((edited, gone)) => {
+                let gone = gone.into_iter().map(Did::Removed);
+                let did: Vec<Did> = gone.chain(edited.map(Did::Edited)).collect();
+                if !did.is_empty() {
+                    self.push(label, did);
+                }
             }
-            Ok(None) => {}
             Err(e) => log::error!("no undo for {label}: {e}"),
         }
         result
@@ -132,25 +135,42 @@ impl UndoStack {
         ids: &[i64],
         remove: impl FnOnce(&Connection) -> AppResult<()>,
     ) -> AppResult<i64> {
+        self.remove_parts(conn, label, &[(table, ids)], remove)
+    }
+
+    /// The same for rows of several tables. None may go with another's.
+    pub fn remove_parts(
+        &mut self,
+        conn: &mut Connection,
+        label: &str,
+        parts: &[(&str, &[i64])],
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<i64> {
         let tx = conn.transaction()?;
-        let mut removed = collect_all(&tx, table, ids)?;
-        if removed.is_timed() {
+        let collect = || -> AppResult<Vec<Removed>> {
+            let parts = parts.iter().filter(|(_, ids)| !ids.is_empty());
+            parts
+                .map(|(table, ids)| collect_all(&tx, table, ids))
+                .collect()
+        };
+        let mut removed = collect()?;
+        if removed.iter().any(Removed::is_timed) {
             // Back later, a running timer would count the time in between,
             // or be the second one running.
             timer::stop(&tx)?;
-            removed = collect_all(&tx, table, ids)?;
+            removed = collect()?;
         }
         remove(&tx)?;
         tx.commit()?;
-        Ok(self.push(label, Did::Removed(removed)))
+        Ok(self.push(label, removed.into_iter().map(Did::Removed).collect()))
     }
 
-    fn push(&mut self, label: &str, did: Did) -> i64 {
+    fn push(&mut self, label: &str, did: Vec<Did>) -> i64 {
         self.last_id += 1; // also after `clear`: an old toast finds nothing
         self.changes.push(Change {
             id: self.last_id,
             label: label.into(),
-            did: vec![did],
+            did,
             failed: false,
         });
         if self.changes.len() > LIMIT {
@@ -262,42 +282,68 @@ impl UndoStack {
             without: Vec::new(),
             references: Vec::new(),
         };
-        for did in &change.did {
+        let restored = change.did.iter().filter_map(|did| match did {
+            Did::Restored(roots) => Some(roots.as_slice()),
+            _ => None,
+        });
+        let mut came_back = Vec::new(); // titles
+        let mut restored: Vec<&[Key]> = restored.collect(); // deleted together
+                                                            // Rows come back before the edits that refer to them, and go after the
+                                                            // edits that let go of them.
+        let mut did: Vec<&Did> = change.did.iter().collect();
+        did.sort_by_key(|did| match did {
+            Did::Removed(_) => 0,
+            Did::Edited(_) => 1,
+            Did::Restored(_) => 2,
+        });
+        for did in did {
             match did {
                 Did::Edited(edited) => {
+                    // It may refer to rows that came back under other ids.
+                    let mut edited = edited.clone();
+                    edited.renumber(&references(&tx)?, &done.new_ids);
                     let (back, removed) = edited.undo(&tx)?;
-                    let titles = if back.is_empty() {
+                    let is_alone = change.did.len() == 1;
+                    if back.is_empty() && removed.is_empty() && is_alone {
+                        return Err(AppError::invalid("it has been changed or deleted since"));
+                    }
+                    if !back.is_empty() {
+                        done.titles.extend(back.titles(&tx)?);
+                    } else if !removed.is_empty() {
                         done.outcome = UndoOutcome::Gone;
-                        removed.iter().flat_map(Removed::titles).collect()
-                    } else {
-                        back.titles(&tx)?
-                    };
-                    done.titles.extend(titles);
+                        done.titles.extend(removed.iter().flat_map(Removed::titles));
+                    }
+                    done.opposite.extend(removed.into_iter().map(Did::Removed));
                     if !back.is_empty() {
                         done.opposite.push(Did::Edited(back));
                     }
-                    done.opposite.extend(removed.into_iter().map(Did::Removed));
                 }
                 Did::Removed(removed) => {
                     self.check_order(change, removed)?;
+                    // The parts put back before it may have other ids now.
+                    let mut removed = removed.clone();
+                    removed.renumber(&references(&tx)?, &done.new_ids);
                     let restored = removed.restore(&tx)?;
                     done.opposite
                         .push(Did::Restored(removed.roots_as(&restored.new_ids)));
-                    // Among edits, it is only a part of the change.
-                    if change.did.iter().all(|d| matches!(d, Did::Removed(_))) {
-                        done.outcome = UndoOutcome::Back;
-                        done.titles.extend(removed.titles());
-                    }
+                    came_back.extend(removed.titles());
                     done.new_ids.extend(restored.new_ids);
                     done.without.extend(restored.without);
                 }
-                Did::Restored(roots) => {
-                    let removed = delete_again(&tx, roots)?;
-                    done.outcome = UndoOutcome::Gone;
-                    done.titles.extend(removed.titles());
-                    done.opposite.push(Did::Removed(removed));
+                Did::Restored(_) if restored.is_empty() => {} // with the first
+                Did::Restored(_) => {
+                    for removed in delete_again(&tx, &std::mem::take(&mut restored))? {
+                        done.outcome = UndoOutcome::Gone;
+                        done.titles.extend(removed.titles());
+                        done.opposite.push(Did::Removed(removed));
+                    }
                 }
             }
+        }
+        // Among edits, they are only a part of the change.
+        if done.titles.is_empty() && !came_back.is_empty() {
+            done.outcome = UndoOutcome::Back;
+            done.titles = came_back;
         }
         done.references = references(&tx)?;
         tx.commit()?;

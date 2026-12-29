@@ -31,6 +31,7 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     desktop::monitor::start(app, machines);
     desktop::notices::listen(app);
     desktop::refresh::start(app);
+    desktop::submissions::start(app);
     desktop::notes::start(app)?;
     // Its commands need all that is managed above.
     let windows = app.config().app.windows.clone();

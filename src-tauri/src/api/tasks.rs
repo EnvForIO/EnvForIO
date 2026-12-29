@@ -14,6 +14,8 @@ use crate::service::tasks::mutation::{self, TaskStage, TaskUpdate};
 use crate::service::tasks::query::{self, DayCompletion, TaskView};
 use crate::service::undo::Undone;
 
+use super::submissions::forget_unused;
+
 /// Today as EnvForIO counts it (from the day start, midnight by default), 'YYYY-MM-DD'.
 /// The UI uses it to show "My Day" and overdue dates without its own day logic.
 #[tauri::command]
@@ -182,10 +184,12 @@ pub fn list_items(
 pub fn undo(state: State<'_, AppState>, change: Option<i64>) -> AppResult<Option<Undone>> {
     let mut db = state.db();
     let mut stack = state.undo_stack();
-    match change {
+    let undone = match change {
         Some(id) => stack.undo_one(&mut db, id).map(Some),
         None => stack.undo(&mut db),
-    }
+    }?;
+    forget_unused(&state, &db);
+    Ok(undone)
 }
 
 /// The id of the most recent change, if any.

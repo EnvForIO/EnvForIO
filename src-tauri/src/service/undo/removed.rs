@@ -100,25 +100,38 @@ pub fn collect_all(conn: &Connection, table: &str, ids: &[i64]) -> AppResult<Rem
     Ok(removed)
 }
 
-/// Deletes rows that an undo had put back, with all that goes with them.
-pub fn delete_again(tx: &Connection, roots: &[Key]) -> AppResult<Removed> {
-    let mut ids = Vec::new();
-    for key in roots {
-        ids.extend(find(tx, key)?.map(|row| row.id));
+/// Deletes rows that an undo had put back, with all that goes with them. All
+/// `parts` are read before the first goes: they may refer to each other.
+pub fn delete_again(tx: &Connection, parts: &[&[Key]]) -> AppResult<Vec<Removed>> {
+    let mut found: Vec<(&str, Vec<i64>)> = Vec::new();
+    for roots in parts {
+        let mut ids = Vec::new();
+        for key in *roots {
+            ids.extend(find(tx, key)?.map(|row| row.id));
+        }
+        if let Some(key) = roots.first().filter(|_| !ids.is_empty()) {
+            found.push((&key.table, ids));
+        }
     }
-    let Some(Key { table, .. }) = roots.first().filter(|_| !ids.is_empty()) else {
+    if found.is_empty() {
         return Err(AppError::invalid("it is already gone"));
-    };
-    let mut removed = collect_all(tx, table, &ids)?;
-    if removed.is_timed() {
-        timer::stop(tx)?; // see `UndoStack::remove_all`
-        removed = collect_all(tx, table, &ids)?;
     }
-    for id in ids {
-        for r in references(tx)?
-            .iter()
-            .filter(|r| r.to == *table && !r.cascade)
-        {
+    let collect = || -> AppResult<Vec<Removed>> {
+        let all = found.iter();
+        all.map(|(table, ids)| collect_all(tx, table, ids))
+            .collect()
+    };
+    let mut removed = collect()?;
+    if removed.iter().any(Removed::is_timed) {
+        timer::stop(tx)?; // see `UndoStack::remove_parts`
+        removed = collect()?;
+    }
+    let references = references(tx)?;
+    for (table, id) in found
+        .iter()
+        .flat_map(|(table, ids)| ids.iter().map(move |id| (table, id)))
+    {
+        for r in references.iter().filter(|r| r.to == *table && !r.cascade) {
             // The schema does not do this for every table, see `references`.
             let sql = format!(
                 "UPDATE {0} SET {1} = NULL WHERE {1} = ?1",

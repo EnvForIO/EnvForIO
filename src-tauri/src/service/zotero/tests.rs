@@ -162,7 +162,8 @@ impl Zotero {
                     request.push(byte[0]);
                 }
                 let request = String::from_utf8(request).unwrap().to_lowercase();
-                if let Some(during) = during.lock().unwrap().take() {
+                let now = during.lock().unwrap().take();
+                if let Some(during) = now {
                     during();
                 }
                 let reply = answer(&library.lock().unwrap(), &request);

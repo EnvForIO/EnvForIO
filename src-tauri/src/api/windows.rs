@@ -4,6 +4,7 @@
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
 use crate::desktop::duo;
+use crate::desktop::notices::OPEN_SUBMISSION;
 
 /// Keep the Todo Duo sticky on top of other windows, or not.
 #[tauri::command]
@@ -38,6 +39,15 @@ pub fn close_mini_mode(app: AppHandle) {
 #[specta::specta]
 pub fn open_calendar_day(app: AppHandle, date: String) {
     duo::open_calendar_day(&app, &date);
+}
+
+/// Leave mini mode for a submission's page (a paper on the Duo card), or with
+/// None for all of them.
+#[tauri::command]
+#[specta::specta]
+pub fn open_submission(app: AppHandle, id: Option<i64>) {
+    duo::leave_mini_mode(&app);
+    let _ = app.emit_to("main", OPEN_SUBMISSION, id);
 }
 
 /// Bring the main window back on My Day (the tray menu's today row).

@@ -10,8 +10,9 @@ use crate::config::AppState;
 use crate::db::backup::{self, Backup, BackupProblem};
 use crate::db::rescue::Rescued;
 use crate::desktop::monitor::Monitor;
+use crate::domain::day;
 use crate::errors::{AppError, AppResult};
-use crate::service::{machines, settings};
+use crate::service::{machines, settings, submissions};
 
 /// Newest first.
 #[tauri::command]
@@ -54,6 +55,13 @@ pub fn restore_backup(
     settings::apply(&db)?;
     // Jobs running back then would now be reported as just ended.
     machines::jobs::forget_all(&db)?;
+    // Its reviews are not in the backup, and its reminders are old news.
+    let now = Local::now().timestamp_millis();
+    submissions::reminders::skip_past(&db, day::day_of_ms(now), now)?;
+    let used = submissions::texts::used(&db)?;
+    if let Err(e) = state.reviews.after_restore(&used, now) {
+        log::warn!("the texts of reviews were not looked through: {e}");
+    }
     let machines = machines::list(&db)?;
     drop(db);
     monitor.set_machines(machines);

@@ -16,6 +16,7 @@ use crate::domain::today_hours::{beside_line, leave_out, Listed};
 use crate::entity::task::Task;
 use crate::errors::AppResult;
 use crate::service::capacity::CapacityTable;
+use crate::service::submissions::projects::sent;
 use crate::service::tasks::query::{self, TaskView};
 
 const WHOLE_DAY: i64 = 24 * 60; // minutes
@@ -148,16 +149,22 @@ pub(super) fn today_hours(
 }
 
 /// The open tasks that something they belong to needs by `date`: the parent task's
-/// due date, the end of their phase or the project's deadline.
+/// due date, the end of their phase or the project's deadline (see `work` for
+/// a project whose paper is sent).
 fn bound_by(conn: &Connection, date: &str) -> AppResult<HashSet<i64>> {
-    let mut stmt = conn.prepare(
+    let sent: Vec<String> = sent(conn)?.iter().map(i64::to_string).collect();
+    let sent = sent.join(", ");
+    let mut stmt = conn.prepare(&format!(
         "SELECT t.id FROM tasks t
          LEFT JOIN tasks parent ON parent.id = t.parent_id
          LEFT JOIN modules m ON m.id = t.module_id
          LEFT JOIN projects p ON p.id = t.project_id
          WHERE t.done_at IS NULL
-           AND (parent.due_date <= ?1 OR m.end_date <= ?1 OR p.deadline <= ?1)",
-    )?;
+           AND (parent.due_date <= ?1
+                OR (m.end_date <= ?1
+                    AND NOT (m.end_date <= p.deadline AND p.id IN ({sent})) IS TRUE)
+                OR (p.deadline <= ?1 AND p.id NOT IN ({sent})))"
+    ))?;
     let ids = stmt.query_map([date], |r| r.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
 }

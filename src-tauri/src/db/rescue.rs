@@ -14,8 +14,10 @@ use specta::Type;
 
 use super::backup::{self, Backup, TIME};
 use super::trouble::Kind;
+use crate::domain::day::day_of_ms;
 use crate::errors::{AppError, AppResult};
 use crate::service::machines::jobs;
+use crate::service::submissions::reminders;
 
 /// What SQLite keeps next to a database, itself ("") included.
 pub const PARTS: [&str; 4] = ["", "-journal", "-wal", "-shm"];
@@ -67,6 +69,8 @@ pub fn restore(path: &Path, backup: &Backup, now: DateTime<Local>) -> AppResult<
     let prepared = backup::prepare(&folder, backup)?;
     // Jobs running back then would now be reported as just ended.
     jobs::forget_all(&prepared.source)?;
+    let ms = now.timestamp_millis();
+    reminders::skip_past(&prepared.source, day_of_ms(ms), ms)?;
     let side = prepared.close();
     let flushed = fs::OpenOptions::new().write(true).open(side.path());
     flushed

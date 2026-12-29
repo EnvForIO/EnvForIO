@@ -88,7 +88,13 @@ tauri-plugin-window-state = "2"
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
 
+# The database's lock taken in the head of an `if let` or `match` lasts to its
+# end: taking it again in there froze EnvForIO.
+[lints.clippy]
+significant_drop_in_scrutinee = "deny"
+
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tempfile = "3"
 
 # Optimize for smaller binary size in release builds
