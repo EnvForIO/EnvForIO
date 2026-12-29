@@ -56,6 +56,7 @@ Every window loads `index.html?window=<name>`; `src/main.tsx` reads the paramete
 | `main`                    | `tauri.conf.json`                      | `src/windows/main`       |
 | `quick-pane`              | `src-tauri/src/commands/quick_pane.rs` | `src/windows/quick-pane` |
 | `duo-capsule`, `duo-card` | `src-tauri/src/desktop/duo.rs`         | `src/windows/duo`        |
+| `card-*` (taken out)      | `src-tauri/src/desktop/cards/`         | `src/windows/duo`        |
 | `tray-menu`               | `src-tauri/src/desktop/tray_menu.rs`   | `src/windows/tray-menu`  |
 
 The tray icon (`src-tauri/src/desktop/tray.rs`) keeps the app running when the main window is closed: closing `main` hides it, and Quit is in the tray menu. The menu is the `tray-menu` window (`tray_menu.rs`), drawn in the app's own style rather than as a native Win32 menu; Linux keeps a native menu because its tray sends no click events.
@@ -70,6 +71,9 @@ Windows talk through Tauri events:
 | `notes-changed`, `note-saved`                           | `src-tauri/src/desktop/notes.rs`   | `useNotesSync` refetches notes                 |
 | `jobs-ended`                                            | `src-tauri/src/desktop/monitor.rs` | Main window notifies, refetches the ended jobs |
 | `card-request-over`                                     | `src-tauri/src/desktop/monitor.rs` | Main window notifies, shows what was found     |
+| `cards-changed`                                         | `src-tauri/src/desktop/cards/`     | `useCards` refetches which cards are out       |
+| `machines-changed`                                      | `src-tauri/src/api/monitor.rs`     | The GPUs card refetches the machines           |
+| `open-monitor`                                          | `src-tauri/src/api/windows.rs`     | Main window opens Monitor or a machine         |
 | `backups-changed`, `calendars-changed`, `feeds-changed` | `src-tauri/src/desktop/refresh.rs` | `useInvalidateOn` refetches the queries        |
 
 ## Security

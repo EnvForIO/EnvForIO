@@ -1,7 +1,8 @@
 /**
  * The tray's right-click menu (`src-tauri/src/desktop/tray_menu.rs` makes
  * the window). From the top: the running timer with a stop button, My Day
- * with its open tasks, quick add, then the window, mini mode and Quit.
+ * with its open tasks, quick add, then the window, mini mode, the cards on
+ * the desktop if there are any, and Quit.
  *
  * The window is transparent; the panel is drawn here with the same surface
  * as the app's right-click menus, with a margin for its shadow. The page
@@ -16,11 +17,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   AppWindowIcon,
+  LayersIcon,
   PictureInPicture2Icon,
   PlusIcon,
   PowerIcon,
   SunIcon,
 } from 'lucide-react'
+import { useCards } from '@/api/cards'
 import { taskKeys, useTaskSync, useTasks } from '@/api/tasks'
 import { useRunningTimer, useStopTimer } from '@/api/timer'
 import { StopIcon } from '@/components/StopIcon'
@@ -110,6 +113,7 @@ export function TrayMenu() {
   const panel = useRef<HTMLDivElement>(null)
   const { data: myDay = [] } = useTasks('MyDay')
   const open = countOpen(myDay)
+  const hasCardsOut = useCards()?.some(card => card.isOut)
 
   // Fit the window to the panel, plus the margin around it.
   useEffect(() => {
@@ -164,6 +168,13 @@ export function TrayMenu() {
           label={t('trayMenu.mini')}
           onClick={choose(commands.enterMiniMode)}
         />
+        {hasCardsOut && (
+          <Item
+            icon={LayersIcon}
+            label={t('trayMenu.cards')}
+            onClick={choose(commands.showCards)}
+          />
+        )}
         <div className={menuSeparatorClass} />
         <Item
           icon={PowerIcon}

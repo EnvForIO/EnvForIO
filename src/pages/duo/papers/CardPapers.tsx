@@ -123,7 +123,6 @@ export function CardPapers({ today }: { today: string }) {
           </button>
         </span>
       </div>
-      {/* Only here: the other tabs are as they were. */}
       <Tips />
     </div>
   )

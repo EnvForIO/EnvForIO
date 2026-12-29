@@ -696,6 +696,13 @@ async getResearchOverview() : Promise<Result<ResearchOverview, AppError>> {
 async monitorWatch(on: boolean) : Promise<void> {
     await TAURI_INVOKE("monitor_watch", { on });
 },
+/**
+ * The same for a card on the desktop: every machine twice a minute, unless
+ * another window watches closer.
+ */
+async monitorGlance(on: boolean) : Promise<void> {
+    await TAURI_INVOKE("monitor_glance", { on });
+},
 async monitorLatest() : Promise<MachineSample[]> {
     return await TAURI_INVOKE("monitor_latest");
 },
@@ -2310,6 +2317,60 @@ async openMyDay() : Promise<void> {
     await TAURI_INVOKE("open_my_day");
 },
 /**
+ * Leave mini mode for the Monitor page, at one machine or at its start (the
+ * GPU card).
+ */
+async openMonitor(target: MonitorTarget | null) : Promise<void> {
+    await TAURI_INVOKE("open_monitor", { target });
+},
+/**
+ * The four cards: which have a window of their own, and which stay on top.
+ */
+async listCards() : Promise<CardState[]> {
+    return await TAURI_INVOKE("list_cards");
+},
+/**
+ * Take a card out of mini mode into its own window, showing `day`
+ * ("YYYY-MM-DD") if one is picked. Async: on Windows a window made on the
+ * main thread by a command waits for itself.
+ */
+async takeOutCard(card: DeskCard, day: string | null) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("take_out_card", { card, day }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Close a card's window; the card is a tab of mini mode again.
+ */
+async putCardBack(card: DeskCard) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("put_card_back", { card }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keep a card's window on top of the others, or not.
+ */
+async setCardPinned(card: DeskCard, isPinned: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_card_pinned", { card, isPinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Bring the cards out from under other windows (the tray menu).
+ */
+async showCards() : Promise<void> {
+    await TAURI_INVOKE("show_cards");
+},
+/**
  * The tray menu page's height in logical px; the window fits it and stays
  * anchored at the cursor. Does nothing on Linux, which keeps a native menu.
  */
@@ -2476,6 +2537,10 @@ found: FoundCards | null;
  * Over without: `until` has passed.
  */
 expired: boolean }
+/**
+ * What the pages know of a card.
+ */
+export type CardState = { card: DeskCard; isOut: boolean; isPinned: boolean }
 export type CardWish = { count: number; memoryGb: number | null; servers: MonitorTarget[] }
 export type CheckIns = { 
 /**
@@ -2525,6 +2590,7 @@ export type DayOverride = { date: string; minutes: number }
 export type DayResult = { date: string; line: number; done: number; met: boolean }
 export type Deadline = { kind: DeadlineKind; id: number; title: string; detail: string; date: string; daysLeft: number }
 export type DeadlineKind = "Idea" | "Project" | "Task" | "Conference"
+export type DeskCard = "todo" | "month" | "papers" | "gpus"
 export type DiskIoSample = { read: number; written: number }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
 export type DuoFont = "system" | "serif" | "mono"

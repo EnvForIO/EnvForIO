@@ -9,6 +9,7 @@ macro_rules! github_repo {
 }
 
 pub mod busy;
+pub mod card_place;
 pub mod conference;
 pub mod day;
 pub mod duration;

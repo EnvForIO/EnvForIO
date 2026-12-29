@@ -13,8 +13,8 @@ pub trait MonitorSource: Send {
     /// `error` set.
     fn sample(&mut self) -> Option<Sample>;
 
-    /// Read this many seconds apart from now on (1 at first). Only a remote
-    /// source cares: it starts a new session.
+    /// Read this many seconds apart from now on (1 at first), however often
+    /// `sample` is called. A remote source starts a new session for it.
     fn every(&mut self, _seconds: u64) {}
 
     /// The user asks to try again: a remote source that is waiting after a

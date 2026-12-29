@@ -30,7 +30,7 @@ The button at the top of the sidebar folds it to a row of icons. Drag the gap be
 
 Settings → Appearance has the theme and the **Text size**: Small, Default or Large, for all windows.
 
-Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode** and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
+Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode**, **Show cards** (if a card of mini mode has its own window) and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
 
 | Shortcut     | Action                                                                       |
 | ------------ | ---------------------------------------------------------------------------- |
@@ -94,7 +94,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 
 The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small window: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
 
-The card has three tabs:
+The card has four tabs. In a narrow card they are signs instead of words; point at one for its name.
 
 - **Tasks**: the day's tasks (today's are those of My Day), with an add box that plans the new task for that day, and above them its events from your calendars; those that are over are behind **2 over**. Click an event to open the day in the main window.
 - **Month**: the month calendar.
@@ -102,11 +102,25 @@ The card has three tabs:
   - **Dots**: deadlines that day (projects and tasks due, so a conference project's deadline and abstract too).
   - **Click** a day to list it below and to set the Tasks tab to it.
   - **Double-click** a day to open the main calendar there.
-- **Submissions**: how many papers you have, how many are in review and accepted, and up to five of them with what is next: the day something is due, "Finish Wed" before a deadline at night, or how long you have waited. Point at a paper for all of it, also your role, which the dots show; click it to open its page in the main window. In a narrow card the tab is a paper plane, and with **Back to today** beside the day it may be gone until you are back.
+- **Submissions**: how many papers you have, how many are in review and accepted, and up to five of them with what is next: the day something is due, "Finish Wed" before a deadline at night, or how long you have waited. Point at a paper for all of it, also your role, which the dots show; click it to open its page in the main window.
   - **Which papers**: by itself the card shows what needs you first, then what has the next date. **Choose papers** lets you tick up to five and put them in your order (the arrows, or Alt+Up and Alt+Down); **Automatic** goes back. A paper you sent on to another venue stays, with the new one. If a paper that is not on the card needs you, the card says "1 more needs you".
   - **What others may see**: the card never says what a venue decided, and no scores unless you tick **Show scores**. **Hide titles** shows the venue and the number instead.
+- **GPUs**: how many GPUs of your machines are free, busy and yours, a line for each machine with a block per GPU (dark blue-green is yours, pale blue-green someone else's, green free), and your runs with how long they have taken. Point at a machine for the numbers of its free GPUs; click it, or a run, to open it in Monitor.
+  - While you see this card, EnvForIO reads your machines every 30 seconds, over one SSH connection each. With Monitor open it is every second, as always. When neither is on the screen, they are read only for alerts and for a request for free GPUs.
+  - Your first three runs stand above the machines, however many there are.
+  - A machine that has not been read for a minute and a half shows its last reading in gray with its time ("as of 14:05"), and one that does not answer says so; neither is counted. **Try again** knocks at once.
 
-Settings → Appearance sets its background, font and text size; its text also follows the text size of the whole app.
+### Cards in their own windows
+
+The button at the end of the card's top line, an arrow out of a square, gives the open tab a window of its own: Tasks, Month, Submissions and GPUs can each stand anywhere on your desktop. Drag a card by its top line and its edges.
+
+- The cards stay when you go back to the main window, and they are there again when EnvForIO starts, in the same place and size. If their screen is gone, they come to your main screen.
+- The **pin** keeps a card on top of other windows. **Show cards** in the tray menu brings all of them out from under other windows; it is there while a card has its own window.
+- The **cross** puts a card back into mini mode. The next time it opens where it stood. A task you have half typed goes along.
+- A day you click in Month is the day of Tasks, wherever the two are. A card in its own window shows today again the next morning.
+- Others may see your desktop: the GPUs card shows the names of your servers and the titles of your runs.
+
+Settings → Appearance sets the background, font and text size of mini mode and of all cards; their text also follows the text size of the whole app.
 
 ## Projects and the safety line
 
@@ -382,5 +396,5 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
-  - Theme, language, shortcuts and the look of mini mode are kept in another file and are not part of it.
+  - Theme, language, shortcuts, the look of mini mode and the places of its cards are kept in other files and are not part of it.
   - The words of the reviews you pasted are not part of it either (see Submissions).

@@ -4,20 +4,31 @@
 
 use std::sync::Arc;
 
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 
 use crate::config::AppState;
-use crate::desktop::monitor::Monitor;
+use crate::desktop::monitor::{Monitor, Pace};
 use crate::entity::monitor::{MachineInfo, MachineSample, MonitorTarget};
 use crate::errors::AppResult;
 use crate::providers::monitor::targets;
 use crate::service::machines;
 
+/// The machines, or who the user is on them, are others now.
+const MACHINES_CHANGED: &str = "machines-changed";
+
 /// The calling window starts or stops showing readings.
 #[tauri::command]
 #[specta::specta]
 pub fn monitor_watch(window: WebviewWindow, monitor: State<'_, Arc<Monitor>>, on: bool) {
-    monitor.watch(window.label(), on);
+    monitor.watch(window.label(), on.then_some(Pace::Live));
+}
+
+/// The same for a card on the desktop: every machine twice a minute, unless
+/// another window watches closer.
+#[tauri::command]
+#[specta::specta]
+pub fn monitor_glance(window: WebviewWindow, monitor: State<'_, Arc<Monitor>>, on: bool) {
+    monitor.watch(window.label(), on.then_some(Pace::Glance));
 }
 
 #[tauri::command]
@@ -60,24 +71,28 @@ pub fn list_machines(state: State<'_, AppState>) -> AppResult<Vec<MonitorTarget>
 #[tauri::command]
 #[specta::specta]
 pub fn add_machine(
+    app: AppHandle,
     state: State<'_, AppState>,
     monitor: State<'_, Arc<Monitor>>,
     target: MonitorTarget,
 ) -> AppResult<Vec<MonitorTarget>> {
     let list = machines::add(&state.db(), &target)?;
     monitor.set_machines(list.clone());
+    let _ = app.emit(MACHINES_CHANGED, ());
     Ok(list)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn remove_machine(
+    app: AppHandle,
     state: State<'_, AppState>,
     monitor: State<'_, Arc<Monitor>>,
     target: MonitorTarget,
 ) -> AppResult<Vec<MonitorTarget>> {
     let list = machines::remove(&state.db(), &target)?;
     monitor.set_machines(list.clone());
+    let _ = app.emit(MACHINES_CHANGED, ());
     Ok(list)
 }
 
@@ -90,8 +105,15 @@ pub fn list_my_names(state: State<'_, AppState>) -> AppResult<Vec<String>> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_my_name(state: State<'_, AppState>, name: String, on: bool) -> AppResult<Vec<String>> {
-    machines::me::set(&state.db(), &name, on)
+pub fn set_my_name(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    on: bool,
+) -> AppResult<Vec<String>> {
+    let names = machines::me::set(&state.db(), &name, on)?;
+    let _ = app.emit(MACHINES_CHANGED, ());
+    Ok(names)
 }
 
 /// The machines that tell the user when a job of theirs ends.

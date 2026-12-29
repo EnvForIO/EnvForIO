@@ -8,7 +8,7 @@ Plugins are registered in `src-tauri/src/lib.rs`. Their permissions are in `src-
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `single-instance`   | A second launch focuses the existing main window                                                                          | Rust only                                                |
 | `autostart`         | "Launch at login" (starts in the tray, `AUTOSTART_ARG`)                                                                   | `preferences/panes/LaunchAtLogin.tsx`                    |
-| `window-state`      | Saves and restores main window size and position (not visibility); `quick-pane`, `duo-capsule`, `duo-card` are denylisted | Rust only                                                |
+| `window-state`      | Saves and restores main window size and position (not visibility); the other windows and mini mode's cards are denylisted | Rust only                                                |
 | `log`               | Stdout and log file targets                                                                                               | Rust; see [logging.md](./logging.md)                     |
 | `notification`      | Called from Rust by `send_native_notification` (wired up; nothing sends one yet)                                          | `src/lib/notifications.ts` through that command          |
 | `dialog`            | Save dialogs for exports                                                                                                  | `src/api/export.ts`, `src/api/research.ts`               |

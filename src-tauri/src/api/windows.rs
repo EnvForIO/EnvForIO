@@ -1,10 +1,13 @@
-//! Window commands: switching between the main window and mini mode, and
-//! what the tray menu window asks for.
+//! Window commands: switching between the main window and mini mode, mini
+//! mode's cards in windows of their own, and what the tray menu window asks for.
 
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
+use crate::desktop::cards::{self, CardState, DeskCard};
 use crate::desktop::duo;
 use crate::desktop::notices::OPEN_SUBMISSION;
+use crate::entity::monitor::MonitorTarget;
+use crate::errors::{AppError, AppResult};
 
 /// Keep the Todo Duo sticky on top of other windows, or not.
 #[tauri::command]
@@ -48,6 +51,58 @@ pub fn open_calendar_day(app: AppHandle, date: String) {
 pub fn open_submission(app: AppHandle, id: Option<i64>) {
     duo::leave_mini_mode(&app);
     let _ = app.emit_to("main", OPEN_SUBMISSION, id);
+}
+
+/// Leave mini mode for the Monitor page, at one machine or at its start (the
+/// GPU card).
+#[tauri::command]
+#[specta::specta]
+pub fn open_monitor(app: AppHandle, target: Option<MonitorTarget>) {
+    duo::leave_mini_mode(&app);
+    let _ = app.emit_to("main", "open-monitor", target);
+}
+
+/// The four cards: which have a window of their own, and which stay on top.
+#[tauri::command]
+#[specta::specta]
+pub fn list_cards(app: AppHandle) -> Vec<CardState> {
+    cards::list(&app)
+}
+
+fn no_window(e: tauri::Error) -> AppError {
+    log::error!("a card's window: {e}");
+    AppError::invalid("Windows did not open or close the card. Restart EnvForIO, then try again.")
+}
+
+/// Take a card out of mini mode into its own window, showing `day`
+/// ("YYYY-MM-DD") if one is picked. Async: on Windows a window made on the
+/// main thread by a command waits for itself.
+#[tauri::command]
+#[specta::specta]
+pub async fn take_out_card(app: AppHandle, card: DeskCard, day: Option<String>) -> AppResult<()> {
+    let day = day.and_then(|day| day.parse().ok());
+    cards::take_out(&app, card, day).map_err(no_window)
+}
+
+/// Close a card's window; the card is a tab of mini mode again.
+#[tauri::command]
+#[specta::specta]
+pub fn put_card_back(app: AppHandle, card: DeskCard) -> AppResult<()> {
+    cards::put_back(&app, card).map_err(no_window)
+}
+
+/// Keep a card's window on top of the others, or not.
+#[tauri::command]
+#[specta::specta]
+pub fn set_card_pinned(app: AppHandle, card: DeskCard, is_pinned: bool) -> AppResult<()> {
+    cards::set_pinned(&app, card, is_pinned).map_err(no_window)
+}
+
+/// Bring the cards out from under other windows (the tray menu).
+#[tauri::command]
+#[specta::specta]
+pub fn show_cards(app: AppHandle) {
+    cards::show(&app);
 }
 
 /// Bring the main window back on My Day (the tray menu's today row).

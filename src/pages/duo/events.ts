@@ -1,6 +1,7 @@
 /**
- * Messages between the two Todo Duo windows. Each window is its own page, so
- * the capsule tells the card which day to show through a Tauri event.
+ * Messages between the windows of mini mode and its cards. Each window is its
+ * own page, so a day picked in Month reaches Tasks through a Tauri event,
+ * also when either has a window of its own.
  */
 import { useEffect, useState } from 'react'
 import { emit, listen } from '@tauri-apps/api/event'
@@ -11,18 +12,27 @@ export function selectDuoDay(date: string): void {
   void emit(DAY_SELECTED, date)
 }
 
-/** The day the card shows: today until the capsule picks another day. */
+/**
+ * The day a card shows: today until another is picked. In mini mode it stays
+ * picked; a card in a window of its own (`own`, with the day it was taken out
+ * with) stays open for days, so the next morning it is on the new today.
+ */
 export function useSelectedDuoDay(
-  today: string | undefined
+  today: string | undefined,
+  own?: { first: string | null }
 ): string | undefined {
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState({
+    day: own?.first ?? null,
+    on: today,
+  })
   useEffect(() => {
     const unlisten = listen<string>(DAY_SELECTED, event =>
-      setPicked(event.payload)
+      setPicked({ day: event.payload, on: today })
     )
     return () => {
       void unlisten.then(stop => stop())
     }
-  }, [])
-  return picked ?? today
+  }, [today])
+  const isOver = own !== undefined && picked.on !== today
+  return (!isOver && picked.day) || today
 }

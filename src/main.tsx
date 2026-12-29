@@ -28,9 +28,9 @@ async function mount(): Promise<void> {
     const { installBrowserMock } = await import('./dev/browser-mock')
     installBrowserMock()
   }
-  if (windowName === 'duo-capsule' || windowName === 'duo-card') {
+  if (/^(duo|card)-/.test(windowName)) {
     const { renderDuo } = await import('./windows/duo')
-    renderDuo(root, windowName === 'duo-capsule' ? 'capsule' : 'card')
+    renderDuo(root, windowName)
     return
   }
   if (windowName === 'quick-pane') {

@@ -26,22 +26,27 @@ export function readingOf(
   target: MonitorTarget,
   samples: Sample[],
   error: string | undefined,
-  now: number
+  now: number,
+  staleMs = STALE_MS
 ): MachineReading {
   const last = samples.at(-1)
-  const fresh = last && now - last.atMs < STALE_MS ? last : undefined
+  const fresh = last && now - last.atMs < staleMs ? last : undefined
   const state = status(fresh, error)
   const answered = state !== 'connecting' && state !== 'unreachable'
   return { target, samples, last, answered, state }
 }
 
-export function useReadings(machines: MonitorTarget[]): MachineReading[] {
+/** `staleMs`: longer where the machines are read less often. */
+export function useReadings(
+  machines: MonitorTarget[],
+  staleMs?: number
+): MachineReading[] {
   const history = useMonitorStore(state => state.history)
   const errors = useMonitorStore(state => state.errors)
   const now = useNow(5000)
   return machines.map(target => {
     const id = targetId(target)
-    return readingOf(target, history[id] ?? [], errors[id], now)
+    return readingOf(target, history[id] ?? [], errors[id], now, staleMs)
   })
 }
 
