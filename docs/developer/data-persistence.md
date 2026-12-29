@@ -2,13 +2,13 @@
 
 ## What Is Stored Where
 
-| Data                                                                                 | Store                                                                        | Code                                                                   |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Tasks, projects, plans, ideas, papers, machines, calendars, feeds, planning settings | SQLite `envio.db`                                                            | `src-tauri/src/service/`, `entity/`, `db/`                             |
-| UI preferences: theme, language, shortcut, Todo Duo style, update check, start page  | `preferences.json`                                                           | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
-| Notes: Markdown files                                                                | A folder the user chose                                                      | `src-tauri/src/service/notes/`                                         |
-| The notes folders used, and typed text that is not in its file yet                   | `notes.json`, `note-drafts/*.json`, `note-moves/*.json`, `note-saves/*.json` | `src-tauri/src/service/notes/config.rs`                                |
-| Crash state from the error boundary                                                  | `recovery/*.json`                                                            | `src-tauri/src/commands/recovery.rs`, `src/lib/recovery.ts`            |
+| Data                                                                                              | Store                                                                        | Code                                                                   |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Tasks, projects, plans, ideas, papers, submissions, machines, calendars, feeds, planning settings | SQLite `envio.db`                                                            | `src-tauri/src/service/`, `entity/`, `db/`                             |
+| UI preferences: theme, language, shortcut, Todo Duo style, update check, start page               | `preferences.json`                                                           | `src-tauri/src/commands/preferences.rs`, `src/services/preferences.ts` |
+| Notes: Markdown files                                                                             | A folder the user chose                                                      | `src-tauri/src/service/notes/`                                         |
+| The notes folders used, and typed text that is not in its file yet                                | `notes.json`, `note-drafts/*.json`, `note-moves/*.json`, `note-saves/*.json` | `src-tauri/src/service/notes/config.rs`                                |
+| Crash state from the error boundary                                                               | `recovery/*.json`                                                            | `src-tauri/src/commands/recovery.rs`, `src/lib/recovery.ts`            |
 
 All of it but the notes is in the app data folder, `%APPDATA%\io.github.envforio\` on Windows. The database keeps its old name `envio.db` so data from before the rename to EnvForIO still opens.
 
@@ -22,6 +22,7 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 - Commands reach it with `state.db()`. SQL lives only in `src-tauri/src/service/`; row types and their readers are in `src-tauri/src/entity/`.
 - Changes to tasks that should be undoable go through `AppState::changing` / `AppState::creating`. They compare the tasks before and after, and undo puts back only the columns the change altered (`service/undo/edited.rs`).
 - Deleting any other row undoably is one call to `AppState::removing(label, table, id, ...)`. `service/undo/removed.rs` reads from the schema's foreign keys what goes with the row, so a new table with `REFERENCES` is covered. It returns the change's id: let the command return it and pass the promise to `useDeleteAndOfferUndo`, so the toast undoes that change. For several rows of one table there is `UndoStack::remove_all`: one undo brings all back.
+- A change that touches rows of other tables, or adds to them, goes through `AppState::changing_rows` (the tables that can grow are in `GROWING`, `edited.rs`); deleting rows of several tables at once through `AppState::removing_parts`. `api/submissions.rs` uses both. What such a change to a submission deletes on its way (tasks, dates) is found and undone with it: see `Before::whole`. Dates that a step took over (`taken_by`) stay as rows that no list shows, and are open again when the step is deleted.
 - An id does not identify a row for good: SQLite gives the highest id out again after a delete. `service/undo/rows.rs` compares `created_at` too. A new table whose rows can be deleted should have that column.
 - Undo fails, and says why, rather than overwrite or delete what came after the change. A change that failed stays on the stack; the next Ctrl+Z goes on with the one before it.
 
@@ -34,6 +35,12 @@ Component → hook in src/api/ → command in src-tauri/src/api/ → service →
 ### Backups
 
 `sentences.db`, beside the database, is an index of the papers' texts and highlights (`service/find/index.rs`, SQLite's FTS5) for finding sentences in Ctrl+K. It holds nothing that a sync cannot read again, so it is not in the backups, has no migrations, and is deleted and begun anew when it is damaged, of another version (`VERSION`) or of another Zotero. Raise `VERSION` when words or sentences are cut differently. What the user wrote is not in it: that is read from the database and the notes for each search (`service/find/written.rs`).
+
+`reviews.db`, also beside the database, holds the words of reviews and the passages of review points (`service/submissions/texts.rs`). They are confidential, so they are never in `envio.db`, a backup, an export, the log or the title of a task. Unlike the index it cannot be made again:
+
+- A row (`submission_reviews`, `review_points`) holds a random `key`; an edited text gets a new key. Undo puts the old key back, and a restored database can miss a text but never shows a wrong one.
+- A text whose row the user deleted is deleted at the next start, when nothing can be undone any more. One whose row is missing after a restore or a lost database stays for a month, in case the row comes back.
+- A damaged file is moved aside as `reviews_old_<date>.db`, told to the user once and deleted after 30 days (`aside.rs`). One that cannot be opened is an error, never "deleted".
 
 `db/backup.rs` copies the database with `VACUUM INTO` to `backups/` next to it: daily (checked hourly by `desktop/refresh.rs`, last 14 kept; `backup::problem` tells Preferences when it fails or is late), before pending migrations run, and before a restore (last 5 each). A restore checks and migrates the copy on the side, writes it into the open connection with SQLite's backup API, then reloads every window. A timer that ran when the copy was made is stopped at that time.
 

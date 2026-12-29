@@ -1,16 +1,16 @@
 # EnvForIO User Guide
 
-EnvForIO is a desktop app for researchers. It covers tasks, planning back from deadlines, research ideas and papers, conference deadlines, calendars, a feed reader, and monitoring of your machines and GPU servers. It runs on Windows. Everything is stored locally in `%APPDATA%\io.github.envforio\envio.db`, except your notes, which are files in a folder you choose.
+EnvForIO is a desktop app for researchers. It covers tasks, planning back from deadlines, research ideas and papers, your submissions to conferences and journals, conference deadlines, calendars, a feed reader, and monitoring of your machines and GPU servers. It runs on Windows. Everything is stored locally in `%APPDATA%\io.github.envforio\envio.db`, except your notes, which are files in a folder you choose.
 
 ## Getting around
 
-The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the search.
+The left sidebar has the task lists (My Day, Important, Tasks) and Calendar; Research (with its Overview, Ideas, Submissions and Library tabs), Notes and Reader; then Monitor and Stats. Your projects are listed below them, and Settings is at the foot. The magnifier at its top opens the search.
 
-**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, papers, maps, notes and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
+**Back and forward**: the two arrows at the top left of a page, Alt+Left and Alt+Right, or the side buttons of your mouse go through the pages, projects, ideas, submissions, papers, maps, notes and calendar months you had open, as in a browser. What was selected there is selected again. Things you deleted meanwhile are skipped, and so is what you only passed quickly in a list.
 
 **Nothing is lost by looking elsewhere**: while EnvForIO runs, Research opens the tab you left; Library keeps its folder, search, selection and scroll position; Ideas its idea, filter and scroll position; and each note its scroll position and cursor.
 
-**Ctrl+K finds everything** by its name: pages, projects, papers (all of Zotero and your own), ideas, tasks, past runs (by title, result, script, machine or idea), notes and commands; and below them sentences by their words, see the next part. Before you type, it lists the last five things you opened, then the commands. Type any words, in any order: the author and a word of the title will do. The kind with the best match is on top; Enter opens the first row in its place, and Up and Down go to another. The right side shows what is chosen: a paper's abstract, how a note begins, the passage around a sentence. The last two rows add what you typed as a task for today or as an idea; Ctrl+Enter adds the task at once, whatever was found. Commands include starting and stopping the timer and changing the theme.
+**Ctrl+K finds everything** by its name: pages, projects, papers (all of Zotero and your own), ideas, submissions (by title, venue, number or publisher), tasks, past runs (by title, result, script, machine or idea), notes and commands; and below them sentences by their words, see the next part. Before you type, it lists the last five things you opened, then the commands. Type any words, in any order: the author and a word of the title will do. The kind with the best match is on top; Enter opens the first row in its place, and Up and Down go to another. The right side shows what is chosen: a paper's abstract, how a note begins, the passage around a sentence. The last two rows add what you typed as a task for today or as an idea; Ctrl+Enter adds the task at once, whatever was found. Commands include starting and stopping the timer and changing the theme.
 
 **Find the sentence**: "Who said the threshold hurts small organs?" Press Ctrl+K and type the words you remember. You see the sentences themselves:
 
@@ -94,7 +94,7 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 
 The float button at the top right (or **Mini mode** in the tray menu) shrinks EnvForIO into a small window: a capsule with today's progress and a pin, and a card under it. Drag either one to move both. The capsule's expand button, or a click on the tray icon, brings the window back.
 
-The card has two tabs:
+The card has three tabs:
 
 - **Tasks**: the day's tasks (today's are those of My Day), with an add box that plans the new task for that day, and above them its events from your calendars; those that are over are behind **2 over**. Click an event to open the day in the main window.
 - **Month**: the month calendar.
@@ -102,6 +102,9 @@ The card has two tabs:
   - **Dots**: deadlines that day (projects and tasks due, so a conference project's deadline and abstract too).
   - **Click** a day to list it below and to set the Tasks tab to it.
   - **Double-click** a day to open the main calendar there.
+- **Submissions**: how many papers you have, how many are in review and accepted, and up to five of them with what is next: the day something is due, "Finish Wed" before a deadline at night, or how long you have waited. Point at a paper for all of it, also your role, which the dots show; click it to open its page in the main window. In a narrow card the tab is a paper plane, and with **Back to today** beside the day it may be gone until you are back.
+  - **Which papers**: by itself the card shows what needs you first, then what has the next date. **Choose papers** lets you tick up to five and put them in your order (the arrows, or Alt+Up and Alt+Down); **Automatic** goes back. A paper you sent on to another venue stays, with the new one. If a paper that is not on the card needs you, the card says "1 more needs you".
+  - **What others may see**: the card never says what a venue decided, and no scores unless you tick **Show scores**. **Hide titles** shows the venue and the number instead.
 
 Settings → Appearance sets its background, font and text size; its text also follows the text size of the whole app.
 
@@ -137,6 +140,7 @@ Settings → Appearance sets its background, font and text size; its text also f
 - **Day dialog**: double-click or right-click a day to add a task, write the day's note, or set its available time.
 - **Export**: lists the tasks of the weeks or month on screen, to save as a spreadsheet (CSV, for Excel) or a calendar file (ICS). Tasks without a day are not in the calendar file. Project pages export the same way.
 - **Week** shows the hours of each day, 8 to 20 at first; scroll for the rest. What has no time is on top of the day, and a line shows the present time. Drag a task to another time or day, drag one in from **To plan**, or drag it to the top to take its time away. With a task picked by keyboard, Shift and the arrow keys move it by 15 minutes or a day. Things at the same time stand side by side.
+- **Submissions**: the dates of your papers are on the calendar after a paper plane: until when to reply, revise or send the final version, the dates you added yourself until they are done, when reviews come out and when decisions do. They are not tasks; a click opens the paper. When the reply is a task on the day to finish, the task stands there, and the paper plane with the hour is on the day the deadline ends. A deadline at night stands on the day before, which is when to finish: "Rebuttal due Tue 04:00" is on Monday. The switch beside **Submissions** behind the **Calendars** button hides them.
 - **Calendars**: read-only calendars from outside, from a link or a file. The button above the calendar lists them. The switch shows or hides one; its **...** menu has the rest. **Remove**, or **Delete** for one from a file, can be undone.
   - **Links**: paste an ICS link (https:// or webcal://), give it a name and click **Subscribe**. Subscriptions are downloaded when EnvForIO starts and every hour, or with **Refresh now**. In Outlook, go to Settings, Calendar, Shared calendars, **Publish a calendar**, then copy the ICS link. The links stay on your computer.
   - **Files**: click **Import file...**, drop one or more .ics files on the calendar, or paste a file's path or its text into the field. You see first what is in it: how many events, from when to when, the next few, and what could not be read and why. Nothing is kept until you click **Import**.
@@ -164,12 +168,12 @@ A period in which nothing was done says so; days to come are left empty.
 
 ## Research
 
-One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
+One sidebar entry with four tabs: **Overview**, **Ideas**, **Submissions** (see the next section) and **Library**.
 
 - **Overview**: these sections:
   - how many unfinished ideas, open tasks in ideas, open problems and papers to read there are; what there is none of is left out
   - how many ideas have which status; a click lists them. Below, the active ideas (Researching, In progress or Writing), each with its step once you ticked one, else with its deadline and last run
-  - upcoming deadlines of ideas, projects and ideas' target conferences (the next open round; once that edition has a project, the project's deadline stands for it). The next eight show; **Show all** lists the rest
+  - upcoming deadlines of ideas, projects and ideas' target conferences (the next open round; once that edition has a project, the project's deadline stands for it), and what is due for your submissions, also the dates you added yourself; a rebuttal, revision or final version without a date comes first, with **Set date**. At the end of each stands the deadline itself, with its hour; for one at night the day to finish on is under it. Once a paper is sent, the deadline it was sent for is no longer listed as late. The next eight show; **Show all** lists the rest
   - open tasks in ideas, with their due dates, and open problems, when there are any. Other tasks are in Tasks and My Day
   - without any idea yet, a button to write down the first one
 
@@ -178,10 +182,10 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
 - **Ideas**: each idea has a status (Spark → Researching → In progress → Writing → Submitted → Done, or On hold or Dropped), a priority, a pin, tags, a target venue and a deadline.
   - **Filters**: the two menus above the list, **All** (every idea, pinned, unfinished or one status) and **Tag**. They work together; the cross beside a tag shows all tags again. New tags are made there or on an idea. The field between them finds ideas by words from the title, description, venue and tags. A new idea comes first, after pinned ones and those with a higher priority.
   - **Tags on an idea**: **Add tag** finds a tag while you type; Enter or a comma adds it, or makes a new one when there is none with that name. The list stays open for the next. The cross on a tag takes it off.
-  - **The list** says one thing under each title: the deadline, then a run that is going or has just ended, or the number of open questions; without any of these, when the idea was touched last.
+  - **The list** says one thing under each title: the deadline, then a run that is going or has just ended, or the number of open questions; without any of these, when the idea was touched last. Once a paper of it was submitted, it says where that is: "AAMAS 2027, reviews out".
   - **An idea is one page**: the title, one line of facts, the idea in a few sentences, then its parts. In a wide window papers, linked notes and links stand beside the text, in a narrow one below it. A part with nothing in it is only a word with a plus (**+ Task**, **+ Open question**, **+ Result**, **+ Paper**, **+ Link**); click it and type. A part that has something has a plus beside its heading. Enter adds, and the line stays for the next one. What you typed and did not add yet is still there when you come back to the idea.
-    - **Facts**: status, priority, venue and deadline, project, tags. Click one to change it; **+ Detail** adds what is not set. **Pin to the top** and **Delete idea** are in the **...** menu.
-    - **Steps**: a checklist, if you want one: **+ Detail**, **Steps** offers the usual eight, from Literature review to Wrap-up, or type your own. Once one is ticked, the facts say where the idea is: the first open step after the last ticked one, so you can pass over what does not apply. Click it to open the list. When you tick **Writing**, EnvForIO offers to set the status to Submitted.
+    - **Facts**: status, priority, venue and deadline, project, tags. Click one to change it; **+ Detail** adds what is not set, also a submission; where the paper is stands there then, and a click opens its page. Once a paper is sent the page offers the status **Submitted**, after it is accepted and its final version sent **Done**, and after it is turned down **Writing**. EnvForIO never changes it by itself. **Pin to the top** and **Delete idea** are in the **...** menu.
+    - **Steps**: a checklist, if you want one: **+ Detail**, **Steps** offers the usual eight, from Literature review to Wrap-up, or type your own. Once one is ticked, the facts say where the idea is: the first open step after the last ticked one, so you can pass over what does not apply. Click it to open the list. When you tick **Writing**, EnvForIO offers to set the status to Submitted. It then asks once whether to note where you submitted it.
     - **Results**: the runs that belong to the idea, with what they showed, whether they worked and how long they ran, and your own dated entries among them. Runs still going come first; one whose script last ran for this idea is there too, and **Add** makes it the idea's. Click a run to answer "What did it show?", give it a title, or add a link to its page; a click elsewhere closes it. The plus takes a sentence, or a run that belongs to no idea yet.
     - **Open questions**: what you do not know yet. **Answer** opens a field for it; **Answered** (Ctrl+Enter) or the icon in front closes the question.
     - **Tasks**: type a day and an estimate with them ("plot the weights fri 2h"). They are real tasks, so they show in My Day, Tasks (with due date, all projects), the calendar and the heatmap. Click one to see all of it.
@@ -212,6 +216,55 @@ One sidebar entry with three tabs: **Overview**, **Ideas** and **Library**.
   - **Map** on a paper, or **Center the map here**, shows the papers of your whole library closest to it, with lists of those it cites and those that cite it. Until a sync has read the citations, it says so instead.
   - Point at a paper, or pick it, to light up the ones it is tied to; the others fade but stay readable. Drag a paper to move it. Zoom with the wheel or a pinch, and move the map by dragging or with two fingers. The button in the corner shows all of it again.
   - Who cites whom is found in the texts Zotero keeps of your PDFs, at each sync that brings something new. A paper without a PDF can be cited by others but cites none itself. Titles shorter than about three words are not recognized.
+
+## Submissions
+
+A tab of Research for the papers you sent to conferences and journals: where each one is, what you have to do next, and the replies to its reviews.
+
+**EnvForIO reads no submission site.** It does not sign in anywhere, asks for no password and fetches nothing from OpenReview, IEEE, Elsevier or any other site. What you see is what you noted, with the day you noted it. **Open site** opens the address in your own browser, where you sign in as always; back in EnvForIO you note what it says.
+
+- **Add a submission**: the button on the page, Ctrl+K, **+ Detail** on an idea, or My Day. It needs a title, where you sent it and the day you sent it. If you know it, also until when the rebuttal or the response letter is due, when the conference decides, or the **Version the journal has** (or the venue: "R2, second revision"). The rest can come later.
+- **A paper that is under way**: with a later version, or a date for the response letter, the form asks **Where is it now?** With **With me, to revise** it is under **Needs you** at once, with its date; choose the other answer when the venue has it.
+- **Note the status**: click a paper's status in the list, press N, or use **Note the status** on its page. Choose what the site says; nothing is kept until **Save**. **No change** is chosen at first, so for that it is one click. **Major revision** and **Minor revision** ask until when: type "mar 3" and press Enter. If something changed on another day, say since when; a day before the last step is refused, with the step to correct first; **Show the dates** leads to it, and what you typed stays. **Look again** is when My Day asks next: tomorrow if the venue's own day has come, the venue's next day if it named one, else in two weeks, unless you pick another. A paper turned down and sent on to another venue counts once.
+- **Dates**: the paper's page has them in order, for every round. What can still come is there with **Set date**: for a conference the reviews, the rebuttal, the decision and the camera-ready version; for a journal the decision, the response letter with the revision, and the final files. Set one as soon as you know it, for example from the call for papers. When you note that the venue asks for it, the date is taken over.
+- **Your own dates**: **Add a date** takes any name (Copyright form, Registration, a second response letter), a day and, if you know it, the hour. Add as many as you have rounds, also past ones, with **Already done**. Click one to change it. A form with a button is kept only by that button or Enter; a click beside it closes it and keeps what you typed for the next time, Escape drops it.
+- **Ticks**: what you have to do (the rebuttal, the response letter, the final files, your own dates) has a ring in front. Ticking it is the same as **Mark response letter as sent** or **Done**. The days of the venue, reviews and decision, have a small dot.
+- **Several rounds**: note the decision, and mark the response letter (for a conference the revision) as sent each time; every round keeps its dates and its decision. R1 is the first version you sent again, R2 the second; it stands beside the status until you send the next. **Mark response letter as sent** is there whenever its date is open, also if you never noted that the venue asked. The version can be corrected on the paper's page.
+- **Noted by mistake**: click a line in **History** to correct its day, the venue's words or the due date. Every step but **Submitted** can also be deleted, the last one or an earlier one, also months later. Click its day among the dates and choose **Delete**, or use the cross at its line in **History**. The paper is then as if you had never noted it: its status, its round and what is due follow the steps that are left. Your reviews, scores, points, replies and own dates stay. The message has **Undo**, and Ctrl+Z works until EnvForIO closes.
+- **Decision and scores**: write the decision in the venue's words ("Major revision"), for conferences and journals. Without words of its own the outcome stands there. A reviewer can have a score, a recommendation ("Weak accept") or both, also without the words of the review. When you paste the reviews later, each is offered to the reviewer it seems to belong to; **New reviewer** is the other choice.
+- **Night deadlines**: when a deadline is early in the morning, you see both: "Rebuttal due Tue 04:00, finish Mon". Times are in your time zone.
+- **Leave it to a coauthor** takes a paper off what waits for you. Its date stays on the calendar.
+
+**On My Day** you see, only when there is something to say:
+
+- what is yours to do within a week, or late, with the dates you added yourself. **Done** ticks one of those; what you send to the venue is noted on the paper's page. What is to finish today or tomorrow comes first, then what is late, then what has no date yet ("rebuttal due, set the date"). Each has its hour when it is known. It names two things, and **1 more** opens the list
+- how many submissions to look at: the day you asked for has come, or the venue's own. A click opens the first. The line stays until each is answered
+- "Did you submit it?" after the paper deadline of a conference project. **Yes** opens the form filled in, **Not yet** asks again tomorrow, **Don't ask again** ends it for this project
+
+| In the list of submissions | Action                        |
+| -------------------------- | ----------------------------- |
+| Up, Down                   | Go to another submission      |
+| Right, Left                | Open or fold a group          |
+| Enter                      | Open the page of the paper    |
+| N                          | Note what the site says       |
+| O                          | Open the site in your browser |
+| Delete                     | Delete the submission         |
+
+| On the page of a paper  | Action                             |
+| ----------------------- | ---------------------------------- |
+| P                       | Make a point of the selected words |
+| Enter, on a point       | Open or close it                   |
+| Alt+Up, Alt+Down, on it | Move it                            |
+| Delete, on it           | Delete it, with Undo               |
+
+**In other places**: the page of an idea or a project says where its paper is, Overview has the deadlines, each with its hour and, for one at night, the day to finish on under it, and the calendar all dates. Windows notifications name the venue and the date, never the title. As with runs, a click on one that is already in the notification center does nothing, so what is to do is also on My Day.
+
+**Reviews are confidential**, so they are kept apart:
+
+- Their words come from you: copy them from the site or an email and paste them on the paper's page.
+- They are in a file of their own beside your data, `%APPDATA%\io.github.envforio\reviews.db`, and **not in the backups**. After a restore, or on another computer, reviews may be without their words; paste them again if you need them.
+- Scores, your points and your replies are in the database, so they are in the backups.
+- You can delete the words of one paper's reviews; scores, points and replies stay.
 
 ## Notes
 
@@ -322,8 +375,9 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   EnvForIO follows what your system asks for, in every window and at once: on Windows a contrast theme, **Transparency effects** off and **Animation effects** off (Settings → Accessibility); on a Mac **Increase contrast** and **Reduce motion**. With a contrast theme, light or dark is the system's choice.
 - **Planning**: available time per weekday, day start, even out the days, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
-  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers and the other data in the database. Notes are not touched. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
+  - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers, submissions and the other data in the database. Notes are not touched. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
   - If the daily backup fails, or the newest is more than two days old while EnvForIO has been running, this page says so, with the reason.
   - If the database cannot be opened when EnvForIO starts, a message says why. For a damaged file it offers to restore the newest backup that works, or to start empty when there is none. The damaged file is never deleted: it stays in `%APPDATA%\io.github.envforio` as `envio_old_<date>.db`.
   - The backups are on the same disk. For safety against a broken disk, copy the folder elsewhere now and then.
   - Theme, language, shortcuts and the look of mini mode are kept in another file and are not part of it.
+  - The words of the reviews you pasted are not part of it either (see Submissions).

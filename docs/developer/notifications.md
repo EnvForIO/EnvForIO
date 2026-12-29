@@ -30,3 +30,7 @@ The plugin is called from Rust only, so the webview needs no `notification` perm
 ## When a Job Ends
 
 The main window words the notification (`src/api/jobs.ts`; its title is the run's, see `run-title.ts`) and `src-tauri/src/desktop/job_notice.rs` shows it with the job's id attached. A click comes back through the plugin's `on_action` as the `open-job` event, which opens Monitor at that job. On Windows the plugin reports a click only while the notification is on screen, not from the notification centre.
+
+## Submission Reminders
+
+`src-tauri/src/desktop/submissions.rs` looks every minute for what `service/submissions/reminders.rs` has to say: 48 and 12 hours before a deadline (the evening before when that is at night), at 09:00 the day before and on the day for a date without an hour, and from 09:00 on the day to look at a venue's site. Dates the user added count like deadlines while the paper is at the venue, by their name. It works from the saved dates alone. What was said is kept in the `settings` table under `submission_reminders`, by the submission's `created_at`, so each is said once, also after sleep or a restart. A change runs inside `while_changing`: what is past already as the user writes the date is not said, but what came due before the change still is. Several make one notice, and none has a paper's title. A click sends `open-submission` with the id, or `null` when there are several.
