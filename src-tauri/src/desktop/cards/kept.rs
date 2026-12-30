@@ -35,13 +35,13 @@ impl DeskCard {
         }
     }
 
-    /// Its window's title, seen only in Alt+Tab. English as the tray's.
-    pub fn title(self) -> &'static str {
+    /// The text on its tab in mini mode, for the title of its window.
+    pub fn name_key(self) -> &'static str {
         match self {
-            Self::Todo => "Tasks - EnvForIO",
-            Self::Month => "Month - EnvForIO",
-            Self::Papers => "Submissions - EnvForIO",
-            Self::Gpus => "GPUs - EnvForIO",
+            Self::Todo => "duo.tab.todo",
+            Self::Month => "duo.tab.month",
+            Self::Papers => "duo.tab.papers",
+            Self::Gpus => "duo.tab.gpus",
         }
     }
 

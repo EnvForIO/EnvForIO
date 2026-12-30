@@ -42,7 +42,7 @@ import type { PhaseInput, Project, ProjectInput } from '@/lib/tauri-bindings'
 import { checkMinutes } from '@/lib/checks'
 import { useUIStore } from '@/store/ui-store'
 import { ColorPicker } from '@/components/ColorPicker'
-import { formatDate, parseDate } from '@/pages/tasks/dates'
+import { dateInText, formatDate, parseDate } from '@/pages/tasks/dates'
 import type { Planner } from '@/pages/submissions/list/use-planned'
 import { ConferencePicker, type Picked } from './ConferencePicker'
 import { PhaseEditor } from './PhaseEditor'
@@ -203,6 +203,16 @@ export function ProjectDialog({
     template === 'conference' &&
     picked !== null &&
     picked.round.edition.projectId !== null
+  // One whose round is over gets the deadline of the round picked now.
+  const there = projects.find(p => p.id === picked?.round.edition.projectId)
+  const over = isThere && fromIdea ? (there?.deadline ?? null) : null
+  const later = picked ? localDay(picked.round.at) : null
+  const isLater =
+    today !== undefined &&
+    over !== null &&
+    later !== null &&
+    over < today &&
+    later >= today
   const making = planner ?? createProject
   const { error, isPending } = project ? updateProject : making
 
@@ -255,6 +265,11 @@ export function ProjectDialog({
               {t(fromIdea ? 'projects.joinsThere' : 'projects.isThere', {
                 name: `${picked.conference.title} ${picked.round.edition.year}`,
               })}
+              {isLater &&
+                ` ${t('projects.laterRound', {
+                  over: dateInText(over, today),
+                  date: dateInText(later, today),
+                })}`}
             </p>
           )}
           {!isThere && (

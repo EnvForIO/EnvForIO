@@ -9,10 +9,9 @@ import {
   monthDay,
   parseDate,
   shortDay,
-  addDays,
-  formatDate,
 } from '@/lib/day-label'
-import { MONTHS, NTH, readDay, WEEKDAYS } from '@/lib/read-day'
+import { readClock } from '@/lib/read-clock'
+import { readDay, readPastDay } from '@/lib/read-day'
 
 export type Zone = 'mine' | 'aoe'
 
@@ -57,30 +56,20 @@ export interface TypedDue {
   isAoe: boolean // it says so
 }
 
-/** The last such day instead of the next: "dec 5", "fri", "15". One with its
- *  year, or "+3", is only that day. */
-function lastDay(words: string, next: string, today: string): string {
-  const text = words.trim().toLowerCase()
-  if (next <= today || /\d{4}/.test(text)) return next
-  const d = parseDate(next)
-  if (new RegExp(`^(?:${WEEKDAYS})$`).test(text))
-    return formatDate(addDays(d, -7))
-  const hasMonth = new RegExp(`\\b(?:${MONTHS})\\b`).test(text)
-  const isDayOfMonth = new RegExp(`^\\d{1,2}${NTH}$`).test(text)
-  if (!hasMonth && !isDayOfMonth) return next
-  // Feb 29 and the 31st are not in every year or month.
-  for (let back = 1; back <= 8; back++) {
-    const year = d.getFullYear() - (hasMonth ? back : 0)
-    const month = d.getMonth() - (hasMonth ? 0 : back)
-    const last = new Date(year, month, d.getDate())
-    if (last.getDate() === d.getDate() && formatDate(last) <= today)
-      return formatDate(last)
-  }
-  return next
-}
-
 const PARTS =
   /^(.*?)(?:[\s,]+(?:at\s+)?(\d{1,2}):(\d{2})\s*(am|pm)?)?(?:[\s,]+(aoe))?$/i
+
+/** "周五 下午3点", "1月15日下午3点": the day and the time as `readClock` has it. */
+function splitClock(text: string): [string, string] | null {
+  for (let i = text.length - 1; i > 0; i--) {
+    const [time, end] = readClock(text.slice(i)) ?? []
+    const words = text.slice(0, i).trim()
+    // Not the "3点" of "下午3点", nor the "5" of a day.
+    if (time && !end && !/(?:[\d午上晚晨晨早中夜朝]|傍晚|凌晨)$/.test(words))
+      return [words, time]
+  }
+  return null
+}
 
 /** "Dec 30 04:00", "fri 5:00 pm", "Dec 30 04:00 AoE", or a day alone, which
  *  lasts until 23:59. null: it cannot be read. */
@@ -89,12 +78,18 @@ export function readDue(
   today: string,
   isPast = false // of something that has been: the last such day
 ): TypedDue | null {
-  const [, words = '', hour, minutes, half, aoe] =
-    PARTS.exec(typed.trim()) ?? []
-  const next = readDay(words, today)
-  if (next === null) return null
-  const day = isPast ? lastDay(words, next, today) : next
+  const text = typed.normalize('NFKC').trim()
+  const [, words = '', hour, minutes, half, aoe] = PARTS.exec(text) ?? []
+  // Of a day that has been; one with its year, or "+3", is only that day.
+  const dayOf = (words: string) =>
+    (isPast ? readPastDay(words, today) : null) ?? readDay(words, today)
   const isAoe = aoe !== undefined
+  const day = dayOf(words)
+  if (day === null) {
+    const [before, time] = splitClock(words) ?? []
+    const day = before ? dayOf(before) : null
+    return day && time ? { day, time, hasTime: true, isAoe } : null
+  }
   if (hour === undefined || minutes === undefined)
     return { day, time: LAST, hasTime: false, isAoe }
   let hours = Number(hour)

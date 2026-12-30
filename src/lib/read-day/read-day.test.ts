@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readDay, readPastDay } from './read-day'
+import { readDay, readPastDay } from '.'
 
 const MONDAY = '2026-12-28'
 

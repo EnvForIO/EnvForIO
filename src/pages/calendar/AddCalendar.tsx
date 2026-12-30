@@ -50,7 +50,7 @@ export function AddCalendar({ onImport }: { onImport: () => void }) {
       {
         onSuccess: list => {
           const added = list.find(c => c.name === name.trim())
-          if (added?.error) toast.error(added.error)
+          if (added?.error) toast.error(errorText(added.error))
           setName('')
           setFrom('')
           setPicked(null)

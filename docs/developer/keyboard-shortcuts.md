@@ -13,7 +13,7 @@
 | Alt + T            | Go to the messages                | sonner itself; Escape there in `src/components/NoticeClock.tsx`                     |
 | Ctrl + Shift + `.` | Quick pane, from any app (global) | Rust, `src-tauri/src/commands/quick_pane.rs`                                        |
 
-Pages have keys of their own: Notes answers Ctrl+N and Ctrl+Shift+F (`src/pages/notes/NotesPage.tsx`) and the tree's keys (`useTreeKeys.ts`); task rows have theirs in `src/pages/tasks/useRowKeys.ts`, only while the row itself has the focus, and those that pick several in `usePicking.ts`. The note editor's are in `src/components/note-editor/links.ts` and `LinkPreview.tsx`.
+Pages have keys of their own: Notes answers Ctrl+N and Ctrl+Shift+F (`src/pages/notes/NotesPage.tsx`) and the tree's keys (`useTreeKeys.ts`); Ctrl+Alt+Left and Right and Escape for the notes side by side are in `row/use-row-keys.ts`, where Escape listens last on the window and leaves alone whatever was used before (`preventDefault`), an open menu, a field and an input method; task rows have theirs in `src/pages/tasks/useRowKeys.ts`, only while the row itself has the focus, and those that pick several in `usePicking.ts`. The note editor's are in `src/components/note-editor/links.ts` and `LinkPreview.tsx`.
 
 The in-window handlers check `e.metaKey || e.ctrlKey`, so the same code would answer Cmd on macOS.
 

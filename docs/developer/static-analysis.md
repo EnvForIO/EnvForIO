@@ -15,6 +15,8 @@
 | knip       | Unused files, exports, dependencies | `npm run knip`           | No             | `knip.json`                        |
 | jscpd      | Duplicated code                     | `npm run jscpd`          | No             | `.jscpd.json`                      |
 
+**Objects in a text**: `local/only-words` (`scripts/eslint/only-words.js`) refuses an object as a value of `t(...)` or `<Trans values>`, which would read "[object Object]". An `AppError` goes through `errorText`, a `Said` through `saidText`. Do not spread a new type over an old one with a generic (`{ ...told, problem: text }`): TypeScript then still thinks it is both. Say the return type.
+
 ## Rust Minimum Version
 
 `npm run rust:version:check` compares the root package's `rust-version` with the requirements declared by every package returned by `cargo metadata --locked`. It checks the locked graph across platforms, including build and development dependencies, without changing `Cargo.lock`. Cargo may download missing dependency metadata on the first run.
@@ -38,7 +40,7 @@ To move to a newer Rust, change `channel` in that file, run `npm run check:all`,
 | `zustand/no-destructure.yml`          | Select from a store (`use…Store`), don't destructure it |
 | `architecture/hooks-in-hooks-dir.yml` | No `use*` hooks exported from `src/lib/`                |
 | `architecture/no-store-in-lib.yml`    | `src/lib/` reads stores only with `getState()`          |
-| `architecture/dates-in-day-label.yml` | Days and times are written by `lib/day-label.ts` only   |
+| `architecture/dates-in-day-label.yml` | Days, times and numbers are written in one place        |
 
 Each rule has a twin for the other file type (`no-destructure-ts.yml`, `hooks-in-hooks-dir-tsx.yml`, `no-store-in-lib-tsx.yml`, `dates-in-day-label-ts.yml`), because a rule only sees files of its own language.
 
@@ -46,7 +48,7 @@ To add one, see [writing-ast-grep-rules.md](./writing-ast-grep-rules.md).
 
 ## React Compiler
 
-The compiler runs at build time (`vite.config.ts`) and memoizes for you, so don't add `useMemo`, `useCallback` or `React.memo` by hand. ESLint's `react-compiler/react-compiler` rule reports code it cannot compile.
+The compiler runs at build time (`vite.config.ts`) and memoizes for you, so don't add `useMemo`, `useCallback` or `React.memo` by hand. The rules of `eslint-plugin-react-hooks` report code that breaks what the compiler relies on.
 
 ## knip and jscpd
 

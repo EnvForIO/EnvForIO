@@ -1,6 +1,6 @@
 /**
  * What can be done to a row of the notes tree, for its menu, its keys and
- * dragging alike. The open note is followed when it, or its folder, moves.
+ * dragging alike. The open notes are followed when they, or their folder, move.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import {
   countNoteFolder,
   createNoteFolder,
   deleteNote,
-  moveEditor,
+  moveEditors,
   moveNote,
   renameNote,
   revealNote,
@@ -17,11 +17,12 @@ import {
 } from '@/api/notes'
 import { errorText } from '@/api/papers'
 import { followInHistory } from '@/lib/history/history'
-import { folderOf, isWithin, movedPath, noteName } from '@/lib/note-path'
+import { folderOf, isWithin, noteName } from '@/lib/note-path'
 import type { FolderCount } from '@/lib/tauri-bindings'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { useGraphStore } from './graph/graph-store'
+import { moveKeys } from './row/keys'
 import type { TreeRow } from './tree'
 
 interface FolderToDelete extends FolderCount {
@@ -32,10 +33,9 @@ export function followMove(from: string, to: string): void {
   useNotesStore.getState().follow(from, to)
   useGraphStore.getState().follow(from, to)
   followInHistory(from, to)
-  const { notePath, setNotePath } = useUIStore.getState()
-  if (!notePath) return
-  moveEditor(notePath, movedPath(notePath, from, to))
-  setNotePath(movedPath(notePath, from, to))
+  moveEditors(from, to)
+  moveKeys(from, to)
+  useUIStore.getState().followNotes(from, to)
 }
 
 const tell = (error: unknown) => toast.error(errorText(error))
@@ -51,8 +51,7 @@ export function useTreeActions() {
     setFolderToDelete(null)
     try {
       await deleteNote(path)
-      const { notePath, setNotePath } = useUIStore.getState()
-      if (notePath && isWithin(notePath, path)) setNotePath(null)
+      useUIStore.getState().dropNotes(path)
       toast(t('notes.deleted', { name: noteName(path) }))
     } catch (error) {
       tell(error)

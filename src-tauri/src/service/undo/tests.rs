@@ -16,10 +16,13 @@ use crate::service::{ideas, papers, projects};
 
 fn undo(stack: &mut UndoStack, conn: &mut Connection) -> String {
     let undone = stack.undo(conn).unwrap().unwrap();
-    [undone.what, undone.note.unwrap_or_default()]
-        .join(" ")
-        .trim()
-        .into()
+    [
+        undone.what,
+        undone.note.map_or(String::new(), |note| note.english()),
+    ]
+    .join(" ")
+    .trim()
+    .into()
 }
 
 /// Why the next undo fails.
@@ -232,7 +235,8 @@ fn undoing_a_creation_leaves_a_task_that_got_its_id() {
     let t = add(&mut conn, &mut stack, "draft");
     delete(&conn, t.id).unwrap(); // as deleting its project does
     create(&conn, "other", TaskView::Tasks, "2026-11-20").unwrap();
-    assert!(refusal(&mut stack, &mut conn).contains("already gone"));
+    assert!(refusal(&mut stack, &mut conn)
+        .contains("\"draft\" was deleted since, so there is nothing left to undo"));
     assert_eq!(count(&conn, "tasks"), 1);
 }
 
@@ -389,7 +393,10 @@ fn what_is_gone_in_the_meantime_is_not_missed() {
     assert!(back.tags.is_empty() && back.project_id.is_none());
     assert_eq!(count(&conn, "tasks WHERE project_id IS NOT NULL"), 0);
     // The module's project is gone: say so instead of doing nothing.
-    assert!(refusal(&mut stack, &mut conn).contains("belonged to is gone"));
+    assert!(refusal(&mut stack, &mut conn).contains(
+        "\"Phase 1\" cannot come back without its project, which is deleted. \
+         Add it to another project instead"
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -431,7 +438,8 @@ fn a_deletion_that_cannot_be_undone_does_not_hold_back_what_it_held() {
     remove(&mut conn, &mut stack, "modules", 1);
     projects::mutation::delete(&conn, 1).unwrap();
 
-    assert!(refusal(&mut stack, &mut conn).contains("belonged to is gone"));
+    assert!(refusal(&mut stack, &mut conn)
+        .contains("cannot come back without its project, which is deleted"));
     assert_eq!(undo(&mut stack, &mut conn), "tasks");
     let back = query::get(&conn, t).unwrap();
     assert_eq!((back.project_id, back.module_id), (None, None));

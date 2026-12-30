@@ -14,17 +14,19 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
 
+use super::refusals;
 use super::rows::{
-    find, give_up_taken, insert, read, references, renumber, Key, NewIds, Reference, Row,
+    find, give_up_taken, insert, quoted, read, references, renumber, the, Key, NewIds, Reference,
+    Row,
 };
 use crate::errors::{AppError, AppResult};
-use crate::service::{submissions, timer};
+use crate::service::{ideas, submissions, timer};
 
 /// How putting rows back went.
 #[derive(Debug, Default)]
 pub struct Restored {
     pub new_ids: NewIds,            // of the rows whose own id was taken
-    pub without: Vec<&'static str>, // what another row has now: "DOI"
+    pub without: Vec<&'static str>, // what another row has now: "undone.doi"
 }
 
 /// A row that stays but referred to a deleted one.
@@ -33,6 +35,10 @@ struct Link {
     reference: Reference,
     row: Key,
     to: i64, // the deleted row's id
+    /// Of a point whose task goes: its state, and the one it keeps without
+    /// the task (`submissions::tasks::settle`).
+    state: Option<(Value, Value)>,
+    is_held: bool, // of an idea: a plan had put it there
 }
 
 #[derive(Debug, Clone)]
@@ -78,10 +84,20 @@ pub fn collect_all(conn: &Connection, table: &str, ids: &[i64]) -> AppResult<Rem
                 if reference.cascade {
                     waiting.push((reference.table.clone(), referring));
                 } else if let Some(row) = read(conn, &reference.table, referring)? {
+                    let is_point =
+                        reference.table == "review_points" && reference.column == "task_id";
+                    let state = row.get("state").filter(|_| is_point).cloned();
+                    let state = match state {
+                        Some(had) => Some((had, submissions::tasks::settled(conn, row.id)?)),
+                        None => None,
+                    };
                     removed.links.push(Link {
                         reference: reference.clone(),
                         row: row.key(),
                         to: id,
+                        state,
+                        is_held: reference.table == "ideas"
+                            && submissions::plan::is_held(conn, row.id)?,
                     });
                 }
             }
@@ -102,7 +118,12 @@ pub fn collect_all(conn: &Connection, table: &str, ids: &[i64]) -> AppResult<Rem
 
 /// Deletes rows that an undo had put back, with all that goes with them. All
 /// `parts` are read before the first goes: they may refer to each other.
-pub fn delete_again(tx: &Connection, parts: &[&[Key]]) -> AppResult<Vec<Removed>> {
+/// `titles`: what they are called, if nothing of them is left.
+pub fn delete_again(
+    tx: &Connection,
+    parts: &[&[Key]],
+    titles: &[String],
+) -> AppResult<Vec<Removed>> {
     let mut found: Vec<(&str, Vec<i64>)> = Vec::new();
     for roots in parts {
         let mut ids = Vec::new();
@@ -114,7 +135,12 @@ pub fn delete_again(tx: &Connection, parts: &[&[Key]]) -> AppResult<Vec<Removed>
         }
     }
     if found.is_empty() {
-        return Err(AppError::invalid("it is already gone"));
+        let table = parts.iter().find_map(|roots| roots.first());
+        let what = match titles.first() {
+            Some(title) => quoted(title),
+            None => the(table.map_or("", |key| &key.table)),
+        };
+        return Err(refusals::gone(what));
     }
     let collect = || -> AppResult<Vec<Removed>> {
         let all = found.iter();
@@ -164,9 +190,18 @@ impl Removed {
             .collect()
     }
 
-    /// How many rows outside refer to these.
-    pub fn count_links(&self) -> usize {
-        self.links.len()
+    /// The ideas that a plan had in a project of these.
+    pub fn held_ideas(&self) -> impl Iterator<Item = i64> + '_ {
+        self.links.iter().filter(|l| l.is_held).map(|l| l.row.id)
+    }
+
+    /// A row outside that refers to these, and did not in `other`.
+    pub fn links_beside(&self, other: &Removed) -> Option<&Key> {
+        let is_new = |link: &&Link| {
+            let mut links = other.links.iter();
+            !links.any(|l| l.row == link.row && l.reference == link.reference)
+        };
+        self.links.iter().find(is_new).map(|link| &link.row)
     }
 
     /// Those rows once they are back.
@@ -176,6 +211,10 @@ impl Removed {
             renumber(&mut key.id, &key.table, new_ids);
         }
         roots
+    }
+
+    pub fn has(&self, table: &str, id: i64) -> bool {
+        self.rows.iter().any(|r| r.table == table && r.id == id)
     }
 
     /// Is one of these rows a running timer?
@@ -264,16 +303,52 @@ impl Removed {
                     link.reference.table, link.reference.column
                 );
                 tx.execute(&sql, params![link.to, link.row.id])?;
+                // Unless the user has given it another state since.
+                if let Some((had, keeps)) = &link.state {
+                    tx.execute(
+                        "UPDATE review_points SET state = ?1
+                          WHERE id = ?2 AND task_id = ?3 AND state = ?4",
+                        params![had, link.row.id, link.to, keeps],
+                    )?;
+                }
             }
+        }
+        // Ideas that are in a project again, with the to-dos they got since.
+        for link in back.links.iter().filter(|l| l.row.table == "ideas") {
+            let idea = link.row.id;
+            if find(tx, &link.row)?.is_none() {
+                continue;
+            }
+            ideas::mutation::take_todos_along(tx, idea)?;
         }
         follow_projects(tx, &back.rows)?;
         self.drop_dangling(tx, &references)?;
-        for root in &back.roots {
+        for (root, old) in back.roots.iter().zip(&self.roots) {
             if find(tx, root)?.is_none() {
-                return Err(AppError::invalid("what it belonged to is gone"));
+                return Err(self.without_parent(old, &references, &gone));
             }
         }
         Ok(Restored { new_ids, without })
+    }
+
+    /// The row `root` went with something that is deleted.
+    fn without_parent(
+        &self,
+        root: &Key,
+        references: &[Reference],
+        gone: &HashSet<(&str, i64)>,
+    ) -> AppError {
+        let row = self.rows.iter().find(|row| row.key() == *root);
+        let what = row.map_or_else(|| the(&root.table), Row::called);
+        let is_gone = |r: &&Reference| {
+            let to = row.and_then(|row| row.get(&r.column));
+            matches!(to, Some(Value::Integer(id)) if gone.contains(&(r.to.as_str(), *id)))
+        };
+        let mut parents = references
+            .iter()
+            .filter(|r| r.cascade && r.table == root.table);
+        let parent = parents.find(is_gone).map_or("", |r| &r.to);
+        refusals::without_its(what, parent)
     }
 
     /// New ids for the rows whose own is taken by now.

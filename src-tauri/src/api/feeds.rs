@@ -24,7 +24,7 @@ pub async fn refresh(state: &AppState) -> AppResult<Vec<Feed>> {
                 let now = Utc::now().timestamp_millis();
                 feeds::store(&mut state.db(), id, &parsed, now)?;
             }
-            Err(e) => feeds::set_error(&state.db(), id, &e.to_string())?,
+            Err(e) => feeds::set_error(&state.db(), id, &e)?,
         }
     }
     feeds::list(&state.db())
@@ -47,9 +47,7 @@ pub async fn add_feed(state: State<'_, AppState>, url: String) -> AppResult<Feed
         format!("https://{url}")
     };
     if url.len() <= "https://".len() {
-        return Err(AppError::invalid(
-            "paste the address of a feed or a site first",
-        ));
+        return Err(AppError::refused("error.feed.noAddress"));
     }
     let (feed_url, parsed) = fetch::download(&url).await?;
     feeds::add(

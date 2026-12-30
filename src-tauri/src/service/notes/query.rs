@@ -8,7 +8,7 @@ use super::{Notes, State};
 use crate::domain::notes::context::sentence;
 use crate::domain::notes::links::Link;
 use crate::domain::notes::peek::beginning;
-use crate::domain::notes::places::Places;
+use crate::domain::notes::places::{folded, Places};
 use crate::domain::notes::search::Query;
 use crate::domain::notes::{file_name, folder_of, join, note_name, without_md};
 use crate::entity::note::{
@@ -37,11 +37,11 @@ impl Notes {
             .open_folder()?
             .notes
             .get(path)
-            .ok_or_else(|| AppError::invalid(format!("no note at {path}")))?;
+            .ok_or_else(|| AppError::refused("error.notes.gone").with("path", path))?;
         let body = entry
             .body
             .as_ref()
-            .ok_or_else(|| AppError::invalid("its text cannot be read"))?;
+            .ok_or_else(|| AppError::refused("error.notes.unreadable"))?;
         let changed = entry.stat.modified.map(DateTime::<Local>::from);
         Ok(NotePeek {
             text: beginning(&body.text, heading),
@@ -108,10 +108,10 @@ impl Notes {
 
     /// The notes that link to the note at `path`, last changed first.
     pub fn linked_from(&self, path: &str) -> Vec<LinkingNote> {
-        let name = note_name(path).to_lowercase();
+        let name = folded(note_name(path));
         // Cheap, and wrong for hardly any link: most lead elsewhere.
         let maybe = |target: &str| {
-            let last = file_name(target).to_lowercase();
+            let last = folded(file_name(target));
             last == name || without_md(&last) == Some(name.as_str())
         };
         self.linking(|places, other, link| {
@@ -162,7 +162,7 @@ impl Notes {
         let Some(folder) = &state.folder else {
             return Vec::new();
         };
-        let start = search.trim().to_lowercase();
+        let start = folded(search.trim());
         let query = Query::new(search);
         let mut found: Vec<_> = folder
             .notes
@@ -174,7 +174,7 @@ impl Notes {
                     .is_none_or(|q| q.in_name(without_md(path).unwrap_or(path)))
             })
             .map(|(path, entry)| {
-                let name = note_name(path).to_lowercase();
+                let name = folded(note_name(path));
                 (
                     !name.starts_with(&start),
                     Reverse(entry.stat.modified),

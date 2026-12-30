@@ -161,5 +161,8 @@ it('follows a link in a drawn table', () => {
   const link = document.querySelector('.note-table .note-link')
   for (const type of ['mousedown', 'click'])
     link?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
-  expect(openLink).toHaveBeenCalledWith('Method')
+  expect(openLink).toHaveBeenCalledWith(
+    'Method',
+    expect.objectContaining({ inPlace: false })
+  )
 })

@@ -6,36 +6,38 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::errors::Said;
+
 /// Read by `[[links]]` as something other than a name.
 const LINK_SIGNS: &[char] = &['[', ']', '#', '^', '|'];
 const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 const LONGEST: usize = 240; // UTF-16 units; file systems take 255 with the extension
 
 /// Err says what is wrong, for the user. `name` has no extension.
-pub fn check(name: &str) -> Result<(), String> {
+pub fn check(name: &str) -> Result<(), Said> {
     if name.trim().is_empty() {
-        return Err("a name cannot be empty".into());
+        return Err(Said::new("error.noteName.empty"));
     }
     if let Some(sign) = name
         .chars()
         .find(|c| FORBIDDEN.contains(c) || LINK_SIGNS.contains(c))
     {
-        return Err(format!("a name cannot have {sign} in it"));
+        return Err(Said::new("error.noteName.sign").with("sign", sign));
     }
     if name.chars().any(char::is_control) {
-        return Err("a name cannot have a line break or a tab in it".into());
+        return Err(Said::new("error.noteName.lineBreak"));
     }
     if name.starts_with('.') {
-        return Err("a name cannot start with a period, because that hides the file".into());
+        return Err(Said::new("error.noteName.period"));
     }
     if name.ends_with('.') || name.ends_with(' ') || name.starts_with(' ') {
-        return Err("a name cannot start or end with a space, or end with a period".into());
+        return Err(Said::new("error.noteName.ends"));
     }
     if is_reserved(name) {
-        return Err(format!("Windows keeps the name {name} for itself"));
+        return Err(Said::new("error.noteName.reserved").with("name", name));
     }
     if name.encode_utf16().count() > LONGEST {
-        return Err("this name is too long".into());
+        return Err(Said::new("error.noteName.long"));
     }
     Ok(())
 }

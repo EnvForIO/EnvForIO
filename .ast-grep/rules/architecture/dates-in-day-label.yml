@@ -12,6 +12,7 @@ files:
   - 'src/**/*.tsx'
 ignores:
   - 'src/lib/day-label.ts'
+  - 'src/i18n/words.ts' # numbers
 rule:
   any:
     - pattern: $DATE.toLocaleDateString($$$HOW)
@@ -19,5 +20,6 @@ rule:
     - pattern: $DATE.toLocaleString($$$HOW)
     - pattern: Intl.DateTimeFormat
     - pattern: Intl.RelativeTimeFormat
+    - pattern: Intl.NumberFormat
 note: |
   See "Dates" in docs/developer/envforio-design.md

@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next'
 import type { EventTask } from '@/lib/tauri-bindings'
 import { clock } from '@/lib/day-label'
 import { dayOf, whenLabel } from '../events'
+import { inRow } from '@/i18n/words'
 
 /** A note is read on another day, too: "Nov 20, 2026", never "Today". */
 const LONG_AGO = new Date(0)
@@ -41,11 +42,7 @@ export function eventTask(
     allDay: e.allDay,
   }
   const facts = [e.title, span && whenLabel(span, LONG_AGO), e.location]
-  const from = [
-    t('events.taskNote', { calendar }),
-    facts.filter(Boolean).join(', '),
-    e.meeting,
-  ]
+  const from = [t('events.taskNote', { calendar }), inRow(...facts), e.meeting]
   return {
     key: e.key,
     title: e.title,

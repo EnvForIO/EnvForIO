@@ -150,7 +150,7 @@ export function ReaderPage() {
                     <FeedButton
                       label={f.title}
                       unread={f.unread}
-                      error={f.error}
+                      error={f.error && errorText(f.error)}
                       active={feedId === f.id}
                       onClick={() => setFeedId(f.id)}
                     />

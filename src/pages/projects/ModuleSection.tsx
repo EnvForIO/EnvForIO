@@ -33,6 +33,7 @@ import { SortableTasks } from '@/pages/tasks/SortableTasks'
 import { TaskAddRow } from '@/pages/tasks/TaskAddRow'
 import { isEnter } from '@/lib/keys'
 import { isAfterDeadline } from './phases'
+import { inRow } from '@/i18n/words'
 
 /** An unset one is only there for the pointer and the keyboard. */
 const UNSET =
@@ -118,12 +119,10 @@ function PhaseControls({
           )}
         >
           {module.endDate
-            ? [
+            ? inRow(
                 phaseEnd(t, module.endDate, today),
-                isLate && t('projects.afterDeadline'),
-              ]
-                .filter(Boolean)
-                .join(', ')
+                isLate && t('projects.afterDeadline')
+              )
             : t('projects.phaseNoEnd')}
         </Button>
       </DatePicker>

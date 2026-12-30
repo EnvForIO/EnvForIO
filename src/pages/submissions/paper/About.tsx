@@ -3,6 +3,7 @@
  * the user can fold them to one line, so that the reviews and the points have
  * the page. Not by itself: then its dates matter most.
  */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon } from 'lucide-react'
 import { useSaveReviews, type SaveFact } from '@/api/submission-edits'
@@ -89,12 +90,19 @@ function InShort({
   const today = useToday()
   const average = averageText(s)
   const [next] = openDates(s)
+  const dueWhen = (what: string, when: string) =>
+    t('submissions.around.dueWhen', { what, when })
   const decided = today && s.outcome === null && decisionDay(s, today)
   const due =
     s.dueAt !== null && s.needs !== null && s.needs !== 'ChooseNext'
-      ? `${kindName(s.needs, s.kind, t)} ${dueText(s.dueAt)}`
+      ? dueWhen(kindName(s.needs, s.kind, t), dueText(s.dueAt))
       : next && today
-        ? `${dateName(next, s.kind, t)} ${next.dueAt === null ? dayInText(next.day, today) : dueText(next.dueAt)}`
+        ? dueWhen(
+            dateName(next, s.kind, t),
+            next.dueAt === null
+              ? dayInText(next.day, today)
+              : dueText(next.dueAt)
+          )
         : null
   const each = s.scores.map(({ score, before }) =>
     before === null
@@ -106,7 +114,7 @@ function InShort({
   const overall = overallOf(s, reviews)
   const facts = [
     { what: 'average', value: average, after: outOf(s.scoreMax) },
-    { what: 'reviewers', value: each.join(', ') },
+    { what: 'reviewers', value: inRow(...each) },
     { what: 'overall', value: overall.score, after: outOf(overall.max) },
     { what: 'decision', value: s.decision },
     { what: 'expected', value: decided },

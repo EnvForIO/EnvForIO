@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::errors::AppError;
+
 use crate::domain::ics::IcsProblem;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -18,7 +20,7 @@ pub struct Calendar {
     pub is_visible: bool,
     pub is_busy: bool,              // its events take time off the day
     pub fetched_at: Option<String>, // last successful download or import, RFC 3339
-    pub error: Option<String>,      // why the last download failed
+    pub error: Option<AppError>,    // why the last download failed
     pub event_count: i64,
 }
 

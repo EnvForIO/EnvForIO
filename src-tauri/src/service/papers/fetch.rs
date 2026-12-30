@@ -21,9 +21,7 @@ async fn crossref(doi: &str) -> AppResult<PaperMeta> {
     let url = format!("https://api.crossref.org/works/{}", encode_doi(doi));
     let response = client()?.get(url).send().await.map_err(network)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Err(AppError::invalid(format!(
-            "there is no paper with the DOI {doi}. Check it, or type the title."
-        )));
+        return Err(AppError::refused("error.paper.noDoi").with("doi", doi));
     }
     let json: Value = response
         .error_for_status()
@@ -43,11 +41,7 @@ async fn arxiv(id: &str) -> AppResult<PaperMeta> {
         .text()
         .await
         .map_err(network)?;
-    from_arxiv(&atom, id).ok_or_else(|| {
-        AppError::invalid(format!(
-            "there is no paper {id} on arXiv. Check the number."
-        ))
-    })
+    from_arxiv(&atom, id).ok_or_else(|| AppError::refused("error.paper.noArxiv").with("id", id))
 }
 
 /// Percent-encode a DOI for a URL path, keeping its slashes.

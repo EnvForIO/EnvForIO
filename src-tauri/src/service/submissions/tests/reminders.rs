@@ -9,7 +9,7 @@ use crate::service::submissions::{news, projects};
 impl App {
     fn said(&mut self, time: &str) -> Option<Reminder> {
         self.now = ms(time);
-        take(&self.db, self.today(), self.now).unwrap()
+        take(&self.db, self.today(), self.now, "en").unwrap()
     }
 
     /// The title alone, "" when nothing is said.
@@ -38,6 +38,18 @@ fn twice_before_a_deadline_and_never_at_night() {
         "AAMAS 2027: Rebuttal due Tue 04:00, finish Mon"
     );
     assert_eq!(app.title("2027-01-05 09:00"), "");
+}
+
+#[test]
+fn a_reminder_has_the_days_of_the_language() {
+    let mut app = App::at("2026-12-28 10:00");
+    let id = app.add("Secret paper", "AAMAS 2027", "2026-10-09");
+    app.note(id, out(Some("2027-01-05 04:00"))).unwrap();
+    let now = ms("2027-01-02 20:00");
+    let said = take(&app.db, app.today(), now, "zh-Hans").unwrap().unwrap();
+    assert!(said.title.starts_with("AAMAS 2027"), "{}", said.title);
+    assert!(said.title.contains("周二 04:00"), "{}", said.title);
+    assert!(said.title.contains("周一"), "{}", said.title);
 }
 
 #[test]

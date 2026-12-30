@@ -17,7 +17,7 @@ describe('DatePicker', () => {
     render(<DatePicker onChange={onChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Pick a day' }))
     fireEvent.click(screen.getByRole('button', { name: /next month/i }))
-    fireEvent.click(screen.getByRole('button', { name: /January 15th, 2027/ }))
+    fireEvent.click(screen.getByRole('button', { name: /January 15, 2027/ }))
     expect(onChange).toHaveBeenCalledWith(new Date(2027, 0, 15))
   })
 
@@ -112,7 +112,7 @@ describe('DatePicker', () => {
     fireEvent.keyDown(third, { key: 'Escape' })
     expect(screen.queryByRole('textbox')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }))
-    fireEvent.click(screen.getByRole('button', { name: /November 20th, 2026/ }))
+    fireEvent.click(screen.getByRole('button', { name: /November 20, 2026/ }))
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -151,7 +151,7 @@ describe('DatePicker', () => {
     const field = await openIt(vi.fn())
     fireEvent.keyDown(field, { key: 'ArrowDown' })
     const day = document.activeElement as HTMLElement
-    expect(day).toHaveAccessibleName(/November 20th, 2026/)
+    expect(day).toHaveAccessibleName(/November 20, 2026/)
     const [first] = screen.getAllByRole('gridcell')
     fireEvent.keyDown(first?.firstElementChild as Element, { key: 'ArrowUp' })
     expect(field).toHaveFocus()

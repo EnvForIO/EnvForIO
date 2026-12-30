@@ -9,7 +9,7 @@ use url::Url;
 use super::history::{event, last_decision, new_deadline, sent_on, set_event, SUBMITTED};
 use super::noting::check_words;
 use super::texts::Texts;
-use super::{day, days, noting, own_dates, points, query, reminders, reviews, tasks};
+use super::{day, days, noting, own_dates, plan, points, query, reminders, reviews, tasks};
 use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::domain::submission::steps::Place;
@@ -19,9 +19,10 @@ use crate::errors::{AppError, AppResult};
 use crate::service::ideas;
 use crate::service::projects;
 
-fn clean(text: &str, what: &str) -> AppResult<String> {
+/// `empty`: the text for when it is.
+fn clean(text: &str, empty: &str) -> AppResult<String> {
     match text.trim() {
-        "" => Err(AppError::invalid(format!("the {what} is empty"))),
+        "" => Err(AppError::refused(empty)),
         text => Ok(text.to_string()),
     }
 }
@@ -41,7 +42,7 @@ fn clean_site(site: &str) -> AppResult<String> {
     });
     match is_web {
         true => Ok(site),
-        false => Err(AppError::invalid("that is not the address of a web page")),
+        false => Err(AppError::refused("error.submission.badSite")),
     }
 }
 
@@ -49,7 +50,7 @@ fn clean_site(site: &str) -> AppResult<String> {
 pub(super) fn past_day(text: &str, today: NaiveDate) -> AppResult<String> {
     let day = day(text)?;
     if day > today {
-        return Err(AppError::invalid("that day is still to come"));
+        return Err(AppError::refused("error.submission.dayToCome"));
     }
     Ok(day.to_string())
 }
@@ -64,8 +65,8 @@ pub fn add(
     today: NaiveDate,
     now: i64,
 ) -> AppResult<i64> {
-    let title = clean(&sent.title, "title")?;
-    let venue = clean(&sent.venue, "venue")?;
+    let title = clean(&sent.title, "error.submission.noTitle")?;
+    let venue = clean(&sent.venue, "error.submission.noVenue")?;
     let site = clean_site(&sent.site)?;
     let submitted_on = past_day(&sent.submitted_on, today)?;
     if let Some(project) = sent.project_id {
@@ -77,16 +78,14 @@ pub fn add(
         let previous = query::get(conn, previous)?;
         if let Some(next) = previous.next {
             let venue = next.venue;
-            return Err(AppError::invalid(format!(
-                "that submission was sent on to {venue} already"
-            )));
+            return Err(AppError::refused("error.submission.sentOn").with("venue", venue));
         }
         // Sent where it was planned to go: that project is its own.
-        let plan = query::plan_of(conn, previous.id)?;
-        let plan = plan.filter(|(_, planned)| {
-            planned.eq_ignore_ascii_case(&venue) || venue::is_same(planned, &venue)
+        let plan = plan::of_papers(conn, Some(previous.id))?.remove(&previous.id);
+        let plan = plan.filter(|plan| {
+            plan.venue.eq_ignore_ascii_case(&venue) || venue::is_same(&plan.venue, &venue)
         });
-        project = project.or(plan.map(|(id, _)| id));
+        project = project.or(plan.map(|plan| plan.project));
         idea = idea.or(previous.idea.map(|idea| idea.id));
     }
     if let Some(idea) = idea {
@@ -174,19 +173,30 @@ pub(super) fn set(conn: &Connection, id: i64, column: &str, value: &dyn ToSql) -
     Ok(())
 }
 
+/// The paper is of another idea: what the user did to its plans was about the
+/// one before.
+pub(super) fn set_idea(conn: &Connection, id: i64, idea: Option<i64>) -> AppResult<()> {
+    conn.execute(
+        "UPDATE submissions SET idea_id = ?2, is_plan_deleted = 0
+          WHERE id = ?1 AND idea_id IS NOT ?2",
+        params![id, idea],
+    )?;
+    Ok(())
+}
+
 /// Unix ms within the years that a date picker offers.
 pub(super) fn check_time(at: Option<i64>) -> AppResult<()> {
     let years = 946_684_800_000..4_102_444_800_000; // 2000 to 2100
     match at.is_none_or(|at| years.contains(&at)) {
         true => Ok(()),
-        false => Err(AppError::invalid("not a date")),
+        false => Err(AppError::fault("not a date")),
     }
 }
 
 fn check_max(max: Option<f64>) -> AppResult<()> {
     match max.is_none_or(|max| max.is_finite() && max > 0.0) {
         true => Ok(()),
-        false => Err(AppError::invalid("the highest score has to be above 0")),
+        false => Err(AppError::refused("error.submission.maxTooLow")),
     }
 }
 
@@ -194,11 +204,11 @@ fn check_max(max: Option<f64>) -> AppResult<()> {
 pub(super) fn check_score(score: Option<f64>, max: Option<f64>) -> AppResult<()> {
     check_max(max)?;
     if score.is_some_and(|score| !score.is_finite()) {
-        return Err(AppError::invalid("that is not a score"));
+        return Err(AppError::refused("error.submission.notAScore"));
     }
     match score.zip(max).is_none_or(|(score, max)| score <= max) {
         true => Ok(()),
-        false => Err(AppError::invalid("the score is above the highest one")),
+        false => Err(AppError::refused("error.submission.scoreTooHigh")),
     }
 }
 
@@ -213,7 +223,7 @@ pub fn change(
     together(conn, || match change {
         C::Round(round) => {
             if *round > 99 {
-                return Err(AppError::invalid("so many rounds there cannot be"));
+                return Err(AppError::fault("a round above 99"));
             }
             set(conn, id, "round", round)
         }
@@ -226,9 +236,14 @@ pub fn change(
                 None => Ok(()), // none was noted, only what it was
             }
         }
-        C::Title(title) => set(conn, id, "title", &clean(title, "title")?),
+        C::Title(title) => set(
+            conn,
+            id,
+            "title",
+            &clean(title, "error.submission.noTitle")?,
+        ),
         C::Venue(venue) => {
-            let venue = clean(venue, "venue")?;
+            let venue = clean(venue, "error.submission.noVenue")?;
             tasks::rename(conn, id, &venue)?;
             set(conn, id, "venue", &venue)
         }
@@ -240,7 +255,7 @@ pub fn change(
             if let Some(idea) = idea {
                 ideas::query::get(conn, *idea)?;
             }
-            set(conn, id, "idea_id", idea)
+            set_idea(conn, id, *idea)
         }
         C::Author(author) => set(conn, id, "author", author),
         C::Corresponding(is) => set(conn, id, "is_corresponding", is),
@@ -265,7 +280,7 @@ pub fn change(
         C::DecisionOn(from, to) => {
             let (from, to) = (days(from.as_deref())?, days(to.as_deref())?);
             if to.is_some() && to < from || from.is_none() && to.is_some() {
-                return Err(AppError::invalid("the last day is before the first"));
+                return Err(AppError::refused("error.submission.daysTurned"));
             }
             set(conn, id, "decision_from", &from)?;
             set(
@@ -278,7 +293,7 @@ pub fn change(
         }
         C::ReviewCount(so_far, of) => {
             if so_far.zip(*of).is_some_and(|(so_far, of)| so_far > of) {
-                return Err(AppError::invalid("more reviews are in than there will be"));
+                return Err(AppError::refused("error.submission.tooManyReviews"));
             }
             set(conn, id, "reviews_in", so_far)?;
             set(conn, id, "reviews_of", of)
@@ -327,8 +342,13 @@ pub fn delete(conn: &Connection, id: i64, task: Option<i64>) -> AppResult<()> {
     if let Some(task) = task {
         crate::service::tasks::mutation::delete(conn, task)?;
     }
+    let held = plan::held_by_paper(conn, id)?;
     if conn.execute("DELETE FROM submissions WHERE id = ?1", [id])? == 0 {
         return Err(AppError::not_found("submission", id));
+    }
+    // Its steps went with it, and so do its plans.
+    for (idea, project) in held {
+        plan::let_go(conn, idea, project)?;
     }
     Ok(())
 }

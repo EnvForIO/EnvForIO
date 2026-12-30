@@ -76,7 +76,7 @@ pub fn delete_step(conn: &Connection, id: i64) -> AppResult<()> {
 pub fn add_link(conn: &Connection, idea_id: i64, label: &str, url: &str) -> AppResult<IdeaLink> {
     let url = url.trim();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err(AppError::invalid("a link starts with http:// or https://"));
+        return Err(AppError::refused("error.link"));
     }
     query::get(conn, idea_id)?;
     let label = if label.trim().is_empty() {

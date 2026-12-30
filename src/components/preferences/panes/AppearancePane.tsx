@@ -1,6 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { locale } from '@tauri-apps/plugin-os'
-import { toast } from 'sonner'
 import {
   Select,
   SelectContent,
@@ -11,62 +9,34 @@ import {
 import { useThemeChoice } from '@/hooks/use-theme-choice'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
-import { availableLanguages } from '@/i18n'
-import { logger } from '@/lib/logger'
+import { offered } from '@/i18n'
 import { DuoStyleSettings } from './DuoStyleSettings'
 import { TextSizeChoice } from './TextSizeChoice'
 
-// Language display names (native names)
-const languageNames: Record<string, string> = {
-  en: 'English',
-  fr: 'Français',
-  ar: 'العربية',
-}
-
 export function AppearancePane() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { theme, chooseTheme } = useThemeChoice()
   const { data: preferences } = usePreferences()
   const savePreferences = useSavePreferences()
 
-  const handleLanguageChange = async (value: string) => {
+  // Every window, this one too, changes once it is saved (`i18n/start.ts`).
+  const chooseLanguage = (value: string) => {
+    if (!preferences) return
     const language = value === 'system' ? null : value
-
-    try {
-      // Change the language immediately for instant UI feedback
-      if (language) {
-        await i18n.changeLanguage(language)
-      } else {
-        // System language selected - detect and apply system locale
-        const systemLocale = await locale()
-        const langCode = systemLocale?.split('-')[0]?.toLowerCase() ?? 'en'
-        const targetLang = availableLanguages.includes(langCode)
-          ? langCode
-          : 'en'
-        await i18n.changeLanguage(targetLang)
-      }
-    } catch (error) {
-      logger.error('Failed to change language', { error })
-      toast.error(t('toast.error.generic'))
-      return
-    }
-
-    // Persist the language preference to disk
-    if (preferences) {
-      savePreferences.mutate({ ...preferences, language })
-    }
+    savePreferences.mutate({ ...preferences, language })
   }
 
-  // Determine the current language value for the select
-  const currentLanguageValue = preferences?.language ?? 'system'
+  const language = offered.some(({ tag }) => tag === preferences?.language)
+    ? (preferences?.language ?? 'system')
+    : 'system'
 
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection>
         <SettingsField label={t('preferences.appearance.language')}>
           <Select
-            value={currentLanguageValue}
-            onValueChange={handleLanguageChange}
+            value={language}
+            onValueChange={chooseLanguage}
             disabled={savePreferences.isPending}
           >
             <SelectTrigger>
@@ -76,9 +46,9 @@ export function AppearancePane() {
               <SelectItem value="system">
                 {t('preferences.appearance.language.system')}
               </SelectItem>
-              {availableLanguages.map(lang => (
-                <SelectItem key={lang} value={lang}>
-                  {languageNames[lang] ?? lang}
+              {offered.map(({ tag, name }) => (
+                <SelectItem key={tag} value={tag} lang={tag}>
+                  {name}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -2,20 +2,16 @@
 //!
 //! "14:00-15:00 group meeting" -> 14:00 to 15:00, "group meeting"
 //! "9:30 call Alice"           -> 09:30, "call Alice"
+//! "下午3点到5点 组会"         -> 15:00 to 17:00, "组会"
 //! Ranges may use "-", "~", "–" or "to". Anything else is left as the title.
+
+use super::clock;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Captured {
     pub title: String,
     pub start: Option<String>, // 'HH:MM'
     pub end: Option<String>,   // 'HH:MM'
-}
-
-/// "9:05" or "09:05" -> "09:05"; None when it is not a time of day.
-fn clock(text: &str) -> Option<String> {
-    let (h, m) = text.split_once(':')?;
-    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
-    (h < 24 && m < 60 && text.len() <= 5).then(|| format!("{h:02}:{m:02}"))
 }
 
 /// How long a slot is; None when it has no end after its start.
@@ -43,27 +39,23 @@ pub fn capture(text: &str) -> Captured {
     }
 
     // "14:00-15:00 title" (no spaces inside the range)
-    for sep in ['-', '~', '–'] {
-        if let Some((a, b)) = first.split_once(sep) {
-            return match (clock(a), clock(b)) {
-                (Some(start), Some(end)) => Captured {
-                    title: rest.to_string(),
-                    start: Some(start),
-                    end: Some(end),
-                },
-                _ => plain(),
-            };
+    let start = match clock::read(first) {
+        None => return plain(),
+        Some((start, end @ Some(_))) => {
+            return Captured {
+                title: rest.to_string(),
+                start: Some(start),
+                end,
+            }
         }
-    }
-    let Some(start) = clock(first) else {
-        return plain();
+        Some((start, None)) => start,
     };
 
     // "14:00 - 15:00 title" or "14:00 to 15:00 title"
     if let Some((sep, after)) = rest.split_once(char::is_whitespace) {
         if matches!(sep, "-" | "~" | "–" | "to") {
             if let Some((b, title)) = after.trim_start().split_once(char::is_whitespace) {
-                if let Some(end) = clock(b) {
+                if let Some((end, None)) = clock::read(b) {
                     return Captured {
                         title: title.trim_start().to_string(),
                         start: Some(start),
@@ -116,6 +108,11 @@ mod tests {
             slot("seminar", "14:00", Some("15:30"))
         );
         assert_eq!(parts("9:30 call Alice"), slot("call Alice", "09:30", None));
+        assert_eq!(parts("下午3点 组会"), slot("组会", "15:00", None));
+        assert_eq!(
+            parts("午後3時から5時　ゼミ"),
+            slot("ゼミ", "15:00", Some("17:00"))
+        );
     }
 
     #[test]
@@ -127,6 +124,8 @@ mod tests {
             "3.5h of writing",
             "1:2:3 x",
             "10-20 pages",
+            "3点 总结",    // three points
+            "下午3点开会", // nothing sets it apart
         ] {
             assert_eq!(parts(text), (text.to_string(), None, None), "{text:?}");
         }

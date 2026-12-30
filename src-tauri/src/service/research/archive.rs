@@ -117,5 +117,5 @@ pub fn archive(conn: &Connection, exported_at: &str) -> AppResult<Archive> {
 
 pub fn to_json(archive: &Archive) -> AppResult<String> {
     serde_json::to_string_pretty(archive)
-        .map_err(|e| AppError::invalid(format!("could not write JSON: {e}")))
+        .map_err(|e| AppError::fault(format!("could not write JSON: {e}")))
 }

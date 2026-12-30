@@ -1,4 +1,5 @@
 /** A line of a submission's history in words: the step, and its detail. */
+import { startSmall } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import { inText } from '@/lib/day-label'
 import type {
@@ -10,7 +11,8 @@ import { kindName } from '../dates'
 import { dueText } from '../due'
 import { ASKS, momentIn, SENT } from './timeline'
 
-const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+/** As Rust keeps it: "Reviewer 2: 4 to 5". */
+const CHANGE = /^(.*): (\S+) to (\S+)$/
 
 /** "Major revision, response letter due Mar 3 23:59", "Rebuttal sent".
  *  `round`: the one it was in, "" for the first. */
@@ -20,7 +22,12 @@ export function eventText(
   t: TFunction,
   round = ''
 ): string {
-  if (what === 'ScoreChanged' && detail !== '') return detail // "Reviewer 2: 4 to 5"
+  if (what === 'ScoreChanged' && detail !== '') {
+    const [, reviewer, from, to] = CHANGE.exec(detail) ?? []
+    return reviewer
+      ? t('submissions.paper.scoreChange', { reviewer, from, to })
+      : detail
+  }
   if (what === 'Planned')
     return t('submissions.list.plannedFor', { venue: detail })
   if (what === 'Coauthor' && detail === 'no')
@@ -53,7 +60,11 @@ export function eventText(
     return t('submissions.paper.eventRound', { step, round: detail })
   const asked = ASKS[what]
   return asked && when !== null
-    ? `${step}, ${lower(kindName(asked, venue, t))} ${when}`
+    ? t('submissions.paper.stepWith', {
+        step,
+        what: startSmall(kindName(asked, venue, t)),
+        when,
+      })
     : step
 }
 

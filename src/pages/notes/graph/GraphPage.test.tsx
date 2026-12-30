@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { goBack, startHistory, useHistoryStore } from '@/lib/history/history'
 import { commands } from '@/lib/tauri-bindings'
 import type * as Bindings from '@/lib/tauri-bindings'
@@ -7,6 +7,10 @@ import { useUIStore } from '@/store/ui-store'
 import { openGraph, openGraphAround, useGraphStore } from './graph-store'
 import { GraphPage } from './GraphPage'
 import { graphOf } from './test-graph'
+
+// The waits below are of these timers: a busy computer makes no difference.
+vi.useFakeTimers({ shouldAdvanceTime: true })
+afterAll(() => void vi.useRealTimers())
 
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
 vi.mock('@/lib/tauri-bindings', async original => ({
@@ -31,6 +35,7 @@ const state = {
   problem: null,
   reading: false,
   lastNote: null,
+  openNotes: [],
   recent: [],
   notices: [],
 }
@@ -101,7 +106,7 @@ it('has the keyboard in the list on arrival and after "Center here"', async () =
   const all = screen.getByRole('radio', { name: 'All notes' })
   all.focus()
   fireEvent.click(all)
-  await new Promise(done => setTimeout(done, 150))
+  await act(() => vi.advanceTimersByTimeAsync(150))
   expect(all).toHaveFocus()
 })
 
@@ -111,7 +116,7 @@ it('waits for the palette to close', async () => {
   document.body.append(palette)
   render(<GraphPage />)
   const box = await list()
-  await new Promise(done => setTimeout(done, 150))
+  await act(() => vi.advanceTimersByTimeAsync(150))
   expect(box).not.toHaveFocus()
   palette.remove()
   await waitFor(() => expect(box).toHaveFocus())

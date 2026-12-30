@@ -3,7 +3,7 @@
  * typed is kept, points are made of selected words, and a review is shown as
  * the plain text it is.
  */
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import type * as Bindings from '@/lib/tauri-bindings'
@@ -34,6 +34,9 @@ import { keepUnsaved } from './unsaved'
 import { SubmissionPage } from './SubmissionPage'
 
 waitForToastsToClose()
+// The waits below are of these timers: a busy computer makes no difference.
+vi.useFakeTimers({ shouldAdvanceTime: true })
+afterAll(() => void vi.useRealTimers())
 
 vi.mock('@tauri-apps/plugin-opener', () => ({
   openUrl: vi.fn().mockResolvedValue(undefined),
@@ -203,7 +206,7 @@ vi.mock('@/lib/tauri-bindings', async original => {
 })
 
 const settle = (ms = 200) =>
-  act(() => new Promise(done => setTimeout(done, ms)))
+  act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
 beforeEach(async () => {
   db.events = []

@@ -13,7 +13,9 @@ use chrono::{Local, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::together;
-use crate::entity::conference::{Conference, ConferenceList, Edition, ProjectRound, RoundRef};
+use crate::entity::conference::{
+    Conference, ConferenceList, Edition, ProjectRound, RoundRef, Stage,
+};
 use crate::entity::project::Project;
 use crate::errors::{AppError, AppResult};
 use crate::service::ideas::mutation as ideas;
@@ -21,7 +23,7 @@ use crate::service::projects::mutation::{self as projects, PhaseInput, ProjectIn
 use crate::service::projects::query as project_query;
 
 fn json_error(e: serde_json::Error) -> AppError {
-    AppError::invalid(format!("conference data: {e}"))
+    AppError::refused("error.conferences.data").with("why", &e)
 }
 
 /// Replaces the saved list with a fresh download. Projects made from it are kept.
@@ -127,12 +129,12 @@ fn edition(conn: &Connection, key: &str, edition_id: &str) -> AppResult<(String,
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?
-        .ok_or_else(|| AppError::invalid(format!("no conference {key}")))?;
+        .ok_or_else(|| AppError::fault(format!("no conference {key}")))?;
     let editions: Vec<Edition> = serde_json::from_str(&editions).map_err(json_error)?;
     let edition = editions
         .into_iter()
         .find(|e| e.id == edition_id)
-        .ok_or_else(|| AppError::invalid(format!("no edition {edition_id}")))?;
+        .ok_or_else(|| AppError::fault(format!("no edition {edition_id}")))?;
     Ok((title, edition))
 }
 
@@ -149,12 +151,104 @@ pub fn create_project(
     idea_id: Option<i64>,
 ) -> AppResult<Project> {
     together(conn, || {
-        let project = create_once(conn, input, phases, round, today)?;
+        let mut project = create_once(conn, input, phases, round, today)?;
         if let Some(idea) = idea_id {
+            project = take_later_round(conn, project, round, today)?;
             ideas::set_project(conn, idea, Some(project.id))?;
         }
         project_query::get(conn, project.id)
     })
+}
+
+/// The day of a round's abstract, if it is still to come.
+fn abstract_day(stage: &Stage, today: &str) -> Option<String> {
+    let day = stage.abstract_at.and_then(local_day);
+    day.filter(|day| day.as_str() >= today)
+}
+
+/// The first phase still open on that day, for the abstract's task.
+fn phase_on(conn: &Connection, project: i64, day: &str) -> AppResult<Option<i64>> {
+    let modules = project_query::modules(conn, project)?.into_iter();
+    Ok(modules
+        .filter(|m| m.end_date.as_deref().is_some_and(|end| end >= day))
+        .min_by(|a, b| a.end_date.cmp(&b.end_date))
+        .map(|m| m.id))
+}
+
+fn add_abstract(conn: &Connection, project: i64, title: &str, day: &str) -> AppResult<()> {
+    let module = phase_on(conn, project, day)?;
+    let name = format!("{title} abstract");
+    let task = projects::add_task(conn, project, module, &name, &None)?;
+    conn.execute(
+        "UPDATE tasks SET due_date = ?2 WHERE id = ?1",
+        params![task.id, day],
+    )?;
+    Ok(())
+}
+
+/// The open task for the abstract of the project's round, while it is as it
+/// was made. NOTE: when the phases have changed since, its own may not be the
+/// one it would be made in now; then it counts as touched.
+pub fn abstract_task(conn: &Connection, project: i64) -> AppResult<Option<i64>> {
+    let Some(round) = project_round(conn, project)? else {
+        return Ok(None);
+    };
+    let stage = round.edition.stages.get(round.stage as usize);
+    let Some(day) = stage.and_then(|s| s.abstract_at).and_then(local_day) else {
+        return Ok(None);
+    };
+    let title = format!("{} abstract", round.title);
+    let phase = phase_on(conn, project, &day)?;
+    Ok(conn
+        .query_row(
+            "SELECT id FROM tasks t WHERE project_id = ?1 AND title = ?2 AND due_date = ?3
+                AND module_id IS ?4 AND parent_id IS NULL AND idea_id IS NULL
+                AND done_at IS NULL AND started_at IS NULL AND scheduled_date IS NULL
+                AND my_day_date IS NULL AND NOT is_important AND NOT is_pinned
+                AND note = '' AND estimate_minutes IS NULL AND actual_minutes IS NULL
+                AND NOT EXISTS (SELECT 1 FROM tasks step WHERE step.parent_id = t.id)
+                AND NOT EXISTS (SELECT 1 FROM time_entries e WHERE e.task_id = t.id)",
+            params![project, title, day, phase],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// A paper joins the project of a conference for `round`, but the deadline that
+/// the project has is over: it gets that of the round, and its task
+/// for the abstract the new day, if there is one. Its phases stay.
+pub fn take_later_round(
+    conn: &Connection,
+    project: Project,
+    round: &RoundRef,
+    today: &str,
+) -> AppResult<Project> {
+    if project.deadline.as_deref().is_none_or(|day| day >= today) {
+        return Ok(project);
+    }
+    let (title, edition) = edition(conn, &round.key, &round.edition_id)?;
+    let Some(stage) = edition.stages.get(round.stage as usize) else {
+        return Ok(project);
+    };
+    let deadline = stage.deadline_at.and_then(local_day);
+    let Some(deadline) = deadline.filter(|day| day.as_str() >= today) else {
+        return Ok(project);
+    };
+    if let Some(day) = abstract_day(stage, today) {
+        match abstract_task(conn, project.id)? {
+            Some(task) => {
+                let sql = "UPDATE tasks SET due_date = ?2 WHERE id = ?1";
+                conn.execute(sql, params![task, day])?;
+            }
+            None => add_abstract(conn, project.id, &title, &day)?,
+        }
+    }
+    projects::set_deadline(conn, project.id, &deadline)?;
+    conn.execute(
+        "UPDATE conference_projects SET stage = ?2, moved_at = NULL WHERE project_id = ?1",
+        params![project.id, round.stage],
+    )?;
+    project_query::get(conn, project.id)
 }
 
 fn create_once(
@@ -179,13 +273,13 @@ fn create_once(
     let stage = edition
         .stages
         .get(round.stage as usize)
-        .ok_or_else(|| AppError::invalid("this submission round is no longer on the list"))?;
+        .ok_or_else(|| AppError::refused("error.conferences.roundGone"))?;
     let deadline = stage
         .deadline_at
         .and_then(local_day)
-        .ok_or_else(|| AppError::invalid("this deadline is not announced yet"))?;
+        .ok_or_else(|| AppError::refused("error.conferences.noDeadline"))?;
     if deadline.as_str() < today {
-        return Err(AppError::invalid("this deadline has passed"));
+        return Err(AppError::refused("error.conferences.passed"));
     }
     // ccfddl decides the deadline, whatever the dialog showed.
     let input = ProjectInput {
@@ -194,26 +288,8 @@ fn create_once(
     };
     let project = projects::create(conn, &input, "conference", Some(phases))?;
 
-    if let Some(day) = stage.abstract_at.and_then(local_day) {
-        if day.as_str() >= today {
-            // In the first phase still open on the abstract's day.
-            let module = project_query::modules(conn, project.id)?
-                .into_iter()
-                .filter(|m| m.end_date.as_deref().is_some_and(|end| end >= day.as_str()))
-                .min_by(|a, b| a.end_date.cmp(&b.end_date))
-                .map(|m| m.id);
-            let task = projects::add_task(
-                conn,
-                project.id,
-                module,
-                &format!("{title} abstract"),
-                &None,
-            )?;
-            conn.execute(
-                "UPDATE tasks SET due_date = ?2 WHERE id = ?1",
-                params![task.id, day],
-            )?;
-        }
+    if let Some(day) = abstract_day(stage, today) {
+        add_abstract(conn, project.id, &title, &day)?;
     }
     conn.execute(
         "INSERT INTO conference_projects (edition_id, project_id, conference_key, stage)
@@ -245,7 +321,7 @@ pub fn project_round(conn: &Connection, project_id: i64) -> AppResult<Option<Pro
                 stage,
             }))
         }
-        Err(AppError::Invalid { .. }) => Ok(None),
+        Err(AppError::Refused { .. }) => Ok(None),
         Err(e) => Err(e),
     }
 }

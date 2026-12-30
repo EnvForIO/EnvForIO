@@ -1,4 +1,5 @@
 /** What is picked in the graph, in short, with what one can do with it. */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import { FilePlusIcon, LocateFixedIcon, PanelRightOpenIcon } from 'lucide-react'
 import { IconButton } from '@/components/IconButton'
@@ -13,11 +14,10 @@ function useLinksText({ to, from }: Thing): string {
   const { t } = useTranslation()
   if (to === 0 && from === 0) return t('noteGraph.unlinked')
   if (to === 0) return t('noteGraph.linkedFromAlone', { count: from })
-  const parts = [
+  return inRow(
     t('noteGraph.linksTo', { count: to }),
-    from > 0 && t('noteGraph.linkedFrom', { count: from }),
-  ]
-  return parts.filter(Boolean).join(', ')
+    from > 0 && t('noteGraph.linkedFrom', { count: from })
+  )
 }
 
 export function GraphCard({

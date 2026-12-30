@@ -11,7 +11,7 @@ use rusqlite::{params, Connection};
 
 use super::history::{remove, set_deadline, submission_of_event, DUE, SUBMITTED};
 use super::noting::{save, written};
-use super::{own_dates, query, tasks};
+use super::{own_dates, plan, query, tasks};
 use crate::db::together;
 use crate::domain::submission::replay::{asks, replay, Fate, Held, Line, Replayed};
 use crate::domain::submission::steps::Place;
@@ -352,9 +352,7 @@ fn delete_one(conn: &Connection, of: i64, id: i64, today: NaiveDate) -> AppResul
     };
     let gone = &all[i];
     if gone.what == SUBMITTED {
-        return Err(AppError::invalid(
-            "a paper here was always sent. Correct that day, or delete the paper",
-        ));
+        return Err(AppError::refused("error.submission.alwaysSent"));
     }
     let held = own_dates::held(conn, of)?;
     let before = again(&all, &held);
@@ -367,6 +365,7 @@ fn delete_one(conn: &Connection, of: i64, id: i64, today: NaiveDate) -> AppResul
             .collect()
     };
     let ended = tasks::ended_by(conn, id)?;
+    let let_go = plan::held_by(conn, id)?;
     let mut ids = vec![id];
     if gone
         .line
@@ -390,6 +389,12 @@ fn delete_one(conn: &Connection, of: i64, id: i64, today: NaiveDate) -> AppResul
     }
     let after = again(&rows(conn, of)?, &held);
     apply(conn, of, &before, &after, today)?;
+    if let Some((idea, project)) = let_go {
+        plan::let_go(conn, idea, project)?;
+    }
+    if let Some(Step::Planned { project_id }) = gone.line.as_ref().map(|line| &line.step) {
+        plan::note_deleted(conn, of, *project_id)?;
+    }
     // Asked for again, and no later round has sent it: the task goes on.
     let is_sent_later = all[i + 1..].iter().any(|row| {
         let is_sent = matches!(row.what.as_str(), "ReplySent" | "RevisionSent");

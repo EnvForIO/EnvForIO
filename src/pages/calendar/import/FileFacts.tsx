@@ -9,6 +9,7 @@ import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { dayRange, daysBetween, monthDay } from '@/lib/day-label'
 import type { IcsPreview } from '@/lib/tauri-bindings'
 import { dayText, placeLabel, spanLabel } from '../events'
+import { inRow } from '@/i18n/words'
 
 const NEXT = 3 // rows
 
@@ -33,7 +34,7 @@ function sentence(preview: IcsPreview, t: TFunction): string {
     repeating > 0 && t('import.repeating', { count: repeating }),
     firstMs !== null && when(firstMs, lastMs, t),
   ]
-  return parts.filter(Boolean).join(', ') || t('import.nothing')
+  return inRow(...parts) || t('import.nothing')
 }
 
 export function FileFacts({

@@ -14,6 +14,7 @@ import { dayOf, startLabel } from '@/pages/calendar/events'
 import { dateInText, shortDate } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
 import type { Group } from './rows'
+import { inRow } from '@/i18n/words'
 
 const AHEAD = 366 * 86_400_000 // ms, as far as subscriptions are kept
 
@@ -71,9 +72,7 @@ export function useCalendarThings(search: string, each: number): Group[] {
           id: `event ${event.id}`,
           icon: CalendarIcon,
           title: event.title,
-          byline: [shortDate(date, today), startLabel(event, date)]
-            .filter(Boolean)
-            .join(', '),
+          byline: inRow(shortDate(date, today), startLabel(event, date)),
           run: () => openDay(date),
         }
       }),

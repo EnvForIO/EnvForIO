@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import type { Row } from './rows'
 import { copyCitation, pageText, sourceText, whoAndWhen } from './sentence'
+import { inRow } from '@/i18n/words'
 
 const PANE =
   'flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto border-s px-6 py-5 [scrollbar-width:thin]'
@@ -93,7 +94,7 @@ function openText(s: FoundSentence, t: T): string {
   if (s.place.type !== 'pdf') return t(`sentences.open.${s.place.type}`)
   return page === ''
     ? t('sentences.open.pdf')
-    : t('sentences.open.pdfAt', { page: page.replace(/^PDF /, '') })
+    : t('sentences.open.pdfAt', { page })
 }
 
 function Source({ sentence: s }: { sentence: FoundSentence }) {
@@ -102,7 +103,7 @@ function Source({ sentence: s }: { sentence: FoundSentence }) {
     return sourceText(s, t)
   const who = s.authors.length > 0 ? whoAndWhen(s, t) : (s.year ?? '')
   const about = s.isReference ? t('sentences.inReferences') : ''
-  return [who, pageText(s, t), about].filter(Boolean).join(', ')
+  return inRow(who, pageText(s, t), about)
 }
 
 function Passage({ sentence: s }: { sentence: FoundSentence }) {

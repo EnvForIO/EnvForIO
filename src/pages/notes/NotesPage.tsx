@@ -1,38 +1,49 @@
 /**
- * Notes: the folder tree or search results at the left, the note in the
- * middle, and who links to it at the right. Before a folder is chosen, one
+ * Notes: the folder tree or search results at the left, and beside it what is
+ * open, side by side (`row/NoteRow.tsx`). Before a folder is chosen, one
  * screen that offers to.
  *
- * Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search.
+ * In a smaller window the list is folded, and lies over the notes when it is
+ * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search.
  */
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { SquarePenIcon, WaypointsIcon } from 'lucide-react'
+import { ListTreeIcon, SquarePenIcon, WaypointsIcon } from 'lucide-react'
 import {
-  getLastNote,
+  keepOpenNotes,
   setNotesPageOpen,
+  showLastNotes,
   startNote,
   useNotesState,
 } from '@/api/notes'
 import { Button } from '@/components/ui/button'
 import { folderOf } from '@/lib/note-path'
 import type { NotesNotice } from '@/lib/tauri-bindings'
+import { cn } from '@/lib/utils'
 import { BarSlot } from '@/components/layout/BarSlot'
 import { Resizer } from '@/components/layout/Resizer'
+import { useScaled } from '@/hooks/use-scaled'
 import { useWidth } from '@/hooks/use-width'
+import { useWindowWidth } from '@/hooks/use-window-width'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
 import { openGraph } from './graph/graph-store'
+import { NoteHistory } from './history'
 import { NoteSearchField } from './NoteSearchField'
 import { NoteSearchResults } from './NoteSearchResults'
 import { NoteTree } from './NoteTree'
 import { NotesNotices } from './NotesNotices'
-import { NoteView } from './NoteView'
 import { NotesWelcome } from './NotesWelcome'
+import { focusInUse } from './row/focus'
+import { keyOf } from './row/keys'
+import { NoteRow } from './row/NoteRow'
 import { useTreeActions } from './useTreeActions'
 import { Banner } from '@/components/ui/banner'
 import { EmptyState } from '@/components/ui/empty'
+
+const ROOM_FOR_LIST = 1150 // px of the window; a narrower one folds the list
 
 export function NotesPage() {
   const { data: state } = useNotesState()
@@ -41,14 +52,10 @@ export function NotesPage() {
     return () => void setNotesPageOpen(false)
   }, [])
 
-  // The note of last time, unless one was opened since.
+  // The notes of last time, unless one was opened since.
   useEffect(() => {
-    const { notePath, setNotePath } = useUIStore.getState()
-    if (notePath !== null) return
-    void getLastNote().then(path => {
-      if (path !== null && useUIStore.getState().notePath === null)
-        setNotePath(path)
-    })
+    if (useUIStore.getState().notePath === null) void showLastNotes()
+    return keepOpenNotes()
   }, [])
 
   if (state === undefined) return null
@@ -62,6 +69,89 @@ export function NotesPage() {
   )
 }
 
+/** Whether the list shows, and whether it lies over the notes. */
+function useList() {
+  const isOver = useWindowWidth() < useScaled(ROOM_FOR_LIST)
+  const asked = useNotesStore(state => state.listOpen)
+  const setListOpen = useNotesStore(state => state.setListOpen)
+  // What was asked for in the one kind of window is not meant for the other.
+  const isOpen = asked?.isOver === isOver ? asked.isOpen : !isOver
+  const set = (open: boolean) => setListOpen({ isOpen: open, isOver })
+
+  // Over the notes it goes when one goes on with something else.
+  useEffect(() => {
+    if (!isOver || !isOpen) return
+    const close = () => setListOpen(null)
+    const onPointerDown = (e: PointerEvent) => {
+      const at = e.target as Element
+      // Its button, its menus and dialogs are its own.
+      if (!at.closest('[data-note-list], [role="menu"], [role="alertdialog"]'))
+        close()
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[role="menu"]')) return
+      e.preventDefault() // or the row would close a note
+      close()
+    }
+    const stopWatching = useUIStore.subscribe((now, last) => {
+      if (now.noteRow !== last.noteRow) close()
+    })
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      stopWatching()
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+      // The focus goes on in the notes.
+      const at = document.activeElement
+      if (at?.closest('[data-note-list]')) focusInUse()
+    }
+  }, [isOver, isOpen, setListOpen])
+  return { isOver, isOpen, set }
+}
+
+/** The notes side by side, or the versions of one of them over all that. */
+function NotesPlace() {
+  const historyOf = useNotesStore(state => state.historyOf)
+  const setHistoryOf = useNotesStore(state => state.setHistoryOf)
+  const isOpen = historyOf !== null
+
+  // It goes when one goes on with another note, or to another page. A note
+  // that is renamed has its new path in both stores by then.
+  useEffect(() => {
+    if (!isOpen) return
+    const stop = useUIStore.subscribe((now, last) => {
+      const { historyOf } = useNotesStore.getState()
+      if (now.noteRow !== last.noteRow && now.notePath !== historyOf)
+        setHistoryOf(null)
+    })
+    return () => {
+      stop()
+      setHistoryOf(null)
+    }
+  }, [isOpen, setHistoryOf])
+
+  return (
+    <div className="relative isolate flex min-h-0 min-w-0 flex-1">
+      {/* Nobody can type into a note they do not see. */}
+      <div className="isolate flex min-w-0 flex-1" inert={isOpen}>
+        <NoteRow />
+      </div>
+      {historyOf !== null && (
+        <NoteHistory
+          key={keyOf({ kind: 'note', id: historyOf })}
+          path={historyOf}
+          onClose={() => {
+            flushSync(() => setHistoryOf(null))
+            focusInUse() // where the cursor was
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
 function Workspace({
   isReading,
   problem,
@@ -72,13 +162,17 @@ function Workspace({
   notices: NotesNotice[]
 }) {
   const { t } = useTranslation()
-  const notePath = useUIStore(state => state.notePath)
+  const isEmpty = useUIStore(state => state.noteRow.items.length === 0)
   const width = useWidth('noteTree')
   const search = useNotesStore(state => state.search)
   const setSearch = useNotesStore(state => state.setSearch)
   const searchField = useRef<HTMLInputElement>(null)
+  const list = useList()
+  const setListOpen = useNotesStore(state => state.setListOpen)
+  const { isOver } = list
   const actions = useTreeActions()
-  const newNote = () => void startNote(folderOf(notePath ?? ''))
+  const newNote = () =>
+    void startNote(folderOf(useUIStore.getState().notePath ?? ''))
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -89,23 +183,41 @@ function Workspace({
         void startNote(folderOf(useUIStore.getState().notePath ?? ''))
       } else if (key === 'f' && e.shiftKey) {
         e.preventDefault()
-        searchField.current?.focus()
-        searchField.current?.select()
+        setListOpen({ isOpen: true, isOver })
+        // Once the list is there to take the focus.
+        requestAnimationFrame(() => {
+          searchField.current?.focus()
+          searchField.current?.select()
+        })
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [isOver, setListOpen])
 
+  const listLabel = t(list.isOpen ? 'notes.list.hide' : 'notes.list.show')
+  const showsColumn = list.isOpen && !isOver
   return (
-    <div className="panes">
+    <div className="panes relative">
       <BarSlot>
         <div
           data-tauri-drag-region
           className="flex shrink-0 items-center gap-1 pe-1.5 ps-2"
           // Its edge is that of the column below: less the arrows before it.
-          style={{ width: `calc(${width}px - 4rem)` }}
+          style={showsColumn ? { width: `calc(${width}px - 4rem)` } : undefined}
         >
+          <Button
+            data-note-list
+            size="icon-sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            aria-label={listLabel}
+            title={listLabel}
+            aria-expanded={list.isOpen}
+            onClick={() => list.set(!list.isOpen)}
+          >
+            <ListTreeIcon />
+          </Button>
           <FolderMenu actions={actions} />
           <Button
             size="icon-sm"
@@ -127,7 +239,17 @@ function Workspace({
           </Button>
         </div>
       </BarSlot>
-      <div className="pane flex shrink-0 flex-col gap-2 pt-2" style={{ width }}>
+      <div
+        data-note-list
+        data-open={list.isOpen || undefined}
+        inert={!list.isOpen}
+        hidden={!isOver && !list.isOpen}
+        className={cn(
+          'pane shrink-0 flex-col gap-2 pt-2',
+          isOver ? 'note-list-over flex' : list.isOpen && 'flex'
+        )}
+        style={{ width }}
+      >
         <NoteSearchField
           ref={searchField}
           search={search}
@@ -139,23 +261,32 @@ function Workspace({
           <NoteSearchResults search={search} isReading={isReading} />
         )}
       </div>
-      <Resizer column="noteTree" />
-      <div className="pane flex min-w-0 flex-1 flex-col">
-        {problem !== null && (
-          <Banner status="error" className="m-2 mb-0">
-            {t('notes.cannotRead')}: {problem}. {t('notes.cannotReadHint')}
-          </Banner>
+      {showsColumn && <Resizer column="noteTree" />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {(problem !== null || notices.length > 0) && (
+          <div className="mb-(--gap) shrink-0 rounded-xl bg-background pb-2">
+            {problem !== null && (
+              <Banner status="error" className="m-2 mb-0">
+                {t('notes.cannotRead', { why: problem })}
+              </Banner>
+            )}
+            <NotesNotices notices={notices} />
+          </div>
         )}
-        <NotesNotices notices={notices} />
-        {notePath === null ? (
-          <EmptyState title={t('notes.pick')} description={t('notes.pickHint')}>
-            <Button size="sm" variant="outline" onClick={newNote}>
-              <SquarePenIcon />
-              {t('notes.new')}
-            </Button>
-          </EmptyState>
+        {isEmpty ? (
+          <div className="pane">
+            <EmptyState
+              title={t('notes.pick')}
+              description={t('notes.pickHint')}
+            >
+              <Button size="sm" variant="outline" onClick={newNote}>
+                <SquarePenIcon />
+                {t('notes.new')}
+              </Button>
+            </EmptyState>
+          </div>
         ) : (
-          <NoteView path={notePath} />
+          <NotesPlace />
         )}
       </div>
     </div>

@@ -69,7 +69,7 @@ pub fn load(conn: &Connection) -> AppResult<PlanningSettings> {
 
 pub fn save(conn: &Connection, settings: &PlanningSettings) -> AppResult<PlanningSettings> {
     let start = NaiveTime::parse_from_str(&settings.day_start, "%H:%M")
-        .map_err(|_| AppError::invalid("the day start is a time like 07:00"))?;
+        .map_err(|_| AppError::fault("the day start is a time like 07:00"))?;
     put(conn, "day_start", &start.format("%H:%M").to_string())?;
     put(conn, "level", &settings.level.to_string())?;
     put(conn, "earliest_first", &settings.earliest_first.to_string())?;

@@ -3,6 +3,7 @@
  * one before it, and the overall score some venues give beside them. A click
  * on a number changes it. For a journal, how many reviews are in.
  */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import type { Review, Submission } from '@/lib/tauri-bindings'
 import { isMeta, type SaveFact } from '@/api/submission-edits'
@@ -181,18 +182,19 @@ function EarlierScores({ round, max }: { round: Round; max: number | null }) {
   )
   return (
     <p className="text-xs text-muted-foreground tabular-nums">
-      {round.round === 0
-        ? t('submissions.paper.firstRound')
-        : t('submissions.paper.roundIs', { round: round.round })}
-      {': '}
-      {average !== null && (
-        <>
-          {t('submissions.paper.short.average')} {average}{' '}
-          {max !== null && t('submissions.paper.outOf', { max })}
-          {', '}
-        </>
-      )}
-      {each.join(', ')}
+      {t('submissions.paper.roundScores', {
+        round:
+          round.round === 0
+            ? t('submissions.paper.firstRound')
+            : t('submissions.paper.roundIs', { round: round.round }),
+        scores: inRow(
+          average !== null &&
+            (max === null
+              ? t('submissions.paper.averageIs', { average })
+              : t('submissions.paper.averageIsOf', { average, max })),
+          ...each
+        ),
+      })}
     </p>
   )
 }

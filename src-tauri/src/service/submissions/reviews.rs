@@ -207,9 +207,9 @@ pub(super) fn check_known(conn: &Connection, submission: i64, max: Option<f64>) 
         |r| r.get(0),
     )?;
     match highest.zip(max) {
-        Some((highest, max)) if highest > max => Err(AppError::invalid(format!(
-            "a reviewer has given {highest}, so the highest score cannot be {max}"
-        ))),
+        Some((highest, max)) if highest > max => Err(AppError::refused("error.review.scoreAbove")
+            .with("highest", highest)
+            .with("max", max)),
         _ => Ok(()),
     }
 }
@@ -227,7 +227,7 @@ pub fn keep(
 ) -> AppResult<()> {
     for found in found {
         if submission_of(conn, found.review)? != submission {
-            return Err(AppError::invalid("that review is of another submission"));
+            return Err(AppError::fault("that review is of another submission"));
         }
     }
     together(conn, || {
@@ -264,7 +264,7 @@ pub fn change(
         ReviewChange::Reviewer(name) => {
             let name = name.trim();
             if name.is_empty() {
-                return Err(AppError::invalid("the reviewer needs a name"));
+                return Err(AppError::refused("error.review.noName"));
             }
             conn.execute(
                 "UPDATE submission_reviews SET reviewer = ?2 WHERE id = ?1",

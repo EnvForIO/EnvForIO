@@ -120,7 +120,7 @@ pub fn open_in_zotero(
         ZoteroTarget::Item => item_link(&key),
         ZoteroTarget::Pdf => pdf_link(&query::pdf_key(&state.db(), &key)?),
     }
-    .ok_or_else(|| AppError::invalid("not a Zotero key"))?;
+    .ok_or_else(|| AppError::fault("not a Zotero key"))?;
     open(&app, &link)
 }
 
@@ -128,7 +128,7 @@ pub fn open_in_zotero(
 pub(super) fn open(app: &AppHandle, link: &str) -> AppResult<()> {
     app.opener()
         .open_url(link, None::<&str>)
-        .map_err(|_| AppError::invalid("cannot open Zotero")) // the error has the link in it
+        .map_err(|_| AppError::refused("error.zotero.open")) // the error has the link in it
 }
 
 /// A test build must not start the user's Zotero.

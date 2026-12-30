@@ -142,6 +142,29 @@ it('adds the paper to the project a journal has, and never makes a second', asyn
   )
 })
 
+it('asks for a new target date when that of the project has gone by', async () => {
+  const over = { ...project, deadline: '2026-12-01' }
+  Object.assign(commands, { listProjects: ok([over]) })
+  await plan()
+  named('IEEE TMI')
+  await screen.findByText(/Its target date, Dec 1, has gone by/)
+  const target = screen.getByRole('group', { name: /^Target date/ })
+  fireEvent.click(within(target).getByRole('button'))
+  const field = await screen.findByLabelText('Type a day')
+  fireEvent.change(field, { target: { value: '2027-03-01' } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('button', { name: 'Add to the project' }))
+  await waitFor(() =>
+    expect(commands.planNextVenue).toHaveBeenCalledWith(
+      rejected.id,
+      expect.objectContaining({
+        projectId: 8,
+        input: expect.objectContaining({ deadline: '2027-03-01' }),
+      })
+    )
+  )
+})
+
 it('says that the paper is planned there already, and opens that plan', async () => {
   const mine = { ...idea, projectId: 8 }
   const there = { ...rejected, needs: null, plannedFor: 'IEEE TMI' }

@@ -102,7 +102,7 @@ function Workspace({
       <div className="pane flex min-w-0 flex-1 flex-col select-none">
         {problem !== null && (
           <Banner status="error" className="m-2 mb-0">
-            {t('notes.cannotRead')}: {problem}. {t('notes.cannotReadHint')}
+            {t('notes.cannotRead', { why: problem })}
           </Banner>
         )}
         <GraphHead graph={graph} isReading={isReading} />

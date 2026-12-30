@@ -65,10 +65,15 @@ nvml-wrapper = "0.13"
 # the percent signs in Markdown links.
 trash = "5.4"
 percent-encoding = "2"
+# Notes: names that look the same are the same, however a letter with an accent
+# is written. url brings it anyway.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # Notes: which text is code, a formula or HTML, so a rename does not take it
 # for a link.
 # Notes: merging what two programs wrote in different places of a note.
 diffy = { version = "0.5", default-features = false, features = ["std"] }
+# Notes: the texts of their versions, made small. reqwest brings it anyway.
+flate2 = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 
 # Notes: putting a new text in place of a file, and renaming one, without

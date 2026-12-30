@@ -12,6 +12,7 @@
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
 //! - `query.rs`    search, links, suggestions
+//! - `heard.rs`    what happens to the texts, for their history
 //! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
 //! - `refs.rs`     links to ideas, papers, projects (reads the database)
@@ -29,6 +30,7 @@ mod editing;
 mod files;
 mod folder;
 pub mod graph;
+pub mod heard;
 mod images;
 mod left;
 pub mod mentions;
@@ -41,19 +43,22 @@ mod saving;
 mod signal;
 mod swap;
 
+use std::mem;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use self::config::Config;
 use self::desk::Desk;
 use self::editing::Session;
 use self::folder::Folder;
+use self::heard::Heard;
 use self::saving::To;
 use self::signal::Signal;
-use crate::entity::note::{NotesFolder, NotesState};
+use crate::entity::note::{NotesFolder, NotesNotice, NotesState};
 use crate::errors::{AppError, AppResult};
 
+pub use self::folder::Body;
 pub use self::images::NoteImage;
 
 const SAFETY: &str = "note-saves"; // in the app data folder
@@ -78,14 +83,17 @@ pub struct Notes {
     tell: Box<dyn Fn(News) + Send + Sync>,
     state: Mutex<State>,
     pub desk: Desk,
+    /// What happened to the texts, for their history.
+    pub heard: Arc<Heard>,
     wake: Signal,
 }
 
 struct State {
+    heard: Arc<Heard>,
     config: Config,
     root: String, // of `folder`, as people write it
     folder: Option<Folder>,
-    problem: Option<String>, // why there is no folder, or it cannot be read
+    problem: Option<AppError>, // why there is no folder, or it cannot be read
     sessions: Vec<Session>,
     last_session: u32,
     page_open: bool,
@@ -105,7 +113,9 @@ impl Notes {
         recycle: Recycle,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Self {
+        let heard = Arc::new(Heard::default());
         let state = State {
+            heard: heard.clone(),
             config: Config::load(&app_data),
             root: String::new(),
             folder: None,
@@ -117,6 +127,7 @@ impl Notes {
         };
         Self {
             desk: Desk::new(app_data.clone()),
+            heard,
             app_data,
             recycle,
             tell: Box::new(tell),
@@ -135,6 +146,10 @@ impl Notes {
         let state = self.state();
         let mut known = state.config.folders.iter();
         let current = known.next();
+        let is_there = |note: &String| {
+            let folder = state.folder.as_ref();
+            folder.is_none_or(|f| f.notes.contains_key(note))
+        };
         NotesState {
             folder: current.map(|used| named(&used.path)),
             problem: state.problem.clone(),
@@ -143,10 +158,10 @@ impl Notes {
                 && !state.folder.as_ref().is_some_and(|f| f.is_read),
             last_note: current
                 .and_then(|used| used.last_note.clone())
-                .filter(|note| {
-                    let folder = state.folder.as_ref();
-                    folder.is_none_or(|f| f.notes.contains_key(note))
-                }),
+                .filter(is_there),
+            open_notes: current
+                .map(|used| used.open_notes.iter().filter(|n| is_there(n)).cloned())
+                .map_or(Vec::new(), Iterator::collect),
             recent: known.map(|used| named(&used.path)).collect(),
             notices: state
                 .folder
@@ -162,7 +177,7 @@ impl Notes {
         // What cannot be saved stays as a draft, and is saved when this
         // folder is used again.
         state.save_all(&self.desk);
-        state.remember_place(&self.app_data);
+        state.remember(&self.app_data);
         state.config.use_folder(folder.shown.clone());
         state.config.save(&self.app_data);
         state.take(folder, &self.app_data, &self.desk);
@@ -174,11 +189,12 @@ impl Notes {
 
     /// Makes a new folder `name` in `parent` and uses it.
     pub fn create_folder_to_use(&self, parent: &str, name: &str) -> AppResult<()> {
-        crate::domain::notes::name::check(name).map_err(AppError::invalid)?;
+        crate::domain::notes::name::check(name)?;
         let path = Path::new(parent).join(name);
-        std::fs::create_dir_all(parent).map_err(|e| files::failed("create", parent, &e))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| files::failed(files::Doing::Create, parent, &e))?;
         std::fs::create_dir(&path)
-            .map_err(|e| files::failed("create", &path.to_string_lossy(), &e))?;
+            .map_err(|e| files::failed(files::Doing::Create, &path.to_string_lossy(), &e))?;
         self.use_folder(&path.to_string_lossy())
     }
 
@@ -192,6 +208,11 @@ impl Notes {
         }
         drop(state);
         self.wake.give();
+    }
+
+    /// What is open side by side, for the next start.
+    pub fn set_open(&self, open: Vec<String>, in_use: Option<String>) {
+        self.state().config.notes_open(open, in_use, &self.app_data);
     }
 
     /// The window was brought to the front: maybe from another editor.
@@ -228,14 +249,17 @@ impl Notes {
     pub fn save_now(&self) {
         let mut state = self.state();
         state.save_all(&self.desk);
-        state.remember_place(&self.app_data);
+        state.remember(&self.app_data);
     }
 
-    /// The user has read them.
-    pub fn dismiss_notices(&self) {
-        if let Some(folder) = &mut self.state().folder {
-            folder.notices.clear();
+    /// The user has read `seen`; one that came meanwhile stays.
+    pub fn dismiss_notices(&self, seen: &[NotesNotice]) {
+        let mut state = self.state();
+        if let Some(folder) = &mut state.folder {
+            folder.notices.retain(|notice| !seen.contains(notice));
         }
+        state.remember(&self.app_data);
+        drop(state);
         (self.tell)(News::Changed);
     }
 }
@@ -246,10 +270,19 @@ impl State {
         desk.clear();
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
+        folder.heard = self.heard.clone();
+        let found = mem::take(&mut folder.notices);
+        folder.notices = self
+            .config
+            .folders
+            .first()
+            .map_or(Vec::new(), |used| used.notices.clone());
+        found.into_iter().for_each(|notice| folder.tell(notice));
         folder.mend_all(To::New);
         self.folder = Some(folder);
         self.recover_drafts(app_data, desk);
         self.finish_move(app_data, desk);
+        self.remember(app_data);
         self.problem = None;
         self.look_at = Instant::now();
     }
@@ -260,7 +293,7 @@ impl State {
 }
 
 fn no_folder() -> AppError {
-    AppError::invalid("the notes folder is not open")
+    AppError::refused("error.notes.noFolder")
 }
 
 fn named(path: &str) -> NotesFolder {
@@ -275,4 +308,4 @@ fn named(path: &str) -> NotesFolder {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

@@ -21,6 +21,23 @@ export interface OutsideChange {
   text: string
 }
 
+export interface LinkOpening {
+  /** With Ctrl, or by the menu: in place of this text. */
+  inPlace: boolean
+  /** The link as it was drawn when it was clicked. */
+  element?: HTMLElement
+}
+
+/** What the page can ask of an editor that is there. */
+export interface EditorHandle {
+  /** Runs `change`, which gives the text another width. What the reader looks
+   *  at stays at its height: `link` if it is in this text, else the first
+   *  line in sight. */
+  keepInSight(change: () => void, link: HTMLElement | null): void
+  /** `toWrite`: with the cursor; else only so that the keys scroll. */
+  focus(toWrite: boolean): void
+}
+
 export interface NoteEditorProps {
   /** Which note this is. A new key starts afresh, with its own undo history. */
   noteKey: string
@@ -36,7 +53,9 @@ export interface NoteEditorProps {
   onChange(text: string): void
   suggestLinks(query: string): Promise<LinkSuggestion[]>
   /** A [[link]] or a relative Markdown link; web links go to the browser. */
-  openLink(target: string): void
+  openLink(target: string, how: LinkOpening): void
+  /** Links open beside this text, and can be asked to open in its place. */
+  opensBeside?: boolean
   /** What the card on a link shows. It must only look: open nothing, make
    *  no note. Without it there is no card. */
   previewLink?(target: string): ReactNode
@@ -52,6 +71,8 @@ export interface NoteEditorProps {
   /** Start with the cursor after this text, in sight; at the end when it is
    *  not there any more. Goes before the place the reader was at last. */
   startAfter?: string | null
+  /** Called when the text is drawn. */
+  onReady?(handle: EditorHandle): void
   /** Shown while there is no text; read once per `noteKey`. */
   placeholder?: string
 }

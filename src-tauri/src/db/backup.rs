@@ -65,8 +65,8 @@ pub fn folder(path: &Path) -> PathBuf {
     path.with_file_name("backups")
 }
 
-fn file_error(what: &str, e: &std::io::Error) -> AppError {
-    AppError::invalid(format!("{what}: {e}"))
+fn file_error(key: &str, e: &std::io::Error) -> AppError {
+    AppError::refused(key).with("why", e)
 }
 
 /// None for a file that is not one of ours.
@@ -106,9 +106,7 @@ impl Temporary {
         let file = Self(folder.join(name));
         file.delete();
         if file.all().iter().any(|p| p.exists()) {
-            return Err(AppError::invalid(format!(
-                "an old {name} in the backups folder cannot be deleted"
-            )));
+            return Err(AppError::refused("error.backups.oldStays").with("name", name));
         }
         Ok(file)
     }
@@ -142,13 +140,13 @@ pub fn save(
     kind: BackupKind,
     now: DateTime<Local>,
 ) -> AppResult<()> {
-    fs::create_dir_all(folder).map_err(|e| file_error("no backups folder", &e))?;
+    fs::create_dir_all(folder).map_err(|e| file_error("error.backups.folder", &e))?;
     // One per kind: the daily copy may be made during a restore.
     let unfinished = Temporary::new(folder, &format!("unfinished_{}.tmp", kind.prefix()))?;
     conn.execute("VACUUM INTO ?1", params![unfinished.0.to_string_lossy()])?;
     let name = format!("{}_{}.db", kind.prefix(), now.format(TIME));
     fs::rename(&unfinished.0, folder.join(&name))
-        .map_err(|e| file_error("backup not saved", &e))?;
+        .map_err(|e| file_error("error.backups.save", &e))?;
 
     // Not the newest by its date if the clock was set back, but never old.
     let old = list(folder)
@@ -183,15 +181,15 @@ pub fn daily(path: &Path, now: DateTime<Local>) -> AppResult<bool> {
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupProblem {
-    pub reason: Option<String>, // of the last try; None: there was none
-    pub newest: Option<i64>,    // daily copy, Unix milliseconds
+    pub reason: Option<AppError>, // of the last try; None: there was none
+    pub newest: Option<i64>,      // daily copy, Unix milliseconds
 }
 
 /// None if all is well: the last try did not fail (`failure`), and a daily
 /// copy is recent, or EnvForIO has not been running long enough to make one.
 pub fn problem(
     folder: &Path,
-    failure: Option<String>,
+    failure: Option<AppError>,
     running_since: DateTime<Local>,
     now: DateTime<Local>,
 ) -> Option<BackupProblem> {
@@ -219,7 +217,7 @@ pub fn restore(
 ) -> AppResult<()> {
     // Only what the list shows: `name` comes from the UI.
     let Some(backup) = list(folder).into_iter().find(|b| b.name == name) else {
-        return Err(AppError::invalid("this backup is no longer there"));
+        return Err(AppError::refused("error.backups.gone"));
     };
     let prepared = prepare(folder, &backup)?;
     save(conn, folder, BackupKind::Restore, now)?;
@@ -349,8 +347,9 @@ pub(super) mod tests {
         let path = dir.0.join("envio.db");
         drop(open(&path).unwrap());
         let folder = folder(&path);
-        let check = |why: Option<&str>, since, now| {
-            problem(&folder, why.map(Into::into), at(since, 0), at(now, 0))
+        let full = AppError::refused("error.database.full");
+        let check = |why: Option<&AppError>, since, now| {
+            problem(&folder, why.cloned(), at(since, 0), at(now, 0))
         };
         assert_eq!(check(None, 0, 1), None); // just installed
         assert_eq!(check(None, 0, 3).unwrap().newest, None);
@@ -360,11 +359,8 @@ pub(super) mod tests {
         let newest = Some(at(3, 0).timestamp_millis());
         let late = check(None, 0, 6).unwrap();
         assert_eq!((late.reason, late.newest), (None, newest));
-        let failed = check(Some("disk full"), 3, 4).unwrap();
-        assert_eq!(
-            (failed.reason.as_deref(), failed.newest),
-            (Some("disk full"), newest)
-        );
+        let failed = check(Some(&full), 3, 4).unwrap();
+        assert_eq!((failed.reason, failed.newest), (Some(full), newest));
     }
 
     #[test]

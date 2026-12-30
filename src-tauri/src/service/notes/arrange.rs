@@ -12,10 +12,11 @@ use chrono::NaiveDate;
 
 use super::files::{self, inside, ASSETS};
 use super::folder::Folder;
+use super::heard::By;
 use super::saving::To;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::name::{check, unused};
-use crate::domain::notes::text::decode;
+use crate::domain::notes::text::{decode, encode};
 use crate::domain::notes::{daily, file_name, folder_of, is_within, join, note_name};
 use crate::entity::note::{FolderCount, MovedNote};
 use crate::errors::{AppError, AppResult};
@@ -31,14 +32,15 @@ impl Notes {
         state.save_all(&self.desk);
         let folder = state.folder.as_mut().ok_or_else(no_folder)?;
         folder.mend_all(To::Old);
-        folder.refresh()?;
+        folder.refresh(By::Others)?;
         let result = change(&mut state);
         // Also after a failure: part of it may have happened.
         if let Some(folder) = &mut state.folder {
-            if let Err(e) = folder.refresh() {
+            if let Err(e) = folder.refresh(By::EnvForIO) {
                 log::warn!("the notes folder cannot be read: {e}");
             }
         }
+        state.remember(&self.app_data);
         drop(state);
         (self.tell)(News::Changed);
         result
@@ -59,7 +61,7 @@ impl Notes {
                 Some(name) => name.trim().to_string(),
                 None => unused(UNTITLED, exists),
             };
-            check(&name).map_err(AppError::invalid)?;
+            check(&name)?;
             // A link can ask for a note in a folder that is not there yet.
             for part in folder
                 .split('/')
@@ -70,7 +72,7 @@ impl Notes {
                 }
             }
             let path = join(folder, &format!("{name}.md"));
-            write_new_note(vault, &path, "")?;
+            write_new_note(vault, &path, b"")?;
             Ok(path)
         })
     }
@@ -86,7 +88,7 @@ impl Notes {
             check_folder_name(&name)?;
             let path = join(parent, &name);
             fs::create_dir(inside(&vault.root, &path)?)
-                .map_err(|e| files::failed("create", &path, &e))?;
+                .map_err(|e| files::failed(files::Doing::Create, &path, &e))?;
             Ok(path)
         })
     }
@@ -105,10 +107,10 @@ impl Notes {
             };
             if let Some(there) = vault.places().at(&path) {
                 start_empty(&inside(&vault.root, there)?, &start)
-                    .map_err(|e| files::failed("write", there, &e))?;
+                    .map_err(|e| files::failed(files::Doing::Write, there, &e))?;
                 return Ok(there.to_string());
             }
-            write_new_note(vault, &path, &start)?;
+            write_new_note(vault, &path, start.as_bytes())?;
             Ok(path)
         })
     }
@@ -116,19 +118,27 @@ impl Notes {
     /// Makes the note at `path` with `text`. One that is there and has a text
     /// is left as it is; that text is returned, with the path it is at.
     pub fn start_with(&self, path: &str, text: &str) -> AppResult<(String, Option<String>)> {
+        self.start_in_form(path, text, "")
+    }
+
+    /// The same for a file with the line ends and the mark of `form`
+    /// (`domain::notes::text`).
+    pub fn start_in_form(
+        &self,
+        path: &str,
+        text: &str,
+        form: &str,
+    ) -> AppResult<(String, Option<String>)> {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             let Some(there) = vault.places().at(path) else {
-                write_new_note(vault, path, text)?;
+                write_new_note(vault, path, &encode(form.as_bytes(), text))?;
                 return Ok((path.to_string(), None));
             };
             let full = inside(&vault.root, there)?;
-            let bytes = fs::read(&full).map_err(|e| files::failed("open", there, &e))?;
-            let old = decode(&bytes).ok_or_else(|| {
-                AppError::invalid(
-                    "This note is not UTF-8 text. Save it as UTF-8 in another editor first.",
-                )
-            })?;
+            let bytes =
+                fs::read(&full).map_err(|e| files::failed(files::Doing::Open, there, &e))?;
+            let old = decode(&bytes).ok_or_else(|| AppError::refused("error.notes.saveAsUtf8"))?;
             if !old.trim().is_empty() {
                 return Ok((there.to_string(), Some(old)));
             }
@@ -153,7 +163,7 @@ impl Notes {
                     name.to_string()
                 }
                 false => {
-                    check(name).map_err(AppError::invalid)?;
+                    check(name)?;
                     // Keeps .MD as it is.
                     let extension = &file_name(path)[note_name(path).len()..];
                     format!("{name}{extension}")
@@ -173,10 +183,10 @@ impl Notes {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             if !folder.is_empty() && !vault.folders.contains(folder) {
-                return Err(AppError::invalid("that folder is gone"));
+                return Err(AppError::refused("error.notes.folderGone"));
             }
             if vault.folders.contains(path) && is_within(folder, path) {
-                return Err(AppError::invalid("a folder cannot go into itself"));
+                return Err(AppError::refused("error.notes.intoItself"));
             }
             state.move_note(
                 path,
@@ -194,13 +204,13 @@ impl Notes {
             let vault = state.open_folder()?;
             known(vault, path)?;
             if vault.is_broken(path) {
-                return Err(AppError::invalid(format!(
-                    "\"{path}\" is still being saved. Try again in a moment."
-                )));
+                return Err(AppError::refused("error.notes.saving").with("path", path));
             }
             let full = inside(&vault.root, path)?;
             recycle(&full).map_err(|e| {
-                AppError::invalid(format!("could not move \"{path}\" to the recycle bin: {e}"))
+                AppError::refused("error.notes.recycle")
+                    .with("path", path)
+                    .with("why", &e)
             })?;
             state.drop_sessions(path, &self.desk); // or their text would bring it back
             Ok(())
@@ -229,7 +239,7 @@ impl Notes {
         };
         match full.exists() {
             true => Ok(PathBuf::from(files::shown(&full))),
-            false => Err(AppError::invalid(format!("\"{path}\" is gone"))),
+            false => Err(AppError::refused("error.notes.gone").with("path", path)),
         }
     }
 }
@@ -237,17 +247,15 @@ impl Notes {
 pub(super) fn known(folder: &Folder, path: &str) -> AppResult<()> {
     match folder.notes.contains_key(path) || folder.folders.contains(path) {
         true => Ok(()),
-        false => Err(AppError::invalid(format!("\"{path}\" is gone"))),
+        false => Err(AppError::refused("error.notes.gone").with("path", path)),
     }
 }
 
 fn check_folder_name(name: &str) -> AppResult<()> {
     if name.eq_ignore_ascii_case(ASSETS) {
-        return Err(AppError::invalid(
-            "a folder named assets is for images and is not shown. Pick another name.",
-        ));
+        return Err(AppError::refused("error.notes.assets"));
     }
-    check(name).map_err(AppError::invalid)
+    Ok(check(name)?)
 }
 
 /// Writes `text` into a note with nothing in it. It appends, so what another
@@ -260,11 +268,11 @@ fn start_empty(path: &Path, text: &str) -> io::Result<()> {
     file.write_all(text.as_bytes())
 }
 
-fn write_new_note(folder: &Folder, path: &str, text: &str) -> AppResult<()> {
+fn write_new_note(folder: &Folder, path: &str, bytes: &[u8]) -> AppResult<()> {
     let full = inside(&folder.root, path)?;
-    let fail = |e| files::failed("create", path, &e);
+    let fail = |e| files::failed(files::Doing::Create, path, &e);
     if let Some(parent) = full.parent() {
         fs::create_dir_all(parent).map_err(fail)?;
     }
-    files::write_new(&full, text.as_bytes()).map_err(fail)
+    files::write_new(&full, bytes).map_err(fail)
 }

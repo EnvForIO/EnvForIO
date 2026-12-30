@@ -46,7 +46,7 @@ pub fn set_weekday(
     minutes: Option<i64>,
 ) -> AppResult<WeekCapacity> {
     if weekday > 6 || minutes.is_some_and(|m| !(0..=24 * 60).contains(&m)) {
-        return Err(AppError::invalid("weekday is 0-6 and minutes 0-1440"));
+        return Err(AppError::fault("weekday is 0-6 and minutes 0-1440"));
     }
     match minutes {
         Some(m) => conn.execute(
@@ -77,14 +77,14 @@ pub fn overrides(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayOv
 
 /// Set (Some) or clear (None) the override for one date.
 pub fn set_override(conn: &Connection, date: &str, minutes: Option<i64>) -> AppResult<()> {
-    NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AppError::invalid("not a date"))?;
+    NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AppError::fault("not a date"))?;
     match minutes {
         Some(m) if (0..=24 * 60).contains(&m) => conn.execute(
             "INSERT INTO day_overrides (date, minutes) VALUES (?1, ?2)
              ON CONFLICT (date) DO UPDATE SET minutes = excluded.minutes",
             params![date, m],
         )?,
-        Some(_) => return Err(AppError::invalid("minutes are 0-1440")),
+        Some(_) => return Err(AppError::fault("minutes are 0-1440")),
         None => conn.execute("DELETE FROM day_overrides WHERE date = ?1", params![date])?,
     };
     Ok(())

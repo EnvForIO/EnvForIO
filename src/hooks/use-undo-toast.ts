@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { useUndo } from '@/api/tasks'
-import { errorText } from '@/api/papers'
+import { errorText, saidText } from '@/api/error-text'
 import { names } from '@/lib/names'
 import { notice } from '@/lib/notice'
 import type { Undone } from '@/lib/tauri-bindings'
@@ -27,7 +27,9 @@ const offerOf = (change: number) => `offer ${change}`
 
 /** What happened, by name: it may be on another page, or long ago. */
 function told(undone: Undone, t: TFunction): string {
-  const { what, outcome, isRedo } = undone
+  const { outcome, isRedo } = undone
+  // Rust names the change in English: "Delete task".
+  const what = t(`undo.what.${undone.what}`, { defaultValue: undone.what })
   const title = names(undone.titles, t)
   if (title === '') return t(isRedo ? 'undo.redone' : 'undo.done', { what })
   switch (outcome) {
@@ -56,7 +58,7 @@ export function useUndoAndTell() {
         toast.dismiss(offerOf(undone.undid)) // it says that it happened
         notice(told(undone, t), {
           id: inPlaceOfLast(undone.back),
-          description: undone.note ?? undefined,
+          description: undone.note ? saidText(undone.note) : undefined,
           action: {
             label: t(undone.isRedo ? 'undo.undo' : 'undo.redo'),
             onClick: () => run(undone.back),

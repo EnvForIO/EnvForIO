@@ -22,12 +22,6 @@ export function statusColor(state: Status) {
   return lvl ? LEVEL_COLOR[lvl] : 'var(--m-muted)'
 }
 
-export const KIND_LABEL: Record<MonitorTarget['kind'], string> = {
-  local: 'Local',
-  wsl: 'WSL',
-  ssh: 'SSH',
-}
-
 /** What needs the user: a machine in use to the full does not. */
 export type Trouble =
   | { kind: 'hot'; gpu: number; celsius: number }

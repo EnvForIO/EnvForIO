@@ -16,10 +16,10 @@ use crate::domain::notes::{join, note_name, without_md};
 type Files = BTreeMap<String, Vec<u8>>;
 
 /// xorshift64: the same run for the same seed.
-struct Dice(u64);
+pub struct Dice(pub u64);
 
 impl Dice {
-    fn roll(&mut self, sides: usize) -> usize {
+    pub fn roll(&mut self, sides: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;

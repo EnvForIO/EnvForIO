@@ -7,7 +7,7 @@
 import type { EditorView } from '@codemirror/view'
 import { HoverCard, useHoverCard } from '@/components/ui/hover-card'
 import type { NoteEditorProps } from './host'
-import { linkAt, linkOf } from './links'
+import { isWhereClicked, linkAt, linkOf } from './links'
 
 const OPEN_AFTER = 350 // ms
 
@@ -39,6 +39,7 @@ export function LinkPreview({
   const onPointerOver = (e: React.PointerEvent) => {
     const element = (e.target as Element).closest<HTMLElement>('.note-link')
     if (!element) return card.leave()
+    if (isWhereClicked(e)) return
     if (card.open?.anchor === element) return card.stay()
     if (!view.current || document.querySelector('[role="menu"]')) return
     const link = linkOf(view.current, element)

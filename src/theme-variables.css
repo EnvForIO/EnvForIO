@@ -13,18 +13,14 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Windows 11's own faces, YaHei for Chinese. Titles take the cut that is
-     drawn for large sizes. */
+  /* Windows 11's own faces. Titles take the cut that is drawn for large
+     sizes. What they lack, Chinese and Japanese, comes from --han. */
   --font-sans:
-    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI',
-    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
-    sans-serif;
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
   --font-title:
-    'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI',
-    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
+    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
     sans-serif;
-  --font-mono:
-    ui-monospace, 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
   --color-frame: var(--frame);
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
@@ -108,11 +104,46 @@
 }
 /* tw-animate-css reads these where a menu or dialog opens and closes. */
 :where([data-state='open'], [data-state='delayed-open']) {
-  --tw-animation-duration: 200ms;
-  --tw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tw-animation-duration: var(--move-in);
+  --tw-ease: var(--ease-move);
 }
 :where([data-state='closed']) {
-  --tw-animation-duration: 140ms;
+  --tw-animation-duration: var(--move-out);
+}
+
+/* Light and dark: the new look comes over the old one, in every window
+   (lib/theme-class.ts). What fades on its own when it is pointed at would lag
+   behind. */
+::view-transition-group(root) {
+  animation-duration: var(--move-out);
+  animation-timing-function: linear;
+}
+:root[data-new-theme] :is(*, ::before, ::after) {
+  transition: none !important;
+}
+
+/* The same sign is drawn differently in China, Taiwan and Japan, so the faces
+   go by the language of the interface (`lang`, set in i18n/config.ts). */
+:root {
+  --han:
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC';
+  --han-serif: SimSun, 'Noto Serif CJK SC'; /* for mini mode's cards */
+}
+:root:lang(zh-Hant) {
+  --han:
+    'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC',
+    'Noto Sans CJK TC', 'Microsoft YaHei UI';
+  --han-serif: PMingLiU, 'Noto Serif CJK TC';
+}
+:root:lang(ja) {
+  --han:
+    'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP',
+    'Microsoft YaHei UI';
+  --han-serif: 'Yu Mincho', 'Noto Serif CJK JP';
+}
+/* Lines end between words, not in one, as far as the browser knows them. */
+:root:lang(ja) {
+  word-break: auto-phrase;
 }
 
 /* The text size of Preferences, see lib/text-size.ts. */
@@ -131,6 +162,12 @@
    the Monitor; a word always stands beside them. */
 :root {
   --radius: 0.5rem;
+  /* Motion, see envforio-design.md: small things arrive and leave, a row of notes slides. */
+  --move-in: 160ms;
+  --move-out: 120ms;
+  --slide: 200ms;
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-slide: cubic-bezier(0.2, 0, 0, 1);
 
   --frame: #e8eeef; /* the window behind the blocks */
   --background: #ffffff;

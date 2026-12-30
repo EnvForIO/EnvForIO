@@ -47,7 +47,7 @@ pub fn list(conn: &Connection, view: TaskView, today: &str) -> AppResult<Vec<Tas
     // cannot slip out of sight, and whatever was finished today, so ticking
     // such a task moves it to Completed instead of making it vanish.
     let date = NaiveDate::parse_from_str(today, "%Y-%m-%d")
-        .map_err(|_| AppError::invalid(format!("not a date: {today}")))?;
+        .map_err(|_| AppError::fault(format!("not a date: {today}")))?;
     let (from, to) = day::bounds(date);
     let my_day = format!(
         "({ON_DAY} OR (t.due_date < ?1 AND t.done_at IS NULL)

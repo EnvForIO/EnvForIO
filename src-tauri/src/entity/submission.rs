@@ -484,8 +484,9 @@ pub struct SubmissionNews {
 pub struct SentProject {
     pub project_id: i64,
     pub name: String,
-    pub venue: String,    // "MICCAI 2027"
-    pub deadline: String, // the day
+    pub venue: String, // "MICCAI 2027"
+    pub kind: VenueKind,
+    pub deadline: String, // the day, of a journal the user's target
     /// One entry for each idea of the project that has no submission yet.
     pub idea: Option<JobIdea>,
     /// Where the idea's paper was turned down last. The new submission goes on

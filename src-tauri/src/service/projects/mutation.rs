@@ -30,17 +30,17 @@ fn check(input: &ProjectInput) -> AppResult<String> {
     let name = clean_name(&input.name)?;
     let hex = input.color.strip_prefix('#').unwrap_or("");
     if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(AppError::invalid(format!("not a color: {}", input.color)));
+        return Err(AppError::fault(format!("not a color: {}", input.color)));
     }
     check_date(&input.start_date)?;
     check_date(&input.deadline)?;
     if let (Some(start), Some(end)) = (&input.start_date, &input.deadline) {
         if start > end {
-            return Err(AppError::invalid("the start date is after the deadline"));
+            return Err(AppError::refused("error.project.startAfterDeadline"));
         }
     }
     if input.buffer_days < 0 {
-        return Err(AppError::invalid("buffer days cannot be negative"));
+        return Err(AppError::fault("buffer days cannot be negative"));
     }
     Ok(name)
 }
@@ -90,7 +90,7 @@ pub fn create(
 ) -> AppResult<Project> {
     let name = check(input)?;
     let template = templates::find(template)
-        .ok_or_else(|| AppError::invalid(format!("no such template: {template}")))?;
+        .ok_or_else(|| AppError::fault(format!("no such template: {template}")))?;
     let defaults;
     let phases = match phases {
         Some(given) => given,
@@ -182,6 +182,25 @@ pub fn update(
     }
     tx.commit()?;
     query::get(conn, id)
+}
+
+/// Only another deadline; the phases keep their ends.
+pub fn set_deadline(conn: &Connection, id: i64, deadline: &str) -> AppResult<()> {
+    let project = query::get(conn, id)?;
+    let deadline = Some(deadline.to_string());
+    check(&ProjectInput {
+        name: project.name,
+        color: project.color,
+        start_date: project.start_date,
+        deadline: deadline.clone(),
+        buffer_days: project.buffer_days,
+        is_archived: project.is_archived,
+    })?;
+    conn.execute(
+        "UPDATE projects SET deadline = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, deadline, now_timestamp()],
+    )?;
+    Ok(())
 }
 
 /// A task `t` of the project ?1 that goes with it: not a to-do of an idea, nor
@@ -293,7 +312,7 @@ pub fn add_task(
     query::get(conn, project_id)?;
     if let Some(module_id) = module_id {
         if query::get_module(conn, module_id)?.project_id != project_id {
-            return Err(AppError::invalid("the phase belongs to another project"));
+            return Err(AppError::fault("the phase belongs to another project"));
         }
     }
     let task = tasks::mutation::create(conn, title, tasks::query::TaskView::Tasks, "")?;

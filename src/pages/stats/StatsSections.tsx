@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjects } from '@/api/projects'
-import { fullDay, monthName, parseDate } from '@/lib/day-label'
+import { fullDay, monthName, parseDate, weekdayName } from '@/lib/day-label'
 import { formatMinutes } from '@/lib/duration'
 import type { Stats } from '@/lib/tauri-bindings'
 import { Section } from '@/components/ui/ledger'
@@ -13,6 +13,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { BarChart } from './BarChart'
 import { barTime, isToCome, weekdaysPassed } from './chart-layout'
 import { ProgressBar } from '@/components/ui/progress-bar'
+import { inRow } from '@/i18n/words'
 
 /** 'YYYY-MM-DD' -> day of month, 'YYYY-MM' -> short month name. */
 const bucketLabel = (key: string) =>
@@ -92,7 +93,7 @@ export function WeeklyRhythm({
         empty={t('stats.emptyDone')}
         bars={stats.weekdays.map((b, i) => ({
           key: b.key,
-          label: t(`calendar.weekday.${b.key}`),
+          label: weekdayName(b.key),
           value: passed[i] ? b.done : null,
           shown: String(b.done),
           tooltip: t('stats.rhythmTooltip', {
@@ -148,7 +149,10 @@ export function WhereTimeWent({ stats }: { stats: Stats }) {
               name={p.name ?? t('stats.noProject')}
               percent={(p.minutes / top) * 100}
               color={p.color ?? 'var(--muted-foreground)'}
-              figure={`${formatMinutes(p.minutes)}, ${t('stats.doneCount', { count: p.done })}`}
+              figure={inRow(
+                formatMinutes(p.minutes),
+                t('stats.doneCount', { count: p.done })
+              )}
             />
           ))}
         </div>

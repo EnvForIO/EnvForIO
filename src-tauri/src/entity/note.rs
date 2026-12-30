@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::errors::AppError;
+
 use crate::domain::notes::context::TextPart;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -19,20 +21,25 @@ pub struct NotesState {
     /// The folder in use; None until one was chosen.
     pub folder: Option<NotesFolder>,
     /// Why it cannot be read now, e.g. its drive is not connected.
-    pub problem: Option<String>,
+    pub problem: Option<AppError>,
     /// The texts are being read the first time: search is not complete yet.
     pub reading: bool,
-    /// The note that was open last.
+    /// The note that was in use last.
     pub last_note: Option<String>,
+    /// Those that were open side by side, with that one.
+    pub open_notes: Vec<String>,
     /// Other folders used before.
     pub recent: Vec<NotesFolder>,
     pub notices: Vec<NotesNotice>,
 }
 
 /// Something that happened to the user's files and that they must know.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum NotesNotice {
+    /// Another program had changed the place in the note at `path` that the
+    /// user was writing in. The user's text is in the note `copy`.
+    YourVersion { path: String, copy: String },
     /// Another program wrote to a note in the moment it was saved. Its text
     /// is in the note at `path`.
     OtherVersion { path: String },
@@ -93,9 +100,7 @@ pub struct NoteStatus {
     /// The file has something new, by another program or a rename: open the
     /// note again to show it.
     pub is_outdated: bool,
-    pub problem: Option<String>,
-    /// The note that holds what another program wrote meanwhile.
-    pub other_version: Option<String>,
+    pub problem: Option<AppError>,
 }
 
 /// After a rename or move.

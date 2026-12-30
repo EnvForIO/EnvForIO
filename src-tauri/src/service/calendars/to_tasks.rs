@@ -38,9 +38,7 @@ pub fn put(conn: &mut Connection, tasks: &[EventTask]) -> AppResult<()> {
         check_time(task.start.as_deref())?;
         check_time(task.end.as_deref())?;
         if task.key.is_empty() {
-            return Err(AppError::invalid(
-                "The event is gone. Open the calendar again.",
-            ));
+            return Err(AppError::refused("error.ics.eventGone"));
         }
         let now = now_timestamp();
         let id = match task_of(&tx, &task.key)? {

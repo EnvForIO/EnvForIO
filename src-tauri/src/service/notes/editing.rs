@@ -14,6 +14,7 @@
 //!   note beside it, and the user is told
 //! - text that could not be saved is kept and tried again until it is
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -33,13 +34,14 @@ use crate::domain::notes::moves::swap_targets;
 use crate::domain::notes::name::of_version;
 use crate::domain::notes::text::{decode, encode, version};
 use crate::domain::notes::{folder_of, is_within, join, note_name};
-use crate::entity::note::{NoteSaving, NoteStatus, OpenNote};
+use crate::entity::note::{NoteSaving, NoteStatus, NotesNotice, OpenNote};
 use crate::errors::{AppError, AppResult};
 
 const SAVE_AFTER: Duration = Duration::from_millis(700); // of not typing
 const SAVE_AT_LATEST: Duration = Duration::from_secs(5); // while typing on
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(5);
-const KEPT_SESSIONS: usize = 20; // for changes that arrive after the next note opened
+const KEPT_SESSIONS: usize = 20; // for changes that arrive after a text was read again
+const KEPT_NOTES: usize = 200; // whose last session the window may still have open
 
 /// A text being edited, and the version of the file it is based on.
 pub(super) struct Session {
@@ -51,9 +53,8 @@ pub(super) struct Session {
     saved: String,
     common: Option<String>, // the same; None when a draft did not say
     pending: Option<Pending>,
-    other_version: Option<String>,
-    is_told: bool,     // the window knows of the other version
-    is_outdated: bool, // the file has something the window does not show yet
+    is_outdated: bool,   // the file has something the window does not show yet
+    has_old_links: bool, // the window does, since a rename; see `relinked`
     last_save: Option<LastSave>,
 }
 
@@ -84,7 +85,7 @@ struct Pending {
     text: String,
     first: Instant, // change that is not saved
     last: Instant,
-    failed: Option<(Instant, String)>,
+    failed: Option<(Instant, AppError)>,
 }
 
 impl Session {
@@ -109,86 +110,25 @@ impl Session {
 impl Notes {
     /// The text of a note: what is typed but not saved yet, else the file's.
     pub fn open(&self, path: &str) -> AppResult<OpenNote> {
+        self.open_again(path, None)
+    }
+
+    /// The same for a window that shows the text of the session `shown` now.
+    /// What that one has is never passed over: neither what waits to be saved
+    /// nor that it went to a note of its own.
+    pub fn open_again(&self, path: &str, shown: Option<u32>) -> AppResult<OpenNote> {
         let mut state = self.state();
         state.collect(&self.desk);
-        let root = state.open_folder()?.root.clone();
-        // The window still asks for the path its text had until it hears that
-        // the text went to a note of its own. It must not get the other one.
-        let untold = |s: &&Session| !s.is_told && s.other_version.as_deref() == Some(path);
-        if let Some(session) = state.sessions.iter().find(untold) {
-            return Ok(session.opened());
+        let waits = |s: &Session| s.path == path && s.is_pending();
+        let had_waiting = state.sessions.iter().any(waits);
+        let opened = state.open(&self.desk, path, shown);
+        let is_saved = had_waiting && !state.sessions.iter().any(waits);
+        state.remember(&self.app_data);
+        drop(state);
+        if is_saved {
+            (self.tell)(News::Saved);
         }
-        let of_path = |s: &&Session| s.path == path;
-        if let Some(session) = state
-            .sessions
-            .iter()
-            .filter(of_path)
-            .find(|s| s.is_pending())
-        {
-            return Ok(session.opened());
-        }
-
-        let full = inside(&root, path)?;
-        let fail = |e| files::failed("open", path, &e);
-        let mut bytes = Vec::new();
-        // Again when the file changes between the two steps.
-        for _ in 0..3 {
-            // Overwritten a moment ago by a program that did not know of our
-            // save? Then first both into the file, or the window would drop
-            // its own.
-            if let State {
-                sessions,
-                folder: Some(folder),
-                ..
-            } = &mut *state
-            {
-                folder.mend(path)?;
-                for session in sessions.iter_mut().filter(|s| s.path == path) {
-                    session.check_last_save(folder);
-                    if session.save(folder, &self.desk).is_err() {
-                        return Ok(session.opened()); // held just now: tried again soon
-                    }
-                }
-            }
-            let size = match fs::metadata(&full) {
-                // Git and some editors replace a file: it is gone for a moment.
-                Err(e) if e.kind() == ErrorKind::NotFound => {
-                    let _ = files::read_settled(&full);
-                    fs::metadata(&full)
-                }
-                size => size,
-            };
-            if size.map_err(fail)?.len() > LARGEST {
-                return Err(AppError::invalid("this file is too large to edit here"));
-            }
-            bytes = fs::read(&full).map_err(fail)?;
-            let mut known = state.sessions.iter().filter(of_path);
-            if known.clone().next().is_none() || known.any(|s| s.base == Some(version(&bytes))) {
-                break;
-            }
-            bytes = files::read_settled(&full).map_err(fail)?;
-            let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
-            let text = decode(&bytes).unwrap_or_default();
-            let is_ours_lost = |s: &Session| {
-                let last = s.last_save.as_ref();
-                last.is_some_and(|last| last.was_overwritten(&text, modified))
-            };
-            if !state.sessions.iter().filter(of_path).any(is_ours_lost) {
-                break;
-            }
-        }
-        let text = decode(&bytes).ok_or_else(|| {
-            AppError::invalid("this file is not UTF-8 text, so EnvForIO cannot open it")
-        })?;
-        let base = Some(version(&bytes));
-
-        state.config.note_opened(path, &self.app_data);
-        // The same text as in the window already: it can stay as it is.
-        let known = state.sessions.iter().rev().find(of_path);
-        if let Some(session) = known.filter(|s| s.base == base && !s.is_outdated) {
-            return Ok(session.opened());
-        }
-        Ok(state.start(&self.desk, path, base, text).opened())
+        opened
     }
 
     /// The whole text after a change. Does not wait for the notes drive.
@@ -201,9 +141,8 @@ impl Notes {
     pub fn status(&self, session: u32) -> AppResult<NoteStatus> {
         let mut state = self.state();
         state.collect(&self.desk);
-        let session = state.sessions.iter_mut().find(|s| s.id == session);
-        let session = session.ok_or_else(|| AppError::invalid("this note is no longer open"))?;
-        session.is_told = true;
+        let session = state.sessions.iter().find(|s| s.id == session);
+        let session = session.ok_or_else(|| AppError::refused("error.notes.notOpen"))?;
         let problem = session.pending.as_ref().and_then(|p| p.failed.as_ref());
         Ok(NoteStatus {
             path: session.path.clone(),
@@ -214,7 +153,6 @@ impl Notes {
             },
             is_outdated: session.is_outdated,
             problem: problem.map(|(_, why)| why.clone()),
-            other_version: session.other_version.clone(),
         })
     }
 
@@ -244,7 +182,7 @@ impl Notes {
             }
         }
         state.forget_older_saves();
-        state.remember_place(&self.app_data);
+        state.remember(&self.app_data);
         drop(state);
         if saved {
             (self.tell)(News::Saved);
@@ -256,6 +194,87 @@ impl Notes {
 // Saving
 
 impl State {
+    fn open(&mut self, desk: &Desk, path: &str, shown: Option<u32>) -> AppResult<OpenNote> {
+        let root = self.open_folder()?.root.clone();
+        let of_path = |s: &&Session| s.path == path;
+        let shown_one = |state: &Self| {
+            let one = state.sessions.iter().find(|s| Some(s.id) == shown);
+            one.map(Session::opened)
+        };
+        let mut sessions = self.sessions.iter();
+        match sessions.find(|s| Some(s.id) == shown) {
+            Some(s) if s.path != path || s.is_pending() => return Ok(s.opened()),
+            Some(_) => {} // others that still wait go to the file first, below
+            None => {
+                let waiting = self.sessions.iter().rev().filter(of_path);
+                if let Some(session) = waiting.into_iter().find(|s| s.is_pending()) {
+                    return Ok(session.opened());
+                }
+            }
+        }
+
+        let full = inside(&root, path)?;
+        let fail = |e| files::failed(files::Doing::Open, path, &e);
+        let mut bytes = Vec::new();
+        // Again when the file changes between the two steps.
+        for _ in 0..3 {
+            // Overwritten a moment ago by a program that did not know of our
+            // save? Then first both into the file, or the window would drop
+            // its own.
+            let folder = self.folder.as_mut().ok_or_else(no_folder)?;
+            folder.mend(path)?;
+            for session in self.sessions.iter_mut().filter(|s| s.path == path) {
+                session.check_last_save(folder);
+                if session.save(folder, desk).is_err() {
+                    // Held just now: tried again soon.
+                    let held = session.opened();
+                    return Ok(shown_one(self).unwrap_or(held));
+                }
+            }
+            let size = match fs::metadata(&full) {
+                // Git and some editors replace a file: it is gone for a moment.
+                Err(e) if e.kind() == ErrorKind::NotFound => {
+                    let _ = files::read_settled(&full);
+                    fs::metadata(&full)
+                }
+                size => size,
+            };
+            if size.map_err(fail)?.len() > LARGEST {
+                return Err(AppError::refused("error.notes.tooLarge"));
+            }
+            bytes = fs::read(&full).map_err(fail)?;
+            let mut known = self.sessions.iter().filter(of_path);
+            if known.clone().next().is_none() || known.any(|s| s.base == Some(version(&bytes))) {
+                break;
+            }
+            bytes = files::read_settled(&full).map_err(fail)?;
+            let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
+            let text = decode(&bytes).unwrap_or_default();
+            let is_ours_lost = |s: &Session| {
+                let last = s.last_save.as_ref();
+                last.is_some_and(|last| last.was_overwritten(&text, modified))
+            };
+            if !self.sessions.iter().filter(of_path).any(is_ours_lost) {
+                break;
+            }
+        }
+        // Its own text may just have gone to another note.
+        if let Some(moved) = shown_one(self).filter(|opened| opened.path != path) {
+            return Ok(moved);
+        }
+        let text = decode(&bytes).ok_or_else(|| AppError::refused("error.notes.notUtf8"))?;
+        let base = Some(version(&bytes));
+
+        // The same text as in the window already: it can stay as it is.
+        let is_same = |s: &&Session| s.path == path && s.base == base && !s.is_outdated;
+        let mut known = self.sessions.iter().rev().filter(is_same);
+        let shown = known.clone().find(|s| Some(s.id) == shown);
+        if let Some(session) = shown.or_else(|| known.next()) {
+            return Ok(session.opened());
+        }
+        Ok(self.start(desk, path, base, text).opened())
+    }
+
     /// After saving: of the saves of one note, only the last one counts.
     fn forget_older_saves(&mut self) {
         for i in 0..self.sessions.len() {
@@ -296,10 +315,19 @@ impl State {
     }
 
     fn start(&mut self, desk: &Desk, path: &str, base: Option<u64>, saved: String) -> &mut Session {
+        // Notes stay open side by side for hours while others change: the last
+        // session of a note is kept, or typing in it would come to nothing.
+        let mut last: HashMap<&str, u32> = HashMap::new();
+        for session in &self.sessions {
+            last.insert(&session.path, session.id);
+        }
+        let mut last: Vec<u32> = last.into_values().collect();
+        last.sort_unstable();
+        let open = last.split_off(last.len().saturating_sub(KEPT_NOTES));
         let mut spare = self.sessions.len().saturating_sub(KEPT_SESSIONS);
         self.sessions.retain(|s| {
-            let keep = s.is_pending() || spare == 0;
-            spare -= usize::from(!keep);
+            let keep = s.is_pending() || spare == 0 || open.binary_search(&s.id).is_ok();
+            spare = spare.saturating_sub(1);
             if !keep {
                 desk.take_away(s.id);
             }
@@ -325,9 +353,8 @@ impl State {
             common: Some(saved.clone()),
             saved,
             pending: None,
-            other_version: None,
-            is_told: true,
             is_outdated: false,
+            has_old_links: false,
             last_save,
         });
         self.sessions.last_mut().expect("just added")
@@ -340,6 +367,8 @@ impl State {
             return;
         };
         for session in &mut self.sessions {
+            // Nobody may look again after this: EnvForIO ends, or the folder goes.
+            session.check_last_save(folder);
             if let Err(e) = session.save(folder, desk) {
                 log::warn!("a note could not be saved: {e}");
             }
@@ -353,12 +382,8 @@ impl State {
     pub(super) fn append(&mut self, path: &str, text: &str) -> AppResult<String> {
         let folder = self.folder.as_mut().ok_or_else(no_folder)?;
         let full = inside(&folder.root, path)?;
-        let bytes = fs::read(&full).map_err(|e| files::failed("open", path, &e))?;
-        let before = decode(&bytes).ok_or_else(|| {
-            AppError::invalid(
-                "This note is not UTF-8 text. Save it as UTF-8 in another editor first.",
-            )
-        })?;
+        let bytes = fs::read(&full).map_err(|e| files::failed(files::Doing::Open, path, &e))?;
+        let before = decode(&bytes).ok_or_else(|| AppError::refused("error.notes.saveAsUtf8"))?;
         let both = match before.trim_end() {
             "" => text.to_string(),
             before => format!("{before}\n\n{text}"),
@@ -386,6 +411,13 @@ impl State {
             }
             keep
         });
+        if let Some(folder) = &mut self.folder {
+            folder.notices.retain(|notice| match notice {
+                NotesNotice::YourVersion { copy: gone, .. }
+                | NotesNotice::OtherVersion { path: gone } => !is_within(gone, path),
+                NotesNotice::NotRelinked { .. } => true,
+            });
+        }
     }
 
     /// Text that did not reach its file last time goes there now, by the
@@ -446,23 +478,18 @@ impl Session {
                 self.common = Some(self.saved.clone());
                 desk.is_saved(self.id, &written.path, written.version, &self.saved);
                 self.base = Some(written.version);
-                self.is_outdated =
-                    written.has_more || (self.is_outdated && written.swapped.is_none());
+                self.is_outdated = written.has_more || self.has_old_links;
                 self.last_save = written.swapped.map(|(before, written)| LastSave {
                     before,
                     written,
                     at: Instant::now(),
                     time: SystemTime::now(),
                 });
-                if written.other_version.is_some() {
-                    self.other_version = written.other_version;
-                    self.is_told = written.path == self.path;
-                }
                 self.path = written.path;
                 Ok(())
             }
             Err(e) => {
-                pending.failed = Some((Instant::now(), e.message()));
+                pending.failed = Some((Instant::now(), e.clone()));
                 Err(e)
             }
         }
@@ -516,6 +543,7 @@ impl Session {
         self.saved = text.to_string();
         self.common = Some(text.to_string());
         self.is_outdated = true;
+        self.has_old_links = true;
         if let Some(pending) = &mut self.pending {
             pending.text = swap_targets(&pending.text, swaps);
         }
@@ -526,8 +554,7 @@ impl Session {
 struct Written {
     path: String,
     version: u64,
-    other_version: Option<String>, // where another program's text is
-    has_more: bool,                // than our text: another program's was merged
+    has_more: bool, // than our text: another program's was merged
     /// What the file held, and what it got; None if it was not written.
     swapped: Option<(String, String)>,
 }
@@ -544,9 +571,9 @@ struct Old<'a> {
 /// wrote there meanwhile. If both changed the same place, both are kept: the
 /// text goes to a new note beside it.
 fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Written> {
-    let fail = |e| files::failed("save", path, &e);
+    let fail = |e| files::failed(files::Doing::Save, path, &e);
     if !folder.root.is_dir() {
-        return Err(AppError::invalid("the notes folder cannot be reached"));
+        return Err(AppError::refused("error.notes.unreachable"));
     }
     let full = inside(&folder.root, path)?;
     // Not to be taken for another program's: our own half of a text.
@@ -554,10 +581,15 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
     let done =
         |folder: &mut Folder, path: &str, bytes: &[u8], swapped: Option<(String, String)>| {
             folder.wrote(path, bytes);
+            folder.heard.saved(
+                folder,
+                path,
+                bytes,
+                swapped.as_ref().map(|(before, _)| before),
+            );
             Ok(Written {
                 path: path.to_string(),
                 version: version(bytes),
-                other_version: None,
                 has_more: false,
                 swapped,
             })
@@ -624,9 +656,8 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
                         return Ok(written);
                     }
                     None => {
-                        let mut written = done(folder, path, &bytes, Some((theirs, merged)))?;
-                        written.other_version = Some(other);
-                        written
+                        folder.tell(NotesNotice::OtherVersion { path: other });
+                        done(folder, path, &bytes, Some((theirs, merged)))?
                     }
                 }
             }
@@ -644,9 +675,11 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
         let copy = at(&of_version(name, "your", &time, taken));
         match files::write_new(&inside(&folder.root, &copy)?, text.as_bytes()) {
             Ok(()) => {
-                let mut written = done(folder, &copy, text.as_bytes(), None)?;
-                written.other_version = Some(path.to_string());
-                return Ok(written);
+                folder.tell(NotesNotice::YourVersion {
+                    path: path.to_string(),
+                    copy: copy.clone(),
+                });
+                return done(folder, &copy, text.as_bytes(), None);
             }
             Err(e) => last = Some(e),
         }

@@ -18,6 +18,7 @@ pub mod ideas;
 pub mod jobs;
 pub mod library_map;
 pub mod monitor;
+pub mod note_history;
 pub mod notes;
 pub mod papers;
 pub mod plans;

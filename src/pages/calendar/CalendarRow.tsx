@@ -30,9 +30,10 @@ import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import { dayAndTime, inText } from '@/lib/day-label'
 import { useIcsImport } from '@/store/ics-import-store'
+import { inRow } from '@/i18n/words'
 
 function stateOf(c: Calendar, t: TFunction): string {
-  if (c.error) return t('calendars.failed', { error: c.error })
+  if (c.error) return t('calendars.failed', { error: errorText(c.error) })
   if (!c.fetchedAt) return t('calendars.notYet')
   const at = inText(dayAndTime(Date.parse(c.fetchedAt)))
   const said =
@@ -42,7 +43,7 @@ function stateOf(c: Calendar, t: TFunction): string {
           time: at,
         })
       : t('calendars.from', { file: c.fileName, day: at })
-  return c.isBusy ? `${said}, ${t('calendars.isBusy')}` : said
+  return inRow(said, c.isBusy && t('calendars.isBusy'))
 }
 
 export function CalendarRow({
@@ -92,7 +93,7 @@ export function CalendarRow({
             'truncate text-xs',
             c.error ? 'text-destructive' : 'text-muted-foreground'
           )}
-          {...tip(c.error ?? (c.url || stateOf(c, t)))}
+          {...tip(c.error ? errorText(c.error) : c.url || stateOf(c, t))}
         >
           {stateOf(c, t)}
         </p>

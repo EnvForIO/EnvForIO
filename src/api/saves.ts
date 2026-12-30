@@ -132,7 +132,7 @@ const isInvalid = (error: unknown): boolean =>
   typeof error === 'object' &&
   error !== null &&
   'type' in error &&
-  error.type === 'Invalid'
+  error.type === 'Refused'
 
 /** Says that something was not saved, and offers to try again, unless what was
  *  typed is what is wrong: that can only fail again. */

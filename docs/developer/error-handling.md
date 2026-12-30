@@ -17,13 +17,14 @@ Every command in `src-tauri/src/api/` returns `AppResult<T>` (`Result<T, AppErro
 // generated in src/lib/bindings.ts
 type AppError =
   | { type: 'NotFound'; what: string; id: number }
-  | { type: 'Invalid'; message: string }
-  | { type: 'Network'; message: string }
-  | { type: 'Database'; message: string }
+  | { type: 'Refused'; said: Said } // the key of a text and its values
+  | { type: 'Network'; said: Said }
+  | { type: 'Database'; said: Said }
+  | { type: 'Invalid'; message: string } // kept by an older version
 ```
 
 - `rusqlite::Error` converts into `Database` with `?` and is logged at error level.
-- Build the others with `AppError::invalid(..)`, `AppError::not_found("task", id)`, `AppError::network(..)`.
+- Build the others with `AppError::refused("error.name.empty")`, `AppError::not_found("task", id)`, and `AppError::fault(..)` for what the interface never asks for. The text is in `locales/en.json`: see [i18n-patterns.md](./i18n-patterns.md).
 - Don't add an error enum per feature. Add a variant only if the UI must react to a new kind of failure.
 
 The older commands in `src-tauri/src/commands/` (preferences, quick pane, recovery, notifications) return `Result<T, String>`.

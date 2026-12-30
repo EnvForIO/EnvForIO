@@ -16,6 +16,7 @@ import type { PaperUpdate } from '@/lib/tauri-bindings'
 import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import type { ShownPaper } from './shown'
+import { inRow } from '@/i18n/words'
 
 export type Save = (change: Partial<PaperUpdate>) => Promise<boolean>
 
@@ -121,7 +122,7 @@ export function ZoteroByline({ paper }: { paper: ShownPaper }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   const { authors: names, venue, year } = paper
-  const place = [venue, year].filter(Boolean).join(', ')
+  const place = inRow(venue, year)
   if (names.length === 0 && place === '') return null
   const hidden = names.length - FEW
   return (

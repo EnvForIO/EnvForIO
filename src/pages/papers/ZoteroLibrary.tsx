@@ -289,7 +289,7 @@ export function ZoteroLibrary({ status }: { status: ZoteroStatus }) {
           />
         )}
         {isMap && (
-          <div className="min-h-0 flex-1">
+          <div data-still className="min-h-0 flex-1">
             <FolderMap
               name={viewName}
               rows={viewRows}

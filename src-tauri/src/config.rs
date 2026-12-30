@@ -18,7 +18,7 @@ use crate::db;
 use crate::db::rescue::Rescued;
 use crate::db::trouble::{Kind, Trouble};
 use crate::entity::task::Task;
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 use crate::service::find::index::{self, Index};
 use crate::service::settings;
 use crate::service::submissions::texts::{self, Texts};
@@ -39,8 +39,8 @@ pub struct AppState {
     db_holder: Mutex<Option<ThreadId>>,
     undo: Mutex<UndoStack>,
     pub started: DateTime<Local>,
-    pub backup_failure: Mutex<Option<String>>, // why the last daily backup failed
-    pub rescued: Mutex<Option<Rescued>>,       // the database was lost at this start; told once
+    pub backup_failure: Mutex<Option<AppError>>, // why the last daily backup failed
+    pub rescued: Mutex<Option<Rescued>>,         // the database was lost at this start; told once
 }
 
 /// A poisoned lock only means another command panicked while it had it; what
@@ -236,6 +236,19 @@ impl AppState {
         let mut db = self.db();
         self.undo_stack()
             .remove_parts(&mut db, label, parts, remove)
+    }
+
+    /// `removing_parts`, which also changes these tasks and rows, that stay.
+    pub fn removing_and_moving(
+        &self,
+        label: &str,
+        parts: &[(&str, &[i64])],
+        moved: (&[i64], &[(&str, i64)]),
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<i64> {
+        let mut db = self.db();
+        self.undo_stack()
+            .remove_moving(&mut db, label, parts, moved, remove)
     }
 
     /// Create a task so the creation can be undone (undo deletes it).

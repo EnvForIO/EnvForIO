@@ -1,5 +1,5 @@
 /** The card on a link only looks: it opens, makes and keeps nothing. */
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { MarkdownNotes } from '@/components/MarkdownNotes'
 import type * as Bindings from '@/lib/tauri-bindings'
 import { commands, type LinkTarget } from '@/lib/tauri-bindings'
@@ -64,7 +64,7 @@ const leadsTo = (target: LinkTarget) =>
 /** In steps: React draws what happened at the end of each. */
 const wait = async (ms: number) => {
   for (let left = ms; left > 0; left -= 25)
-    await act(() => new Promise<void>(done => setTimeout(done, 25)))
+    await act(() => vi.advanceTimersByTimeAsync(25))
 }
 const link = () => document.querySelector('.note-link') as HTMLElement
 const card = () => document.querySelector('.max-h-70')
@@ -74,9 +74,18 @@ async function show(text = 'see [[Method]] there') {
   const view = await findNoteEditor()
   // It goes on where the last test left it, maybe with the cursor in a link.
   act(() => view.contentDOM.blur())
+  // From here on time stands still but for `wait`: on a busy computer a slow
+  // step would let the card come too early, or not in time.
+  vi.useFakeTimers()
   await wait(25)
   return view
 }
+
+// Loading it can take longer than anything here waits.
+beforeAll(async () => {
+  await import('@/components/note-editor/Peek')
+}, 30_000)
+afterEach(() => void vi.useRealTimers())
 
 beforeEach(() => {
   follow.mockReset()
@@ -135,7 +144,7 @@ it('shows what a run showed, and a click goes to that run', async () => {
   expect(card()).toHaveTextContent(
     /train.py on lab9f3c2ab on main, 3 files changed, as of .*For Small organs/
   )
-  fireEvent.click(link())
+  fireEvent.click(link(), { clientX: 9, clientY: 9 }) // not where the next test points
   await wait(25)
   expect(useJobStore.getState()).toMatchObject({ pastOpen: true, openRun: 7 })
   expect(useUIStore.getState().page).toBe('monitor')
@@ -185,7 +194,7 @@ it('says a web address in full, and asks nobody', async () => {
   fireEvent.pointerOver(link())
   await wait(400)
   expect(
-    await screen.findByText('https://example.org/a/long/path')
+    screen.getByText('https://example.org/a/long/path')
   ).toBeInTheDocument()
   expect(follow).not.toHaveBeenCalled()
 })

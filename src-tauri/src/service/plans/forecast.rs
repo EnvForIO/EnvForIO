@@ -35,7 +35,7 @@ pub struct ForecastDay {
 }
 
 pub fn load_forecast(conn: &Connection, today: &str, days: i64) -> AppResult<Vec<ForecastDay>> {
-    let start = parse_date(today).ok_or_else(|| AppError::invalid("not a date"))?;
+    let start = parse_date(today).ok_or_else(|| AppError::fault("not a date"))?;
     let estimates = Estimates::load(conn)?;
     let capacity = CapacityTable::load(conn)?;
     let options = settings::load(conn)?.options();
@@ -142,7 +142,7 @@ fn unit_health(
 }
 
 pub fn project_health(conn: &Connection, today: &str) -> AppResult<Vec<ProjectHealth>> {
-    let today = parse_date(today).ok_or_else(|| AppError::invalid("not a date"))?;
+    let today = parse_date(today).ok_or_else(|| AppError::fault("not a date"))?;
     let estimates = Estimates::load(conn)?;
     let capacity = CapacityTable::load(conn)?;
     let per_project = samples(conn)?;

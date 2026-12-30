@@ -14,6 +14,7 @@ export function NoteTreeRow({
   height,
   isOpen,
   isShown,
+  isBeside,
   isCurrent,
   isDropTarget,
   isRenaming,
@@ -25,7 +26,8 @@ export function NoteTreeRow({
   top: number // px
   height: number // px
   isOpen: boolean // a folder that is
-  isShown: boolean // the note on screen
+  isShown: boolean // the note in use
+  isBeside: boolean // open beside it
   isCurrent: boolean // where the keyboard is
   isDropTarget: boolean
   isRenaming: boolean
@@ -49,6 +51,7 @@ export function NoteTreeRow({
       }}
       className={cn(
         'absolute inset-x-0 flex items-center gap-1 rounded-md pe-2 text-ui select-none hover:bg-accent',
+        isBeside && 'text-primary',
         isShown &&
           'bg-selected font-medium text-selected-text hover:bg-selected',
         isCurrent &&

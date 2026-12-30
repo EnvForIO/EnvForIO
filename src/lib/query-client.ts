@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { isNotFound } from '@/api/error-text'
 
-// Retry failed requests 1 time, unless the row is gone: a second try only
+// Read again 1 time after a failure, unless the row is gone: a second try only
 // keeps whoever waits for the refetch waiting.
 const retry = (failures: number, error: unknown) =>
   failures < 1 && !isNotFound(error)
@@ -23,7 +23,9 @@ export const queryClient = new QueryClient({
       gcTime: 1000 * 60 * 10,
     },
     mutations: {
-      retry,
+      // Never again by itself: a second Undo takes back an older change, and a
+      // second "add" may add twice.
+      retry: false,
       networkMode,
     },
   },

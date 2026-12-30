@@ -29,11 +29,10 @@ pub fn list_conferences(state: State<'_, AppState>) -> AppResult<ConferenceList>
 #[specta::specta]
 pub async fn refresh_conferences(state: State<'_, AppState>) -> AppResult<ConferenceList> {
     let yaml = fetch::download().await?;
-    let list = parse_all(&yaml).map_err(AppError::invalid)?;
+    let list =
+        parse_all(&yaml).map_err(|e| AppError::refused("error.conferences.data").with("why", e))?;
     if list.is_empty() {
-        return Err(AppError::invalid(
-            "the list from ccfddl was empty. Try again later.",
-        ));
+        return Err(AppError::refused("error.conferences.empty"));
     }
     let mut db = state.db();
     conferences::replace_all(&mut db, &list, &now_timestamp())?;

@@ -9,6 +9,7 @@ use std::time::Duration;
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Emitter, Manager, UriSchemeContext, UriSchemeResponder, Wry};
 
+use crate::service::note_history::NoteHistory;
 use crate::service::notes::{self, News, NoteImage, Notes};
 
 pub const IMAGE_SCHEME: &str = "note-image";
@@ -53,6 +54,9 @@ pub fn save_before_exit(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         app.state::<Notes>().save_now();
+        if let Some(history) = app.try_state::<NoteHistory>() {
+            history.finish();
+        }
         let _ = done.send(());
     });
     if wait.recv_timeout(Duration::from_secs(4)).is_err() {

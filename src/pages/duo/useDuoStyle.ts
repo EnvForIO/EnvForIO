@@ -28,9 +28,9 @@ const EFFECT: Partial<Record<DuoStyle['material'], Effect>> = {
 
 const FONT: Record<DuoStyle['font'], string> = {
   system:
-    "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif",
-  serif: "Georgia, 'Times New Roman', SimSun, serif",
-  mono: "'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace",
+    "'Segoe UI Variable Text', 'Segoe UI', var(--han), system-ui, sans-serif",
+  serif: "Georgia, 'Times New Roman', var(--han-serif), serif",
+  mono: "'Cascadia Code', Consolas, var(--han), monospace",
 }
 
 const TEXT_SIZE: Record<DuoStyle['text_size'], string> = {

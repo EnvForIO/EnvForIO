@@ -40,9 +40,9 @@ import { WeekGrid } from './week/WeekGrid'
 import { dayEnd, dayStart, eventsBeside } from './events'
 import { useMarks } from '@/pages/submissions/around/use-marks'
 import { ExportDialog } from '@/pages/export/ExportDialog'
+import { WEEK, weekdayName } from '@/lib/day-label'
 
 const MODES: CalendarMode[] = ['week', 'weeks', 'month']
-const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
 export function CalendarPage() {
   const today = useToday()
@@ -152,9 +152,9 @@ function CalendarBody({ today }: { today: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col ps-(--page-pad)">
           <div className="grid grid-cols-7 gap-x-2 text-xs text-muted-foreground">
-            {WEEKDAYS.map(day => (
+            {WEEK.map(day => (
               <div key={day} className="pb-1.5">
-                {t(`calendar.weekday.${day}`)}
+                {weekdayName(day)}
               </div>
             ))}
           </div>

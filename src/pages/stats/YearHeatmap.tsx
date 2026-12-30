@@ -6,7 +6,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { useDayCompletion } from '@/api/tasks'
-import { monthName } from '@/lib/day-label'
+import { monthName, weekdayName } from '@/lib/day-label'
 import { cn } from '@/lib/utils'
 import { heatmapGrid } from '@/pages/duo/heatmap-range'
 import { fullDate, parseDate } from '@/pages/tasks/dates'
@@ -59,7 +59,7 @@ export function YearHeatmap({ today }: { today: string }) {
             className="self-center text-2xs leading-none text-muted-foreground"
             style={{ gridRow: Number(row) + 2, gridColumn: 1 }}
           >
-            {t(`calendar.weekday.${key}`)}
+            {weekdayName(key)}
           </span>
         ))}
         {grid.weeks.flatMap((week, column) =>

@@ -159,19 +159,19 @@ mod tests {
         edit.scheduled_date = Some("tomorrow".into());
         assert!(matches!(
             mutation::update(&conn, t.id, &edit),
-            Err(AppError::Invalid { .. })
+            Err(AppError::Refused { .. })
         ));
         edit.scheduled_date = None;
         edit.due_date = Some("next week".into());
         assert!(matches!(
             mutation::update(&conn, t.id, &edit),
-            Err(AppError::Invalid { .. })
+            Err(AppError::Refused { .. })
         ));
         edit.due_date = None;
         edit.title = "   ".into();
         assert!(matches!(
             mutation::update(&conn, t.id, &edit),
-            Err(AppError::Invalid { .. })
+            Err(AppError::Refused { .. })
         ));
         edit.title = "draft intro".into();
         assert!(matches!(
@@ -208,7 +208,7 @@ mod tests {
 
         assert!(matches!(
             mutation::add_subtask(&conn, s1.id, "deeper", &None),
-            Err(AppError::Invalid { .. })
+            Err(AppError::Refused { .. })
         ));
         assert!(mutation::add_subtask(&conn, t.id, "x", &Some("soon".into())).is_err());
 

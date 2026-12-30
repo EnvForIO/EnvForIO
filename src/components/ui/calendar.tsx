@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -12,7 +13,14 @@ import {
   getDefaultClassNames,
 } from 'react-day-picker'
 
-import { formatDate, monthName } from '@/lib/day-label'
+import {
+  formatDate,
+  fullDay,
+  monthName,
+  WEEK,
+  weekdayName,
+} from '@/lib/day-label'
+import { inRow } from '@/i18n/words'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/components/ui/button'
 
@@ -28,6 +36,7 @@ function Calendar({
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>['variant']
 }) {
+  const { t } = useTranslation()
   const defaultClassNames = getDefaultClassNames()
 
   return (
@@ -42,7 +51,26 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: date => monthName(date, 'short'),
+        formatCaption: date => monthName(date, 'long', true),
+        formatWeekdayName: date =>
+          weekdayName(WEEK[(date.getDay() + 6) % 7] ?? 'mon', 'tiny'),
         ...formatters,
+      }}
+      labels={{
+        labelNav: () => t('date.calendar'),
+        labelPrevious: () => t('date.previousMonth'),
+        labelNext: () => t('date.nextMonth'),
+        labelMonthDropdown: () => t('date.month'),
+        labelYearDropdown: () => t('date.year'),
+        labelGrid: date => monthName(date, 'long', true),
+        labelWeekday: date =>
+          weekdayName(WEEK[(date.getDay() + 6) % 7] ?? 'mon', 'long'),
+        labelDayButton: (date, { today, selected }) =>
+          inRow(
+            today && t('tasks.today'),
+            fullDay(date),
+            selected && t('date.selected')
+          ),
       }}
       classNames={{
         root: cn('w-fit', defaultClassNames.root),

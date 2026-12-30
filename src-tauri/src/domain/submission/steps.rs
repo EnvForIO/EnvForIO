@@ -36,33 +36,28 @@ pub struct Place {
     pub venue_dates: Vec<String>,
 }
 
-const DECIDED: &str =
-    "there is a decision already. If it is wrong, note first where the paper is now";
+const DECIDED: &str = "error.submission.decided";
 
-/// Why this step cannot be taken from here.
+/// Why this step cannot be taken from here, as the key of a text.
 fn refusal(at: &Place, step: &Step) -> Option<&'static str> {
     let is_accepted = at.outcome == Some(VenueOutcome::Accepted);
     match step {
         Step::ReplySent | Step::RevisionSent | Step::WroteToEditor if at.outcome.is_some() => {
             Some(DECIDED)
         }
-        Step::FinalSent if !is_accepted => {
-            Some("a final version comes after the paper is accepted")
-        }
-        Step::FinalSent if at.needs != Some(Need::SendFinal) => {
-            Some("the final version is sent already")
-        }
+        Step::FinalSent if !is_accepted => Some("error.submission.finalTooEarly"),
+        Step::FinalSent if at.needs != Some(Need::SendFinal) => Some("error.submission.finalSent"),
         Step::LetRest if at.needs != Some(Need::ChooseNext) => {
-            Some("only a rejected paper can be let rest")
+            Some("error.submission.restOnlyRejected")
         }
         Step::Planned { .. } if at.outcome.is_none() || is_accepted => {
-            Some("the paper is still at this venue")
+            Some("error.submission.stillThere")
         }
         Step::Withdrawn if at.outcome.is_some() && !is_accepted => {
-            Some("the paper is no longer at this venue")
+            Some("error.submission.notThere")
         }
         Step::Coauthor { has_it: true } if at.needs.is_none() => {
-            Some("there is nothing to do for a coauthor now")
+            Some("error.submission.nothingForCoauthor")
         }
         _ => None,
     }

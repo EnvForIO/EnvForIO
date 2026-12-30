@@ -2,9 +2,9 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactPlugin from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
-import reactCompiler from 'eslint-plugin-react-compiler'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import prettierConfig from 'eslint-config-prettier'
+import onlyWords from './scripts/eslint/only-words.js'
 
 export default tseslint.config(
   js.configs.recommended,
@@ -25,13 +25,12 @@ export default tseslint.config(
     plugins: {
       react: reactPlugin,
       'react-hooks': reactHooks,
-      'react-compiler': reactCompiler,
       'react-refresh': reactRefresh,
+      local: { rules: { 'only-words': onlyWords } },
     },
     rules: {
       ...reactPlugin.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'react-compiler/react-compiler': 'error',
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },
@@ -53,6 +52,13 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/no-import-type-side-effects': 'error',
+      // An error or a text from Rust is an object: it has to be worded first.
+      'local/only-words': 'error',
+      '@typescript-eslint/no-base-to-string': 'error',
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        { allowNumber: true, allowBoolean: true, allowNullish: true },
+      ],
     },
     settings: {
       react: {
@@ -65,8 +71,6 @@ export default tseslint.config(
     files: ['src/components/ui/**/*.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
-      // Disable compiler rule for UI components (from shadcn) and test files
-      'react-compiler/react-compiler': 'off',
     },
   },
   {

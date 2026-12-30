@@ -17,7 +17,10 @@ export function PropertyRow({
   return (
     // A named group, so a screen reader says which property a bare date is.
     <div role="group" aria-labelledby={id} className="flex items-start">
-      <span id={id} className="w-24 shrink-0 text-ui/8 text-muted-foreground">
+      <span
+        id={id}
+        className="w-24 shrink-0 wrap-anywhere text-ui/8 text-muted-foreground"
+      >
         {label}
       </span>
       <div className="flex min-h-8 min-w-0 flex-1 flex-col items-start">

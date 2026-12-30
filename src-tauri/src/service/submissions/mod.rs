@@ -8,7 +8,8 @@
 //! - `texts.rs`     the words of reviews, in a file of their own;
 //!   `aside.rs` a damaged one
 //! - `tasks.rs`     "Reply to reviews, AAMAS 2027" and its subtasks
-//! - `planning.rs` where a paper goes next, as a project
+//! - `plan.rs`     which papers are planned for where, and what that does to
+//!   their ideas; `planning.rs` making a plan
 //! - `venues.rs`    kind and publisher from a venue's name
 //! - `projects.rs`  the projects whose paper is sent
 //! - `news.rs`      what My Day has to say; `reminders.rs` what Windows has
@@ -25,6 +26,7 @@ pub mod mutation;
 pub mod news;
 pub mod noting;
 pub mod own_dates;
+pub mod plan;
 pub mod planning;
 pub mod points;
 pub mod projects;
@@ -46,7 +48,7 @@ use crate::errors::{AppError, AppResult};
 /// A real day, written as the database sorts it.
 fn day(text: &str) -> AppResult<NaiveDate> {
     NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d")
-        .map_err(|_| AppError::invalid(format!("not a date: {text}")))
+        .map_err(|_| AppError::fault(format!("not a date: {text}")))
 }
 
 fn days(text: Option<&str>) -> AppResult<Option<String>> {

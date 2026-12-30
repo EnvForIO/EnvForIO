@@ -4,7 +4,7 @@
  */
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { syntaxHighlighting } from '@codemirror/language'
-import { EditorState, Prec } from '@codemirror/state'
+import { EditorState, Facet, Prec } from '@codemirror/state'
 import {
   drawSelection,
   dropCursor,
@@ -33,18 +33,26 @@ function lineEnd(text: string): string {
   return text.includes('\r\n') ? '\r\n' : '\n'
 }
 
+const lineEnds = Facet.define<string, string>({
+  combine: ([end]) => end ?? '\n',
+})
+
+/** The note as `onChange` gives it. */
+export const wholeText = (state: EditorState): string =>
+  state.doc.sliceString(0, undefined, state.facet(lineEnds))
+
 export function createState(
   text: string,
   getHost: () => NoteEditorProps
 ): EditorState {
-  const end = lineEnd(text)
   return EditorState.create({
     doc: text,
     extensions: [
       hostFacet.of(getHost),
+      lineEnds.of(lineEnd(text)),
       EditorView.updateListener.of(update => {
         if (!update.docChanged) return
-        getHost().onChange(update.state.doc.sliceString(0, undefined, end))
+        getHost().onChange(wholeText(update.state))
       }),
       EditorView.contentAttributes.of({
         'aria-label': i18n.t('noteEditor.label'),

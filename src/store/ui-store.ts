@@ -5,7 +5,21 @@ import type { CalendarMode } from '@/pages/calendar/calendar-range'
 import { savedMode } from '@/pages/calendar/saved-mode'
 import { NO_FILTER } from '@/pages/ideas/status'
 import { isResearchTab, type ResearchTab } from '@/pages/research/tabs'
+import {
+  goneTo,
+  indexIn,
+  movedRow,
+  nameOfThing,
+  NO_ROW,
+  noteOf,
+  openedFrom,
+  rowOf,
+  without,
+  type NoteRow,
+  type RowThing,
+} from './note-row'
 import { useNotesStore } from './notes-store'
+import { isWithin } from '@/lib/note-path'
 
 interface UIState {
   leftSidebarVisible: boolean
@@ -35,8 +49,13 @@ interface UIState {
   focusPaperId: number | null
   /** The text in its notes to go on after, if a link asked for that. */
   paperNotesAfter: string | null
-  /** The note the Notes page shows; null for the one open last. */
+  /** What is open side by side on the Notes page. */
+  noteRow: NoteRow
+  /** The note in use there (`noteOf` the row); null for none, or not yet the
+   *  one of last time. Only the actions below change it, with the row. */
   notePath: string | null
+  /** The one in the row that was asked for again, to be shown for a moment. */
+  noteFound: string | null
   /** Where the cursor goes in the note just opened, if anywhere. */
   noteFocus: NoteFocus | null
   /** The task open in the details pane, or null when it is closed. */
@@ -78,10 +97,27 @@ interface UIState {
   /** The page of one submission; null: the list. */
   openSubmission: (id: number | null) => void
   openPaper: (id: number, notesAfter?: string) => void
+  /** A row of its own, or the place it has in the one there is. */
   openNote: (path: string, focus?: NoteFocus) => void
-  /** The open note is at another path now, or gone; or it is one of the
-   *  results of a search, which stays. */
+  /** The same for one of the results of a search, which stays. */
+  showNote: (path: string, focus?: NoteFocus) => void
+  /** Only this one, or none: another folder, or the one of last time. */
   setNotePath: (path: string | null) => void
+  /** What was open last time, `inUse` one of them. */
+  setNotePaths: (paths: string[], inUse: string) => void
+  /** Beside `from`, or in its place. */
+  openBeside: (
+    from: RowThing,
+    thing: RowThing,
+    how?: { via?: string; inPlace?: boolean; focus?: NoteFocus }
+  ) => void
+  /** Uses another of the row. `shown`: who is whole now. */
+  goInRow: (at: number, shown?: { from: number; to: number }) => void
+  closeInRow: (thing: RowThing) => void
+  /** A note or a folder has another path now, or is gone. */
+  followNotes: (from: string, to: string) => void
+  dropNotes: (path: string) => void
+  clearNoteFound: () => void
   setProjectView: (view: 'list' | 'board') => void
   openCalendarAt: (date: string) => void
   setCalendar: (
@@ -122,6 +158,19 @@ export type MainPage =
 export const hasTasks = (page: MainPage | null): boolean =>
   page === null || page === 'calendar' || page === 'research'
 
+const inRow = (noteRow: NoteRow) => ({ noteRow, notePath: noteOf(noteRow) })
+
+/** Where to go for a thing: to the row's own, else to `fresh`. */
+function inRowOr(row: NoteRow, thing: RowThing, fresh: () => NoteRow) {
+  const there = indexIn(row, thing)
+  if (there < 0) return { ...inRow(fresh()), noteFound: null }
+  const isAlone = row.items.length === 1
+  return {
+    ...inRow(goneTo(row, there)),
+    noteFound: isAlone ? null : nameOfThing(thing),
+  }
+}
+
 export const useUIStore = create<UIState>()(
   devtools(
     (set, get) => ({
@@ -141,7 +190,9 @@ export const useUIStore = create<UIState>()(
       submissionId: null,
       focusPaperId: null,
       paperNotesAfter: null,
+      noteRow: NO_ROW,
       notePath: null,
+      noteFound: null,
       noteFocus: null,
       selectedTaskId: null,
       projectView: 'list',
@@ -305,11 +356,10 @@ export const useUIStore = create<UIState>()(
       openNote: (path, focus) => {
         // An old search would hide where the note is in the tree.
         useNotesStore.getState().setSearch('')
+        get().showNote(path, focus)
         set(
           {
             page: 'notes',
-            notePath: path,
-            noteFocus: focus ?? null,
             selectedProjectId: null,
             selectedTaskId: null,
             rightSidebarVisible: false,
@@ -319,8 +369,102 @@ export const useUIStore = create<UIState>()(
         )
       },
 
+      showNote: (path, focus) => {
+        const note = { kind: 'note', id: path } as const
+        set(
+          state => ({
+            ...inRowOr(state.noteRow, note, () => rowOf(note)),
+            noteFocus: focus ?? null,
+          }),
+          undefined,
+          'showNote'
+        )
+      },
+
       setNotePath: path =>
-        set({ notePath: path, noteFocus: null }, undefined, 'setNotePath'),
+        set(
+          {
+            ...inRow(
+              path === null ? NO_ROW : rowOf({ kind: 'note', id: path })
+            ),
+            noteFocus: null,
+          },
+          undefined,
+          'setNotePath'
+        ),
+
+      setNotePaths: (paths, inUse) =>
+        set(
+          inRow({
+            ...NO_ROW,
+            items: paths.map(id => ({ kind: 'note', id })),
+            at: paths.indexOf(inUse),
+            from: paths.indexOf(inUse),
+            to: paths.indexOf(inUse),
+          }),
+          undefined,
+          'setNotePaths'
+        ),
+
+      openBeside: (from, thing, how = {}) =>
+        set(
+          state => ({
+            ...inRowOr(state.noteRow, thing, () =>
+              openedFrom(state.noteRow, from, thing, how)
+            ),
+            noteFocus: how.focus ?? null,
+          }),
+          undefined,
+          'openBeside'
+        ),
+
+      goInRow: (at, shown) =>
+        set(
+          state => ({
+            ...inRow({ ...goneTo(state.noteRow, at), ...shown }),
+            noteFocus: null,
+          }),
+          undefined,
+          'goInRow'
+        ),
+
+      closeInRow: thing =>
+        set(
+          state => ({
+            ...inRow(
+              without(
+                state.noteRow,
+                item => nameOfThing(item) === nameOfThing(thing)
+              )
+            ),
+            noteFocus: null,
+          }),
+          undefined,
+          'closeInRow'
+        ),
+
+      followNotes: (from, to) =>
+        set(
+          state => inRow(movedRow(state.noteRow, from, to)),
+          undefined,
+          'followNotes'
+        ),
+
+      dropNotes: path =>
+        set(
+          state =>
+            inRow(
+              without(
+                state.noteRow,
+                item => item.kind === 'note' && isWithin(item.id, path)
+              )
+            ),
+          undefined,
+          'dropNotes'
+        ),
+
+      clearNoteFound: () =>
+        set({ noteFound: null }, undefined, 'clearNoteFound'),
 
       openCalendarAt: date =>
         set(

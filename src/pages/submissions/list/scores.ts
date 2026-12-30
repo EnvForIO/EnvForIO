@@ -1,4 +1,5 @@
 /** A paper's scores in words: the average, and each reviewer's for the tip. */
+import { inRow, inSentences } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import type { Submission } from '@/lib/tauri-bindings'
 import { decisionText } from '../words'
@@ -26,5 +27,5 @@ export function scoresText(s: Submission, t: TFunction): string | null {
           })
   const decision = decisionText(s)
   const last = decision && t('submissions.list.lastDecision', { decision })
-  return [each.join(', '), overall, last].filter(Boolean).join('. ') || null
+  return inSentences(inRow(...each), overall, last) || null
 }

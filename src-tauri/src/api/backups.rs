@@ -79,5 +79,5 @@ pub fn open_backup_folder(app: AppHandle, state: State<'_, AppState>) -> AppResu
     let folder = backup::folder(&state.database);
     app.opener()
         .open_path(folder.to_string_lossy(), None::<&str>)
-        .map_err(|e| AppError::invalid(format!("could not open the backups folder: {e}")))
+        .map_err(|e| AppError::refused("error.backups.open").with("why", &e))
 }

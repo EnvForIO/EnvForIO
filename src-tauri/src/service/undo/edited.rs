@@ -11,14 +11,22 @@
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Connection};
 
+use super::refusals::gone;
 use super::removed::{collect, Removed};
-use super::rows::{find, read, renumber, Key, NewIds, Reference, Row};
-use crate::errors::{AppError, AppResult};
+use super::rows::{find, noun, read, renumber, Key, NewIds, Reference, Row};
+use crate::errors::{AppError, AppResult, Said};
+use crate::service::ideas;
 
 /// Set by every write, so a difference here is no change of its own.
 const TOUCHED: &str = "updated_at";
 /// The timer's, see above.
 const TIMED: &str = "actual_minutes";
+/// Where a hand had put an idea: noted when a plan first holds it, and right
+/// until a hand moves it, whatever plans are undone (`plan::settle`).
+const HOME: &str = "home_id";
+/// Changes with each move of an idea by hand, which undo does not record: an
+/// idea that is where the change put it may be there by hand since.
+const HAND: &str = "home_step";
 /// The tables that a change can add rows to.
 /// In this order they come back: a project before what is in it.
 const GROWING: [&str; 7] = [
@@ -41,6 +49,15 @@ struct Edit {
 pub struct Edited {
     edits: Vec<Edit>,
     added: Vec<Removed>, // as they were right after
+}
+
+/// A row (table, id) that an edit would point to, but that is gone.
+pub struct Lost {
+    /// What the edit is of, for the user; None: of a row that it added, and
+    /// that goes.
+    pub of: Option<Said>,
+    pub table: String,
+    pub id: i64,
 }
 
 /// The rows a change is about to touch.
@@ -119,14 +136,18 @@ impl Before {
                 continue;
             };
             let row = old.key();
-            let columns: Vec<_> = old
+            let hand = old.get(HAND).cloned().zip(new.get(HAND).cloned());
+            let mut columns: Vec<_> = old
                 .columns
                 .into_iter()
                 .zip(old.values.into_iter().zip(new.values))
-                .filter(|(name, (old, new))| old != new && name != TIMED)
+                .filter(|(name, (old, new))| old != new && name != TIMED && name != HOME)
                 .map(|(name, (old, new))| (name, old, new))
                 .collect();
             if columns.iter().any(|(name, _, _)| name != TOUCHED) {
+                if let Some((old, new)) = hand.filter(|(old, new)| old == new) {
+                    columns.push((HAND.into(), old, new));
+                }
                 edits.push(Edit { row, columns });
             }
         }
@@ -147,17 +168,37 @@ impl Before {
     }
 }
 
-/// Is a row still as it was when added? Its place in a list and its last
-/// change do not matter; a subtask, a timer session or an edit does.
-fn as_added(then: &Removed, now: &Removed) -> bool {
-    // The tasks of a project only refer to it, and would be left behind.
-    let is_filled = then.rows[0].table == "projects" && now.count_links() > then.count_links();
-    !is_filled
-        && now.rows.len() == then.rows.len()
-        && then.rows[0]
-            .columns
-            .iter()
-            .all(|c| c == TOUCHED || c == "sort_order" || then.rows[0].get(c) == now.rows[0].get(c))
+/// What has become of a row since it was added, in words; None: it is as it
+/// was. Its place in a list and its last change do not matter; a subtask, a
+/// timer session or an edit does.
+fn used(conn: &Connection, then: &Removed, now: &Removed) -> AppResult<Option<Said>> {
+    // The tasks and ideas of a project only refer to it, and would be left
+    // behind.
+    let refers = now
+        .links_beside(then)
+        .filter(|_| then.rows[0].table == "projects");
+    let refers = refers.map(|key| find(conn, key)).transpose()?.flatten();
+    let is_new = |row: &&Row| !then.rows.iter().any(|r| r.key() == row.key());
+    if let Some(row) = refers.as_ref().or(now.rows.iter().find(is_new)) {
+        let name = row.title().filter(|title| !title.is_empty());
+        let what = match (row.table.as_str(), name) {
+            ("time_entries", _) => Said::new("error.undo.time"),
+            (table, Some(name)) => Said::new("error.undo.named")
+                .with_words("noun", noun(table))
+                .with("name", name),
+            (table, None) => Said::new("error.undo.a").with_words("noun", noun(table)),
+        };
+        return Ok(Some(
+            Said::new("error.undo.wasAdded").with_words("what", what),
+        ));
+    }
+    if now.rows.len() < then.rows.len() {
+        return Ok(Some("error.undo.partDeleted".into()));
+    }
+    let (then, now) = (&then.rows[0], &now.rows[0]);
+    let mut columns = then.columns.iter();
+    let is_same = columns.all(|c| c == TOUCHED || c == "sort_order" || then.get(c) == now.get(c));
+    Ok((!is_same).then(|| "error.undo.wasChanged".into()))
 }
 
 impl Edited {
@@ -189,6 +230,104 @@ impl Edited {
         Ok(titles)
     }
 
+    /// Did it add this row, and nothing has been put into it since?
+    pub fn made_unused(&self, tx: &Connection, table: &str, id: i64) -> AppResult<bool> {
+        let mut added = self.added.iter();
+        let Some(row) = added.find(|row| row.rows[0].table == table && row.rows[0].id == id) else {
+            return Ok(false);
+        };
+        let is_there = find(tx, &row.rows[0].key())?.is_some();
+        Ok(is_there && used(tx, row, &collect(tx, table, id)?)?.is_none())
+    }
+
+    /// The ideas it moved, or whose steps it added.
+    pub fn ideas(&self) -> Vec<i64> {
+        let moved = self.edits.iter().filter(|edit| edit.row.table == "ideas");
+        let steps = self
+            .added
+            .iter()
+            .flat_map(|added| added.rows[0].idea_of_step());
+        moved.map(|edit| edit.row.id).chain(steps).collect()
+    }
+
+    /// An idea that it moved and that was moved again since: what it is called,
+    /// and the project (id) it is in now. Not when it is back already.
+    pub fn moved_again(&self, tx: &Connection) -> AppResult<Option<(Said, Option<i64>)>> {
+        for edit in self.edits.iter().filter(|edit| edit.row.table == "ideas") {
+            let project = edit
+                .columns
+                .iter()
+                .find(|(name, _, _)| name == "project_id");
+            let (Some((_, before, after)), Some(row)) = (project, find(tx, &edit.row)?) else {
+                continue;
+            };
+            let now = row.get("project_id");
+            if now != Some(before) && (now != Some(after) || edit.is_moved_by_hand(&row)) {
+                let project = match now {
+                    Some(Value::Integer(id)) => Some(*id),
+                    _ => None,
+                };
+                return Ok(Some((row.called(), project)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The project (table, id) an idea was in is deleted for good: undoing it
+    /// leaves the idea to its plans and its home.
+    pub fn forget(&mut self, table: &str, id: i64) {
+        for edit in self
+            .edits
+            .iter_mut()
+            .filter(|e| e.row.table == "ideas" && table == "projects")
+        {
+            for (name, before, _) in &mut edit.columns {
+                if name == "project_id" && *before == Value::Integer(id) {
+                    *before = Value::Null;
+                }
+            }
+        }
+    }
+
+    /// The first row that undoing it would point to, or that what it added
+    /// pointed to, but that is gone.
+    pub fn lost(&self, tx: &Connection, references: &[Reference]) -> AppResult<Option<Lost>> {
+        for row in self.added.iter().map(|added| &added.rows[0]) {
+            for r in references.iter().filter(|r| r.table == row.table) {
+                let Some(Value::Integer(id)) = row.get(&r.column) else {
+                    continue;
+                };
+                if read(tx, &r.to, *id)?.is_none() {
+                    return Ok(Some(Lost {
+                        of: None,
+                        table: r.to.clone(),
+                        id: *id,
+                    }));
+                }
+            }
+        }
+        for edit in &self.edits {
+            let Some(now) = find(tx, &edit.row)? else {
+                continue;
+            };
+            for (column, before, after) in &edit.columns {
+                let is_it = |r: &&Reference| r.table == edit.row.table && r.column == *column;
+                let reference = references.iter().find(is_it);
+                let (Some(r), Value::Integer(id)) = (reference, before) else {
+                    continue;
+                };
+                if now.get(column) == Some(after) && read(tx, &r.to, *id)?.is_none() {
+                    return Ok(Some(Lost {
+                        of: Some(now.called()),
+                        table: r.to.clone(),
+                        id: *id,
+                    }));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// Undoes it, inside a transaction of the caller's. Returns what does it
     /// again: the opposite edits, and the tasks it had added. Both are empty
     /// when nothing is as the change left it.
@@ -196,20 +335,29 @@ impl Edited {
         let mut removed = Vec::new();
         for row in &self.added {
             let (table, id) = (row.rows[0].table.as_str(), row.rows[0].id);
-            let what = if table == "tasks" { "the task" } else { "it" };
+            let what = match table {
+                "tasks" => "error.undo.taskUsed",
+                _ => "error.undo.used",
+            };
             if find(tx, &row.rows[0].key())?.is_none() {
-                return Err(AppError::invalid(format!("{what} is already gone")));
+                return Err(gone(row.rows[0].called()));
             }
             // What was put into it since would go with it.
             let now = collect(tx, table, id)?;
-            if !as_added(row, &now) {
-                return Err(AppError::invalid(format!("{what} has been used since")));
+            if let Some(how) = used(tx, row, &now)? {
+                return Err(AppError::refused(what).with_words("how", how));
             }
             removed.push(now);
         }
         let mut edits = Vec::new();
         for edit in &self.edits {
             edits.extend(edit.undo(tx)?);
+        }
+        // Also a to-do that the idea got since.
+        for edit in self.edits.iter().filter(|edit| edit.row.table == "ideas") {
+            if find(tx, &edit.row)?.is_some() {
+                ideas::mutation::take_todos_along(tx, edit.row.id)?;
+            }
         }
         // Once all are read, for they may refer to each other, and after the
         // edits: what pointed to another row before points there again.
@@ -244,11 +392,21 @@ impl Edited {
 }
 
 impl Edit {
+    /// Has a hand moved the idea since?
+    fn is_moved_by_hand(&self, now: &Row) -> bool {
+        let mut columns = self.columns.iter();
+        let hand = columns.find(|(name, _, _)| name == HAND);
+        hand.is_some_and(|(_, _, after)| now.get(HAND) != Some(after))
+    }
+
     /// Returns the opposite edit; None if there was nothing left to put back.
     fn undo(&self, tx: &Connection) -> AppResult<Option<Edit>> {
         let Some(now) = find(tx, &self.row)? else {
             return Ok(None);
         };
+        if self.is_moved_by_hand(&now) {
+            return Ok(None);
+        }
         let back: Vec<_> = self
             .columns
             .iter()
@@ -262,7 +420,7 @@ impl Edit {
             .map(|(name, _, _)| format!("{name} = ?"))
             .collect();
         let (table, set) = (&self.row.table, set.join(", "));
-        let sql = format!("UPDATE {table} SET {set} WHERE id = {}", now.id);
+        let sql = format!("UPDATE {table} SET {set} WHERE rowid = {}", now.id);
         tx.execute(&sql, params_from_iter(back.iter().map(|(_, old, _)| old)))?;
         let opposite =
             |(name, old, new): &(String, Value, Value)| (name.clone(), new.clone(), old.clone());

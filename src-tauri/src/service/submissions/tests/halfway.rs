@@ -130,7 +130,7 @@ fn what_is_past_when_it_is_entered_is_not_said() {
     app.send(&new).unwrap();
     let mut said = |time: &str| {
         app.now = ms(time);
-        super::super::reminders::take(&app.db, app.today(), app.now).unwrap()
+        super::super::reminders::take(&app.db, app.today(), app.now, "en").unwrap()
     };
     assert_eq!(said("2026-12-28 10:01"), None); // "tomorrow" was at nine
     assert!(said("2026-12-29 09:00").is_some());

@@ -44,7 +44,7 @@ export function PreferencesDialog() {
         <DialogDescription className="sr-only">
           {t('preferences.description')}
         </DialogDescription>
-        <nav className="nav-group w-48 shrink-0 bg-frame p-2">
+        <nav className="nav-group w-max max-w-64 min-w-48 shrink-0 bg-frame p-2">
           <p className="nav-heading">{t('preferences.title')}</p>
           {PANES.map(({ id, icon: Icon }) => (
             <button

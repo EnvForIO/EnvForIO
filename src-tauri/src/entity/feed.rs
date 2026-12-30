@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::errors::AppError;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Feed {
@@ -11,7 +13,7 @@ pub struct Feed {
     pub url: String,
     pub site: String,
     pub fetched_at: Option<String>,
-    pub error: Option<String>,
+    pub error: Option<AppError>,
     pub unread: i64,
 }
 

@@ -15,6 +15,7 @@ import { useMapStore } from './map-store'
 import { paperIdOf } from './model'
 import { OwnMark } from './OwnMark'
 import { openInLibrary } from './open-in-library'
+import { inRow } from '@/i18n/words'
 
 const NAMED = 6 // authors; some papers have a thousand
 
@@ -54,7 +55,7 @@ export function PaperCard({
                 {more > 0 ? t('paperMap.andMore', { authors, more }) : authors}
               </p>
             )}
-            <p>{[paper.venue, paper.year].filter(Boolean).join(', ')}</p>
+            <p>{inRow(paper.venue, paper.year)}</p>
             {hasCitations && (
               <p>{t('paperMap.citedHere', { count: paper.citedHere })}</p>
             )}

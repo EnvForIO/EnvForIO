@@ -3,9 +3,11 @@
 mod arrange;
 mod editing;
 mod graph;
+mod hammer;
 mod harm;
 mod left;
 mod random;
+mod several;
 mod speed;
 
 use std::collections::BTreeMap;
@@ -41,7 +43,8 @@ impl Bench {
         bench
     }
 
-    fn closed(files: &[(&str, &str)]) -> Self {
+    /// Without a folder in use.
+    pub fn closed(files: &[(&str, &str)]) -> Self {
         let data = tempfile::tempdir().unwrap();
         let bench = Self {
             folder: tempfile::tempdir().unwrap(),
@@ -85,6 +88,11 @@ impl Bench {
         self.notes.edit(open.session, text.into()).unwrap();
         self.rest();
         open.session
+    }
+
+    /// Looks for what other programs did.
+    pub fn look(&self) {
+        self.notes.look();
     }
 
     pub fn rest(&self) {

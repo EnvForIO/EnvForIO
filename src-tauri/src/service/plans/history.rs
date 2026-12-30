@@ -33,7 +33,7 @@ pub struct CheckIns {
 }
 
 pub fn check_ins(conn: &Connection, today: &str, days: i64) -> AppResult<CheckIns> {
-    let today = parse_date(today).ok_or_else(|| AppError::invalid("not a date"))?;
+    let today = parse_date(today).ok_or_else(|| AppError::fault("not a date"))?;
     let from = today - Duration::days(days.max(1) * 4); // look further back for the streak
     let mut lines: HashMap<NaiveDate, i64> = HashMap::new();
     let mut stmt = conn.prepare(

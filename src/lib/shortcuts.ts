@@ -104,6 +104,11 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Delete'], labelKey: 'shortcuts.deleteNote' },
       { keys: ['CmdOrCtrl+Enter'], labelKey: 'shortcuts.followLink' },
       { keys: ['CmdOrCtrl+Shift+Space'], labelKey: 'shortcuts.peekLink' },
+      {
+        keys: ['CmdOrCtrl+Alt+ArrowLeft', 'CmdOrCtrl+Alt+ArrowRight'],
+        labelKey: 'shortcuts.besideNote',
+      },
+      { keys: ['Escape'], labelKey: 'shortcuts.closeNote' },
     ],
   },
 ]

@@ -492,7 +492,7 @@ fn only_what_is_due_again_is_reminded_of() {
     app.delete_step(line(&app, id, "ReplySent")).unwrap();
     let mut said = |time: &str| {
         app.now = ms(time);
-        let said = take(&app.db, app.today(), app.now).unwrap();
+        let said = take(&app.db, app.today(), app.now, "en").unwrap();
         said.map_or(String::new(), |r| r.title)
     };
     assert_eq!(said("2027-01-04 10:01"), "");

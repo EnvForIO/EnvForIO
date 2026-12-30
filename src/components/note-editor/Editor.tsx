@@ -10,9 +10,12 @@ import type { NoteEditorProps } from './host'
 import { lastPlace, placeAfter, rememberPlace } from './last-place'
 import { LinkPreview } from './LinkPreview'
 import { NoteMenu } from './NoteMenu'
+import { addEditor } from './open-editors'
 import { applyOutside } from './outside'
+import { openEditor } from './replace'
 import { createState } from './setup'
 import { keepCursorInPlace } from './preview/steady'
+import { widthKeeper } from './preview/width'
 import './note-editor.css'
 
 export default function Editor(props: NoteEditorProps) {
@@ -60,12 +63,22 @@ export default function Editor(props: NoteEditorProps) {
       dispatchTransactions: keepCursorInPlace,
     })
     view.current = editor
+    const isThere = () => view.current === editor
+    const forget = keepsPlace && addEditor(noteKey, openEditor(editor, isThere))
     // Back in a note (Alt+Left): the typing goes on, unless in another field.
     const isBack = last !== null && document.activeElement === document.body
     if (latest.current.autoFocus || startAfter != null || isBack) editor.focus()
+    latest.current.onReady?.({
+      keepInSight: widthKeeper(editor),
+      focus: toWrite => {
+        if (toWrite) editor.focus()
+        else editor.scrollDOM.focus({ preventScroll: true })
+      },
+    })
     return () => {
       state.current = editor.state
       view.current = null
+      if (forget) forget()
       editor.destroy()
     }
   }, [])

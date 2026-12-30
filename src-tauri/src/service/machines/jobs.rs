@@ -136,7 +136,7 @@ fn start(conn: &Connection, machine: &MonitorTarget, job: &RunningJob, at: i64) 
 /// the next readings then show.
 pub fn note(conn: &Connection, seen: &SeenJob, aim: &str) -> AppResult<()> {
     let Some(&pid) = seen.pids.first() else {
-        return Err(AppError::invalid("a job has a process"));
+        return Err(AppError::fault("a job has a process"));
     };
     let job = RunningJob {
         pid,

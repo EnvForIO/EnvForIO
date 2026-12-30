@@ -41,7 +41,7 @@ pub struct TodayLine {
 }
 
 pub fn today_line(conn: &Connection, today: &str) -> AppResult<TodayLine> {
-    let day = parse_date(today).ok_or_else(|| AppError::invalid("not a date"))?;
+    let day = parse_date(today).ok_or_else(|| AppError::fault("not a date"))?;
     let capacity = CapacityTable::load(conn)?;
     let lines = lines(conn, day, &Estimates::load(conn)?, &capacity)?;
     snapshot(conn, today, &lines)?;

@@ -1,4 +1,5 @@
 /** The title of the graph, how much there is, and which part of it shows. */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import { Segmented } from '@/components/ui/segmented'
 import { tip } from '@/lib/tip'
@@ -39,10 +40,10 @@ export function GraphHead({
     : web && web.things.length > 0
       ? centre === null && all?.ties.length === 0
         ? t('noteGraph.noLinks')
-        : [
+        : inRow(
             t('noteGraph.notes', { count: notes }),
-            t('noteGraph.links', { count: web.ties.length }),
-          ].join(', ')
+            t('noteGraph.links', { count: web.ties.length })
+          )
       : ''
   return (
     <header className="page-head mb-0! flex-wrap gap-y-1 px-(--page-pad) pt-(--page-top)">

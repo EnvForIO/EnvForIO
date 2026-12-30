@@ -1,6 +1,6 @@
 /**
- * Opens links: a click on a rendered one, Ctrl+click on one being edited, or
- * Ctrl+Enter with the cursor in it. Web addresses go to the browser through
+ * Opens links: a click on a rendered one; Ctrl+click, also on one being
+ * edited, or Ctrl+Enter with the cursor in it, in place of the note. Web addresses go to the browser through
  * the system; everything else is for the app (`openLink`). What is behind one
  * shows in a card (`LinkPreview.tsx`).
  */
@@ -11,13 +11,19 @@ import type { SyntaxNode } from '@lezer/common'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import i18n from '@/i18n/config'
-import { host } from './host'
+import { host, type LinkOpening } from './host'
 import { isActive } from './preview/active'
 import { linkTarget } from './preview/link-target'
 
-function open(view: EditorView, target: string): void {
-  if (!/^(?:https?|mailto):/i.test(target)) {
-    host(view.state).openLink(target)
+export const isOutside = (target: string) => /^(?:https?|mailto):/i.test(target)
+
+export function openLink(
+  view: EditorView,
+  target: string,
+  how: LinkOpening
+): void {
+  if (!isOutside(target)) {
+    host(view.state).openLink(target, how)
     return
   }
   openUrl(target).catch(() => toast.error(i18n.t('noteEditor.openFailed')))
@@ -49,12 +55,19 @@ export function linkOf(view: EditorView, element: HTMLElement) {
   )
 }
 
-function clicked(view: EditorView, event: MouseEvent): string | null {
+/** Where a link was clicked last. What it opens moves under the pointer that
+ *  still rests there, and nobody points at that. */
+let clickedAt: { x: number; y: number } | null = null
+export const isWhereClicked = (e: { clientX: number; clientY: number }) =>
+  clickedAt?.x === e.clientX && clickedAt.y === e.clientY
+
+function clicked(view: EditorView, event: MouseEvent) {
   const element = (event.target as Element).closest<HTMLElement>('.note-link')
   if (!element || event.button !== 0) return null
   const link = linkOf(view, element)
-  if (!link || (link.isEdited && !event.ctrlKey && !event.metaKey)) return null
-  return link.target
+  const inPlace = event.ctrlKey || event.metaKey
+  if (!link || (link.isEdited && !inPlace)) return null
+  return { target: link.target, how: { inPlace, element } }
 }
 
 export const links: Extension = [
@@ -66,9 +79,10 @@ export const links: Extension = [
       return true
     },
     click: (event, view) => {
-      const target = clicked(view, event)
-      if (target === null) return false
-      open(view, target)
+      const link = clicked(view, event)
+      if (link === null) return false
+      clickedAt = { x: event.clientX, y: event.clientY }
+      openLink(view, link.target, link.how)
       return true
     },
   }),
@@ -77,7 +91,7 @@ export const links: Extension = [
       key: 'Mod-Enter',
       run: view => {
         const link = linkAt(view, view.state.selection.main.head)
-        if (link) open(view, link.target)
+        if (link) openLink(view, link.target, { inPlace: true })
         return link !== null
       },
     },

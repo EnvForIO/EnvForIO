@@ -3,14 +3,15 @@ use tauri_specta::{collect_commands, Builder};
 pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
         backups, calendar, calendars, card_request, conferences, day_start, export, feedback,
-        feeds, find, ideas, jobs, library_map, monitor, notes, papers, plans, projects, research,
-        stats, submissions, tasks, timer, week_note, windows, zotero,
+        feeds, find, ideas, jobs, library_map, monitor, note_history, notes, papers, plans,
+        projects, research, stats, submissions, tasks, timer, week_note, windows, zotero,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
     Builder::<tauri::Wry>::new().commands(collect_commands![
         preferences::load_preferences,
         preferences::save_preferences,
+        preferences::get_language,
         notifications::send_native_notification,
         recovery::save_emergency_data,
         recovery::load_emergency_data,
@@ -224,6 +225,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::open_notes_folder,
         notes::create_notes_folder,
         notes::set_notes_page_open,
+        notes::set_open_notes,
         notes::list_notes,
         notes::open_note,
         notes::edit_note,
@@ -246,6 +248,16 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::follow_note_link,
         notes::peek_note,
         notes::save_note_image,
+        note_history::list_note_versions,
+        note_history::get_note_version,
+        note_history::keep_note_version,
+        note_history::find_versioned_note,
+        note_history::put_note_text,
+        note_history::list_deleted_notes,
+        note_history::bring_back_note,
+        note_history::get_note_history_size,
+        note_history::delete_note_history,
+        note_history::take_note_history_trouble,
         timer::get_running_timer,
         timer::start_timer,
         timer::stop_timer,

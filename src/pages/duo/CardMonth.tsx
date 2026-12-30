@@ -9,15 +9,13 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useMonthMarks } from '@/api/month'
 import { DayText } from '@/components/DayText'
-import { monthName } from '@/lib/day-label'
+import { monthName, WEEK, weekdayName } from '@/lib/day-label'
 import { commands, type DayMarks } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { calendarRange, shiftAnchor } from '@/pages/calendar/calendar-range'
 import { dateInText, isOverdue, parseDate } from '@/pages/tasks/dates'
 import { BUSY_COLOR, busy, isDeadline } from './busy'
 import { selectDuoDay } from './events'
-
-const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
 export function CardMonth({ today, day }: { today: string; day: string }) {
   const { t } = useTranslation()
@@ -57,9 +55,9 @@ export function CardMonth({ today, day }: { today: string; day: string }) {
       </div>
 
       <div className="grid grid-cols-7 gap-0.5 text-center">
-        {WEEKDAYS.map(w => (
+        {WEEK.map(w => (
           <span key={w} className="text-xs text-muted-foreground">
-            {t(`calendar.weekday.${w}`).slice(0, 2)}
+            {weekdayName(w, 'tiny')}
           </span>
         ))}
         {range.weeks.flat().map(date => (

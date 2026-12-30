@@ -457,3 +457,61 @@
   min-height: 6.5rem;
   padding: 0.25rem var(--edge) 0.5rem;
 }
+
+/* Two versions as one page (Marked.tsx), only to read. */
+.note-reading .cm-editor {
+  height: auto;
+}
+.note-reading .cm-content {
+  margin-inline: 0 auto;
+  padding-block: 0;
+}
+.note-reading .note-copy {
+  display: none;
+}
+.note-reading :is(.cm-content, .cm-line, .cm-line *) {
+  cursor: auto;
+}
+.note-reading .note-link {
+  pointer-events: none;
+}
+.note-reading .note-part {
+  display: block;
+  max-width: var(--note-width, 44rem);
+  padding-inline: var(--page-pad, 3rem);
+  font-size: 1.0625rem;
+  line-height: var(--note-line);
+}
+.note-reading .note-part .cm-content {
+  max-width: none !important;
+  padding-inline: 0;
+}
+/* Colour, and a line below or through: neither is told by colour alone. */
+.note-reading ins {
+  border-radius: 3px;
+  text-decoration: none;
+  background: var(--success-muted);
+  box-shadow: inset 0 -2px var(--finished);
+}
+.note-reading del {
+  border-radius: 3px;
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+  background: var(--error-muted);
+}
+.note-reading .note-part-marked {
+  margin-block: 0.25rem;
+  background: none;
+  box-shadow: none;
+}
+.note-reading .note-part-marked > div {
+  border-radius: var(--radius);
+  background: var(--success-muted);
+}
+.note-reading ins.note-part-marked > div {
+  box-shadow: inset 3px 0 var(--finished);
+}
+.note-reading del.note-part-marked > div {
+  background: var(--error-muted);
+  box-shadow: inset 3px 0 var(--destructive);
+}

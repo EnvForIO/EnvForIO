@@ -22,6 +22,7 @@ import { useLibraryStore, type SyncOutcome } from '@/store/library-store'
 import { syncedAt } from './format'
 import { fullMoment } from '@/lib/day-label'
 import { tip } from '@/lib/tip'
+import { inRow } from '@/i18n/words'
 
 /** "12 new, 3 updated, 1 removed", without what did not happen. */
 function changesText(outcome: SyncOutcome | null, t: TFunction): string | null {
@@ -32,7 +33,7 @@ function changesText(outcome: SyncOutcome | null, t: TFunction): string | null {
   const parts = (['added', 'updated', 'removed'] as const)
     .filter(kind => changes[kind] > 0)
     .map(kind => t(`zotero.changes.${kind}`, { n: changes[kind] }))
-  return parts.length === 0 ? t('zotero.noChanges') : parts.join(', ')
+  return parts.length === 0 ? t('zotero.noChanges') : inRow(...parts)
 }
 
 export function SyncControl({

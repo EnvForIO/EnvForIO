@@ -3,6 +3,7 @@
  * properties, the note, subtasks and the timer. Text saves when it loses
  * focus, or when the pane goes away; choices save at once.
  */
+import { keepPreviousData } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   CornerLeftUpIcon,
@@ -29,6 +30,7 @@ import { useUIStore } from '@/store/ui-store'
 import { rowOf } from './row-focus'
 import { TaskProperties } from './TaskProperties'
 import { TaskSubtasks } from './TaskSubtasks'
+import { useDetailsMotion } from './use-details-motion'
 import { useTaskActions } from './useTaskActions'
 import { fullMoment, inText, shortDay } from '@/lib/day-label'
 import { tip } from '@/lib/tip'
@@ -40,7 +42,11 @@ export function TaskDetailsPane() {
   const selectTask = useUIStore(state => state.selectTask)
   // Fetched by id, so the pane works from any list, project or the calendar,
   // and stays open when an edit moves the task out of the current list.
-  const { data: task } = useTask(selectedTaskId)
+  // Until the next task is read, the pane keeps the one before it, which still
+  // saves to itself.
+  const { data } = useTask(selectedTaskId, keepPreviousData)
+  const task = selectedTaskId === null ? undefined : data
+  const pane = useDetailsMotion(task?.id)
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     // An open menu or calendar has taken this Escape, or an input method.
@@ -56,6 +62,7 @@ export function TaskDetailsPane() {
 
   return (
     <aside
+      ref={pane}
       data-task-details
       tabIndex={-1} // so that Enter on a row can bring the keyboard here
       aria-label={t('tasks.details')}
@@ -66,9 +73,11 @@ export function TaskDetailsPane() {
         // Keyed by id so the text drafts reset when another task is selected.
         <Details key={task.id} task={task} />
       ) : (
-        <p className="p-6 text-center text-sm text-muted-foreground">
-          {t('tasks.nothingSelected')}
-        </p>
+        selectedTaskId === null && (
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            {t('tasks.nothingSelected')}
+          </p>
+        )
       )}
     </aside>
   )

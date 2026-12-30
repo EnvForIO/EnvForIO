@@ -5,6 +5,7 @@
 //! while there is a subtask, the point's state is read from it, wherever it
 //! was ticked. Only before a task is deleted the state is written down.
 
+use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,15 @@ pub fn settle(conn: &Connection, which: &str, id: i64) -> AppResult<()> {
     );
     conn.execute(&sql, params![id])?;
     Ok(())
+}
+
+/// The state that `settle` writes for a point: what it shows while its task is
+/// there, not that the user had given it up before the task was opened again.
+pub fn settled(conn: &Connection, point: i64) -> AppResult<Value> {
+    let sql = format!(
+        "SELECT {STATE} FROM review_points p LEFT JOIN tasks t ON t.id = p.task_id WHERE p.id = ?1"
+    );
+    Ok(conn.query_row(&sql, [point], |r| r.get(0))?)
 }
 
 /// The reply's task while it is open.

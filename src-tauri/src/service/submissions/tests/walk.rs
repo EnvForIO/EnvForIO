@@ -6,7 +6,7 @@ use crate::service::submissions::reminders::take;
 
 fn said(app: &mut App, time: &str) -> String {
     app.now = ms(time);
-    let said = take(&app.db, app.today(), app.now).unwrap();
+    let said = take(&app.db, app.today(), app.now, "en").unwrap();
     said.map_or(String::new(), |reminder| reminder.title)
 }
 
@@ -119,7 +119,7 @@ fn a_deadline_travels_with_the_user() {
     };
     let say = |app: &mut App, time: &str| -> String {
         app.now = utc(time);
-        let said = take(&app.db, app.today(), app.now).unwrap();
+        let said = take(&app.db, app.today(), app.now, "en").unwrap();
         said.map_or(String::new(), |reminder| reminder.title)
     };
     let Ok(place) = std::env::var(PLACE) else {

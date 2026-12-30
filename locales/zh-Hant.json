@@ -1,0 +1,18 @@
+{
+  "tasks.today": "今天",
+  "tasks.tomorrow": "明天",
+  "tasks.yesterday": "昨天",
+  "date.range": "{{from}}至{{to}}",
+  "date.withWeekday": "{{date}} {{weekday}}",
+  "date.withTime": "{{day}} {{time}}",
+  "duration.minutes": "{{m}}分鐘",
+  "duration.hours": "{{h}}小時",
+  "duration.both": "{{h}}小時{{m}}分鐘",
+  "duration.seconds": "{{s}}秒",
+  "duration.days": "{{d}}天{{h}}小時",
+  "duration.underMinute": "不到1分鐘",
+  "list.separator": "，",
+  "list.lastSeparator": "，",
+  "list.end": "。",
+  "list.nextSentence": "。"
+}

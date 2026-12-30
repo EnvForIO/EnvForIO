@@ -14,12 +14,13 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { formatDate } from '@/lib/day-label'
 import type { FeedItem } from '@/lib/tauri-bindings'
+import { inRow } from '@/i18n/words'
 
 export function ItemView({ item }: { item: FeedItem }) {
   const { t } = useTranslation()
   const addToTodos = useAddFeedItemToTodos()
   const setRead = useSetFeedItemRead()
-  const byline = [item.feedTitle, item.author].filter(Boolean).join(', ')
+  const byline = inRow(item.feedTitle, item.author)
 
   return (
     <ScrollArea className="h-full">

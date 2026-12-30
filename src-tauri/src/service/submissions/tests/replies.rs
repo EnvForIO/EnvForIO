@@ -336,3 +336,92 @@ fn the_words_are_nowhere_but_in_their_file() {
         .unwrap();
     assert_eq!(app.reviews(id).reviews[0].text, None);
 }
+
+/// Ticks or opens a task as My Day does, with an Undo of its own.
+fn tick(app: &mut App, id: i64, is_done: bool) {
+    app.undo
+        .change(&mut app.db, "Tick", &[id], |db| set_done(db, id, is_done))
+        .unwrap();
+}
+
+#[test]
+fn a_point_that_is_not_done_on_purpose_stays_so_through_undo() {
+    let (mut app, id, first, second) = in_reply();
+    app.change_point(first, PointChange::AsTask(true)).unwrap();
+    app.change_point(second, PointChange::AsTask(true)).unwrap();
+    app.change_point(first, PointChange::State(PointState::WontDo))
+        .unwrap();
+    let subtask = app.reviews(id).points[0].task_id.unwrap();
+    let state = |app: &App| app.reviews(id).points[0].state;
+    let given_up = app.everything();
+    tick(&mut app, subtask, false);
+    assert_eq!(state(&app), PointState::ToDo);
+    let open = app.everything();
+    app.change_point(first, PointChange::AsTask(false)).unwrap();
+    let deleted = app.everything();
+
+    let undone = app.undo();
+    assert_eq!(app.everything(), open);
+    let undone = app.redo(&undone);
+    assert_eq!(app.everything(), deleted);
+    app.redo(&undone);
+    assert_eq!(app.everything(), open);
+    app.undo.undo(&mut app.db).unwrap(); // the subtask is ticked again
+    assert_eq!(state(&app), PointState::WontDo);
+    assert_eq!(app.everything(), given_up);
+}
+
+#[test]
+fn a_state_given_after_the_task_was_deleted_is_kept() {
+    let (mut app, id, first, second) = in_reply();
+    app.change_point(first, PointChange::AsTask(true)).unwrap();
+    app.change_point(second, PointChange::AsTask(true)).unwrap();
+    app.change_point(first, PointChange::State(PointState::WontDo))
+        .unwrap();
+    let subtask = app.reviews(id).points[0].task_id.unwrap();
+    tick(&mut app, subtask, false);
+    app.change_point(first, PointChange::AsTask(false)).unwrap();
+    let deletion = app.undo.latest().unwrap();
+    app.change_point(first, PointChange::State(PointState::Done))
+        .unwrap();
+    app.undo.undo_one(&mut app.db, deletion).unwrap();
+    tick(&mut app, subtask, true);
+    assert_eq!(app.reviews(id).points[0].state, PointState::Done);
+}
+
+#[test]
+fn no_recorded_time_is_lost_with_a_points_task() {
+    let (mut app, id, first, second) = in_reply();
+    app.change_point(first, PointChange::AsTask(true)).unwrap();
+    app.change_point(second, PointChange::AsTask(true)).unwrap();
+    let subtask = app.reviews(id).points[0].task_id.unwrap();
+    let parent = app.get(id).task_id.unwrap();
+    for (task, end) in [(parent, Some("end")), (subtask, None)] {
+        app.db
+            .execute(
+                "INSERT INTO time_entries (task_id, started_at, ended_at)
+                     VALUES (?1, '2026-12-28T01:00:00Z', ?2)",
+                rusqlite::params![task, end],
+            )
+            .unwrap();
+    }
+    let count = |app: &App| -> (i64, i64) {
+        let sql = "SELECT count(*), count(ended_at) FROM time_entries";
+        let get = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?));
+        app.db.query_row(sql, [], get).unwrap()
+    };
+    app.change_point(first, PointChange::AsTask(false)).unwrap();
+    assert_eq!(count(&app), (1, 1));
+    let mut undone = app.undo();
+    for _ in 0..2 {
+        assert_eq!(count(&app), (2, 2)); // the running one was stopped
+        undone = app.redo(&undone);
+        undone = app.redo(&undone);
+    }
+    // A step that ends the task keeps what was timed, there and back.
+    let decision = String::new();
+    app.note(id, Step::Rejected { decision }).unwrap();
+    assert_eq!(count(&app), (2, 2));
+    app.undo();
+    assert_eq!(count(&app), (2, 2));
+}

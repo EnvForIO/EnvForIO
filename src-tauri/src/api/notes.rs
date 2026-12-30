@@ -11,7 +11,7 @@ use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::note::{
     FolderCount, LastNote, LinkSuggestion, LinkTarget, LinkingNote, MovedNote, NoteHits, NotePeek,
-    NoteStatus, NoteTree, NotesGraph, NotesState, OpenNote,
+    NoteStatus, NoteTree, NotesGraph, NotesNotice, NotesState, OpenNote,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::day_start;
@@ -57,16 +57,26 @@ pub async fn set_notes_page_open(app: AppHandle, open: bool) {
     .await
 }
 
+/// What is open side by side, and which of it is in use.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_open_notes(app: AppHandle, open: Vec<String>, in_use: Option<String>) {
+    waiting(app, move |notes| notes.set_open(open, in_use)).await;
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn list_notes(app: AppHandle) -> NoteTree {
     waiting(app, move |notes| notes.tree()).await
 }
 
+/// The text of a note. `shown` is the session the window has of it, if any:
+/// what that one still waits to save, or the note its text went to, comes
+/// before what is in the file.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_note(app: AppHandle, path: String) -> AppResult<OpenNote> {
-    waiting(app, move |notes| notes.open(&path)).await
+pub async fn open_note(app: AppHandle, path: String, shown: Option<u32>) -> AppResult<OpenNote> {
+    waiting(app, move |notes| notes.open_again(&path, shown)).await
 }
 
 /// The whole text after a change; it is saved a moment later.
@@ -110,7 +120,7 @@ pub async fn open_daily_note(app: AppHandle) -> AppResult<String> {
         let said = days::notes(&state_of.state::<AppState>().db(), &today, &today)?;
         let day: NaiveDate = today
             .parse()
-            .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
+            .map_err(|e| AppError::fault(format!("no date for today: {e}")))?;
         notes.open_day(day, said.first().map_or("", |note| &note.text))
     })
     .await
@@ -125,7 +135,7 @@ pub async fn get_last_note(app: AppHandle) -> AppResult<Option<LastNote>> {
         let began = day_start::began(&state_of.state::<AppState>().db())?;
         let day: NaiveDate = today()
             .parse()
-            .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
+            .map_err(|e| AppError::fault(format!("no date for today: {e}")))?;
         Ok(notes.left(began, day))
     })
     .await
@@ -161,8 +171,8 @@ pub async fn count_note_folder(app: AppHandle, path: String) -> AppResult<Folder
 /// The user has read what `NotesState::notices` says.
 #[tauri::command]
 #[specta::specta]
-pub async fn dismiss_note_notices(app: AppHandle) {
-    waiting(app, Notes::dismiss_notices).await;
+pub async fn dismiss_note_notices(app: AppHandle, seen: Vec<NotesNotice>) {
+    waiting(app, move |notes| notes.dismiss_notices(&seen)).await;
 }
 
 /// Shows a note, folder or other file in the file manager.
@@ -174,7 +184,11 @@ pub async fn reveal_note(app: AppHandle, path: String) -> AppResult<()> {
         handle
             .opener()
             .reveal_item_in_dir(notes.full_path(&path)?)
-            .map_err(|e| AppError::invalid(format!("could not show {path}: {e}")))
+            .map_err(|e| {
+                AppError::refused("error.notes.reveal")
+                    .with("path", &path)
+                    .with("why", &e)
+            })
     })
     .await
 }

@@ -15,6 +15,7 @@ use super::desk::Desk;
 use super::editing::take_back;
 use super::files::{self, inside};
 use super::folder::{Body, Folder};
+use super::heard::Event;
 use super::record::MoveRecord;
 use super::saving::{self, To};
 use super::swap::{self, Swapped};
@@ -64,15 +65,10 @@ impl State {
         // Its text would go to the old path.
         let mut sessions = self.sessions.iter();
         if let Some(s) = sessions.find(|s| s.is_pending() && is_within(&s.path, from)) {
-            return Err(AppError::invalid(format!(
-                "\"{}\" has text that is not saved yet. Try again when it is.",
-                s.path
-            )));
+            return Err(AppError::refused("error.notes.unsaved").with("path", &s.path));
         }
         if folder.is_broken(from) {
-            return Err(AppError::invalid(format!(
-                "\"{from}\" is still being saved. Try again in a moment."
-            )));
+            return Err(AppError::refused("error.notes.saving").with("path", from));
         }
         let mut result = MovedNote {
             path: to.clone(),
@@ -127,13 +123,20 @@ impl State {
                 files: folder.files.iter().cloned().collect(),
                 to_update,
             };
-            record
-                .save(app_data)
-                .map_err(|e| AppError::invalid(format!("could not rename \"{from}\": {e}")))?;
+            record.save(app_data).map_err(|e| {
+                AppError::refused("error.file.rename")
+                    .with("path", from)
+                    .with("why", &e)
+            })?;
         }
         if let Err(e) = files::rename_new(&before, &after) {
             MoveRecord::forget(app_data, &folder.shown);
-            return Err(files::failed("rename", from, &e));
+            return Err(files::failed(files::Doing::Rename, from, &e));
+        }
+        let (from, to) = (moved.from.clone(), moved.to.clone());
+        folder.heard.put(folder, Event::Moved { from, to });
+        if let Some(folder) = &mut self.folder {
+            folder.move_notices(|path| moved.apply(path));
         }
         for session in &mut self.sessions {
             let path = moved.apply(&session.path);
@@ -206,7 +209,7 @@ impl State {
             return;
         };
         if !failed.is_empty() {
-            folder.notices.push(NotesNotice::NotRelinked {
+            folder.tell(NotesNotice::NotRelinked {
                 name: note_name(&moved.to).to_string(),
                 notes: failed,
             });
@@ -228,9 +231,9 @@ impl State {
                 displaced,
             } = done;
             count += usize::from(is_changed);
-            folder
-                .notices
-                .extend(displaced.map(|path| NotesNotice::OtherVersion { path }));
+            if let Some(path) = displaced {
+                folder.tell(NotesNotice::OtherVersion { path });
+            }
             let Some(now) = now else {
                 failed.push(update.path);
                 continue;
@@ -308,7 +311,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
         return Ok((None, false, None)); // the program is gone: nothing more happens
     }
     let path = &update.path;
-    let fail = |e| files::failed("update the links in", path, &e);
+    let fail = |e| files::failed(files::Doing::Relink, path, &e);
     let full = inside(&folder.root, path)?;
     saving::mend(&folder.safety, &full, To::Old).map_err(fail)?;
     for _ in 0..4 {
@@ -337,9 +340,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
             }
         }
     }
-    Err(AppError::invalid(format!(
-        "another program is changing \"{path}\""
-    )))
+    Err(AppError::refused("error.notes.changing").with("path", path))
 }
 
 // ---------------------------------------------------------------------------

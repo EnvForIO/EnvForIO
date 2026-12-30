@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Connection};
 
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
 
 /// (table, old id) -> new id, of rows that came back under another id.
 pub type NewIds = HashMap<(String, i64), i64>;
@@ -55,6 +55,22 @@ impl Row {
         })
     }
 
+    /// The same in a sentence, also of a row without a name.
+    pub fn called(&self) -> Said {
+        match self.title() {
+            Some(title) if !title.is_empty() => quoted(&title),
+            _ => the(&self.table),
+        }
+    }
+
+    /// The idea that a step of a paper's history holds.
+    pub fn idea_of_step(&self) -> Option<i64> {
+        match self.get("idea_id") {
+            Some(Value::Integer(id)) if self.table == "submission_events" => Some(*id),
+            _ => None,
+        }
+    }
+
     pub fn has_id(&self) -> bool {
         self.columns.iter().any(|c| c == "id")
     }
@@ -78,6 +94,39 @@ impl Row {
             stamp: self.get(stamp).cloned(),
         }
     }
+}
+
+/// What the user calls a row of this table.
+/// The key of what a row of the table is called.
+pub fn noun(table: &str) -> &'static str {
+    match table {
+        "tasks" => "error.noun.task",
+        "projects" => "error.noun.project",
+        "modules" => "error.noun.phase",
+        "ideas" => "error.noun.idea",
+        "idea_steps" | "submission_events" => "error.noun.step",
+        "idea_links" => "error.noun.link",
+        "idea_logs" => "error.noun.logEntry",
+        "idea_problems" => "error.noun.question",
+        "papers" => "error.noun.paper",
+        "submissions" => "error.noun.submission",
+        "submission_dates" => "error.noun.date",
+        "submission_reviews" => "error.noun.review",
+        "review_points" => "error.noun.point",
+        "calendars" => "error.noun.calendar",
+        "jobs" => "error.noun.run",
+        _ => "error.noun.entry",
+    }
+}
+
+/// "the task"
+pub fn the(table: &str) -> Said {
+    Said::new("error.undo.the").with_words("noun", noun(table))
+}
+
+/// By its name.
+pub fn quoted(title: &str) -> Said {
+    Said::new("error.undo.quoted").with("name", title)
 }
 
 pub fn renumber(id: &mut i64, table: &str, new_ids: &NewIds) {
@@ -140,9 +189,9 @@ pub fn find(conn: &Connection, key: &Key) -> AppResult<Option<Row>> {
 
 /// What a paper is known by, no two may share. (column, its name for the user)
 const IDENTIFIERS: [(&str, &str); 3] = [
-    ("doi", "DOI"),
-    ("arxiv_id", "arXiv id"),
-    ("zotero_key", "Zotero link"),
+    ("doi", "undone.doi"),
+    ("arxiv_id", "undone.arxiv"),
+    ("zotero_key", "undone.zotero"),
 ];
 
 /// A deleted paper may have been added again since. Without what the new one
@@ -177,9 +226,7 @@ pub fn insert(tx: &Connection, row: &Row) -> AppResult<()> {
         Ok(_) => Ok(()),
         Err(e) if e.sqlite_error_code() == Some(rusqlite::ErrorCode::ConstraintViolation) => {
             log::warn!("could not put back a row of {}: {e}", row.table);
-            Err(AppError::invalid(
-                "it does not fit with what has been added since",
-            ))
+            Err(AppError::refused("error.undo.noFit"))
         }
         Err(e) => Err(e.into()),
     }

@@ -29,7 +29,7 @@ body {
     --duo-font,
     'Segoe UI Variable Text',
     'Segoe UI',
-    'Microsoft YaHei UI',
+    var(--han),
     system-ui,
     sans-serif
   );

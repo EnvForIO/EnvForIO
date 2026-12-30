@@ -11,13 +11,20 @@ use super::notices::{self, Subject};
 use crate::config::AppState;
 use crate::domain::day::day_of_ms;
 use crate::errors::AppResult;
+use crate::language;
 use crate::service::submissions::reminders::{self, Reminder};
 
 const EVERY: Duration = Duration::from_secs(60);
 
 fn take(app: &AppHandle) -> AppResult<Option<Reminder>> {
     let now = Local::now().timestamp_millis();
-    reminders::take(&app.state::<AppState>().db(), day_of_ms(now), now)
+    let language = language::current(app);
+    reminders::take(
+        &app.state::<AppState>().db(),
+        day_of_ms(now),
+        now,
+        &language,
+    )
 }
 
 pub fn start(app: &AppHandle) {

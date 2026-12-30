@@ -28,7 +28,7 @@ How EnvForIO is built and the patterns to follow when changing it. Written for h
 | Document                                   | Description                                    |
 | ------------------------------------------ | ---------------------------------------------- |
 | [UI Patterns](./ui-patterns.md)            | CSS files, theme tokens, dark mode, components |
-| [Internationalization](./i18n-patterns.md) | Translation strings (English only)             |
+| [Internationalization](./i18n-patterns.md) | Languages, texts, typed dates, input methods   |
 | [Notifications](./notifications.md)        | Toasts and the `notify()` helper               |
 | [Cross-Platform](./cross-platform.md)      | Windows target, platform configs, title bar    |
 

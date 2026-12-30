@@ -27,7 +27,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<String>> {
 pub fn set(conn: &Connection, name: &str, on: bool) -> AppResult<Vec<String>> {
     let name = name.trim();
     if name.is_empty() || name.contains('\n') {
-        return Err(AppError::invalid("a user name is one word"));
+        return Err(AppError::refused("error.userName"));
     }
     let mut names = list(conn)?;
     names.retain(|n| n != name);

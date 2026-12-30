@@ -3,6 +3,7 @@
  */
 import { inText, moment } from '@/lib/day-label'
 import type { Paper, PaperRelation, ReadingStatus } from '@/lib/tauri-bindings'
+import { inRow } from '@/i18n/words'
 
 export const READING_STATUSES: ReadingStatus[] = ['ToRead', 'Reading', 'Read']
 
@@ -42,9 +43,7 @@ export function authorsShort(authors: string[]): string {
 export function paperByline(
   paper: Pick<Paper, 'authors' | 'year' | 'venue'>
 ): string {
-  return [authorsShort(paper.authors), paper.year, paper.venue]
-    .filter(part => part !== '' && part !== null)
-    .join(', ')
+  return inRow(authorsShort(paper.authors), paper.year, paper.venue)
 }
 
 /** "14:05", with the day when it was not today; for the middle of a sentence. */

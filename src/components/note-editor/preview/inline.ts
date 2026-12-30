@@ -35,7 +35,9 @@ const code = mark('note-code')
 const marked = mark('note-marked')
 const tex = mark('note-tex')
 const label = mark('note-code-label')
-const link = mark('note-link')
+/** `data-to` lets the page mark the links to what it shows beside. */
+const link = (target: string) =>
+  Decoration.mark({ class: 'note-link', attributes: { 'data-to': target } })
 const caption = mark('note-caption')
 const heading = [1, 2, 3, 4, 5, 6].map(n => line(`note-heading note-h${n}`))
 const codeLine = line('note-code-line')
@@ -193,7 +195,7 @@ class Builder {
     const { from, to } = node
     const found = linkTarget(node.node, (a, b) => state.sliceDoc(a, b))
     if (!found) return true
-    this.add(link, found.from, found.to)
+    this.add(link(found.target), found.from, found.to)
     if (isActive(state, from, to)) return false
     this.add(hidden, from, found.from)
     this.add(hidden, found.to, to)

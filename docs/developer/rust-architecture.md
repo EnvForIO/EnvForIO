@@ -55,12 +55,12 @@ See [tauri-commands.md](./tauri-commands.md) for the TypeScript side.
 
 Commands in `api/` return `AppResult<T>` (`Result<T, AppError>`, `errors.rs`). `AppError` is tagged with `type`:
 
-| Variant                 | Use                                    |
-| ----------------------- | -------------------------------------- |
-| `NotFound { what, id }` | `AppError::not_found("idea", id)`      |
-| `Invalid { message }`   | `AppError::invalid(..)`, bad input     |
-| `Network { message }`   | `AppError::network(..)`, failed lookup |
-| `Database { message }`  | From `rusqlite::Error` via `?`         |
+| Variant                 | Use                                       |
+| ----------------------- | ----------------------------------------- |
+| `NotFound { what, id }` | `AppError::not_found("idea", id)`         |
+| `Refused { said }`      | `AppError::refused(key)`, bad input       |
+| `Network { said }`      | `service::net::network(e)`, failed lookup |
+| `Database { said }`     | From `rusqlite::Error` via `?`            |
 
 Shared input checks are in `service/validate.rs` (`clean_name`, `check_date`, `estimate_minutes`). The older commands in `commands/` still return `Result<T, String>`. See [error-handling.md](./error-handling.md).
 

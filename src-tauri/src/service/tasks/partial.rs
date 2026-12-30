@@ -29,16 +29,14 @@ pub fn complete_partially(conn: &Connection, id: i64, done: &str, today: &str) -
     let task = query::get(conn, id)?;
     let total = task
         .estimate_minutes
-        .ok_or_else(|| AppError::invalid("the task has no estimate to split"))?;
+        .ok_or_else(|| AppError::refused("error.task.noEstimate"))?;
     let done = estimate_minutes(&Some(done.to_string()))?
-        .ok_or_else(|| AppError::invalid("how much was done?"))?;
+        .ok_or_else(|| AppError::refused("error.task.howMuch"))?;
     if done >= total {
-        return Err(AppError::invalid(
-            "that is all of it: mark the task done instead",
-        ));
+        return Err(AppError::refused("error.task.allOfIt"));
     }
-    let today = NaiveDate::parse_from_str(today, "%Y-%m-%d")
-        .map_err(|_| AppError::invalid("not a date"))?;
+    let today =
+        NaiveDate::parse_from_str(today, "%Y-%m-%d").map_err(|_| AppError::fault("not a date"))?;
     let next = next_work_day(&CapacityTable::load(conn)?, today).to_string();
 
     let rest = create(conn, &task.title, TaskView::Tasks, &next)?;

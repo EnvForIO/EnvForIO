@@ -1,16 +1,17 @@
 /**
  * Reading a day and an estimate off the end of a typed task, for the add
- * fields: "send draft due fri", "call Ann tomorrow", "plot figures 2h jan 15".
- * The field shows what was read as chips. A time at the start ("14:00 seminar") is read in
- * Rust, when the task is added.
+ * fields: "send draft due fri", "call Ann tomorrow", "plot figures 2h jan 15",
+ * "交报告 周五前", "明天 画图 2小时". The field shows what was read as chips. A
+ * time at the start ("14:00 seminar") is read in Rust, when the task is added.
  *
- * Notable rules:
+ * Notable rules (Chinese and Japanese have more, see `read-han-title.ts`):
  * - only at the very end, and never the whole title
  * - not after a word that makes it part of the sentence ("slides for
  *   tomorrow", "every fri", "by the sun"): then the title stays as it is
  * - a weekday is the next one after today
  */
 import { MONTHS, NTH, readDay, WEEKDAYS } from '@/lib/read-day'
+import { HAN_BOUND, hanEstimateAtEnd, takeHanDay } from './read-han-title'
 
 export interface ReadTitle {
   title: string
@@ -50,19 +51,15 @@ export function readTitle(
     day: null,
   }
   if (today === undefined) return read
+  const isBound = (before: string) =>
+    BOUND.test(before) || HAN_BOUND.test(before)
   // Twice, as they come in either order.
   for (let i = 0; i < 2; i++) {
     const [, before = '', day = '', word, words = ''] =
       DAY.exec(read.title) ?? []
     // "a paper by Sun": more likely a name than a day.
     const name = words === 'Sun' && word?.toLowerCase() !== 'due'
-    if (
-      day &&
-      !read.day &&
-      !keep.includes(day) &&
-      !BOUND.test(before) &&
-      !name
-    ) {
+    if (day && !read.day && !keep.includes(day) && !isBound(before) && !name) {
       const date = readDay(words, today)
       if (date !== null) {
         const due = word !== undefined && word.toLowerCase() !== 'on'
@@ -71,13 +68,20 @@ export function readTitle(
         read.title = before
       }
     }
-    const [, rest = '', estimate = ''] = ESTIMATE.exec(read.title) ?? []
+    const han = read.day ? null : takeHanDay(read.title, today)
+    if (han && !keep.includes(han.day) && !BOUND.test(han.before)) {
+      read[han.isDue ? 'due' : 'doOn'] = han.date
+      read.day = han.day
+      read.title = han.title
+    }
+    const [, rest = '', estimate = ''] =
+      ESTIMATE.exec(read.title) ?? hanEstimateAtEnd(read.title) ?? []
     if (
       estimates &&
       estimate &&
       !read.estimate &&
       !keep.includes(estimate) &&
-      !BOUND.test(rest)
+      !isBound(rest)
     ) {
       read.estimate = estimate
       read.title = rest

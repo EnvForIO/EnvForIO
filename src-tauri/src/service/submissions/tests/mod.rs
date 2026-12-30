@@ -3,6 +3,7 @@
 
 mod deleting;
 mod halfway;
+mod moving;
 mod old_dates;
 mod planning;
 mod plans;
@@ -19,7 +20,9 @@ use rusqlite::Connection;
 
 use super::reminders::while_changing;
 use super::texts::Texts;
-use super::{again, history, mutation, noting, own_dates, points, query, reviews, tasks};
+use super::{
+    again, history, mutation, noting, own_dates, planning as plan, points, query, reviews, tasks,
+};
 use crate::db::open_in_memory;
 use crate::entity::submission::*;
 use crate::errors::AppResult;
@@ -155,9 +158,12 @@ impl App {
     fn delete_step(&mut self, id: i64) -> AppResult<()> {
         let (today, now) = (self.today(), self.now);
         let of = history::submission_of_event(&self.db, id)?;
-        self.changing(of, |db, _| {
+        let touched = plan::touched_by_step(&self.db, of, id)?;
+        let delete = |db: &mut Connection| {
             while_changing(db, of, today, now, || again::delete(db, id, today))
-        })
+        };
+        self.undo
+            .change_rows(&mut self.db, "Step", &touched.tasks, &touched.rows, delete)
     }
 
     fn review(&mut self, id: i64, reviewer: &str, score: f64, text: &str) -> i64 {
@@ -217,8 +223,10 @@ impl App {
     fn delete(&mut self, id: i64) -> i64 {
         let task = tasks::of_deleted(&self.db, id).unwrap();
         let parts: [(&str, &[i64]); 2] = [("submissions", &[id]), ("tasks", task.as_slice())];
+        let moved = plan::touched_by_deleting(&self.db, id).unwrap();
+        let moved = (&moved.tasks[..], &moved.rows[..]);
         self.undo
-            .remove_parts(&mut self.db, "Delete", &parts, |db| {
+            .remove_moving(&mut self.db, "Delete", &parts, moved, |db| {
                 mutation::delete(db, id, task)
             })
             .unwrap()

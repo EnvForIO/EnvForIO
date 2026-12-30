@@ -19,81 +19,117 @@ use crate::db::backup::{self, Backup};
 use crate::db::rescue::{self, Rescued, Usable};
 use crate::db::trouble::{Kind, Trouble};
 use crate::domain::day;
+use crate::language;
 
-const QUIT: &str = "Quit";
-const TRY_AGAIN: &str = "Try again";
-const OPEN_FOLDER: &str = "Open the data folder";
-const START_EMPTY: &str = "Start with an empty database";
-const BACK: &str = "Back";
-const RESTORE: &str = "Restore the backup of";
-
-/// The backup, as a button and in the text: "yesterday, 09:15".
-fn date(backup: &Backup) -> String {
-    let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
-    day::written(made.with_timezone(&Local), Local::now())
+/// What a button does; its text depends on the language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Do {
+    Quit,
+    TryAgain,
+    OpenFolder,
+    StartEmpty,
+    Back,
+    Restore,
 }
 
-fn restore_button(backup: &Backup) -> String {
-    format!("{RESTORE} {}", date(backup))
+type Button = (Do, String);
+
+/// The texts of the dialog, "rescue.*" in `locales/`.
+struct Words {
+    language: String,
+}
+
+impl Words {
+    fn with(&self, key: &str, values: &[(&str, &str)]) -> String {
+        let values = values.iter().map(|(k, v)| (k.to_string(), v.to_string()));
+        language::text(&self.language, key, &values.collect())
+    }
+
+    fn say(&self, key: &str) -> String {
+        self.with(key, &[])
+    }
+
+    fn button(&self, what: Do) -> Button {
+        let key = match what {
+            Do::Quit => "rescue.quit",
+            Do::TryAgain => "rescue.tryAgain",
+            Do::OpenFolder => "rescue.openFolder",
+            Do::StartEmpty => "rescue.startEmpty",
+            Do::Back => "rescue.back",
+            Do::Restore => "rescue.restore",
+        };
+        (what, self.say(key))
+    }
+
+    /// When the backup was made, on its button and in the text: "yesterday,
+    /// 09:15". Other languages get the plain date, which all of them read.
+    fn date(&self, backup: &Backup) -> String {
+        let made = DateTime::from_timestamp_millis(backup.made_at).unwrap_or_default();
+        let made = made.with_timezone(&Local);
+        match self.language.as_str() {
+            "en" => day::written(made, Local::now()),
+            _ => made.format("%Y-%m-%d %H:%M").to_string(),
+        }
+    }
+
+    fn restore_button(&self, backup: &Backup) -> Button {
+        let text = self.with("rescue.restore", &[("when", &self.date(backup))]);
+        (Do::Restore, text)
+    }
 }
 
 /// What the dialog says, and its buttons; the last one is Quit.
-fn question(trouble: &Trouble, usable: &Usable) -> (String, Vec<String>) {
-    let what = match trouble.kind {
-        Kind::Damaged => "EnvForIO cannot read its database: the file is damaged.",
-        Kind::Missing => "EnvForIO's database file is no longer in its folder.",
-        Kind::Failed => "EnvForIO could not bring its database up to date.",
-        Kind::Newer => "Your data was last used with a newer version of EnvForIO, and this version cannot read it.",
-        Kind::Locked => "Another program is using EnvForIO's database. It may be a sync or backup program, or an EnvForIO that is still closing.",
-        Kind::NotAllowed => "EnvForIO may not open its database for writing. The file or its folder may be read-only, or belong to another account.",
-        Kind::Full => "The disk is full, so EnvForIO cannot open its database.",
-        Kind::Unreadable => "The disk with EnvForIO's database could not be read or written.",
-    };
+fn question(words: &Words, trouble: &Trouble, usable: &Usable) -> (String, Vec<Button>) {
+    let what = words.say(match trouble.kind {
+        Kind::Damaged => "rescue.what.damaged",
+        Kind::Missing => "rescue.what.missing",
+        Kind::Failed => "rescue.what.failed",
+        Kind::Newer => "rescue.what.newer",
+        Kind::Locked => "rescue.what.locked",
+        Kind::NotAllowed => "rescue.what.notAllowed",
+        Kind::Full => "rescue.what.full",
+        Kind::Unreadable => "rescue.what.unreadable",
+    });
+    let again = Some(words.button(Do::TryAgain));
     let (todo, choice) = match (trouble.kind, usable) {
-        (Kind::Newer, _) => ("Install the newest EnvForIO to go on. Your data will be there.".into(), None),
-        (Kind::Locked, _) => ("Close that program, then try again.".into(), Some(TRY_AGAIN.into())),
-        (Kind::NotAllowed, _) => ("Allow writing to it, then try again.".into(), Some(TRY_AGAIN.into())),
-        (Kind::Full, _) => ("Make some room, then try again.".into(), Some(TRY_AGAIN.into())),
-        (Kind::Unreadable, _) => ("Check that the disk is connected, then try again.".into(), Some(TRY_AGAIN.into())),
-        (Kind::Missing, Usable::Newest(backup)) => (
-            format!(
-                "The newest backup that works is of {}. What you changed after that is not in it.",
-                date(backup)
-            ),
-            Some(restore_button(backup)),
-        ),
-        (_, Usable::Newest(backup)) => (
-            format!(
-                "The newest backup that works is of {}. What you changed after that is not in it. If you restore it, the old file is kept in the same folder under another name.",
-                date(backup)
-            ),
-            Some(restore_button(backup)),
-        ),
-        (_, Usable::Unknown(why)) => (
-            format!("The backups could not be checked: {why}"),
-            Some(TRY_AGAIN.into()),
-        ),
+        (Kind::Newer, _) => (words.say("rescue.todo.newer"), None),
+        (Kind::Locked, _) => (words.say("rescue.todo.locked"), again),
+        (Kind::NotAllowed, _) => (words.say("rescue.todo.notAllowed"), again),
+        (Kind::Full, _) => (words.say("rescue.todo.full"), again),
+        (Kind::Unreadable, _) => (words.say("rescue.todo.unreadable"), again),
+        (kind, Usable::Newest(backup)) => {
+            let key = match kind {
+                Kind::Missing => "rescue.todo.restoreMissing",
+                _ => "rescue.todo.restore",
+            };
+            (
+                words.with(key, &[("when", &words.date(backup))]),
+                Some(words.restore_button(backup)),
+            )
+        }
+        (_, Usable::Unknown(why)) => (words.with("rescue.todo.unchecked", &[("why", why)]), again),
         (_, Usable::None) => (
-            "There is no backup that works. You can start with an empty database. The old file is then kept in the same folder under another name, so that it can still be repaired.".into(),
-            Some(START_EMPTY.into()),
+            words.say("rescue.todo.noBackup"),
+            Some(words.button(Do::StartEmpty)),
         ),
     };
-    let safe = match trouble.kind {
-        Kind::Missing => "EnvForIO did not delete it.",
-        _ => "Nothing has been deleted.",
-    };
-    let text = format!("{what}\n\n{safe} {todo}\n\nDetails: {}", trouble.why);
+    let safe = words.say(match trouble.kind {
+        Kind::Missing => "rescue.safe.missing",
+        _ => "rescue.safe.other",
+    });
+    let details = words.with("rescue.details", &[("why", &trouble.why)]);
+    let text = format!("{what}\n\n{safe} {todo}\n\n{details}");
     let buttons = choice
         .into_iter()
-        .chain([OPEN_FOLDER.into(), QUIT.into()])
+        .chain([words.button(Do::OpenFolder), words.button(Do::Quit)])
         .collect();
     (text, buttons)
 }
 
 /// Shows the dialog; gives the button pressed, Quit if it was closed.
-fn ask(app: &AppHandle, text: String, buttons: Vec<String>) -> String {
-    let mut buttons = buttons.into_iter();
-    let mut next = || buttons.next().unwrap_or_default();
+fn ask(app: &AppHandle, text: String, buttons: Vec<Button>) -> Do {
+    let mut texts = buttons.iter().map(|(_, text)| text.clone());
+    let mut next = || texts.next().unwrap_or_default();
     let shown = match (next(), next(), next()) {
         (a, b, _) if b.is_empty() => MessageDialogButtons::OkCustom(a),
         (a, b, c) if c.is_empty() => MessageDialogButtons::OkCancelCustom(a, b),
@@ -106,33 +142,41 @@ fn ask(app: &AppHandle, text: String, buttons: Vec<String>) -> String {
         .kind(MessageDialogKind::Warning)
         .buttons(shown)
         .blocking_show_with_result();
-    match result {
-        MessageDialogResult::Custom(button) => button,
-        _ => QUIT.into(),
-    }
+    let MessageDialogResult::Custom(pressed) = result else {
+        return Do::Quit;
+    };
+    let button = buttons.into_iter().find(|(_, text)| *text == pressed);
+    button.map_or(Do::Quit, |(what, _)| what)
 }
 
-fn start_empty(app: &AppHandle, path: &Path) -> Option<Result<Rescued, String>> {
-    let sure = "Start with an empty database?\n\nEnvForIO will show no tasks, projects, ideas or papers. The old file is kept.";
-    let answer = ask(app, sure.into(), vec![START_EMPTY.into(), BACK.into()]);
+fn start_empty(app: &AppHandle, words: &Words, path: &Path) -> Option<Result<Rescued, String>> {
+    let buttons = [Do::StartEmpty, Do::Back].map(|what| words.button(what));
+    let answer = ask(app, words.say("rescue.sureEmpty"), buttons.into());
     let now = Local::now();
-    (answer == START_EMPTY)
+    (answer == Do::StartEmpty)
         .then(|| rescue::start_empty(path, now).map_err(|e| Trouble::from(e).why))
 }
 
 /// Helps the user out of `trouble`; None when they quit.
 pub fn run(app: &AppHandle, mut trouble: Trouble) -> Option<AppState> {
+    let words = Words {
+        language: language::current(app),
+    };
     let path = match database_path(app) {
         Ok(path) => path,
         Err(t) => {
             log::error!("no place for the database: {}", t.why);
-            ask(app, question(&t, &Usable::None).0, vec![QUIT.into()]);
+            ask(
+                app,
+                question(&words, &t, &Usable::None).0,
+                vec![words.button(Do::Quit)],
+            );
             return None;
         }
     };
     let folder = backup::folder(&path);
     let mut rescued = None;
-    let mut problem = None; // of the last choice
+    let mut problem: Option<String> = None; // of the last choice
     loop {
         log::error!("the database did not open: {trouble:?}");
         let usable = if trouble.is_lost() {
@@ -140,25 +184,25 @@ pub fn run(app: &AppHandle, mut trouble: Trouble) -> Option<AppState> {
         } else {
             Usable::None
         };
-        let (mut text, buttons) = question(&trouble, &usable);
+        let (mut text, buttons) = question(&words, &trouble, &usable);
         if let Some(why) = problem.take() {
-            text = format!("That did not work: {why}\n\n{text}");
+            let failed = words.with("rescue.didNotWork", &[("why", &why)]);
+            text = format!("{failed}\n\n{text}");
         }
-        let done = match (ask(app, text, buttons).as_str(), &usable) {
-            (OPEN_FOLDER, _) => {
+        let done = match (ask(app, text, buttons), &usable) {
+            (Do::OpenFolder, _) => {
                 let folder = path.parent().unwrap_or(&path).to_string_lossy();
                 if let Err(e) = app.opener().open_path(folder, None::<&str>) {
                     problem = Some(e.to_string());
                 }
                 continue;
             }
-            (TRY_AGAIN, _) => None,
-            (START_EMPTY, _) => match start_empty(app, &path) {
+            (Do::TryAgain, _) => None,
+            (Do::StartEmpty, _) => match start_empty(app, &words, &path) {
                 Some(done) => Some(done),
                 None => continue,
             },
-            // Not the whole text: its "today" may have become "yesterday".
-            (button, Usable::Newest(backup)) if button.starts_with(RESTORE) => {
+            (Do::Restore, Usable::Newest(backup)) => {
                 Some(rescue::restore(&path, backup, Local::now()).map_err(|e| Trouble::from(e).why))
             }
             _ => return None,
@@ -197,20 +241,25 @@ mod tests {
             made_at: 0,
             size: 1,
         });
-        let first = |kind, usable: &Usable| {
-            let (text, buttons) = question(&Trouble::new(kind, "why"), usable);
-            assert!(text.contains("delete"));
-            assert_eq!(buttons.last().unwrap(), QUIT);
-            buttons[0].clone()
+        let words = Words {
+            language: "en".into(),
         };
+        let first = |kind, usable: &Usable| {
+            let (text, buttons) = question(&words, &Trouble::new(kind, "why"), usable);
+            assert!(text.contains("delete"));
+            assert_eq!(buttons.last().unwrap().0, Do::Quit);
+            buttons[0].0
+        };
+        let (_, buttons) = question(&words, &Trouble::new(Kind::Damaged, "why"), &backup);
+        assert!(buttons[0].1.starts_with("Restore the backup of "));
         for kind in [Kind::Damaged, Kind::Missing, Kind::Failed] {
-            assert!(first(kind, &backup).starts_with("Restore the backup of "));
-            assert_eq!(first(kind, &Usable::None), START_EMPTY);
-            assert_eq!(first(kind, &Usable::Unknown("full".into())), TRY_AGAIN);
+            assert_eq!(first(kind, &backup), Do::Restore);
+            assert_eq!(first(kind, &Usable::None), Do::StartEmpty);
+            assert_eq!(first(kind, &Usable::Unknown("full".into())), Do::TryAgain);
         }
         for kind in [Kind::Locked, Kind::NotAllowed, Kind::Full, Kind::Unreadable] {
-            assert_eq!(first(kind, &backup), TRY_AGAIN);
+            assert_eq!(first(kind, &backup), Do::TryAgain);
         }
-        assert_eq!(first(Kind::Newer, &backup), OPEN_FOLDER);
+        assert_eq!(first(Kind::Newer, &backup), Do::OpenFolder);
     }
 }

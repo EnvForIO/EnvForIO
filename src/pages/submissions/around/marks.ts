@@ -15,6 +15,7 @@
  * - decisions "from Dec 21 to 22" stand on both days, of a longer range only
  *   on the first and the last
  */
+import { inRow } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import { addDays, clock, dayRange, shortDay } from '@/lib/day-label'
 import type { Submission, SubmissionStage, Task } from '@/lib/tauri-bindings'
@@ -66,7 +67,7 @@ export function deadlineText(
 ): string | null {
   const item = askedBy(all, taskId)
   return item && item.dueAt !== null
-    ? withWhen(itemName(item, t), dayAndHour(item.dueAt), t)
+    ? withWhen(item, dayAndHour(item.dueAt), t)
     : null
 }
 
@@ -107,7 +108,7 @@ export function marksOn(
   /** Two papers at one venue are told apart by their titles. */
   const nameOf = (s: Submission) =>
     all.some(o => o.id !== s.id && o.venue === s.venue && o.counts)
-      ? `${s.venue}, ${s.title}`
+      ? inRow(s.venue, s.title)
       : s.venue
   const marks = all.flatMap(s => {
     const mark = (what: string, more: Partial<DayMark> = {}): DayMark => {
@@ -116,8 +117,8 @@ export function marksOn(
         key: `${s.id} ${what}`,
         id: s.id,
         time: '',
-        text: `${said}, ${nameOf(s)}`,
-        tip: [`${said}, ${s.venue}`, s.title].join('\n'),
+        text: inRow(said, nameOf(s)),
+        tip: [inRow(said, s.venue), s.title].join('\n'),
         tone: 'later',
         ...more,
       }
@@ -140,15 +141,15 @@ export function marksOn(
       const day = isSeen ? finish : isNight ? end : null
       if (day !== date) continue
       const name = itemName(item, t)
-      const by = dueAt === null ? name : withWhen(name, dayAndHour(dueAt), t)
+      const by = dueAt === null ? name : withWhen(item, dayAndHour(dueAt), t)
       const saysHour = isNight && isSeen
       found.push({
         key: item.key,
         id: s.id,
         time: dueAt === null || saysHour ? '' : clock(dueAt),
-        text: `${saysHour ? by : name}, ${nameOf(s)}`,
+        text: inRow(saysHour ? by : name, nameOf(s)),
         tip: [
-          `${by}, ${s.venue}`,
+          inRow(by, s.venue),
           s.title,
           isCoauthors(item) && t('submissions.around.coauthor'),
         ]

@@ -1,6 +1,7 @@
 /**
  * The middle pane: a full page (calendar, stats, research…), a project page, or the selected built-in list.
  */
+import { usePageMotion } from '@/hooks/use-page-motion'
 import { useUIStore } from '@/store/ui-store'
 import { ProjectPage } from './projects/ProjectPage'
 import { TaskListPage } from './tasks/TaskListPage'
@@ -19,6 +20,7 @@ import { NotesPage } from './notes/NotesPage'
 import { ReaderPage } from './reader/ReaderPage'
 
 export function MainPane() {
+  usePageMotion()
   const projectId = useUIStore(state => state.selectedProjectId)
   const page = useUIStore(state => state.page)
   if (isResearchTab(page)) {

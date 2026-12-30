@@ -6,6 +6,7 @@
  * The desktop is seen by others, so it never says what a venue decided: of
  * what the venue asks for only the day is said, not its name.
  */
+import { startBig } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import { clock, daysBetween, formatDate, parseDate } from '@/lib/day-label'
 import type { Submission } from '@/lib/tauri-bindings'
@@ -20,8 +21,6 @@ import {
 } from '@/pages/submissions/words'
 
 const LAST = '23:59' // the end of a day needs no hour
-
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export interface ShortNext extends Next {
   /** Of a date the user added: it may be cut off, the day may not. */
@@ -38,7 +37,7 @@ export function shortNext(
   const urgency = nextText(s, today, t, now)?.urgency ?? null
   if (next === null) {
     const day = s.outcome === null ? venueDay(s, today) : null
-    if (day !== null) return { text: upper(dayInText(day, today)), urgency }
+    if (day !== null) return { text: startBig(dayInText(day, today)), urgency }
     return waiting(s, today, t)
   }
   const { own } = next
@@ -64,7 +63,7 @@ export function shortNext(
   // A name of the user's own is no news of the venue.
   if (own?.kind === 'Other') return { name: own.name, text: when, urgency }
   return {
-    text: isAtNight ? t('duo.papers.finish', { day: label }) : upper(when),
+    text: isAtNight ? t('duo.papers.finish', { day: label }) : startBig(when),
     urgency,
   }
 }

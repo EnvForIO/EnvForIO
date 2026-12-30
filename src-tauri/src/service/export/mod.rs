@@ -45,7 +45,7 @@ pub struct Export {
 
 fn range(scope: &ExportScope) -> AppResult<Option<(NaiveDate, NaiveDate)>> {
     let parse = |s: &str| {
-        NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| AppError::invalid("not a date"))
+        NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| AppError::fault("not a date"))
     };
     Ok(match scope {
         ExportScope::Day { date } => {

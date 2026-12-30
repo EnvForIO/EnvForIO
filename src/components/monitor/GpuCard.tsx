@@ -10,6 +10,7 @@ import { bytes, duration, percent } from './format'
 import { inText, moment } from '@/lib/day-label'
 import { ME, type Card } from './jobs/facts'
 import { gpuTitle } from './machine'
+import { inRow } from '@/i18n/words'
 
 const MOST = 6 // programs listed; the rest are counted
 
@@ -92,9 +93,7 @@ export function GpuCard({
                       : owner || t('monitor.otherUser')}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                    {[owner === ME && process.name, `PID ${process.pid}`]
-                      .filter(Boolean)
-                      .join(', ')}
+                    {inRow(owner === ME && process.name, `PID ${process.pid}`)}
                   </span>
                   {process.gpuMemory !== null && (
                     <span className="shrink-0">{bytes(process.gpuMemory)}</span>

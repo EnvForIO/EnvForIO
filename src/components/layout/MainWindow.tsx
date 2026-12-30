@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { CheckIcon } from '@/components/marks'
 import { AppBar } from './AppBar'
 import { Sidebar } from './Sidebar'
@@ -17,6 +18,7 @@ import { useRescuedNotice } from '@/hooks/use-rescued-notice'
 import { useUndoShortcut } from '@/hooks/use-undo-shortcut'
 
 export function MainWindow() {
+  const { t } = useTranslation()
   const { theme } = useTheme()
   const rightSidebarVisible = useUIStore(state => state.rightSidebarVisible)
 
@@ -49,6 +51,7 @@ export function MainWindow() {
       <NoticeClock />
       <Toaster
         position="bottom-center"
+        containerAriaLabel={t('shortcuts.messagesLabel')}
         theme={
           theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : 'system'
         }

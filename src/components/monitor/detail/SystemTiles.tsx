@@ -18,6 +18,7 @@ import {
 import { isDriveFull, isMemoryFull } from '../machine'
 import { Meter, Tile } from '../parts'
 import { tip } from '@/lib/tip'
+import { inRow } from '@/i18n/words'
 
 export function CpuTile({
   now,
@@ -53,7 +54,7 @@ export function CpuTile({
         ))}
       </div>
       <p className="truncate text-2xs text-[var(--m-muted)]">
-        {facts.join(', ')}
+        {inRow(...facts)}
       </p>
     </Tile>
   )

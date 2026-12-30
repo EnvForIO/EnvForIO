@@ -212,13 +212,6 @@
   border-radius: 0.75rem;
   background: var(--popover);
   box-shadow: var(--float);
-  animation: details-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes details-in {
-  from {
-    opacity: 0;
-    transform: translateX(0.75rem);
-  }
 }
 
 /* Beside a task list, in a window with room, they are a pane of their own.
@@ -241,7 +234,6 @@
     flex-shrink: 0;
     background: var(--background);
     box-shadow: none;
-    animation: none;
   }
   .app-main-tasks:has(> .app-details) .day-strip {
     display: none;

@@ -19,6 +19,7 @@ import {
 import type { ExportScope } from '@/lib/tauri-bindings'
 import { ExportTable } from './ExportTable'
 import { scopeName } from './scope-name'
+import { inRow } from '@/i18n/words'
 
 interface Props {
   scope: ExportScope
@@ -48,10 +49,10 @@ export function ExportDialog({ scope, open, onOpenChange }: Props) {
           <DialogTitle>{t('export.title')}</DialogTitle>
           {data && (
             <DialogDescription>
-              {[
+              {inRow(
                 scopeName(scope, data.title, today),
-                t('export.count', { count: rows.length }),
-              ].join(', ')}
+                t('export.count', { count: rows.length })
+              )}
             </DialogDescription>
           )}
         </DialogHeader>

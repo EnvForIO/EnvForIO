@@ -12,8 +12,11 @@ use crate::service::export::{self, format, Export, ExportScope};
 use crate::service::research::archive as research;
 
 fn write(path: &str, bytes: &[u8]) -> AppResult<()> {
-    std::fs::write(PathBuf::from(path), bytes)
-        .map_err(|e| AppError::invalid(format!("could not write {path}: {e}")))
+    std::fs::write(PathBuf::from(path), bytes).map_err(|e| {
+        AppError::refused("error.export.write")
+            .with("path", path)
+            .with("why", &e)
+    })
 }
 
 /// The rows of an export, for the on-screen preview (PDF and image are made from it).

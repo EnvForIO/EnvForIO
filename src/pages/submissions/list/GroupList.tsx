@@ -2,6 +2,7 @@
  * All papers in groups: by publisher, venue or status, each group folded by
  * its name and all of them at once.
  */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon } from 'lucide-react'
 import {
@@ -114,7 +115,7 @@ export function GroupList({
               <button
                 type="button"
                 aria-expanded={open}
-                aria-label={`${nameOf(group.key)}, ${countOf(group)}`}
+                aria-label={inRow(nameOf(group.key), countOf(group))}
                 tabIndex={tabStop === stop ? 0 : -1}
                 data-list-stop={stop}
                 onClick={() => fold([group.key], open)}
@@ -170,12 +171,10 @@ export function GroupList({
 
   /** "2 papers, 1 not counted": the same count as on top. */
   function countOf({ papers, notCounted }: Group): string {
-    return [
+    return inRow(
       papers > 0 && t('submissions.list.papers', { count: papers }),
-      notCounted > 0 && t('submissions.list.notCountedN', { n: notCounted }),
-    ]
-      .filter(Boolean)
-      .join(', ')
+      notCounted > 0 && t('submissions.list.notCountedN', { n: notCounted })
+    )
   }
 }
 
@@ -210,7 +209,7 @@ function OpenSite({ papers }: { papers: Submission[] }) {
         {sites.map(one => (
           <DropdownMenuItem key={one.site} onSelect={() => open(one)}>
             <span className="flex min-w-0 flex-col">
-              <span className="truncate">{one.venues.join(', ')}</span>
+              <span className="truncate">{inRow(...one.venues)}</span>
               <span className="truncate text-xs text-muted-foreground">
                 {hostOf(one.site)}
               </span>

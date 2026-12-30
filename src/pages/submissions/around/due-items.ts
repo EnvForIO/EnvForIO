@@ -3,10 +3,11 @@
  * open dates the user added, for as many as there are. The calendar, My Day,
  * the overview and the search take them from here, so they agree.
  */
+import { startSmall } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import type { Submission, SubmissionDate } from '@/lib/tauri-bindings'
 import { formatDate } from '@/pages/tasks/dates'
-import { dateName, kindName, openDates } from '../dates'
+import { calledOf, type Called, openDates } from '../dates'
 import { nextText, type Next } from '../words'
 
 /** What a coauthor does is what the venue asks for now; the user's own dates
@@ -60,34 +61,31 @@ export const isLate = (
 ): boolean =>
   dueAt === null ? finishOn !== null && finishOn < today : dueAt < now
 
-/** "Rebuttal due", "Copyright form" */
-export function itemName(
+const NOTHING: Called = { name: '', bare: '', saysDue: false }
+
+export function itemCalled(
   { own, submission: s }: DueItem,
   t: TFunction
-): string {
-  if (own) return dateName(own, s.kind, t)
+): Called {
+  if (own) return calledOf(own, s.kind, t)
   return s.needs === null || s.needs === 'ChooseNext'
-    ? ''
-    : kindName(s.needs, s.kind, t)
+    ? NOTHING
+    : calledOf({ kind: s.needs, name: '' }, s.kind, t)
 }
 
-/** "Rebuttal", where the day stands beside it. */
-export const bareName = (item: DueItem, t: TFunction): string =>
-  itemName(item, t).replace(/ due$/i, '')
+/** "Rebuttal due", "Copyright form" */
+export const itemName = (item: DueItem, t: TFunction): string =>
+  itemCalled(item, t).name
 
 /** "Rebuttal due Tue 04:00", "Copyright form, Tue 04:00". Not "by": it may be
  *  a talk. */
-export const withWhen = (what: string, when: string, t: TFunction): string =>
-  t(`submissions.around.${/\bdue$/i.test(what) ? 'dueWhen' : 'by'}`, {
-    what,
+export function withWhen(item: DueItem, when: string, t: TFunction): string {
+  const { name, saysDue } = itemCalled(item, t)
+  return t(`submissions.around.${saysDue ? 'dueWhen' : 'by'}`, {
+    what: name,
     when,
   })
-
-/** For the middle of a sentence; "ORCID form" stays. */
-export const lower = (text: string): string =>
-  /^\p{Lu}(?!\p{Lu})/u.test(text)
-    ? text.charAt(0).toLowerCase() + text.slice(1)
-    : text
+}
 
 /** "Rebuttal due Tue 04:00, finish Mon", in the words of the list. Who does it is
  *  not said. */
@@ -110,7 +108,7 @@ export function itemText(item: DueItem, today: string, t: TFunction): Next {
   const { text, urgency } = itemWords(item, today, t)
   const { venue } = item.submission
   return {
-    text: t('submissions.around.turn', { venue, what: lower(text) }),
+    text: t('submissions.around.turn', { venue, what: startSmall(text) }),
     urgency,
   }
 }

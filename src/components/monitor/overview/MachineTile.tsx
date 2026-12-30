@@ -30,7 +30,6 @@ import {
   tempColor,
 } from '../format'
 import {
-  KIND_LABEL,
   gpuSummary,
   hottest,
   isMemoryFull,
@@ -107,7 +106,9 @@ export function MachineTile({
                 {label(target)}
               </span>
               <span className="text-2xs text-[var(--m-muted)]">
-                {KIND_LABEL[target.kind]}
+                {target.kind === 'local'
+                  ? t('monitor.kind.local')
+                  : target.kind.toUpperCase()}
               </span>
               <span
                 className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs"
