@@ -46,7 +46,7 @@ To add one, see [writing-ast-grep-rules.md](./writing-ast-grep-rules.md).
 
 ## React Compiler
 
-The compiler runs at build time (`vite.config.ts`) and memoizes for you, so don't add `useMemo`, `useCallback` or `React.memo` by hand. ESLint's `react-compiler/react-compiler` rule reports code it cannot compile.
+The compiler runs at build time (`vite.config.ts`) and memoizes for you, so don't add `useMemo`, `useCallback` or `React.memo` by hand. The rules of `eslint-plugin-react-hooks` report code that breaks what the compiler relies on.
 
 ## knip and jscpd
 
