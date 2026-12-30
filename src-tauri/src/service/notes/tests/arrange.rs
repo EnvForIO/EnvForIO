@@ -6,6 +6,15 @@ use super::*;
 use crate::entity::note::LinkTarget;
 
 #[test]
+fn a_link_finds_a_name_written_with_the_accent_apart() {
+    let bench = Bench::new(&[("Caf\u{e9}.md", "text"), ("n.md", "[[Cafe\u{301}]]")]);
+    assert_eq!(bench.notes.linked_from("Caf\u{e9}.md").len(), 1);
+    // And a rename reaches it.
+    bench.notes.rename("Caf\u{e9}.md", "Tea").unwrap();
+    assert_eq!(bench.read("n.md"), "[[Tea]]");
+}
+
+#[test]
 fn a_rename_takes_the_links_along() {
     let bench = Bench::new(&[
         ("Old.md", "self [[Old]] ![](assets/p.png)"),

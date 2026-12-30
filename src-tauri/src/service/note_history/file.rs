@@ -21,7 +21,8 @@ const SCHEMA: &str = "
         id      INTEGER PRIMARY KEY,
         root    TEXT NOT NULL,           -- the notes folder
         path    TEXT NOT NULL,           -- in it, the last one it had
-        gone_at INTEGER                  -- deleted then, Unix ms
+        gone_at INTEGER,                 -- deleted then, Unix ms
+        form    TEXT NOT NULL DEFAULT '' -- of its file, see `text::form`
     );
     CREATE UNIQUE INDEX notes_there ON notes (root, path) WHERE gone_at IS NULL;
     CREATE TABLE versions (
@@ -77,6 +78,10 @@ fn set_up(conn: &Connection) -> rusqlite::Result<()> {
         ))?;
     }
     conn.execute_batch(SAVED)?;
+    // A history from before notes had one.
+    if conn.prepare("SELECT form FROM notes").is_err() {
+        conn.execute_batch("ALTER TABLE notes ADD COLUMN form TEXT NOT NULL DEFAULT ''")?;
+    }
     let health: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
     if health != "ok" {
         return Err(rusqlite::Error::InvalidQuery);

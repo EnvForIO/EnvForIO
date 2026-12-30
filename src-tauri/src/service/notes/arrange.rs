@@ -16,7 +16,7 @@ use super::heard::By;
 use super::saving::To;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::name::{check, unused};
-use crate::domain::notes::text::decode;
+use crate::domain::notes::text::{decode, encode};
 use crate::domain::notes::{daily, file_name, folder_of, is_within, join, note_name};
 use crate::entity::note::{FolderCount, MovedNote};
 use crate::errors::{AppError, AppResult};
@@ -40,6 +40,7 @@ impl Notes {
                 log::warn!("the notes folder cannot be read: {e}");
             }
         }
+        state.remember(&self.app_data);
         drop(state);
         (self.tell)(News::Changed);
         result
@@ -71,7 +72,7 @@ impl Notes {
                 }
             }
             let path = join(folder, &format!("{name}.md"));
-            write_new_note(vault, &path, "")?;
+            write_new_note(vault, &path, b"")?;
             Ok(path)
         })
     }
@@ -109,7 +110,7 @@ impl Notes {
                     .map_err(|e| files::failed(files::Doing::Write, there, &e))?;
                 return Ok(there.to_string());
             }
-            write_new_note(vault, &path, &start)?;
+            write_new_note(vault, &path, start.as_bytes())?;
             Ok(path)
         })
     }
@@ -117,10 +118,21 @@ impl Notes {
     /// Makes the note at `path` with `text`. One that is there and has a text
     /// is left as it is; that text is returned, with the path it is at.
     pub fn start_with(&self, path: &str, text: &str) -> AppResult<(String, Option<String>)> {
+        self.start_in_form(path, text, "")
+    }
+
+    /// The same for a file with the line ends and the mark of `form`
+    /// (`domain::notes::text`).
+    pub fn start_in_form(
+        &self,
+        path: &str,
+        text: &str,
+        form: &str,
+    ) -> AppResult<(String, Option<String>)> {
         self.arrange(|state| {
             let vault = state.open_folder()?;
             let Some(there) = vault.places().at(path) else {
-                write_new_note(vault, path, text)?;
+                write_new_note(vault, path, &encode(form.as_bytes(), text))?;
                 return Ok((path.to_string(), None));
             };
             let full = inside(&vault.root, there)?;
@@ -256,11 +268,11 @@ fn start_empty(path: &Path, text: &str) -> io::Result<()> {
     file.write_all(text.as_bytes())
 }
 
-fn write_new_note(folder: &Folder, path: &str, text: &str) -> AppResult<()> {
+fn write_new_note(folder: &Folder, path: &str, bytes: &[u8]) -> AppResult<()> {
     let full = inside(&folder.root, path)?;
     let fail = |e| files::failed(files::Doing::Create, path, &e);
     if let Some(parent) = full.parent() {
         fs::create_dir_all(parent).map_err(fail)?;
     }
-    files::write_new(&full, text.as_bytes()).map_err(fail)
+    files::write_new(&full, bytes).map_err(fail)
 }

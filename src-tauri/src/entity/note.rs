@@ -34,9 +34,12 @@ pub struct NotesState {
 }
 
 /// Something that happened to the user's files and that they must know.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum NotesNotice {
+    /// Another program had changed the place in the note at `path` that the
+    /// user was writing in. The user's text is in the note `copy`.
+    YourVersion { path: String, copy: String },
     /// Another program wrote to a note in the moment it was saved. Its text
     /// is in the note at `path`.
     OtherVersion { path: String },
@@ -98,8 +101,6 @@ pub struct NoteStatus {
     /// note again to show it.
     pub is_outdated: bool,
     pub problem: Option<AppError>,
-    /// The note that holds what another program wrote meanwhile.
-    pub other_version: Option<String>,
 }
 
 /// After a rename or move.

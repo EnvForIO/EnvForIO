@@ -43,6 +43,7 @@ mod saving;
 mod signal;
 mod swap;
 
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -54,7 +55,7 @@ use self::folder::Folder;
 use self::heard::Heard;
 use self::saving::To;
 use self::signal::Signal;
-use crate::entity::note::{NotesFolder, NotesState};
+use crate::entity::note::{NotesFolder, NotesNotice, NotesState};
 use crate::errors::{AppError, AppResult};
 
 pub use self::folder::Body;
@@ -176,7 +177,7 @@ impl Notes {
         // What cannot be saved stays as a draft, and is saved when this
         // folder is used again.
         state.save_all(&self.desk);
-        state.remember_place(&self.app_data);
+        state.remember(&self.app_data);
         state.config.use_folder(folder.shown.clone());
         state.config.save(&self.app_data);
         state.take(folder, &self.app_data, &self.desk);
@@ -248,14 +249,17 @@ impl Notes {
     pub fn save_now(&self) {
         let mut state = self.state();
         state.save_all(&self.desk);
-        state.remember_place(&self.app_data);
+        state.remember(&self.app_data);
     }
 
-    /// The user has read them.
-    pub fn dismiss_notices(&self) {
-        if let Some(folder) = &mut self.state().folder {
-            folder.notices.clear();
+    /// The user has read `seen`; one that came meanwhile stays.
+    pub fn dismiss_notices(&self, seen: &[NotesNotice]) {
+        let mut state = self.state();
+        if let Some(folder) = &mut state.folder {
+            folder.notices.retain(|notice| !seen.contains(notice));
         }
+        state.remember(&self.app_data);
+        drop(state);
         (self.tell)(News::Changed);
     }
 }
@@ -267,10 +271,18 @@ impl State {
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
         folder.heard = self.heard.clone();
+        let found = mem::take(&mut folder.notices);
+        folder.notices = self
+            .config
+            .folders
+            .first()
+            .map_or(Vec::new(), |used| used.notices.clone());
+        found.into_iter().for_each(|notice| folder.tell(notice));
         folder.mend_all(To::New);
         self.folder = Some(folder);
         self.recover_drafts(app_data, desk);
         self.finish_move(app_data, desk);
+        self.remember(app_data);
         self.problem = None;
         self.look_at = Instant::now();
     }

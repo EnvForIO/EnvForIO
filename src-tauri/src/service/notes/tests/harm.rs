@@ -27,11 +27,12 @@ fn what_another_program_writes_in_the_last_moment_is_kept() {
         turn.set(i);
         let note = format!("n{i}.md");
         fs::write(bench.root().join(&note), "start").unwrap();
-        let session = bench.type_in(&note, &format!("mine {i}"));
+        bench.type_in(&note, &format!("mine {i}"));
         assert!(holds(&bench, &format!("theirs {i}")), "lost theirs {i}");
         assert!(holds(&bench, &format!("mine {i}")), "lost mine {i}");
-        let status = bench.notes.status(session).unwrap();
-        assert!(status.other_version.is_some(), "not told of {i}");
+        let notices = bench.notes.overview().notices;
+        assert_eq!(notices.len(), 1, "told once of {i}: {notices:?}");
+        bench.notes.dismiss_notices(&notices);
         for path in bench.files().keys() {
             fs::remove_file(bench.root().join(path)).unwrap();
         }
@@ -199,6 +200,21 @@ fn text_reaches_a_draft_while_the_drive_hangs() {
     );
 }
 
+#[test]
+fn waiting_for_others_does_not_put_off_the_next_look() {
+    let bench = Bench::new(&[("n.md", "old")]);
+    bench.notes.set_page_open(true);
+    let busy = bench.notes.state(); // as while a save waits for the drive
+    thread::scope(|scope| {
+        let look = scope.spawn(|| bench.notes.look());
+        thread::sleep(Duration::from_millis(400));
+        drop(busy);
+        look.join().unwrap();
+    });
+    let rest = bench.notes.state().look_at - Instant::now();
+    assert!(rest <= Duration::from_secs(3), "{rest:?}");
+}
+
 #[cfg(windows)]
 #[test]
 fn a_save_keeps_what_windows_knows_of_a_file() {
@@ -256,7 +272,7 @@ fn changes_in_different_places_become_one_text() {
     );
     assert_eq!(bench.files().len(), 1);
     let status = bench.notes.status(open.session).unwrap();
-    assert!(status.is_outdated && status.other_version.is_none());
+    assert!(status.is_outdated && bench.notes.overview().notices.is_empty());
 
     // The window types on before it has the new text.
     bench
@@ -434,10 +450,8 @@ fn a_save_that_stops_halfway_is_not_taken_for_a_change_by_others() {
         bench.notes.look();
         bench.rest();
         let status = bench.notes.status(open.session).unwrap();
-        assert_eq!(
-            (status.saving, status.other_version),
-            (NoteSaving::Failed, None)
-        );
+        assert_eq!(status.saving, NoteSaving::Failed);
+        assert!(bench.notes.overview().notices.is_empty());
         assert_eq!(bench.notes.search("three").total, 1);
         assert_eq!(bench.notes.open("n.md").unwrap().text, text);
         assert!(bench.notes.rename("n.md", "x").is_err());

@@ -27,6 +27,19 @@ pub fn decode(bytes: &[u8]) -> Option<String> {
     })
 }
 
+/// What a file has beside its text: the byte order mark and the usual line
+/// end. Short, and enough to be the `old` of `encode`.
+pub fn form(bytes: &[u8]) -> String {
+    let rest = bytes.strip_prefix(BOM);
+    let text = std::str::from_utf8(rest.unwrap_or(bytes)).unwrap_or_default();
+    let mark = if rest.is_some() { "\u{feff}" } else { "" };
+    let end = match usual_end(&lines(text)) {
+        "\n" => "",
+        end => end,
+    };
+    format!("{mark}{end}")
+}
+
 /// `text` as the new content of a file that holds `old`.
 pub fn encode(old: &[u8], text: &str) -> Vec<u8> {
     let had_bom = old.starts_with(BOM);
@@ -137,6 +150,22 @@ mod tests {
             edited("\u{feff}a\n", |t| t.replace('a', "b")),
             "\u{feff}b\n"
         );
+    }
+
+    #[test]
+    fn a_text_can_be_put_back_in_the_form_its_file_had() {
+        for old in [
+            "one\n\ntwo\n",
+            "one\r\n\r\ntwo",
+            "\u{feff}\r\none\r\n",
+            "\u{feff}one",
+            "\rone\r",
+        ] {
+            let form = form(old.as_bytes());
+            assert!(form.len() < 6);
+            let text = decode(old.as_bytes()).unwrap();
+            assert_eq!(encode(form.as_bytes(), &text), old.as_bytes(), "{old:?}");
+        }
     }
 
     #[test]

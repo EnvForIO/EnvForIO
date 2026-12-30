@@ -15,6 +15,8 @@
 | knip       | Unused files, exports, dependencies | `npm run knip`           | No             | `knip.json`                        |
 | jscpd      | Duplicated code                     | `npm run jscpd`          | No             | `.jscpd.json`                      |
 
+**Objects in a text**: `local/only-words` (`scripts/eslint/only-words.js`) refuses an object as a value of `t(...)` or `<Trans values>`, which would read "[object Object]". An `AppError` goes through `errorText`, a `Said` through `saidText`. Do not spread a new type over an old one with a generic (`{ ...told, problem: text }`): TypeScript then still thinks it is both. Say the return type.
+
 ## Rust Minimum Version
 
 `npm run rust:version:check` compares the root package's `rust-version` with the requirements declared by every package returned by `cargo metadata --locked`. It checks the locked graph across platforms, including build and development dependencies, without changing `Cargo.lock`. Cargo may download missing dependency metadata on the first run.

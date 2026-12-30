@@ -18,8 +18,12 @@ fn ms(time: SystemTime) -> i64 {
 }
 
 impl State {
-    /// Writes down where the typing stopped, for the next start.
-    pub(super) fn remember_place(&mut self, app_data: &Path) {
+    /// Writes down where the typing stopped and what the user was not told
+    /// yet, for the next start.
+    pub(super) fn remember(&mut self, app_data: &Path) {
+        if let Some(folder) = &self.folder {
+            self.config.keep_notices(&folder.notices, app_data);
+        }
         let written = self.folder.as_mut().and_then(|f| f.written.take());
         if let Some(written) = written {
             self.config.note_written(written, app_data);

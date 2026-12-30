@@ -135,6 +135,9 @@ impl State {
         }
         let (from, to) = (moved.from.clone(), moved.to.clone());
         folder.heard.put(folder, Event::Moved { from, to });
+        if let Some(folder) = &mut self.folder {
+            folder.move_notices(|path| moved.apply(path));
+        }
         for session in &mut self.sessions {
             let path = moved.apply(&session.path);
             if path != session.path {
@@ -206,7 +209,7 @@ impl State {
             return;
         };
         if !failed.is_empty() {
-            folder.notices.push(NotesNotice::NotRelinked {
+            folder.tell(NotesNotice::NotRelinked {
                 name: note_name(&moved.to).to_string(),
                 notes: failed,
             });
@@ -228,9 +231,9 @@ impl State {
                 displaced,
             } = done;
             count += usize::from(is_changed);
-            folder
-                .notices
-                .extend(displaced.map(|path| NotesNotice::OtherVersion { path }));
+            if let Some(path) = displaced {
+                folder.tell(NotesNotice::OtherVersion { path });
+            }
             let Some(now) = now else {
                 failed.push(update.path);
                 continue;

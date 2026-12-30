@@ -4,6 +4,7 @@ import reactPlugin from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import prettierConfig from 'eslint-config-prettier'
+import onlyWords from './scripts/eslint/only-words.js'
 
 export default tseslint.config(
   js.configs.recommended,
@@ -25,6 +26,7 @@ export default tseslint.config(
       react: reactPlugin,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
+      local: { rules: { 'only-words': onlyWords } },
     },
     rules: {
       ...reactPlugin.configs.recommended.rules,
@@ -50,6 +52,13 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/no-import-type-side-effects': 'error',
+      // An error or a text from Rust is an object: it has to be worded first.
+      'local/only-words': 'error',
+      '@typescript-eslint/no-base-to-string': 'error',
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        { allowNumber: true, allowBoolean: true, allowNullish: true },
+      ],
     },
     settings: {
       react: {

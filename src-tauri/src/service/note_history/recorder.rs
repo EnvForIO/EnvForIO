@@ -139,7 +139,8 @@ impl Recorder {
     fn saved(&mut self, path: &str, before: Option<String>, body: Arc<Body>, now: i64) {
         // What another program wrote, and was merged or typed over before
         // any look at the folder found it.
-        if let Some(before) = before.and_then(|text| Body::new(text.as_bytes())) {
+        if let Some(mut before) = before.and_then(|text| Body::new(text.as_bytes())) {
+            before.form.clone_from(&body.form); // a save keeps the one the file had
             match self.notes.contains_key(path) {
                 true => self.changed(path, Arc::new(before), now, By::Others, now),
                 false => self.know(path.to_string(), Some(Arc::new(before)), now),

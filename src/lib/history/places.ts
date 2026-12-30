@@ -152,7 +152,8 @@ export function thingOf(place: Place, client: QueryClient): Thing | null {
 /** "page:thing": two places with the same name are the same place. */
 export function nameOf(place: Place, client: QueryClient): string {
   const { ui, library, map, graph, job } = place
-  const of = (thing: unknown) => (thing == null ? '' : `:${String(thing)}`)
+  const of = (thing: string | number | null | undefined) =>
+    thing == null ? '' : `:${String(thing)}`
   switch (ui.page) {
     case null:
       return ui.selectedProjectId == null

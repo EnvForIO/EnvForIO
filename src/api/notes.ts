@@ -25,6 +25,7 @@ import {
   type AppError,
   type LinkTarget,
   type MovedNote,
+  type NotesNotice,
   type NoteStatus,
   type OpenNote,
 } from '@/lib/tauri-bindings'
@@ -66,6 +67,7 @@ export function useNotesSync(): void {
       on('notes-changed', noteKeys.all),
       on('note-saved', noteKeys.written),
       on('note-saved', noteKeys.tree), // a conflict adds a note
+      on('note-saved', noteKeys.state), // and is told there
     ]
     return () => stops.forEach(stop => void stop.then(s => s()))
   }, [queryClient])
@@ -118,7 +120,9 @@ export async function afterTyping<T>(run: () => Promise<T>): Promise<T> {
 
 /** Why something failed, in words. Not in the query, which keeps them when
  *  the language changes. */
-const withProblem = <T extends { problem: AppError | null }>(told: T) => ({
+const withProblem = <T extends { problem: AppError | null }>(
+  told: T
+): Omit<T, 'problem'> & { problem: string | null } => ({
   ...told,
   problem: told.problem && errorText(told.problem),
 })
@@ -215,7 +219,7 @@ export function useOpenNote(path: string) {
       let before = editsNow()
       const opened = await afterTyping(() => {
         before = editsNow()
-        return commands.openNote(path)
+        return commands.openNote(path, shownNow()?.session ?? null)
       })
       // Typed while this was on its way: keep the text on screen. If the
       // file did change, Rust finds out when it saves, and keeps both.
@@ -236,14 +240,35 @@ export function useOpenNote(path: string) {
   })
 }
 
-/** Reads the open note again, to show what is new in it. */
-export const reopenNote = (queryClient: QueryClient, path: string) =>
-  void queryClient.invalidateQueries({ queryKey: noteKeys.open(path) })
+const READ_AGAIN_AFTER = 1000 // ms
+
+/** The file has something that the text on screen, the one of `session`, has
+ *  not. It is read as soon as nothing typed waits to be saved, and again until
+ *  it is there: a read can come to nothing, as when it meets a new letter. */
+export function useCatchUp(
+  path: string,
+  session: number,
+  isBehind: boolean
+): void {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!isBehind) return
+    const read = () =>
+      void queryClient.invalidateQueries(
+        { queryKey: noteKeys.open(path) },
+        { cancelRefetch: false } // or a slow drive would never get to answer
+      )
+    read()
+    const timer = setInterval(read, READ_AGAIN_AFTER)
+    return () => clearInterval(timer)
+  }, [queryClient, path, session, isBehind])
+}
 
 export const useNoteStatus = (session: number) =>
   useQuery({
     queryKey: noteKeys.status(session),
     queryFn: async () => unwrapResult(await commands.getNoteStatus(session)),
+    select: withProblem,
     retry: false,
   })
 
@@ -369,8 +394,9 @@ export async function saveNoteImage(note: string, file: File): Promise<string> {
   return unwrapResult(await commands.saveNoteImage(note, file.name, bytes))
 }
 
-/** The user has read what `NotesState.notices` says. */
-export const dismissNoteNotices = () => commands.dismissNoteNotices()
+/** The user has read `seen`, of `NotesState.notices`. */
+export const dismissNoteNotices = (seen: NotesNotice[]) =>
+  commands.dismissNoteNotices(seen)
 
 export const setNotesPageOpen = (open: boolean) =>
   commands.setNotesPageOpen(open)

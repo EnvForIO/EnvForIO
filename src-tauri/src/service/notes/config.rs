@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::files::{read_patiently, sync_folder};
+use crate::entity::note::NotesNotice;
 
 const CONFIG: &str = "notes.json";
 const DRAFTS: &str = "note-drafts";
@@ -26,6 +27,9 @@ pub struct Used {
     /// Where typing stopped last; see `left.rs`.
     #[serde(default)]
     pub written: Option<Written>,
+    /// What the user must know and has not dismissed.
+    #[serde(default)]
+    pub notices: Vec<NotesNotice>,
 }
 
 /// The note typed in last, and the text before the place.
@@ -64,6 +68,7 @@ impl Config {
                 last_note: None,
                 open_notes: Vec::new(),
                 written: None,
+                notices: Vec::new(),
             },
         };
         self.folders.insert(0, used);
@@ -78,6 +83,16 @@ impl Config {
         if used.open_notes != open || used.last_note != in_use {
             used.open_notes = open;
             used.last_note = in_use;
+            self.save(app_data);
+        }
+    }
+
+    pub fn keep_notices(&mut self, notices: &[NotesNotice], app_data: &Path) {
+        let Some(used) = self.folders.first_mut() else {
+            return;
+        };
+        if used.notices != notices {
+            used.notices = notices.to_vec();
             self.save(app_data);
         }
     }

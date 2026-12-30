@@ -21,13 +21,13 @@ use super::{News, Notes};
 use crate::domain::notes::context::readable;
 use crate::domain::notes::links::{self, Found, Link};
 use crate::domain::notes::places::Places;
-use crate::domain::notes::text::{decode, version};
+use crate::domain::notes::text::{decode, form, version};
 use crate::entity::note::NotesNotice;
 use crate::errors::AppResult;
 
 const LOOK_EVERY: Duration = Duration::from_secs(2); // while the page is open
 const LOOK_SELDOM: Duration = Duration::from_secs(30);
-const SHARE_OF_TIME: u32 = 50; // a look every 50 times as long as it takes
+const SHARE_OF_TIME: u32 = 50; // a look every 50 times as long as a listing takes
 pub const LARGEST: u64 = 5_000_000; // bytes; more is not a note someone wrote
 const EMPTY: u64 = 0xcbf2_9ce4_8422_2325; // the version of a file without a byte
 const READERS: usize = 8; // most of the time goes to waiting for the disk
@@ -35,6 +35,7 @@ const READERS: usize = 8; // most of the time goes to waiting for the disk
 pub struct Body {
     pub version: u64,
     pub text: String,
+    pub form: String,         // of the file, see `form`
     readable: Option<String>, // None: no link in it, the same as `text`
     pub links: Vec<Link>,
     pub unsure: Vec<Link>, // see `Found`
@@ -47,6 +48,7 @@ impl Body {
         let Found { links, unsure } = links::find(&text);
         Some(Self {
             version: version(bytes),
+            form: form(bytes),
             readable: (!links.is_empty()).then(|| readable(&text, &links)),
             links,
             unsure,
@@ -169,9 +171,33 @@ impl Folder {
     }
 
     fn tell_of(&mut self, surfaced: Vec<String>) {
-        let notices = surfaced.into_iter();
-        self.notices
-            .extend(notices.map(|path| NotesNotice::OtherVersion { path }));
+        for path in surfaced {
+            self.tell(NotesNotice::OtherVersion { path });
+        }
+    }
+
+    /// Stays until the user has dismissed it, also over a restart: no answer
+    /// to a window that gets lost on the way can lose it.
+    pub fn tell(&mut self, notice: NotesNotice) {
+        if !self.notices.contains(&notice) {
+            self.notices.push(notice);
+        }
+    }
+
+    /// The same notices after what they name was renamed.
+    pub fn move_notices(&mut self, moved: impl Fn(&str) -> String) {
+        for notice in &mut self.notices {
+            match notice {
+                NotesNotice::YourVersion { path, copy } => {
+                    *path = moved(path);
+                    *copy = moved(copy);
+                }
+                NotesNotice::OtherVersion { path } => *path = moved(path),
+                NotesNotice::NotRelinked { notes, .. } => {
+                    notes.iter_mut().for_each(|path| *path = moved(path));
+                }
+            }
+        }
     }
 
     pub fn places(&self) -> &Places {
@@ -313,9 +339,10 @@ impl Notes {
     /// Looks at the folder without keeping others waiting: the lock is held
     /// only to ask what is known and to put the news in place.
     pub(super) fn look(&self) {
-        let started = Instant::now();
-        let news = self.look_once();
-        let took = started.elapsed();
+        // Only the listing: reading what is new is done once, and waiting for
+        // others is no work.
+        let mut took = Duration::ZERO;
+        let news = self.look_once(&mut took);
         let mut state = self.state();
         let every = match state.page_open {
             true => LOOK_EVERY,
@@ -328,13 +355,13 @@ impl Notes {
         }
     }
 
-    fn look_once(&self) -> bool {
+    fn look_once(&self, took: &mut Duration) -> bool {
         let mut known = Known::new();
         for _ in 0..3 {
             let state = self.state();
             let Some(folder) = &state.folder else {
                 drop(state);
-                return self.open_last();
+                return self.open_last(took);
             };
             let (root, revision) = (folder.root.clone(), folder.revision);
             for (path, entry) in &folder.notes {
@@ -346,7 +373,9 @@ impl Notes {
             }
             drop(state);
 
+            let started = Instant::now();
             let listing = files::list(&root);
+            *took = started.elapsed();
             if let Ok(listing) = &listing {
                 read_new(&root, listing, &mut known);
             }
@@ -363,6 +392,7 @@ impl Notes {
             // Gone for now (a drive that was pulled out): keep what is known.
             let news = listing.is_ok_and(|listing| folder.take(listing, &known, By::Others));
             state.problem = problem;
+            state.remember(&self.app_data);
             return news || changed;
         }
         false
@@ -370,7 +400,7 @@ impl Notes {
 
     /// Opens the folder of last time. Tried again when it is not there, as
     /// a drive may come back.
-    fn open_last(&self) -> bool {
+    fn open_last(&self, took: &mut Duration) -> bool {
         let last = self.state().config.folders.first().cloned();
         let Some(last) = last else { return false };
         let opened = Folder::open(Path::new(&last.path));
@@ -383,7 +413,7 @@ impl Notes {
                 state.take(folder, &self.app_data, &self.desk); // looks again at once, for the texts
                 drop(state);
                 (self.tell)(News::Changed);
-                self.look_once()
+                self.look_once(took)
             }
             Err(e) => {
                 let problem = Some(e);

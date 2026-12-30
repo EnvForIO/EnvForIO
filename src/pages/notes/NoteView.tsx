@@ -13,9 +13,9 @@ import {
   closeEditor,
   editNote,
   noteImageUrl,
-  reopenNote,
   saveNoteImage,
   suggestNoteLinks,
+  useCatchUp,
   useNoteStatus,
   useOpenNote,
   type ShownNote,
@@ -23,7 +23,6 @@ import {
 import { errorText } from '@/api/papers'
 import { NoteEditor, type EditorHandle } from '@/components/note-editor'
 import { folderOf, noteName } from '@/lib/note-path'
-import type { NoteStatus } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { BarSlot } from '@/components/layout/BarSlot'
 import { useScaled } from '@/hooks/use-scaled'
@@ -162,7 +161,7 @@ export function NoteView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {note && (
             <div className={COLUMN}>
-              <Troubles path={path} session={note.session} />
+              <Troubles session={note.session} />
             </div>
           )}
           <div
@@ -270,11 +269,8 @@ function Text({
     if (movedTo !== null) followMove(path, movedTo)
   }, [movedTo, path])
 
-  // The file has something new that this session's text has not.
-  const isOutdated = !isComing && (status?.isOutdated ?? false)
-  useEffect(() => {
-    if (isOutdated) reopenNote(queryClient, path)
-  }, [isOutdated, note.session, queryClient, path])
+  const isBehind = !!status?.isOutdated && status.saving === 'Saved'
+  useCatchUp(path, note.session, !isComing && isBehind)
 
   return (
     <NoteEditor
@@ -317,38 +313,15 @@ function SavedSign({ session }: { session: number }) {
 }
 
 /** What the user has to know about the last saving, if anything. */
-function Troubles({ path, session }: { path: string; session: number }) {
+function Troubles({ session }: { session: number }) {
   const { t } = useTranslation()
   const { data: status } = useNoteStatus(session)
   if (!status) return null
   return (
-    <div role="alert" className="flex flex-col gap-2 text-ui text-soon">
+    <div role="alert" className="text-ui text-soon">
       {status.saving === 'Failed' && (
         <p className="pb-2">{t('notes.notSaved', { why: status.problem })}</p>
       )}
-      <OtherVersion path={path} status={status} />
     </div>
-  )
-}
-
-function OtherVersion({ path, status }: { path: string; status: NoteStatus }) {
-  const { t } = useTranslation()
-  const other = status.otherVersion
-  if (other === null) return null
-  return (
-    <p className="pb-2">
-      {t('notes.changedOutside', { name: noteName(other) })}{' '}
-      <button
-        type="button"
-        className="rounded-sm text-primary hover:underline"
-        onClick={() =>
-          useUIStore
-            .getState()
-            .openBeside({ kind: 'note', id: path }, { kind: 'note', id: other })
-        }
-      >
-        {t('notes.openOther')}
-      </button>
-    </p>
   )
 }

@@ -11,7 +11,7 @@ use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::note::{
     FolderCount, LastNote, LinkSuggestion, LinkTarget, LinkingNote, MovedNote, NoteHits, NotePeek,
-    NoteStatus, NoteTree, NotesGraph, NotesState, OpenNote,
+    NoteStatus, NoteTree, NotesGraph, NotesNotice, NotesState, OpenNote,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::day_start;
@@ -70,10 +70,13 @@ pub async fn list_notes(app: AppHandle) -> NoteTree {
     waiting(app, move |notes| notes.tree()).await
 }
 
+/// The text of a note. `shown` is the session the window has of it, if any:
+/// what that one still waits to save, or the note its text went to, comes
+/// before what is in the file.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_note(app: AppHandle, path: String) -> AppResult<OpenNote> {
-    waiting(app, move |notes| notes.open(&path)).await
+pub async fn open_note(app: AppHandle, path: String, shown: Option<u32>) -> AppResult<OpenNote> {
+    waiting(app, move |notes| notes.open_again(&path, shown)).await
 }
 
 /// The whole text after a change; it is saved a moment later.
@@ -168,8 +171,8 @@ pub async fn count_note_folder(app: AppHandle, path: String) -> AppResult<Folder
 /// The user has read what `NotesState::notices` says.
 #[tauri::command]
 #[specta::specta]
-pub async fn dismiss_note_notices(app: AppHandle) {
-    waiting(app, Notes::dismiss_notices).await;
+pub async fn dismiss_note_notices(app: AppHandle, seen: Vec<NotesNotice>) {
+    waiting(app, move |notes| notes.dismiss_notices(&seen)).await;
 }
 
 /// Shows a note, folder or other file in the file manager.

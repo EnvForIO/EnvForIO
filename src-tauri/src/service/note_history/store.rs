@@ -114,6 +114,11 @@ pub fn apply(conn: &Connection, jobs: &[Job]) -> Done<()> {
         match what {
             What::Version { path, body, at, by } => {
                 add(&tx, root, path, &body.text, *at, *by)?;
+                // What is kept before a restore comes from the window, which
+                // knows no form.
+                if *by != VersionBy::BeforeRestore {
+                    set_form(&tx, root, path, &body.form)?;
+                }
             }
             What::Saved { path, body, at } => {
                 tx.prepare_cached("INSERT OR REPLACE INTO saved VALUES (?1, ?2, ?3, ?4)")?
@@ -129,6 +134,7 @@ pub fn apply(conn: &Connection, jobs: &[Job]) -> Done<()> {
                 by,
             } => {
                 came(&tx, root, path, &body.text, (*written, *at), *by)?;
+                set_form(&tx, root, path, &body.form)?;
             }
             What::Opened { notes, at } => opened(&tx, root, notes, *at)?,
         }
@@ -189,6 +195,16 @@ pub fn add(
         changes,
     ])?;
     Ok(Some(note))
+}
+
+/// Of the note at `path`, if it has a history.
+fn set_form(conn: &Connection, root: &str, path: &str, form: &str) -> Done<()> {
+    conn.prepare_cached(
+        "UPDATE notes SET form = ?3
+          WHERE root = ?1 AND path = ?2 AND gone_at IS NULL AND form <> ?3",
+    )?
+    .execute([root, path, form])?;
+    Ok(())
 }
 
 /// What `now` changes in the version `old`, as JSON.
@@ -324,6 +340,7 @@ fn opened(conn: &Connection, root: &str, notes: &[Found], now: i64) -> Done<()> 
             let by = VersionBy::WhileClosed;
             came(conn, root, path, &body.text, (*written, now), by)?;
         }
+        set_form(conn, root, path, &body.form)?;
     }
     Ok(())
 }
@@ -467,18 +484,26 @@ pub fn deleted(conn: &Connection, root: &str) -> Done<Vec<DeletedNote>> {
     .collect()
 }
 
-/// The path and the last text of a deleted note.
-pub fn last_text(conn: &Connection, root: &str, note: i64) -> Done<Option<(String, String)>> {
-    let path: Option<String> = conn
+/// What it takes to make a deleted note again.
+pub struct Last {
+    pub path: String,
+    pub text: String,
+    pub form: String, // see `text::form`
+}
+
+pub fn last(conn: &Connection, root: &str, note: i64) -> Done<Option<Last>> {
+    let known: Option<(String, String)> = conn
         .query_row(
-            "SELECT path FROM notes WHERE id = ?1 AND root = ?2 AND gone_at IS NOT NULL",
+            "SELECT path, form FROM notes WHERE id = ?1 AND root = ?2 AND gone_at IS NOT NULL",
             params![note, root],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
     let last = newest(conn, note)?;
     let last = last.map(|last| text(conn, last.id)).transpose()?;
-    Ok(path.zip(last.flatten()))
+    Ok(known
+        .zip(last.flatten())
+        .map(|((path, form), text)| Last { path, text, form }))
 }
 
 /// How many versions, of how many notes.

@@ -1,7 +1,7 @@
 //! Saving, conflicts, drafts, and leaving alone what was only opened.
 
 use super::*;
-use crate::entity::note::NoteSaving;
+use crate::entity::note::{NoteSaving, NotesNotice};
 
 #[test]
 fn saves_with_the_files_own_line_ends() {
@@ -61,11 +61,21 @@ fn a_file_changed_outside_is_kept_and_so_is_the_text() {
     bench.rest();
 
     assert_eq!(bench.read("a/n.md"), "theirs");
-    // Until the window knows, the old path leads to its own text.
-    assert_eq!(bench.notes.open("a/n.md").unwrap().text, "mine");
+    // For the window that shows it, the old path leads to its own text,
+    // however often it asks: an answer can get lost.
     let status = bench.notes.status(open.session).unwrap();
+    for _ in 0..2 {
+        let again = bench.notes.open_again("a/n.md", Some(open.session));
+        assert_eq!(again.unwrap().text, "mine");
+    }
     assert_eq!(bench.notes.open("a/n.md").unwrap().text, "theirs");
-    assert_eq!(status.other_version.as_deref(), Some("a/n.md"));
+    // The message stays until it is dismissed, and does so over a restart.
+    let notices = bench.notes.overview().notices;
+    let told = NotesNotice::YourVersion {
+        path: "a/n.md".into(),
+        copy: status.path.clone(),
+    };
+    assert_eq!(notices, [told]);
     assert!(status.path.starts_with("a/n (your version "));
     assert_eq!(bench.read(&status.path), "mine");
     // Typing goes on in the new note, without another copy.
@@ -73,6 +83,55 @@ fn a_file_changed_outside_is_kept_and_so_is_the_text() {
     bench.rest();
     assert_eq!(bench.read(&status.path), "mine too");
     assert_eq!(bench.files().len(), 2);
+}
+
+#[test]
+fn a_conflict_is_told_until_the_user_has_read_it() {
+    let mut bench = Bench::new(&[("a/n.md", "old"), ("m.md", "old")]);
+    for path in ["a/n.md", "m.md"] {
+        let open = bench.notes.open(path).unwrap();
+        bench.put(path, b"theirs");
+        bench.notes.edit(open.session, "mine".into()).unwrap();
+        bench.rest();
+    }
+    bench.notes.save_now();
+    bench.crash();
+    let [first, second] = bench.notes.overview().notices.try_into().unwrap();
+    // One that came after the window had asked is not dismissed with it.
+    bench.notes.dismiss_notices(std::slice::from_ref(&first));
+    assert_eq!(bench.notes.overview().notices, [second]);
+    bench.crash();
+    assert_eq!(bench.notes.overview().notices.len(), 1);
+    // It follows a rename, and goes with the note.
+    let NotesNotice::YourVersion { copy, .. } = bench.notes.overview().notices.remove(0) else {
+        panic!("the text went to a copy");
+    };
+    let moved = bench.notes.rename(&copy, "kept").unwrap();
+    let NotesNotice::YourVersion { copy, .. } = &bench.notes.overview().notices[0] else {
+        panic!("still there");
+    };
+    assert_eq!(*copy, moved.path);
+    bench.notes.delete(&moved.path).unwrap();
+    assert!(bench.notes.overview().notices.is_empty());
+}
+
+#[test]
+fn a_saved_text_without_the_others_change_stays_outdated() {
+    let bench = Bench::new(&[("n.md", "one\n\ntwo\n\nthree\n")]);
+    let open = bench.notes.open("n.md").unwrap();
+    bench.put("n.md", b"one\n\ntwo\n\nthree theirs\n");
+    // Typed on again and again before the window has read it.
+    for i in 0..3 {
+        let text = format!("one {i}\n\ntwo\n\nthree\n");
+        bench.notes.edit(open.session, text.clone()).unwrap();
+        let waiting = bench.notes.open_again("n.md", Some(open.session));
+        assert_eq!(waiting.unwrap().text, text);
+        bench.rest();
+        assert!(bench.notes.status(open.session).unwrap().is_outdated);
+    }
+    let again = bench.notes.open_again("n.md", Some(open.session)).unwrap();
+    assert_eq!(again.text, "one 2\n\ntwo\n\nthree theirs\n");
+    assert!(!bench.notes.status(again.session).unwrap().is_outdated);
 }
 
 #[test]

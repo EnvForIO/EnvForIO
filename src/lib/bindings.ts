@@ -2026,9 +2026,14 @@ async setOpenNotes(open: string[], inUse: string | null) : Promise<void> {
 async listNotes() : Promise<NoteTree> {
     return await TAURI_INVOKE("list_notes");
 },
-async openNote(path: string) : Promise<Result<OpenNote, AppError>> {
+/**
+ * The text of a note. `shown` is the session the window has of it, if any:
+ * what that one still waits to save, or the note its text went to, comes
+ * before what is in the file.
+ */
+async openNote(path: string, shown: number | null) : Promise<Result<OpenNote, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("open_note", { path }) };
+    return { status: "ok", data: await TAURI_INVOKE("open_note", { path, shown }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2128,8 +2133,8 @@ async countNoteFolder(path: string) : Promise<Result<FolderCount, AppError>> {
 /**
  * The user has read what `NotesState::notices` says.
  */
-async dismissNoteNotices() : Promise<void> {
-    await TAURI_INVOKE("dismiss_note_notices");
+async dismissNoteNotices(seen: NotesNotice[]) : Promise<void> {
+    await TAURI_INVOKE("dismiss_note_notices", { seen });
 },
 /**
  * Shows a note, folder or other file in the file manager.
@@ -3174,11 +3179,7 @@ path: string; saving: NoteSaving;
  * The file has something new, by another program or a rename: open the
  * note again to show it.
  */
-isOutdated: boolean; problem: AppError | null; 
-/**
- * The note that holds what another program wrote meanwhile.
- */
-otherVersion: string | null }
+isOutdated: boolean; problem: AppError | null }
 /**
  * All folders and notes, sorted by path.
  */
@@ -3227,6 +3228,11 @@ links: ([number, number])[] }
  * Something that happened to the user's files and that they must know.
  */
 export type NotesNotice = 
+/**
+ * Another program had changed the place in the note at `path` that the
+ * user was writing in. The user's text is in the note `copy`.
+ */
+{ type: "YourVersion"; path: string; copy: string } | 
 /**
  * Another program wrote to a note in the moment it was saved. Its text
  * is in the note at `path`.

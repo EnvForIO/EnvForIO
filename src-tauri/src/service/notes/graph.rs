@@ -13,6 +13,7 @@ use rusqlite::Connection;
 use super::query::missing;
 use super::{refs, Notes};
 use crate::domain::notes::links::{Kind, Link};
+use crate::domain::notes::places::folded;
 use crate::domain::notes::{note_name, without_md};
 use crate::entity::note::{GraphNode, LinkTarget, NotesGraph};
 use crate::errors::AppResult;
@@ -66,7 +67,7 @@ impl Notes {
                     // Else a file that is there.
                     links.extend(at.get(path).map(|to| (i, Goal::Note(*to))));
                 } else if let Some(name) = note_meant(link) {
-                    let key = name.to_lowercase();
+                    let key = folded(name);
                     let path = missing(from, &link.target);
                     links.push((i, Goal::Missing { key, path }));
                 }

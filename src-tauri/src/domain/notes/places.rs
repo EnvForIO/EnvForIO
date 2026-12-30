@@ -5,14 +5,24 @@
 //! one of that name in the linking note's folder or below it; the one with
 //! the shortest path. `[text](path)` starts at the linking note's folder;
 //! where nothing is there, it is read like a `[[link]]`, as Obsidian does.
-//! Upper and lower case count as the same, as on Windows.
+//! Upper and lower case count as the same, as on Windows, and so do the two
+//! ways to write a letter like é: as one sign, or as an e with an accent, as
+//! names from a Mac are.
 
 use std::collections::HashMap;
+
+use icu_normalizer::ComposingNormalizerBorrowed;
 
 use super::links::{Kind, Link};
 use super::{file_name, folder_of, is_within, join, note_name, without_md};
 
-/// Every file by its path and by its name, both in lower case.
+/// What names are compared by. Never written anywhere.
+pub fn folded(name: &str) -> String {
+    let nfc = ComposingNormalizerBorrowed::new_nfc();
+    nfc.normalize(&name.to_lowercase()).into_owned()
+}
+
+/// Every file by its path and by its name, both `folded`.
 #[derive(Debug, Default)]
 pub struct Places {
     paths: HashMap<String, Vec<String>>,
@@ -27,17 +37,17 @@ impl Places {
         let mut places = Self::default();
         let notes = notes.map(|path| (path, note_name(path)));
         for (path, name) in notes.chain(files.map(|path| (path, file_name(path)))) {
-            let slot = places.names.entry(name.to_lowercase()).or_default();
+            let slot = places.names.entry(folded(name)).or_default();
             slot.push(path.clone());
-            let slot = places.paths.entry(path.to_lowercase()).or_default();
+            let slot = places.paths.entry(folded(path)).or_default();
             slot.push(path.clone());
         }
         places
     }
 
-    /// The file at a path, however its letters are cased.
+    /// The file at a path, however its letters are cased and written.
     pub fn at(&self, path: &str) -> Option<&str> {
-        let found = self.paths.get(&path.to_lowercase())?;
+        let found = self.paths.get(&folded(path))?;
         // On Linux two files can differ in case only.
         let exact = found.iter().find(|p| *p == path);
         exact.or(found.first()).map(String::as_str)
@@ -91,10 +101,10 @@ impl Places {
         if let Some(found) = self.note_or_file_at(&target) {
             return Some(found);
         }
-        let target = target.to_lowercase();
+        let target = folded(&target);
         let target = without_md(&target).unwrap_or(&target);
         let ends_in_target = |path: &str| {
-            let path = path.to_lowercase();
+            let path = folded(path);
             let path = without_md(&path).unwrap_or(&path);
             path.strip_suffix(target)
                 .is_some_and(|before| before.is_empty() || before.ends_with('/'))
@@ -231,6 +241,23 @@ mod tests {
         assert_eq!(find("x.md", "../Plan"), None);
         assert_eq!(find("x.md", "eep"), None);
         assert_eq!(find("x.md", "Nowhere"), None);
+    }
+
+    #[test]
+    fn a_letter_with_an_accent_is_the_same_however_it_is_written() {
+        let (composed, apart) = ("Caf\u{e9} \u{30ac}.md", "Cafe\u{301} \u{30ab}\u{3099}.md");
+        for (file, link) in [(composed, apart), (apart, composed)] {
+            let vault = places(&[file, &format!("a/{file}x.md")], &[]);
+            let name = note_name(link);
+            assert_eq!(vault.wiki("x.md", name), Some(file));
+            assert_eq!(vault.wiki("x.md", &name.to_uppercase()), Some(file));
+            assert_eq!(vault.at(link), Some(file));
+            assert_eq!(vault.written("x.md", link), Some(file));
+        }
+        // Two files that differ in this only: the one that is meant.
+        let vault = places(&[composed, apart], &[]);
+        assert_eq!(vault.at(apart), Some(apart));
+        assert_eq!(vault.at(composed), Some(composed));
     }
 
     #[test]

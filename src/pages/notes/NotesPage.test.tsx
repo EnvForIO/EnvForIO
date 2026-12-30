@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { commands } from '@/lib/tauri-bindings'
-import type { NotesState, NoteStatus } from '@/lib/tauri-bindings'
+import type { NotesNotice, NotesState, NoteStatus } from '@/lib/tauri-bindings'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import {
@@ -72,7 +72,6 @@ const status: NoteStatus = {
   saving: 'Saved',
   isOutdated: false,
   problem: null,
-  otherVersion: null,
 }
 
 beforeEach(() => {
@@ -133,7 +132,6 @@ it('goes along when the text went to a note of its own', async () => {
   render(<NotesPage />)
   const text = await screen.findByLabelText('text')
   expect(await screen.findByDisplayValue('x (yours)')).toBeInTheDocument()
-  expect(await screen.findByText('Open the other one')).toBeInTheDocument()
   // The same editor, so the cursor and what is being typed stay.
   expect(screen.getByLabelText('text')).toBe(text)
 })
@@ -165,19 +163,38 @@ it('walks, renames and deletes from the keyboard', async () => {
   expect(commands.deleteNote).not.toHaveBeenCalled()
 })
 
+it('says in words why a text is not saved', async () => {
+  vi.mocked(commands.getNoteStatus).mockResolvedValue(
+    ok({
+      ...status,
+      saving: 'Failed',
+      problem: {
+        type: 'Refused',
+        said: { key: 'error.notes.unreachable', values: {}, words: {} },
+      },
+    })
+  )
+  useUIStore.getState().setNotePath('a/x.md')
+  render(<NotesPage />)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Not saved yet: The notes folder cannot be reached.'
+  )
+})
+
 it('says what happened to files, until it is dismissed', async () => {
-  vi.mocked(commands.getNotesState).mockResolvedValue({
-    ...state,
-    notices: [
-      { type: 'OtherVersion', path: 'a/x (other version).md' },
-      { type: 'NotRelinked', name: 'New', notes: ['b.md'] },
-    ],
-  })
+  const notices: NotesNotice[] = [
+    { type: 'YourVersion', path: 'b.md', copy: 'b (your version).md' },
+    { type: 'OtherVersion', path: 'a/x (other version).md' },
+    { type: 'NotRelinked', name: 'New', notes: ['b.md'] },
+  ]
+  vi.mocked(commands.getNotesState).mockResolvedValue({ ...state, notices })
   render(<NotesPage />)
   expect(await screen.findByText('x (other version)')).toBeInTheDocument()
+  expect(screen.getByText('b (your version)')).toBeInTheDocument()
   expect(screen.getByText(/renaming to "New"/)).toBeInTheDocument()
   fireEvent.click(screen.getByLabelText('Dismiss'))
-  expect(commands.dismissNoteNotices).toHaveBeenCalled()
+  // Only what was read: another may have come meanwhile.
+  expect(commands.dismissNoteNotices).toHaveBeenCalledWith(notices)
 })
 
 it('follows a change made elsewhere in the same editor', async () => {

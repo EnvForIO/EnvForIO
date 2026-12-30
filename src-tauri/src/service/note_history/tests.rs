@@ -329,6 +329,47 @@ fn a_deleted_note_comes_back_with_its_versions() {
 }
 
 #[test]
+fn a_note_comes_back_with_the_mark_and_the_line_ends_it_had() {
+    let text = "\u{feff}one\r\ntwo\r\n";
+    let mut past = Past::new(&[("a.md", text), ("b.md", text)]);
+    // Written by us over what another program had just written.
+    let open = past.bench.notes.open("a.md").unwrap();
+    past.bench
+        .put("a.md", "\u{feff}one\r\ntwo\r\nthree\r\n".as_bytes());
+    past.bench
+        .notes
+        .edit(open.session, "ONE\ntwo\n".into())
+        .unwrap();
+    past.bench.rest();
+    past.wait(0);
+    for path in ["a.md", "b.md"] {
+        past.bench.notes.delete(path).unwrap();
+    }
+    past.wait(0);
+    for note in past.history.deleted().unwrap() {
+        past.history.bring_back(&past.bench.notes, note.id).unwrap();
+    }
+    assert_eq!(past.bench.read("a.md"), "\u{feff}ONE\r\ntwo\r\nthree\r\n");
+    assert_eq!(past.bench.read("b.md"), text);
+}
+
+#[test]
+fn a_history_from_before_line_ends_were_kept_goes_on() {
+    let mut past = Past::new(&[("a.md", "one")]);
+    past.bench.type_in("a.md", "two");
+    past.wait(MINUTE);
+    past.history.finish();
+    let path = past.bench.data.path().join("note-history.db");
+    let old = Connection::open(path).unwrap();
+    old.execute_batch("ALTER TABLE notes DROP COLUMN form")
+        .unwrap();
+    drop(old);
+    past.restart(|_| {});
+    assert_eq!(past.texts("a.md"), ["one", "two"]);
+    assert_eq!(past.troubles.load(Ordering::Relaxed), 0);
+}
+
+#[test]
 fn another_note_of_that_name_is_not_written_over() {
     let mut past = Past::new(&[("a.md", "one")]);
     past.bench.notes.delete("a.md").unwrap();

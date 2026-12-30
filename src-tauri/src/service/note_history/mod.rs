@@ -267,9 +267,9 @@ impl NoteHistory {
     /// Makes a deleted note again with its last text; its versions come back
     /// with it. Returns its path.
     pub fn bring_back(&self, notes: &Notes, note: i64) -> AppResult<String> {
-        let last = self.ask(|conn, root| store::last_text(conn, root, note))?;
-        let (path, text) = last.ok_or_else(gone)?;
-        match notes.start_with(&path, &text)? {
+        let last = self.ask(|conn, root| store::last(conn, root, note))?;
+        let store::Last { path, text, form } = last.ok_or_else(gone)?;
+        match notes.start_in_form(&path, &text, &form)? {
             (path, None) => Ok(path),
             (path, Some(_)) => Err(AppError::refused("error.history.nameTaken").with("path", path)),
         }

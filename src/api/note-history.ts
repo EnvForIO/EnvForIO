@@ -32,7 +32,7 @@ const KEYS = {
 async function textNow(path: string): Promise<string> {
   const editor = editorAt(path)
   if (editor) return editor.text()
-  const open = await afterTyping(() => commands.openNote(path))
+  const open = await afterTyping(() => commands.openNote(path, null))
   return unwrapResult(open).text
 }
 
