@@ -30,6 +30,7 @@ import { useNewThings } from './use-new-things'
 import { useRecent } from './use-recent'
 import { useSentenceGroups } from './use-sentences'
 import { EACH, useThings } from './use-things'
+import { counted } from '@/i18n/words'
 
 const PLACES = ['pages', 'projects'] // groups
 
@@ -196,7 +197,7 @@ export function PaletteContent() {
                     {t(`commands.group.${group.id}`)}
                     {group.total !== undefined && (
                       <span className="font-normal tabular-nums">
-                        {new Intl.NumberFormat('en').format(group.total)}
+                        {counted(group.total)}
                       </span>
                     )}
                   </span>

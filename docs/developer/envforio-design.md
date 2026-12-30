@@ -13,7 +13,7 @@ The lasting decisions behind EnvForIO: technology, the libraries used instead of
 | Drag and drop / charts | dnd-kit / uPlot or ECharts                                                                                                                                                                                                                                                                                                   |
 | Backend                | Rust (comes with Tauri)                                                                                                                                                                                                                                                                                                      |
 | Storage                | Local SQLite only, and Markdown files for notes; no accounts, no cloud sync                                                                                                                                                                                                                                                  |
-| UI language            | English only. The `i18next` + `react-i18next` setup stays, and every string goes through the translation function.                                                                                                                                                                                                           |
+| UI language            | English, and prepared for Simplified and Traditional Chinese and Japanese: see [i18n-patterns.md](./i18n-patterns.md). Only the interface is translated; technical terms stay English.                                                                                                                                       |
 | Docs language          | English                                                                                                                                                                                                                                                                                                                      |
 
 ## Look
@@ -179,7 +179,7 @@ One word for one thing, in the app, its messages and the user guide. Short sente
 | search                                              | Ctrl+K                                                                      | command palette            |
 | image                                               | a file in a note                                                            | picture                    |
 
-Dates are English whatever the system's language: `Jan 15`, and `14:05` with 24 hours (see "Dates"; in Rust `day::written`). Rust's messages start with a small letter and `errorText` makes them a sentence, so they never begin with a path or a name in small letters; a path stands in quotes. What SQLite or the network library says goes to the log, not to the user.
+Dates are in the interface's language: `Jan 15` or `1月15日`, and `14:05` with 24 hours (see "Dates"; notes that EnvForIO writes have the English of `day::written`). Errors from Rust are texts in `locales/` too, whole sentences with a capital; a path stands in quotes. What SQLite or the network library says goes to the log, not to the user.
 
 ## What we do not build ourselves
 

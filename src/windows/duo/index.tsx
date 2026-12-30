@@ -4,7 +4,7 @@
  */
 import type { Root } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
-import '@/i18n'
+import { LanguageRoot } from '@/i18n/LanguageRoot'
 import '@/pages/duo/duo.css'
 import { EditMenu } from '@/components/ui/edit-menu'
 import { queryClient } from '@/lib/query-client'
@@ -27,13 +27,15 @@ export function renderDuo(root: Root, name: string): void {
   root.render(
     <QueryClientProvider client={queryClient}>
       <WidgetRoot>
-        {own ? (
-          <OwnCard card={own} />
-        ) : name === 'duo-card' ? (
-          <Card />
-        ) : (
-          <Capsule />
-        )}
+        <LanguageRoot>
+          {own ? (
+            <OwnCard card={own} />
+          ) : name === 'duo-card' ? (
+            <Card />
+          ) : (
+            <Capsule />
+          )}
+        </LanguageRoot>
         <EditMenu />
       </WidgetRoot>
     </QueryClientProvider>

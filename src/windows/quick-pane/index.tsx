@@ -4,16 +4,16 @@
  * or an idea when switched with Tab.
  */
 import type { Root } from 'react-dom/client'
-import '@/i18n'
+import { LanguageRoot } from '@/i18n/LanguageRoot'
 import QuickPaneApp from '@/components/quick-pane/QuickPaneApp'
 import { EditMenu } from '@/components/ui/edit-menu'
 import '@/quick-pane.css'
 
 export function renderQuickPane(root: Root): void {
   root.render(
-    <>
+    <LanguageRoot>
       <QuickPaneApp />
       <EditMenu />
-    </>
+    </LanguageRoot>
   )
 }

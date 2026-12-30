@@ -3,8 +3,8 @@
 //! (`tray_menu.rs`): the running timer, My Day, quick add, the window, mini
 //! mode and Quit.
 //!
-//! NOTE: Linux keeps a native menu, as its tray sends no click events. Its
-//! labels are plain English constants: it is built before translations load.
+//! NOTE: Linux keeps a native menu, as its tray sends no click events. It is
+//! made anew when the language changes (`reword`).
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::AppHandle;
@@ -62,9 +62,26 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg(target_os = "linux")]
 fn native_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use crate::language::{current, text, Values};
     use tauri::menu::{Menu, MenuItem};
-    let show = MenuItem::with_id(app, "show", "Show EnvForIO", true, None::<&str>)?;
-    let mini = MenuItem::with_id(app, "mini", "Mini mode", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit EnvForIO", true, None::<&str>)?;
+    let language = current(app);
+    let item = |id: &str, key: &str| {
+        let text = text(&language, key, &Values::new());
+        MenuItem::with_id(app, id, text, true, None::<&str>)
+    };
+    let show = item("show", "trayMenu.show")?;
+    let mini = item("mini", "trayMenu.mini")?;
+    let quit = item("quit", "trayMenu.quit")?;
     Menu::with_items(app, &[&show, &mini, &quit])
+}
+
+#[cfg(target_os = "linux")]
+pub fn reword(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("main") else {
+        return;
+    };
+    match native_menu(app) {
+        Ok(menu) => drop(tray.set_menu(Some(menu))),
+        Err(e) => log::warn!("the tray menu keeps its language: {e}"),
+    }
 }

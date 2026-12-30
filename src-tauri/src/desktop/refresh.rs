@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::api::{calendars, feeds};
 use crate::config::AppState;
 use crate::db::backup;
-use crate::errors::{AppError, AppResult};
+use crate::errors::AppResult;
 
 pub const CALENDARS_CHANGED: &str = "calendars-changed";
 pub const FEEDS_CHANGED: &str = "feeds-changed";
@@ -50,10 +50,7 @@ pub fn start(app: &AppHandle) {
 /// noticed only once it is needed.
 fn daily_backup(state: &AppState) -> AppResult<bool> {
     let result = backup::daily(&state.database, Local::now());
-    let failure = result.as_ref().err().map(|e| match e {
-        AppError::Invalid { message } => message.clone(),
-        other => other.to_string(),
-    });
+    let failure = result.as_ref().err().cloned();
     if let Some(why) = &failure {
         log::warn!("backup failed: {why}");
     }

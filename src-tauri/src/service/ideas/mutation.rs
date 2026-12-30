@@ -69,7 +69,7 @@ pub fn update(conn: &mut Connection, id: i64, update: &IdeaUpdate) -> AppResult<
     let title = clean_name(&update.title)?;
     check_date(&update.deadline)?;
     if !(0..=3).contains(&update.priority) {
-        return Err(AppError::invalid("priority is 0-3"));
+        return Err(AppError::fault("priority is 0-3"));
     }
     let tx = conn.transaction()?;
     let changed = tx.execute(

@@ -11,7 +11,7 @@ use crate::errors::{AppError, AppResult};
 use crate::service::papers::query as papers;
 
 pub fn gone() -> AppError {
-    AppError::invalid("this item is no longer in Zotero")
+    AppError::refused("error.zotero.itemGone")
 }
 
 /// The last reading; None when not connected.
@@ -226,7 +226,7 @@ pub fn pdf_key(conn: &Connection, key: &str) -> AppResult<String> {
     )
     .optional()?
     .ok_or_else(gone)?
-    .ok_or_else(|| AppError::invalid("this item has no PDF in Zotero"))
+    .ok_or_else(|| AppError::refused("error.zotero.noPdf"))
 }
 
 /// By name; the page puts them under their parents.

@@ -25,7 +25,7 @@ fn load(conn: &Connection) -> AppResult<Option<CardRequest>> {
 
 fn save(conn: &Connection, request: &CardRequest) -> AppResult<()> {
     let json = serde_json::to_string(request)
-        .map_err(|e| AppError::invalid(format!("The request could not be kept: {e}")))?;
+        .map_err(|e| AppError::fault(format!("The request could not be kept: {e}")))?;
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -54,15 +54,13 @@ pub fn ask(
     now: i64,
 ) -> AppResult<CardRequest> {
     if !(1..=MOST_CARDS).contains(&wish.count) {
-        return Err(AppError::invalid("Ask for 1 to 64 GPUs."));
+        return Err(AppError::refused("error.gpus.count"));
     }
     if wish
         .memory_gb
         .is_some_and(|gb| !(1..=MOST_MEMORY).contains(&gb))
     {
-        return Err(AppError::invalid(
-            "Ask for 1 to 1024 GB of memory, or leave it empty.",
-        ));
+        return Err(AppError::refused("error.gpus.memory"));
     }
     let request = CardRequest {
         wish,

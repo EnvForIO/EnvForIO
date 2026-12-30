@@ -8,6 +8,7 @@ import type { Conference, Idea } from '@/lib/tauri-bindings'
 import { findVenue, nextRound } from '@/pages/conferences/deadline'
 import { daysTo, parseDate } from '@/pages/tasks/dates'
 import { isPastDeadlines } from './status'
+import { inRow } from '@/i18n/words'
 
 /** What the words depend on beside the idea. */
 export interface Around {
@@ -53,7 +54,7 @@ export function whenOf(idea: Idea, around: Around, t: TFunction): When | null {
         ? t('ideas.dueToday')
         : t('ideas.daysLeft', { count: days })
   return {
-    text: [round?.name ?? venue, left].filter(Boolean).join(', '),
+    text: inRow(round?.name ?? venue, left),
     urgency: days < 0 ? 'late' : days <= SOON ? 'soon' : null,
   }
 }
@@ -96,7 +97,7 @@ export function listLine(
     const isSaid = where !== undefined && idea.status === 'Submitted'
     const text = [!isSaid && t(`ideas.status.${idea.status}`), due?.text]
     return {
-      when: { text: text.filter(Boolean).join(', '), urgency: null },
+      when: { text: inRow(...text), urgency: null },
       news: null,
     }
   }

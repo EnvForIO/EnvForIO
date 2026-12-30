@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::errors::AppError;
+
 use crate::domain::notes::context::TextPart;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -19,7 +21,7 @@ pub struct NotesState {
     /// The folder in use; None until one was chosen.
     pub folder: Option<NotesFolder>,
     /// Why it cannot be read now, e.g. its drive is not connected.
-    pub problem: Option<String>,
+    pub problem: Option<AppError>,
     /// The texts are being read the first time: search is not complete yet.
     pub reading: bool,
     /// The note that was in use last.
@@ -95,7 +97,7 @@ pub struct NoteStatus {
     /// The file has something new, by another program or a rename: open the
     /// note again to show it.
     pub is_outdated: bool,
-    pub problem: Option<String>,
+    pub problem: Option<AppError>,
     /// The note that holds what another program wrote meanwhile.
     pub other_version: Option<String>,
 }

@@ -75,12 +75,12 @@ pub fn restore(path: &Path, backup: &Backup, now: DateTime<Local>) -> AppResult<
     let flushed = fs::OpenOptions::new().write(true).open(side.path());
     flushed
         .and_then(|f| f.sync_all())
-        .map_err(|e| failed("the backup could not be copied", &e))?;
+        .map_err(|e| failed("error.rescue.copy", &e))?;
 
     let moved = set_aside(path, now)?;
     if let Err(e) = fs::rename(side.path(), path) {
         moved.undo();
-        return Err(failed("the backup could not be put in place", &e));
+        return Err(failed("error.rescue.place", &e));
     }
     Ok(moved.told(Some(backup.made_at)))
 }
@@ -98,8 +98,8 @@ pub fn start_empty(path: &Path, now: DateTime<Local>) -> AppResult<Rescued> {
     Ok(moved.told(None))
 }
 
-fn failed(what: &str, e: &std::io::Error) -> AppError {
-    AppError::invalid(format!("{what}: {e}"))
+fn failed(key: &str, e: &std::io::Error) -> AppError {
+    AppError::refused(key).with("why", e)
 }
 
 struct Moved {
@@ -125,7 +125,7 @@ fn set_aside(path: &Path, now: DateTime<Local>) -> AppResult<Moved> {
         }
         if let Err(e) = fs::rename(&from, &to) {
             moved.undo();
-            return Err(failed("the old database could not be moved aside", &e));
+            return Err(failed("error.rescue.aside", &e));
         }
         moved.files.push((from, to));
     }

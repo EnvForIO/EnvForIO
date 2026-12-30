@@ -40,6 +40,7 @@ import { ProjectDialog } from './ProjectDialog'
 import { ProjectFacts } from './ProjectFacts'
 import { RoundBanner } from './RoundBanner'
 import { tip } from '@/lib/tip'
+import { inRow } from '@/i18n/words'
 
 export function ProjectHeader({ project }: { project: Project }) {
   const { t } = useTranslation()
@@ -170,9 +171,7 @@ function Deadline({ project }: { project: Project }) {
       {...tip(fullDate(project.deadline))}
       className={cn('tabular-nums', days < 0 && !isMet && 'text-destructive')}
     >
-      {[dateWith(t, 'due', project.deadline, today), left]
-        .filter(Boolean)
-        .join(', ')}
+      {inRow(dateWith(t, 'due', project.deadline, today), left)}
     </span>
   )
 }

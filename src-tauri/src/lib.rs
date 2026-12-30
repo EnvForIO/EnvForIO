@@ -14,6 +14,7 @@ mod desktop;
 mod domain;
 mod entity;
 mod errors;
+mod language;
 mod providers;
 mod service;
 mod types;
@@ -81,7 +82,8 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     // Load saved preferences and register the quick pane shortcut
     #[cfg(desktop)]
     {
-        let saved_shortcut = commands::preferences::load_quick_pane_shortcut(app);
+        let saved_shortcut =
+            commands::preferences::read(app).and_then(|saved| saved.quick_pane_shortcut);
         let shortcut_to_register = saved_shortcut
             .as_deref()
             .unwrap_or(DEFAULT_QUICK_PANE_SHORTCUT);

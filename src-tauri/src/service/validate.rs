@@ -9,7 +9,7 @@ use crate::errors::{AppError, AppResult};
 pub fn clean_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(AppError::invalid("the name is empty"));
+        return Err(AppError::refused("error.name.empty"));
     }
     Ok(name.to_string())
 }
@@ -18,7 +18,7 @@ pub fn clean_name(name: &str) -> AppResult<String> {
 pub fn check_date(date: &Option<String>) -> AppResult<()> {
     if let Some(d) = date {
         NaiveDate::parse_from_str(d, "%Y-%m-%d")
-            .map_err(|_| AppError::invalid(format!("not a date: {d}")))?;
+            .map_err(|_| AppError::fault(format!("not a date: {d}")))?;
     }
     Ok(())
 }
@@ -27,7 +27,7 @@ pub fn check_date(date: &Option<String>) -> AppResult<()> {
 pub fn check_time(time: Option<&str>) -> AppResult<()> {
     match time {
         Some(t) if t.len() != 5 || NaiveTime::parse_from_str(t, "%H:%M").is_err() => {
-            Err(AppError::invalid(format!("not a time: {t}")))
+            Err(AppError::fault(format!("not a time: {t}")))
         }
         _ => Ok(()),
     }
@@ -37,8 +37,8 @@ pub fn check_time(time: Option<&str>) -> AppResult<()> {
 pub fn estimate_minutes(text: &Option<String>) -> AppResult<Option<i64>> {
     match text.as_deref().map(str::trim) {
         None | Some("") => Ok(None),
-        Some(t) => parse_minutes(t).map(Some).ok_or_else(|| {
-            AppError::invalid(format!("\"{t}\" is not a time. Write 45m, 2h or 1h30m."))
-        }),
+        Some(t) => parse_minutes(t)
+            .map(Some)
+            .ok_or_else(|| AppError::refused("error.estimate").with("typed", t)),
     }
 }

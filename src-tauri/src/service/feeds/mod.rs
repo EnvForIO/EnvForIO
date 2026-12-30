@@ -26,7 +26,7 @@ fn feed_row(r: &rusqlite::Row) -> rusqlite::Result<Feed> {
         url: r.get(2)?,
         site: r.get(3)?,
         fetched_at: r.get(4)?,
-        error: r.get(5)?,
+        error: r.get::<_, Option<String>>(5)?.map(AppError::from_column),
         unread: r.get(6)?,
     })
 }
@@ -57,7 +57,7 @@ pub fn add(conn: &mut Connection, url: &str, parsed: &ParsedFeed, now_ms: i64) -
         |r| r.get(0),
     )?;
     if taken {
-        return Err(AppError::invalid("this feed is already added"));
+        return Err(AppError::refused("error.feed.twice"));
     }
     let title = if parsed.title.is_empty() {
         url
@@ -124,10 +124,10 @@ pub fn store(conn: &mut Connection, id: i64, parsed: &ParsedFeed, now_ms: i64) -
     Ok(())
 }
 
-pub fn set_error(conn: &Connection, id: i64, error: &str) -> AppResult<()> {
+pub fn set_error(conn: &Connection, id: i64, error: &AppError) -> AppResult<()> {
     conn.execute(
         "UPDATE feeds SET error = ?2 WHERE id = ?1",
-        params![id, error],
+        params![id, error.to_column()],
     )?;
     Ok(())
 }

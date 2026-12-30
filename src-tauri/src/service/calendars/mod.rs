@@ -37,7 +37,7 @@ fn from_row(r: &rusqlite::Row) -> rusqlite::Result<Calendar> {
         color: r.get(3)?,
         is_visible: r.get(4)?,
         fetched_at: r.get(5)?,
-        error: r.get(6)?,
+        error: r.get::<_, Option<String>>(6)?.map(AppError::from_column),
         event_count: r.get(7)?,
         is_busy: r.get(9)?,
     })
@@ -50,7 +50,7 @@ fn check_color(color: &str) -> AppResult<()> {
     if ok {
         Ok(())
     } else {
-        Err(AppError::invalid(format!("not a color: {color}")))
+        Err(AppError::fault(format!("not a color: {color}")))
     }
 }
 
@@ -75,9 +75,7 @@ pub fn get(conn: &Connection, id: i64) -> AppResult<Calendar> {
 /// Subscribes to a feed. webcal:// links are kept as https://.
 pub fn add(conn: &Connection, name: &str, url: &str, color: &str) -> AppResult<Calendar> {
     let name = clean_name(name)?;
-    let url = feed_url(url).ok_or_else(|| {
-        AppError::invalid("the link must start with https://, http:// or webcal://")
-    })?;
+    let url = feed_url(url).ok_or_else(|| AppError::refused("error.calendar.badLink"))?;
     check_color(color)?;
     let taken: bool = conn.query_row(
         "SELECT count(*) > 0 FROM calendars WHERE url = ?1",
@@ -85,7 +83,7 @@ pub fn add(conn: &Connection, name: &str, url: &str, color: &str) -> AppResult<C
         |r| r.get(0),
     )?;
     if taken {
-        return Err(AppError::invalid("this calendar is already here"));
+        return Err(AppError::refused("error.calendar.twice"));
     }
     conn.execute(
         "INSERT INTO calendars (name, url, color, sort_order)
@@ -124,10 +122,10 @@ pub fn remove(conn: &Connection, id: i64) -> AppResult<()> {
 }
 
 /// A failed download: the old events stay, with the reason beside them.
-pub fn set_error(conn: &Connection, id: i64, error: &str) -> AppResult<()> {
+pub fn set_error(conn: &Connection, id: i64, error: &AppError) -> AppResult<()> {
     conn.execute(
         "UPDATE calendars SET error = ?2 WHERE id = ?1",
-        params![id, error],
+        params![id, error.to_column()],
     )?;
     Ok(())
 }
@@ -164,15 +162,12 @@ mod tests {
 
         store(&mut conn, cal.id, &feed(&[("a", 1), ("b", 50)]), "t1").unwrap();
         store(&mut conn, cal.id, &feed(&[("c", 2)]), "t2").unwrap();
-        set_error(&conn, cal.id, "timed out").unwrap();
+        let timed_out = AppError::refused("error.network.timeout");
+        set_error(&conn, cal.id, &timed_out).unwrap();
         let now = get(&conn, cal.id).unwrap();
         assert_eq!(
-            (
-                now.event_count,
-                now.fetched_at.as_deref(),
-                now.error.as_deref()
-            ),
-            (1, Some("t2"), Some("timed out"))
+            (now.event_count, now.fetched_at.as_deref(), now.error),
+            (1, Some("t2"), Some(timed_out))
         );
         let shown = events(&conn, 0, 10_000).unwrap();
         assert_eq!(shown[0].title, "c");

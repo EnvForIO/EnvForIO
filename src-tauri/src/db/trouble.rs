@@ -76,20 +76,16 @@ impl From<std::io::Error> for Trouble {
 
 impl From<AppError> for Trouble {
     fn from(e: AppError) -> Self {
-        let why = match e {
-            AppError::Invalid { message } => message,
-            other => other.to_string(),
-        };
-        Self::new(Kind::Failed, why)
+        Self::new(Kind::Failed, e.message())
     }
 }
 
 impl From<Trouble> for AppError {
     fn from(t: Trouble) -> Self {
-        Self::invalid(match t.kind {
-            Kind::Damaged => format!("the file is damaged ({})", t.why),
-            Kind::Newer => "it was made by a newer EnvForIO".into(),
-            _ => t.why,
-        })
+        match t.kind {
+            Kind::Damaged => Self::refused("error.backups.damaged").with("detail", t.why),
+            Kind::Newer => Self::refused("error.backups.newer"),
+            _ => Self::refused("error.backups.unusable").with("detail", t.why),
+        }
     }
 }

@@ -31,11 +31,20 @@ it('restores the chosen backup only after asking', async () => {
 
 it('says when the daily backup fails, and why', async () => {
   vi.mocked(commands.getBackupProblem).mockResolvedValueOnce({
-    reason: 'the disk is full',
+    reason: {
+      type: 'Refused',
+      said: {
+        key: 'error.backups.save',
+        values: {},
+        words: { why: 'error.why.diskFull' },
+      },
+    },
     newest: null,
   })
   render(<BackupsPane />)
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('daily backup failed: the disk is full')
+  expect(alert).toHaveTextContent(
+    'daily backup failed: The backup was not saved: the disk is full'
+  )
   expect(alert).toHaveTextContent('There is no daily backup yet')
 })

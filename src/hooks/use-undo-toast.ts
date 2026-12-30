@@ -27,7 +27,9 @@ const offerOf = (change: number) => `offer ${change}`
 
 /** What happened, by name: it may be on another page, or long ago. */
 function told(undone: Undone, t: TFunction): string {
-  const { what, outcome, isRedo } = undone
+  const { outcome, isRedo } = undone
+  // Rust names the change in English: "Delete task".
+  const what = t(`undo.what.${undone.what}`, { defaultValue: undone.what })
   const title = names(undone.titles, t)
   if (title === '') return t(isRedo ? 'undo.redone' : 'undo.done', { what })
   switch (outcome) {

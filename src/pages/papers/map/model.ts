@@ -6,6 +6,7 @@ import { lengthOf, LONGEST, titleLines } from '@/components/map/title-lines'
 import type { LibraryMap, MapPaper, MapTarget } from '@/lib/tauri-bindings'
 import { authorsShort } from '../format'
 import type { Years } from './shade'
+import { inRow } from '@/i18n/words'
 
 export type MapSort = 'closeness' | 'year' | 'citedHere'
 export const MAP_SORTS: MapSort[] = ['closeness', 'year', 'citedHere']
@@ -58,10 +59,7 @@ export function labelOrder({ centre, papers, links }: LibraryMap): {
 /** "Lovelace et al., 2020, Leaves" */
 export const bylineOf = (
   paper: Pick<MapPaper, 'authors' | 'year' | 'venue'>
-): string =>
-  [authorsShort(paper.authors), paper.year, paper.venue]
-    .filter(Boolean)
-    .join(', ')
+): string => inRow(authorsShort(paper.authors), paper.year, paper.venue)
 
 /** The papers one cites and those that cite it, as far as they are on the map. */
 export function citations(

@@ -67,7 +67,11 @@ export function whenLabel(e: Span, now = new Date()): string {
   const isOneDay = first.toDateString() === last.toDateString()
   if (e.allDay)
     return isOneDay ? shortDay(first, now) : dayRange(first, last, now)
-  if (isOneDay) return `${shortDay(first, now)}, ${spanLabel(e)}`
+  if (isOneDay)
+    return i18n.t('date.withTime', {
+      day: shortDay(first, now),
+      time: spanLabel(e),
+    })
   return i18n.t('date.range', {
     from: dayAndTime(e.startMs, now.getTime()),
     to: inText(dayAndTime(e.endMs, now.getTime())),

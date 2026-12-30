@@ -13,18 +13,14 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Windows 11's own faces, YaHei for Chinese. Titles take the cut that is
-     drawn for large sizes. */
+  /* Windows 11's own faces. Titles take the cut that is drawn for large
+     sizes. What they lack, Chinese and Japanese, comes from --han. */
   --font-sans:
-    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI',
-    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
-    sans-serif;
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
   --font-title:
-    'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI',
-    'Microsoft YaHei', -apple-system, 'PingFang SC', 'Noto Sans CJK SC',
+    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
     sans-serif;
-  --font-mono:
-    ui-monospace, 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
   --color-frame: var(--frame);
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
@@ -124,6 +120,30 @@
 }
 :root[data-new-theme] :is(*, ::before, ::after) {
   transition: none !important;
+}
+
+/* The same sign is drawn differently in China, Taiwan and Japan, so the faces
+   go by the language of the interface (`lang`, set in i18n/config.ts). */
+:root {
+  --han:
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC';
+  --han-serif: SimSun, 'Noto Serif CJK SC'; /* for mini mode's cards */
+}
+:root:lang(zh-Hant) {
+  --han:
+    'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC',
+    'Noto Sans CJK TC', 'Microsoft YaHei UI';
+  --han-serif: PMingLiU, 'Noto Serif CJK TC';
+}
+:root:lang(ja) {
+  --han:
+    'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP',
+    'Microsoft YaHei UI';
+  --han-serif: 'Yu Mincho', 'Noto Serif CJK JP';
+}
+/* Lines end between words, not in one, as far as the browser knows them. */
+:root:lang(ja) {
+  word-break: auto-phrase;
 }
 
 /* The text size of Preferences, see lib/text-size.ts. */

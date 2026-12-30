@@ -157,6 +157,7 @@ export type {
   RoundRef,
   RunCode,
   RunFilter,
+  Said,
   Sample,
   Score,
   SeenJob,
@@ -201,7 +202,6 @@ export type {
   ZoteroStatus,
   ZoteroTarget,
 } from './bindings'
-
 /**
  * Helper to unwrap a Result type, throwing on error
  */

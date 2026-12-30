@@ -34,7 +34,10 @@ pub async fn find_sentences(
         )
     };
     let done = spawn_blocking(find).await;
-    done.map_err(|e| AppError::invalid(format!("The search stopped, try again: {e}")))?
+    done.map_err(|e| {
+        log::error!("the search stopped: {e}");
+        AppError::refused("error.search")
+    })?
 }
 
 /// Opens a PDF in Zotero at a page (of the file, from 1) or a highlight.
@@ -48,6 +51,6 @@ pub fn open_pdf_at(
     annotation: Option<String>,
 ) -> AppResult<()> {
     let link = place_link(&pdf_key, page, annotation.as_deref())
-        .ok_or_else(|| AppError::invalid("This PDF is no longer in Zotero. Sync to update."))?;
+        .ok_or_else(|| AppError::refused("error.zotero.pdfGone"))?;
     open(&app, &link)
 }

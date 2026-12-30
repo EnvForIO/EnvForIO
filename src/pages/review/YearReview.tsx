@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Wordmark } from '@/components/Wordmark'
-import { monthName } from '@/lib/day-label'
+import { monthName, weekdayName } from '@/lib/day-label'
 import { formatMinutes } from '@/lib/duration'
 import { parseDate } from '@/pages/tasks/dates'
 
@@ -108,7 +108,7 @@ export function YearReview({ offset, open, onOpenChange }: Props) {
             {weekday && weekday.done > 0 && (
               <p>
                 {t('review.bestWeekday', {
-                  day: t(`review.weekday.${weekday.key}`),
+                  day: weekdayName(weekday.key, 'long'),
                 })}
               </p>
             )}

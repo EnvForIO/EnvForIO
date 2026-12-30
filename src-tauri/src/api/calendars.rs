@@ -42,11 +42,11 @@ pub async fn refresh(state: &AppState, only: Option<i64>) -> AppResult<Vec<Calen
                     calendars::set_error(
                         &state.db(),
                         id,
-                        "The link does not lead to a calendar. Copy its ICS link again.",
+                        &AppError::refused("error.calendar.none"),
                     )?;
                 }
             }
-            Err(e) => calendars::set_error(&state.db(), id, &e.to_string())?,
+            Err(e) => calendars::set_error(&state.db(), id, &e)?,
         }
     }
     calendars::list(&state.db())
@@ -127,7 +127,7 @@ async fn apart<T: Send + 'static>(
 ) -> AppResult<T> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| AppError::invalid("The file could not be read. Try it again."))?
+        .map_err(|_| AppError::refused("error.file.unreadable"))?
 }
 
 /// What is in an .ics file. Nothing of it is kept yet.

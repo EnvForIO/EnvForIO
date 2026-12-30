@@ -34,7 +34,5 @@ pub async fn download(url: &str) -> AppResult<(String, ParsedFeed)> {
             }
         }
     }
-    Err(AppError::invalid(
-        "there is no feed at this address. Try the address of the feed itself.",
-    ))
+    Err(AppError::refused("error.feed.none"))
 }

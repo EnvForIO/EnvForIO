@@ -46,17 +46,36 @@ impl Stat {
     }
 }
 
-pub fn failed(what: &str, path: &str, e: &io::Error) -> AppError {
-    let why = match e.kind() {
-        io::ErrorKind::PermissionDenied => {
-            "another program has it open, or EnvForIO may not change it"
-        }
-        io::ErrorKind::NotFound => "it is gone",
-        io::ErrorKind::AlreadyExists => "that name is already used",
-        io::ErrorKind::StorageFull => "the disk is full",
-        _ => return AppError::invalid(format!("could not {what} \"{path}\": {e}")),
-    };
-    AppError::invalid(format!("could not {what} \"{path}\": {why}"))
+/// What was to be done with a file.
+#[derive(Clone, Copy)]
+pub enum Doing {
+    Read,
+    Open,
+    Create,
+    Save,
+    Rename,
+    Write,
+    Relink,
+}
+
+pub fn failed(doing: Doing, path: &str, e: &io::Error) -> AppError {
+    let error = AppError::refused(match doing {
+        Doing::Read => "error.file.read",
+        Doing::Open => "error.file.open",
+        Doing::Create => "error.file.create",
+        Doing::Save => "error.file.save",
+        Doing::Rename => "error.file.rename",
+        Doing::Write => "error.file.write",
+        Doing::Relink => "error.file.relink",
+    })
+    .with("path", path);
+    match e.kind() {
+        io::ErrorKind::PermissionDenied => error.with_words("why", "error.why.inUse"),
+        io::ErrorKind::NotFound => error.with_words("why", "error.why.gone"),
+        io::ErrorKind::AlreadyExists => error.with_words("why", "error.why.nameUsed"),
+        io::ErrorKind::StorageFull => error.with_words("why", "error.why.diskFull"),
+        _ => error.with("why", e), // in the system's words
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -71,15 +90,11 @@ pub fn inside(root: &Path, path: &str) -> AppResult<PathBuf> {
         // `:` also names a hidden stream of a file on Windows.
         let odd = part.is_empty() || part == "." || part == "..";
         if odd || (cfg!(windows) && part.contains(['\\', ':'])) || part.contains('\0') {
-            return Err(AppError::invalid(format!(
-                "\"{path}\" is not in the notes folder"
-            )));
+            return Err(AppError::refused("error.notes.outside").with("path", path));
         }
         full.push(part); // the whole path stays verbatim, also a long one
         if fs::symlink_metadata(&full).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return Err(AppError::invalid(format!(
-                "\"{path}\" leads out of the notes folder"
-            )));
+            return Err(AppError::refused("error.notes.leadsOut").with("path", path));
         }
     }
     Ok(full)
@@ -121,7 +136,7 @@ pub fn list(root: &Path) -> AppResult<Listing> {
             .fold(root.to_path_buf(), |path, part| path.join(part));
         let entries = match fs::read_dir(&full) {
             Ok(entries) => entries,
-            Err(e) if folder.is_empty() => return Err(failed("read", &shown(root), &e)),
+            Err(e) if folder.is_empty() => return Err(failed(Doing::Read, &shown(root), &e)),
             Err(e) => {
                 log::warn!("a folder of notes cannot be read: {e}");
                 continue;
@@ -130,9 +145,7 @@ pub fn list(root: &Path) -> AppResult<Listing> {
         for entry in entries.flatten() {
             count += 1;
             if count > MOST_FILES {
-                return Err(AppError::invalid(
-                    "this folder holds more than 200,000 files, so pick one with only your notes",
-                ));
+                return Err(AppError::refused("error.notes.tooMany"));
             }
             let Ok(name) = entry.file_name().into_string() else {
                 continue; // not a name that could be written in a link

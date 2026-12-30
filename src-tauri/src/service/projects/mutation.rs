@@ -30,17 +30,17 @@ fn check(input: &ProjectInput) -> AppResult<String> {
     let name = clean_name(&input.name)?;
     let hex = input.color.strip_prefix('#').unwrap_or("");
     if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(AppError::invalid(format!("not a color: {}", input.color)));
+        return Err(AppError::fault(format!("not a color: {}", input.color)));
     }
     check_date(&input.start_date)?;
     check_date(&input.deadline)?;
     if let (Some(start), Some(end)) = (&input.start_date, &input.deadline) {
         if start > end {
-            return Err(AppError::invalid("the start date is after the deadline"));
+            return Err(AppError::refused("error.project.startAfterDeadline"));
         }
     }
     if input.buffer_days < 0 {
-        return Err(AppError::invalid("buffer days cannot be negative"));
+        return Err(AppError::fault("buffer days cannot be negative"));
     }
     Ok(name)
 }
@@ -90,7 +90,7 @@ pub fn create(
 ) -> AppResult<Project> {
     let name = check(input)?;
     let template = templates::find(template)
-        .ok_or_else(|| AppError::invalid(format!("no such template: {template}")))?;
+        .ok_or_else(|| AppError::fault(format!("no such template: {template}")))?;
     let defaults;
     let phases = match phases {
         Some(given) => given,
@@ -293,7 +293,7 @@ pub fn add_task(
     query::get(conn, project_id)?;
     if let Some(module_id) = module_id {
         if query::get_module(conn, module_id)?.project_id != project_id {
-            return Err(AppError::invalid("the phase belongs to another project"));
+            return Err(AppError::fault("the phase belongs to another project"));
         }
     }
     let task = tasks::mutation::create(conn, title, tasks::query::TaskView::Tasks, "")?;

@@ -46,5 +46,5 @@ pub fn end_card_request(state: State<'_, AppState>) -> AppResult<()> {
 #[specta::specta]
 pub fn notify_cards_free(app: AppHandle, title: String, body: String) -> AppResult<()> {
     notices::show(&app, notices::Subject::Cards, title, body)
-        .map_err(|e| AppError::invalid(format!("could not show a notification: {e}")))
+        .map_err(|e| AppError::refused("error.notification").with("why", &e))
 }

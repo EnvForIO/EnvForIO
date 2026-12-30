@@ -56,8 +56,8 @@ pub struct Stats {
 const WEEKDAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 pub fn stats(conn: &Connection, period: Period, today: &str, offset: i32) -> AppResult<Stats> {
-    let today = NaiveDate::parse_from_str(today, "%Y-%m-%d")
-        .map_err(|_| AppError::invalid("not a date"))?;
+    let today =
+        NaiveDate::parse_from_str(today, "%Y-%m-%d").map_err(|_| AppError::fault("not a date"))?;
     let (from, to) = bounds(period, today, offset);
     let in_range = |d: NaiveDate| d >= from && d <= to;
     let bucket = |d: NaiveDate| match period {

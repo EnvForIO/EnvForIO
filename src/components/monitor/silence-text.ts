@@ -6,11 +6,10 @@ import { inText, moment } from '@/lib/day-label'
 import { targetId, type Trouble } from './machine'
 import type { MachineReading } from './readings'
 import { whySilent } from './silence'
+import { inRow } from '@/i18n/words'
 
 export const troubleText = (found: Trouble[], t: TFunction): string =>
-  found
-    .map(({ kind, ...what }) => t(`monitor.trouble.${kind}`, what))
-    .join(', ')
+  inRow(...found.map(({ kind, ...what }) => t(`monitor.trouble.${kind}`, what)))
 
 /** Why each machine does not answer, and when it last did. */
 export function useSilence() {

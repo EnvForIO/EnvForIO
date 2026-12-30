@@ -4,6 +4,7 @@
  * click opens its details.
  */
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { usePlaceTask } from '@/api/calendar'
 import type { Task } from '@/lib/tauri-bindings'
 import { tip } from '@/lib/tip'
@@ -40,12 +41,16 @@ export function TaskBlock({
   color: string | undefined // the project's
   style: React.CSSProperties & { height: number }
 }) {
+  const { t } = useTranslation()
   const place = usePlaceTask()
   const deadline = useDeadlineOf(task.id)
   const selectTask = useUIStore(state => state.selectTask)
   const block = useRef<HTMLButtonElement>(null)
   const { start } = taskSpan(task)
-  const time = [task.startTime, task.endTime].filter(Boolean).join(' to ')
+  const time =
+    task.startTime && task.endTime
+      ? t('date.range', { from: task.startTime, to: task.endTime })
+      : task.startTime
 
   useEffect(() => {
     if (followed !== task.id) return

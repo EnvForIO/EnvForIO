@@ -7,7 +7,7 @@
  * the days to come, is behind "Why?" (`WhyToday`).
  */
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useScheduleTasks } from '@/api/calendar'
@@ -74,13 +74,24 @@ export function TodayHours() {
                 {t('plans.tooMuch', { minutes: formatMinutes(hours.tooMuch) })}
               </span>{' '}
               {hours.leftover ? (
-                <>
-                  <MoveRest leftover={hours.leftover} today={line.date} />
-                  {hours.leftover.still > 0 &&
-                    t('plans.stillTooMuch', {
-                      minutes: formatMinutes(hours.leftover.still),
-                    })}
-                </>
+                <Trans
+                  i18nKey={
+                    hours.leftover.still > 0
+                      ? 'plans.moveRestShort'
+                      : 'plans.moveRest'
+                  }
+                  count={hours.leftover.titles.length}
+                  values={{
+                    minutes: formatMinutes(hours.leftover.minutes),
+                    day: dateInText(hours.leftover.date, line.date),
+                    still: formatMinutes(hours.leftover.still),
+                  }}
+                  components={{
+                    move: (
+                      <MoveRest leftover={hours.leftover} today={line.date} />
+                    ),
+                  }}
+                />
               ) : (
                 t(`plans.stays.${hours.stays}`, {
                   day: dateInText(hours.nextDay, line.date),
@@ -106,11 +117,20 @@ export function TodayHours() {
   )
 }
 
-function MoveRest({ leftover, today }: { leftover: Leftover; today: string }) {
+/** The part of the sentence that does it. */
+function MoveRest({
+  leftover,
+  today,
+  children,
+}: {
+  leftover: Leftover
+  today: string
+  children?: React.ReactNode // the words, from the translation
+}) {
   const { t } = useTranslation()
   const scheduleTasks = useScheduleTasks()
   const undo = useUndoAndTell()
-  const { ids, titles, minutes, date } = leftover
+  const { ids, titles, date } = leftover
   const count = titles.length
   const day = dateInText(date, today)
 
@@ -137,7 +157,7 @@ function MoveRest({ leftover, today }: { leftover: Leftover; today: string }) {
       onClick={move}
       className="rounded-sm text-start text-primary hover:underline"
     >
-      {t('plans.moveRest', { count, day, minutes: formatMinutes(minutes) })}
+      {children}
     </button>
   )
 }

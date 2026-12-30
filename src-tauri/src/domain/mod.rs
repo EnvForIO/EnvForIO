@@ -10,6 +10,7 @@ macro_rules! github_repo {
 
 pub mod busy;
 pub mod card_place;
+pub mod clock;
 pub mod conference;
 pub mod day;
 pub mod duration;
@@ -17,6 +18,7 @@ pub mod feed;
 pub mod feedback;
 pub mod find;
 pub mod free_cards;
+pub mod han;
 pub mod ics;
 pub mod job_end;
 pub mod library_map;

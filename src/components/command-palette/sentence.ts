@@ -9,12 +9,11 @@ import { copyText } from '@/lib/copy'
 import { daysBetween, shortDay } from '@/lib/day-label'
 import type { FoundSentence } from '@/lib/tauri-bindings'
 import { authorsShort } from '@/pages/papers/format'
+import { inRow } from '@/i18n/words'
 
 /** "Lindqvist et al., 2024", or the title where nobody is named. */
 export const whoAndWhen = (s: FoundSentence, t: TFunction): string =>
-  [authorsShort(s.authors) || s.title || t('library.untitled'), s.year]
-    .filter(Boolean)
-    .join(', ')
+  inRow(authorsShort(s.authors) || s.title || t('library.untitled'), s.year)
 
 const filePage = (s: FoundSentence) =>
   s.place.type === 'pdf' ? s.place.page : null
@@ -26,7 +25,7 @@ export function pageText(s: FoundSentence, t: TFunction): string {
   return page === null ? '' : t('sentences.filePage', { page })
 }
 
-const joined = (...parts: string[]) => parts.filter(Boolean).join(', ')
+const joined = (...parts: string[]) => inRow(...parts)
 /** "Nov 12", or "today" as it reads within a line. */
 function day(at: string, t: TFunction): string {
   const date = new Date(at.length === 10 ? `${at}T00:00` : at)

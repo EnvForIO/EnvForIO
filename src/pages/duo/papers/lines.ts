@@ -3,6 +3,7 @@
 import type { TFunction } from 'i18next'
 import type { Submission } from '@/lib/tauri-bindings'
 import { dayInText } from '@/pages/submissions/words'
+import { inRow } from '@/i18n/words'
 
 export const LINK =
   'rounded-sm text-xs whitespace-nowrap text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring'
@@ -25,5 +26,5 @@ export const linesOf = (
       }
     : {
         first: s.title,
-        second: [s.venue, s.number].filter(Boolean).join(', '),
+        second: inRow(s.venue, s.number),
       }

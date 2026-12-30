@@ -13,6 +13,7 @@ pub mod notices;
 pub mod refresh;
 pub mod rescue;
 pub mod submissions;
+pub mod titles;
 pub mod tray;
 #[cfg(not(target_os = "linux"))]
 pub mod tray_menu;

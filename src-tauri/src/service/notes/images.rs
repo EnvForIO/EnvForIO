@@ -40,24 +40,24 @@ impl Notes {
     pub fn save_image(&self, note: &str, file: &str, bytes: &[u8]) -> AppResult<String> {
         let (stem, extension) = file.rsplit_once('.').unwrap_or((file, ""));
         if mime(file).is_none() {
-            return Err(AppError::invalid("only images can be put into a note"));
+            return Err(AppError::refused("error.notes.onlyImages"));
         }
         let mut state = self.state();
         let folder = state.folder.as_mut().ok_or_else(super::no_folder)?;
         let assets = inside(&folder.root, ASSETS)?;
-        fs::create_dir_all(&assets).map_err(|e| files::failed("create", ASSETS, &e))?;
+        fs::create_dir_all(&assets).map_err(|e| files::failed(files::Doing::Create, ASSETS, &e))?;
 
         // Browsers call every pasted image "image.png": the time says more.
         let stem = match stem {
             "image" | "" => Local::now().format("image-%Y%m%d-%H%M%S").to_string(),
             stem => stem.replace(' ', "-"),
         };
-        check(&stem).map_err(AppError::invalid)?;
+        check(&stem)?;
         let extension = extension.to_lowercase();
         let stem = unused(&stem, |s| assets.join(format!("{s}.{extension}")).exists());
         let path = join(ASSETS, &format!("{stem}.{extension}"));
         files::write_new(&inside(&folder.root, &path)?, bytes)
-            .map_err(|e| files::failed("save", &path, &e))?;
+            .map_err(|e| files::failed(files::Doing::Save, &path, &e))?;
         // Known at once, so the note can show it before the next look.
         folder.add_file(path.clone());
         Ok(escaped(&path_between(folder_of(note), &path)))
@@ -65,7 +65,7 @@ impl Notes {
 
     /// The image that `path`, as written in the note `note`, leads to.
     pub fn image(&self, note: &str, path: &str) -> AppResult<NoteImage> {
-        let gone = || AppError::invalid("no such image");
+        let gone = || AppError::refused("error.notes.noImage");
         let state = self.state();
         let folder = state.open_folder()?;
         let path = folder.places().written(note, path).ok_or_else(gone)?;

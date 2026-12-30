@@ -11,6 +11,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
         preferences::load_preferences,
         preferences::save_preferences,
+        preferences::get_language,
         notifications::send_native_notification,
         recovery::save_emergency_data,
         recovery::load_emergency_data,

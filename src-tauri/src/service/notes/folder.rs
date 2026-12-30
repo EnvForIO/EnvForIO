@@ -96,7 +96,7 @@ impl Folder {
     pub fn open(path: &Path) -> AppResult<Self> {
         let root = path
             .canonicalize()
-            .map_err(|e| files::failed("open", &path.to_string_lossy(), &e))?;
+            .map_err(|e| files::failed(files::Doing::Open, &path.to_string_lossy(), &e))?;
         let mut folder = Self {
             shown: shown(&root),
             root,
@@ -145,7 +145,7 @@ impl Folder {
                 self.tell_of_copy(&full.with_file_name(name));
                 Ok(())
             }
-            Err(e) => Err(files::failed("save", path, &e)),
+            Err(e) => Err(files::failed(files::Doing::Save, path, &e)),
         }
     }
 
@@ -239,9 +239,9 @@ impl Folder {
 
     /// Remembers what was just written to a note.
     pub fn wrote(&mut self, path: &str, bytes: &[u8]) {
-        let Ok(meta) = inside(&self.root, path)
-            .and_then(|full| fs::metadata(&full).map_err(|e| files::failed("read", path, &e)))
-        else {
+        let Ok(meta) = inside(&self.root, path).and_then(|full| {
+            fs::metadata(&full).map_err(|e| files::failed(files::Doing::Read, path, &e))
+        }) else {
             return; // the next look finds out
         };
         let entry = Entry {
@@ -344,7 +344,7 @@ impl Notes {
             }
 
             let mut state = self.state();
-            let problem = listing.as_ref().err().map(|e| e.message());
+            let problem = listing.as_ref().err().cloned();
             let changed = state.problem != problem;
             let Some(folder) = state.folder.as_mut().filter(|f| f.root == root) else {
                 return false; // another folder is in use now
@@ -378,7 +378,7 @@ impl Notes {
                 self.look_once()
             }
             Err(e) => {
-                let problem = Some(e.message());
+                let problem = Some(e);
                 let news = state.problem != problem;
                 state.problem = problem;
                 news

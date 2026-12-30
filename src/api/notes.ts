@@ -22,6 +22,7 @@ import i18n from '@/i18n/config'
 import {
   commands,
   unwrapResult,
+  type AppError,
   type LinkTarget,
   type MovedNote,
   type NoteStatus,
@@ -32,6 +33,7 @@ import { movedPath, noteName } from '@/lib/note-path'
 import { notesIn } from '@/store/note-row'
 import { useUIStore } from '@/store/ui-store'
 import { errorText } from './papers'
+import { inRow } from '@/i18n/words'
 
 type UI = ReturnType<typeof useUIStore.getState>
 
@@ -113,10 +115,18 @@ export async function afterTyping<T>(run: () => Promise<T>): Promise<T> {
 // ---------------------------------------------------------------------------
 // Reading
 
+/** Why something failed, in words. Not in the query, which keeps them when
+ *  the language changes. */
+const withProblem = <T extends { problem: AppError | null }>(told: T) => ({
+  ...told,
+  problem: told.problem && errorText(told.problem),
+})
+
 export const useNotesState = () =>
   useQuery({
     queryKey: noteKeys.state,
     queryFn: () => commands.getNotesState(),
+    select: withProblem,
   })
 
 export const useNoteTree = () =>
@@ -322,7 +332,7 @@ async function moved(run: () => Promise<MovedNote>): Promise<string> {
   if (result.notRelinked.length > 0)
     toast.warning(
       i18n.t('notes.notRelinked', {
-        notes: result.notRelinked.map(noteName).join(', '),
+        notes: inRow(...result.notRelinked.map(noteName)),
       })
     )
   return result.path

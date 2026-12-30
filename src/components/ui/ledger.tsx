@@ -4,6 +4,7 @@
  * small labels; sections open with their title and space, not a rule.
  */
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 export interface Figure {
@@ -14,10 +15,13 @@ export interface Figure {
 
 /** The figures as one sentence: "a, b, c and d." */
 export function Summary({ items }: { items: Figure[] }) {
+  const { t } = useTranslation()
   return (
     <p className="text-ui text-muted-foreground">
       {items.map((item, i) => {
-        const glue = i === 0 ? '' : i === items.length - 1 ? ' and ' : ', '
+        const isLast = i === items.length - 1
+        const glue =
+          i > 0 && t(isLast ? 'list.lastSeparator' : 'list.separator')
         const body = (
           <>
             <strong className="font-semibold text-foreground tabular-nums">
@@ -43,7 +47,7 @@ export function Summary({ items }: { items: Figure[] }) {
           </Fragment>
         )
       })}
-      .
+      {t('list.end')}
     </p>
   )
 }

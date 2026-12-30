@@ -21,7 +21,7 @@ use crate::service::projects::mutation::{self as projects, PhaseInput, ProjectIn
 use crate::service::projects::query as project_query;
 
 fn json_error(e: serde_json::Error) -> AppError {
-    AppError::invalid(format!("conference data: {e}"))
+    AppError::refused("error.conferences.data").with("why", &e)
 }
 
 /// Replaces the saved list with a fresh download. Projects made from it are kept.
@@ -127,12 +127,12 @@ fn edition(conn: &Connection, key: &str, edition_id: &str) -> AppResult<(String,
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?
-        .ok_or_else(|| AppError::invalid(format!("no conference {key}")))?;
+        .ok_or_else(|| AppError::fault(format!("no conference {key}")))?;
     let editions: Vec<Edition> = serde_json::from_str(&editions).map_err(json_error)?;
     let edition = editions
         .into_iter()
         .find(|e| e.id == edition_id)
-        .ok_or_else(|| AppError::invalid(format!("no edition {edition_id}")))?;
+        .ok_or_else(|| AppError::fault(format!("no edition {edition_id}")))?;
     Ok((title, edition))
 }
 
@@ -179,13 +179,13 @@ fn create_once(
     let stage = edition
         .stages
         .get(round.stage as usize)
-        .ok_or_else(|| AppError::invalid("this submission round is no longer on the list"))?;
+        .ok_or_else(|| AppError::refused("error.conferences.roundGone"))?;
     let deadline = stage
         .deadline_at
         .and_then(local_day)
-        .ok_or_else(|| AppError::invalid("this deadline is not announced yet"))?;
+        .ok_or_else(|| AppError::refused("error.conferences.noDeadline"))?;
     if deadline.as_str() < today {
-        return Err(AppError::invalid("this deadline has passed"));
+        return Err(AppError::refused("error.conferences.passed"));
     }
     // ccfddl decides the deadline, whatever the dialog showed.
     let input = ProjectInput {
@@ -245,7 +245,7 @@ pub fn project_round(conn: &Connection, project_id: i64) -> AppResult<Option<Pro
                 stage,
             }))
         }
-        Err(AppError::Invalid { .. }) => Ok(None),
+        Err(AppError::Refused { .. }) => Ok(None),
         Err(e) => Err(e),
     }
 }

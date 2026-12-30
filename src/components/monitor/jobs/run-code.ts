@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next'
 import { inText, moment } from '@/lib/day-label'
 import type { JobRecord, RunCode } from '@/lib/tauri-bindings'
 import { duration } from '../format'
+import { inRow } from '@/i18n/words'
 
 /** Of a run in Monitor that nothing follows there is no more than this. */
 export type CodeOf = Pick<JobRecord, 'code' | 'startedAt' | 'commitBefore'>
@@ -30,7 +31,7 @@ export function codeText(
 ): string {
   const commit = shortCommit(code.commit)
   const isLate = code.readAt - startedAt >= LATE_MS
-  return [
+  return inRow(
     code.branch
       ? t('monitor.code.on', { commit, branch: cut(code.branch) })
       : commit,
@@ -39,10 +40,8 @@ export function codeText(
       ? t('monitor.code.unknown')
       : code.changed > 0 && t('monitor.code.changed', { count: code.changed }),
     (isLate || withTime) &&
-      t('monitor.code.asOf', { at: inText(moment(code.readAt)) }),
-  ]
-    .filter(Boolean)
-    .join(', ')
+      t('monitor.code.asOf', { at: inText(moment(code.readAt)) })
+  )
 }
 
 export function changesText(code: RunCode, t: TFunction): string {

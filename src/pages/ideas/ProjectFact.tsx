@@ -23,6 +23,7 @@ import type { Health } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import { FACT, type FactProps } from './fact'
+import { startSmall } from '@/i18n/words'
 
 const NONE = 'none'
 
@@ -69,7 +70,8 @@ export function ProjectFact({ idea, isAsked, onLeave }: FactProps) {
               {project.name}
               {tone !== undefined && (
                 <span className={cn(tone)}>
-                  , {t(`plans.health.${health as Health}`).toLowerCase()}
+                  {t('list.separator')}
+                  {startSmall(t(`plans.health.${health as Health}`))}
                 </span>
               )}
             </span>

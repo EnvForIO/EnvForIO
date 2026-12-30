@@ -1,0 +1,6 @@
+{
+  "en": { "name": "English", "ready": true },
+  "zh-Hans": { "name": "简体中文", "ready": false },
+  "zh-Hant": { "name": "繁體中文", "ready": false },
+  "ja": { "name": "日本語", "ready": false }
+}

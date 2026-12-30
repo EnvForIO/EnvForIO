@@ -176,7 +176,7 @@ fn a_read_only_note_is_not_replaced() {
     assert_eq!(bench.read("n.md"), "old");
     let status = bench.notes.status(session).unwrap();
     assert_eq!(status.saving, NoteSaving::Failed);
-    assert!(status.problem.unwrap().contains("read-only"));
+    assert!(status.problem.unwrap().message().contains("read-only"));
     // The others go on; this one can be deleted, but not lose its draft.
     bench.notes.create("", Some("m")).unwrap();
     assert!(bench.notes.rename("n.md", "o").is_err());

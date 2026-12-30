@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
 
 const USER_AGENT: &str = concat!(
     "EnvForIO/",
@@ -38,15 +38,12 @@ pub fn network(e: reqwest::Error) -> AppError {
     // to a public bug report.
     let e = e.without_url();
     log::warn!("network error: {e}");
-    AppError::network(match e.status() {
-        Some(status) if status.as_u16() == 404 => {
-            "there is nothing at this address (error 404)".into()
-        }
-        Some(status) => format!("the site answered with error {}", status.as_u16()),
-        None if e.is_timeout() => "the site took too long to answer. Try again later.".into(),
-        None if e.is_connect() => {
-            "could not reach the site. Check your internet connection and the address.".into()
-        }
-        None => "the site's answer could not be read. Try again later.".to_string(),
-    })
+    let said = match e.status() {
+        Some(status) if status.as_u16() == 404 => Said::new("error.network.notFound"),
+        Some(status) => Said::new("error.network.status").with("status", status.as_u16()),
+        None if e.is_timeout() => Said::new("error.network.timeout"),
+        None if e.is_connect() => Said::new("error.network.unreachable"),
+        None => Said::new("error.network.unreadable"),
+    };
+    AppError::Network { said }
 }

@@ -26,6 +26,7 @@ import { GpuTile } from './GpuTile'
 import { Heatmap } from './Heatmap'
 import { CpuTile, StorageTile } from './SystemTiles'
 import { tip } from '@/lib/tip'
+import { inRow } from '@/i18n/words'
 
 const NO_HISTORY: never[] = []
 
@@ -57,13 +58,11 @@ export function Detail({
   const [reading] = useReadings([target])
   const isOld = !reading?.answered
   const why = whySilent(error, target, t)
-  const spec = [
+  const spec = inRow(
     now && now.gpus.length > 0 ? gpuSummary(now.gpus) : null,
     info?.cpuBrand,
-    info?.os,
-  ]
-    .filter(Boolean)
-    .join(', ')
+    info?.os
+  )
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,7 +90,9 @@ export function Detail({
             status={reading?.state ?? 'connecting'}
             text={
               now && reading?.state === 'attention'
-                ? `${t('monitor.status.attention')}: ${troubleText(troubles(now), t)}`
+                ? t('monitor.attention', {
+                    what: troubleText(troubles(now), t),
+                  })
                 : undefined
             }
           />

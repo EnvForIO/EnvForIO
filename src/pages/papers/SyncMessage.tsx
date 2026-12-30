@@ -8,6 +8,7 @@ import { Banner } from '@/components/ui/banner'
 import type { ZoteroStatus } from '@/lib/tauri-bindings'
 import { useLibraryStore } from '@/store/library-store'
 import { SyncProblem } from './SyncProblem'
+import { inRow } from '@/i18n/words'
 
 function Band({
   children,
@@ -50,7 +51,7 @@ export function SyncMessage({ status }: { status: ZoteroStatus }) {
       <Band onDismiss={dismiss}>
         <div role="status" className="flex min-w-0 flex-col gap-0.5">
           <p className="font-medium text-pretty">
-            {t('zotero.behind', { names: outcome.behind.join(', ') })}
+            {t('zotero.behind', { names: inRow(...outcome.behind) })}
           </p>
           <p className="text-muted-foreground">{t('zotero.behindHelp')}</p>
         </div>

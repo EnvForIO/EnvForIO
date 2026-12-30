@@ -112,14 +112,10 @@ pub fn update(conn: &Connection, id: i64, update: &TaskUpdate) -> AppResult<Task
 pub fn set_project(conn: &Connection, id: i64, project: Option<i64>) -> AppResult<Task> {
     let task = query::get(conn, id)?;
     if task.parent_id.is_some() {
-        return Err(AppError::invalid(
-            "a subtask stays in the project of its task",
-        ));
+        return Err(AppError::refused("error.task.subtaskProject"));
     }
     if task.idea_id.is_some() {
-        return Err(AppError::invalid(
-            "a task of an idea stays in the project of the idea",
-        ));
+        return Err(AppError::refused("error.task.ideaProject"));
     }
     if let Some(project) = project {
         projects::query::get(conn, project)?;
@@ -256,7 +252,7 @@ pub fn add_subtask(
     let minutes = estimate_minutes(estimate)?;
     let parent = query::get(conn, parent_id)?;
     if parent.parent_id.is_some() {
-        return Err(AppError::invalid("a subtask cannot have subtasks"));
+        return Err(AppError::refused("error.task.subtaskOfSubtask"));
     }
     let bottom: f64 = conn.query_row(
         "SELECT coalesce(max(sort_order), 0) + 1 FROM tasks WHERE parent_id = ?1",

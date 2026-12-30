@@ -37,7 +37,7 @@ function Problem({ problem }: { problem: BackupProblem }) {
   return (
     <div role="alert" className="text-sm text-destructive">
       {problem.reason !== null && (
-        <p>{t('backups.failed', { why: problem.reason })}</p>
+        <p>{t('backups.failed', { why: errorText(problem.reason) })}</p>
       )}
       <p>
         {problem.newest === null

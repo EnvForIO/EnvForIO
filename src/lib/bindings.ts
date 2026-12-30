@@ -8,11 +8,7 @@
 
 
 export const commands = {
-/**
- * Loads user preferences from disk.
- * Returns default preferences if the file doesn't exist.
- */
-async loadPreferences() : Promise<Result<AppPreferences, string>> {
+async loadPreferences() : Promise<Result<AppPreferences, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("load_preferences") };
 } catch (e) {
@@ -24,13 +20,19 @@ async loadPreferences() : Promise<Result<AppPreferences, string>> {
  * Saves user preferences to disk.
  * Uses atomic write (temp file + rename) to prevent corruption.
  */
-async savePreferences(preferences: AppPreferences) : Promise<Result<null, string>> {
+async savePreferences(preferences: AppPreferences) : Promise<Result<null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("save_preferences", { preferences }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * The language every window shows: "zh-Hans". The one chosen, or the system's.
+ */
+async getLanguage() : Promise<string> {
+    return await TAURI_INVOKE("get_language");
 },
 /**
  * Sends a native system notification.
@@ -2511,17 +2513,22 @@ export type AppError =
  */
 { type: "NotFound"; what: string; id: number } | 
 /**
- * The input breaks a rule, e.g. an empty title.
+ * What was asked for breaks a rule, or something stands in its way.
  */
-{ type: "Invalid"; message: string } | 
+{ type: "Refused"; said: Said } | 
 /**
  * A lookup or download failed (offline, timeout, server error).
  */
-{ type: "Network"; message: string } | 
+{ type: "Network"; said: Said } | 
 /**
  * SQLite failed. Its own words are in the log, not in the message.
  */
-{ type: "Database"; message: string }
+{ type: "Database"; said: Said } | 
+/**
+ * TODO: English in every language. Only `service/undo` and
+ * `service/submissions` still use it, and errors saved by older versions.
+ */
+{ type: "Invalid"; message: string }
 /**
  * Application preferences that persist to disk.
  * Only contains settings that should be saved between sessions.
@@ -2563,9 +2570,9 @@ export type BackupKind = "daily" | "update" | "restore"
 /**
  * Why the daily copies cannot be relied on.
  */
-export type BackupProblem = { reason: string | null; newest: number | null }
+export type BackupProblem = { reason: AppError | null; newest: number | null }
 export type Bucket = { key: string; done: number; minutes: number }
-export type Calendar = { id: number; name: string; url: string; fileName: string | null; color: string; isVisible: boolean; isBusy: boolean; fetchedAt: string | null; error: string | null; eventCount: number }
+export type Calendar = { id: number; name: string; url: string; fileName: string | null; color: string; isVisible: boolean; isBusy: boolean; fetchedAt: string | null; error: AppError | null; eventCount: number }
 export type CalendarEvent = { id: number; calendarId: number; color: string; title: string; location: string; startMs: number; endMs: number; allDay: boolean; taskId: number | null }
 export type CalendarImport = { name: string; fileName: string; color: string; isBusy: boolean; ics: string; 
 /**
@@ -2660,7 +2667,7 @@ export type EventTask = { key: string; title: string; note: string; date: string
 export type Export = { title: string; rows: ExportRow[] }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Range"; from: string; to: string } | { kind: "Project"; id: number }
-export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: string | null; unread: number }
+export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: AppError | null; unread: number }
 export type FeedItem = { id: number; feedId: number; feedTitle: string; title: string; link: string; author: string; summary: string; image: string | null; dateMs: number; isRead: boolean; taskId: number | null }
 /**
  * A file Zotero can open in its reader.
@@ -3027,7 +3034,7 @@ path: string; saving: NoteSaving;
  * The file has something new, by another program or a rename: open the
  * note again to show it.
  */
-isOutdated: boolean; problem: string | null; 
+isOutdated: boolean; problem: AppError | null; 
 /**
  * The note that holds what another program wrote meanwhile.
  */
@@ -3079,7 +3086,7 @@ folder: NotesFolder | null;
 /**
  * Why it cannot be read now, e.g. its drive is not connected.
  */
-problem: string | null; 
+problem: AppError | null; 
 /**
  * The texts are being read the first time: search is not complete yet.
  */
@@ -3260,6 +3267,18 @@ export type RunFilter = { search: string; idea: number | null; outcome: Outcome 
  */
 keep: number | null }
 export type RunningTimer = { taskId: number; title: string; startedAt: string }
+/**
+ * A text of `locales/en.json` by its key.
+ */
+export type Said = { key: string; 
+/**
+ * `{{path}}` in the text and what stands there, as it is.
+ */
+values: Partial<{ [key in string]: string }>; 
+/**
+ * The same for a value that is a text too, by its key: "it is gone".
+ */
+words: Partial<{ [key in string]: string }> }
 /**
  * One second's readings. Network traffic and the machine's whole process
  * list are not read; GPU programs are.

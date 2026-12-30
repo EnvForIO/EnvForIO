@@ -69,7 +69,12 @@ export function StatsPage() {
           </Button>
           {stats ? (
             <span
-              {...tip(`${fullDate(stats.from)} to ${fullDate(stats.to)}`)}
+              {...tip(
+                t('date.range', {
+                  from: fullDate(stats.from),
+                  to: fullDate(stats.to),
+                })
+              )}
               className="min-w-44 text-center font-medium tabular-nums"
             >
               {dayRange(

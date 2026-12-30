@@ -7,11 +7,14 @@
  * reported to the guard in index.html, which reloads once, then says so.
  */
 import ReactDOM from 'react-dom/client'
+import { startLanguage } from './i18n/start'
 import { disableBrowserMenu } from './lib/browser-menu'
+import { quietWhileComposing } from './lib/keys'
 import { startTextSize } from './lib/text-size'
 
 disableBrowserMenu()
 startTextSize()
+quietWhileComposing()
 
 const windowName =
   new URLSearchParams(window.location.search).get('window') ?? 'main'
@@ -28,22 +31,27 @@ async function mount(): Promise<void> {
     const { installBrowserMock } = await import('./dev/browser-mock')
     installBrowserMock()
   }
+  const language = startLanguage() // beside the window's code, not after it
   if (/^(duo|card)-/.test(windowName)) {
     const { renderDuo } = await import('./windows/duo')
+    await language
     renderDuo(root, windowName)
     return
   }
   if (windowName === 'quick-pane') {
     const { renderQuickPane } = await import('./windows/quick-pane')
+    await language
     renderQuickPane(root)
     return
   }
   if (windowName === 'tray-menu') {
     const { renderTrayMenu } = await import('./windows/tray-menu')
+    await language
     renderTrayMenu(root)
     return
   }
   const { renderMain } = await import('./windows/main')
+  await language
   renderMain(root)
 }
 

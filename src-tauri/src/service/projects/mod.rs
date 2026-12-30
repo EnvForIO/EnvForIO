@@ -56,7 +56,7 @@ mod tests {
             .all(|(_, end)| end.is_none()));
         assert!(matches!(
             mutation::create(&conn, &input("x"), "nope", None),
-            Err(AppError::Invalid { .. })
+            Err(AppError::Refused { .. })
         ));
     }
 

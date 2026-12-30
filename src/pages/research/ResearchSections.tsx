@@ -20,6 +20,7 @@ import { NO_FILTER, STATUS_COLOR } from '@/pages/ideas/status'
 import { stepText } from '@/pages/ideas/steps'
 import { daysTo, fullDate, shortDate } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
+import { inRow } from '@/i18n/words'
 
 export function Empty({ text }: { text: string }) {
   return <p className="py-2 text-sm text-muted-foreground">{text}</p>
@@ -35,7 +36,7 @@ function When({ date, today }: { date: string; today: string }) {
     days < 0
       ? t('research.overdue', { count: -days })
       : days > 1 && t('research.daysLeft', { count: days })
-  const full = [fullDate(date), away].filter(Boolean).join(', ')
+  const full = inRow(fullDate(date), away)
   return (
     <time
       dateTime={date}

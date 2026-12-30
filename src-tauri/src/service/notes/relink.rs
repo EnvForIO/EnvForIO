@@ -64,15 +64,10 @@ impl State {
         // Its text would go to the old path.
         let mut sessions = self.sessions.iter();
         if let Some(s) = sessions.find(|s| s.is_pending() && is_within(&s.path, from)) {
-            return Err(AppError::invalid(format!(
-                "\"{}\" has text that is not saved yet. Try again when it is.",
-                s.path
-            )));
+            return Err(AppError::refused("error.notes.unsaved").with("path", &s.path));
         }
         if folder.is_broken(from) {
-            return Err(AppError::invalid(format!(
-                "\"{from}\" is still being saved. Try again in a moment."
-            )));
+            return Err(AppError::refused("error.notes.saving").with("path", from));
         }
         let mut result = MovedNote {
             path: to.clone(),
@@ -127,13 +122,15 @@ impl State {
                 files: folder.files.iter().cloned().collect(),
                 to_update,
             };
-            record
-                .save(app_data)
-                .map_err(|e| AppError::invalid(format!("could not rename \"{from}\": {e}")))?;
+            record.save(app_data).map_err(|e| {
+                AppError::refused("error.file.rename")
+                    .with("path", from)
+                    .with("why", &e)
+            })?;
         }
         if let Err(e) = files::rename_new(&before, &after) {
             MoveRecord::forget(app_data, &folder.shown);
-            return Err(files::failed("rename", from, &e));
+            return Err(files::failed(files::Doing::Rename, from, &e));
         }
         for session in &mut self.sessions {
             let path = moved.apply(&session.path);
@@ -308,7 +305,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
         return Ok((None, false, None)); // the program is gone: nothing more happens
     }
     let path = &update.path;
-    let fail = |e| files::failed("update the links in", path, &e);
+    let fail = |e| files::failed(files::Doing::Relink, path, &e);
     let full = inside(&folder.root, path)?;
     saving::mend(&folder.safety, &full, To::Old).map_err(fail)?;
     for _ in 0..4 {
@@ -337,9 +334,7 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
             }
         }
     }
-    Err(AppError::invalid(format!(
-        "another program is changing \"{path}\""
-    )))
+    Err(AppError::refused("error.notes.changing").with("path", path))
 }
 
 // ---------------------------------------------------------------------------

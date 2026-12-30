@@ -84,7 +84,7 @@ export function useSavePreferences() {
           preferences,
         })
         toast.error(i18n.t('save.failed', { why: errorText(result.error) }))
-        throw new Error(result.error)
+        throw result.error
       }
 
       rememberStartPage(preferences.start_page ?? 'myDay')

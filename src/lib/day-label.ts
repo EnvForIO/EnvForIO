@@ -6,9 +6,12 @@
  * `inText`. The year is only written when the day is more than about half a
  * year away: nearer, there is only one it can be. (ast-grep keeps
  * `toLocaleDateString` and the like out of everything else.)
+ * Each language has its own form, 'Fri' and 'Dec 27', '周五' and '12月27日':
+ * `Intl` knows most of it, `locales/` how the parts stand together.
  * And the database's 'YYYY-MM-DD' to a Date and back.
  */
 import i18n from '@/i18n/config'
+import { startSmall } from '@/i18n/words'
 
 const HALF_YEAR = 183 // days
 
@@ -27,7 +30,29 @@ export const nextMonday = (d: Date): Date =>
   addDays(d, (8 - d.getDay()) % 7 || 7)
 
 const write = (d: Date, how: Intl.DateTimeFormatOptions): string =>
-  d.toLocaleDateString('en', how)
+  d.toLocaleDateString(i18n.language, how)
+
+/** A weekday alone: 'Fri', '周五', '金曜日' (a lone '金' is not read as one). */
+const weekday = (d: Date): string =>
+  write(d, { weekday: i18n.language === 'ja' ? 'long' : 'short' })
+
+export const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
+/** The name over a column of a week: 'Mon', '周一', '月'; `tiny` where there is
+ *  hardly any room: 'Mo', '一'; `long` alone: 'Monday', '星期一'. */
+export function weekdayName(
+  day: string, // of WEEK
+  how: 'tiny' | 'short' | 'long' = 'short'
+): string {
+  const d = new Date(2024, 0, 1 + WEEK.findIndex(one => one === day)) // a Monday
+  if (how !== 'tiny') return write(d, { weekday: how })
+  return i18n.language.startsWith('en')
+    ? write(d, { weekday: 'short' }).slice(0, 2)
+    : write(d, { weekday: 'narrow' })
+}
+
+const withTime = (day: string, ms: number): string =>
+  i18n.t('date.withTime', { day, time: clock(ms) })
 
 const isFar = (d: Date, today: Date) =>
   Math.abs(daysBetween(today, d)) > HALF_YEAR
@@ -46,17 +71,17 @@ export function shortDay(d: Date, today: Date): string {
   if (away === 1) return i18n.t('tasks.tomorrow')
   if (away === -1) return i18n.t('tasks.yesterday')
   // Only days to come: of a past one "Fri" would read as the next.
-  if (away > 1 && away < 7) return write(d, { weekday: 'short' })
+  if (away > 1 && away < 7) return weekday(d)
   return monthDay(d, isFar(d, today))
 }
 
-/** 'Sunday, December 27, 2026' */
+/** 'Sunday, December 27, 2026', '2026年12月27日 周日', '2026年12月27日(日)' */
 export const fullDay = (d: Date): string =>
-  write(d, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
+  i18n.t('date.withWeekday', {
+    date: write(d, { month: 'long', day: 'numeric', year: 'numeric' }),
+    weekday: write(d, {
+      weekday: /^(zh|ja)/.test(i18n.language) ? 'short' : 'long',
+    }),
   })
 
 /** 'Dec 27 to Jan 3'; a year both have is written once, at the end. */
@@ -78,7 +103,7 @@ export const monthName = (
 
 /** '15:07'. Times are Unix ms. */
 export const clock = (ms: number, timeZone?: string): string =>
-  new Date(ms).toLocaleTimeString('en', {
+  new Date(ms).toLocaleTimeString('en-GB', {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
@@ -87,7 +112,7 @@ export const clock = (ms: number, timeZone?: string): string =>
 
 /** 'Today, 15:07', 'Dec 27, 15:07' */
 export const dayAndTime = (ms: number, now = Date.now()): string =>
-  `${shortDay(new Date(ms), new Date(now))}, ${clock(ms)}`
+  withTime(shortDay(new Date(ms), new Date(now)), ms)
 
 /** '15:07' for today, else with its day. */
 export const moment = (ms: number, now = Date.now()): string =>
@@ -97,14 +122,14 @@ export const moment = (ms: number, now = Date.now()): string =>
 
 /** 'Sunday, December 27, 2026, 15:07', for tooltips. */
 export const fullMoment = (ms: number): string =>
-  `${fullDay(new Date(ms))}, ${clock(ms)}`
+  withTime(fullDay(new Date(ms)), ms)
 
 /** For the middle of a sentence: 'today', 'yesterday, 15:07', still 'Dec 27'. */
 export const inText = (label: string): string =>
   (['today', 'tomorrow', 'yesterday'] as const).some(word =>
     label.startsWith(i18n.t(`tasks.${word}`))
   )
-    ? label.charAt(0).toLowerCase() + label.slice(1)
+    ? startSmall(label)
     : label
 
 /** 'YYYY-MM-DD' -> a local Date at midnight (not UTC, which would shift the day). */

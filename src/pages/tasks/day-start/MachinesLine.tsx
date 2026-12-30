@@ -20,6 +20,7 @@ import { useMachineLabel } from '@/components/monitor/useMachineLabel'
 import { useJobStore } from '@/store/job-store'
 import { useMonitorStore } from '@/store/monitor-store'
 import { tip } from '@/lib/tip'
+import { inRow } from '@/i18n/words'
 
 const NOTHING = { running: 0, ended: 0, free: 0, at: null }
 
@@ -76,7 +77,7 @@ export function MachinesLine() {
       className="group flex items-baseline gap-2 rounded-sm text-xs text-muted-foreground tabular-nums"
     >
       <span className="inline-block text-primary group-hover:underline first-letter:uppercase">
-        {parts.filter(Boolean).join(', ')}
+        {inRow(...parts)}
       </span>
       {said.at !== null && (
         <span {...tip(fullMoment(said.at))}>

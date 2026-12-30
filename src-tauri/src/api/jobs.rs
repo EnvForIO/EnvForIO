@@ -101,5 +101,5 @@ pub fn note_job(state: State<'_, AppState>, job: SeenJob, aim: String) -> AppRes
 #[specta::specta]
 pub fn notify_job_ended(app: AppHandle, id: i64, title: String, body: String) -> AppResult<()> {
     notices::show(&app, notices::Subject::Job(id), title, body)
-        .map_err(|e| AppError::invalid(format!("could not show a notification: {e}")))
+        .map_err(|e| AppError::refused("error.notification").with("why", &e))
 }

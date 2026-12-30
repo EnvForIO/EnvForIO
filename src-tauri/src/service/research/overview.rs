@@ -81,7 +81,7 @@ const UNFINISHED: &str = "i.status NOT IN ('Done', 'Dropped')";
 
 fn date(text: &str) -> AppResult<NaiveDate> {
     NaiveDate::parse_from_str(text, "%Y-%m-%d")
-        .map_err(|_| AppError::invalid(format!("bad date {text}")))
+        .map_err(|_| AppError::fault(format!("bad date {text}")))
 }
 
 pub fn overview(conn: &Connection, today: &str) -> AppResult<ResearchOverview> {

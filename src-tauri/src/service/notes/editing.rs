@@ -86,7 +86,7 @@ struct Pending {
     text: String,
     first: Instant, // change that is not saved
     last: Instant,
-    failed: Option<(Instant, String)>,
+    failed: Option<(Instant, AppError)>,
 }
 
 impl Session {
@@ -131,7 +131,7 @@ impl Notes {
         }
 
         let full = inside(&root, path)?;
-        let fail = |e| files::failed("open", path, &e);
+        let fail = |e| files::failed(files::Doing::Open, path, &e);
         let mut bytes = Vec::new();
         // Again when the file changes between the two steps.
         for _ in 0..3 {
@@ -161,7 +161,7 @@ impl Notes {
                 size => size,
             };
             if size.map_err(fail)?.len() > LARGEST {
-                return Err(AppError::invalid("this file is too large to edit here"));
+                return Err(AppError::refused("error.notes.tooLarge"));
             }
             bytes = fs::read(&full).map_err(fail)?;
             let mut known = state.sessions.iter().filter(of_path);
@@ -179,9 +179,7 @@ impl Notes {
                 break;
             }
         }
-        let text = decode(&bytes).ok_or_else(|| {
-            AppError::invalid("this file is not UTF-8 text, so EnvForIO cannot open it")
-        })?;
+        let text = decode(&bytes).ok_or_else(|| AppError::refused("error.notes.notUtf8"))?;
         let base = Some(version(&bytes));
 
         // The same text as in the window already: it can stay as it is.
@@ -203,7 +201,7 @@ impl Notes {
         let mut state = self.state();
         state.collect(&self.desk);
         let session = state.sessions.iter_mut().find(|s| s.id == session);
-        let session = session.ok_or_else(|| AppError::invalid("this note is no longer open"))?;
+        let session = session.ok_or_else(|| AppError::refused("error.notes.notOpen"))?;
         session.is_told = true;
         let problem = session.pending.as_ref().and_then(|p| p.failed.as_ref());
         Ok(NoteStatus {
@@ -363,12 +361,8 @@ impl State {
     pub(super) fn append(&mut self, path: &str, text: &str) -> AppResult<String> {
         let folder = self.folder.as_mut().ok_or_else(no_folder)?;
         let full = inside(&folder.root, path)?;
-        let bytes = fs::read(&full).map_err(|e| files::failed("open", path, &e))?;
-        let before = decode(&bytes).ok_or_else(|| {
-            AppError::invalid(
-                "This note is not UTF-8 text. Save it as UTF-8 in another editor first.",
-            )
-        })?;
+        let bytes = fs::read(&full).map_err(|e| files::failed(files::Doing::Open, path, &e))?;
+        let before = decode(&bytes).ok_or_else(|| AppError::refused("error.notes.saveAsUtf8"))?;
         let both = match before.trim_end() {
             "" => text.to_string(),
             before => format!("{before}\n\n{text}"),
@@ -472,7 +466,7 @@ impl Session {
                 Ok(())
             }
             Err(e) => {
-                pending.failed = Some((Instant::now(), e.message()));
+                pending.failed = Some((Instant::now(), e.clone()));
                 Err(e)
             }
         }
@@ -554,9 +548,9 @@ struct Old<'a> {
 /// wrote there meanwhile. If both changed the same place, both are kept: the
 /// text goes to a new note beside it.
 fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Written> {
-    let fail = |e| files::failed("save", path, &e);
+    let fail = |e| files::failed(files::Doing::Save, path, &e);
     if !folder.root.is_dir() {
-        return Err(AppError::invalid("the notes folder cannot be reached"));
+        return Err(AppError::refused("error.notes.unreachable"));
     }
     let full = inside(&folder.root, path)?;
     // Not to be taken for another program's: our own half of a text.

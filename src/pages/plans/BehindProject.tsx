@@ -31,7 +31,10 @@ export function BehindProject({
       task.dueDate !== null &&
       task.dueDate <= today
   ).length
-  const state = t(`plans.isLate.${its.health}`)
+  const state =
+    due > 0
+      ? t(`plans.lateDue.${its.health}`, { count: due })
+      : t(`plans.isLate.${its.health}`)
 
   return (
     <div>
@@ -42,9 +45,7 @@ export function BehindProject({
           className="group flex min-w-0 rounded-sm text-start"
         >
           <span className="truncate group-hover:underline">{project.name}</span>
-          <span className="shrink-0 whitespace-pre">
-            {` ${due > 0 ? t('plans.lateDue', { state, count: due }) : state}`}
-          </span>
+          <span className="shrink-0 whitespace-pre">{` ${state}`}</span>
         </button>
         {its.limit && (
           <button

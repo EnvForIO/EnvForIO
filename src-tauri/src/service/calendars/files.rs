@@ -59,18 +59,14 @@ fn load(source: IcsSource) -> AppResult<(Vec<u8>, String, String)> {
 
 fn too_large() -> AppError {
     let most = MAX_BYTES / 1024 / 1024;
-    AppError::invalid(format!(
-        "The file is larger than {most} MB. Export a shorter time and try again."
-    ))
+    AppError::refused("error.ics.tooLarge").with("most", most)
 }
 
 fn read_file(path: &Path) -> AppResult<Vec<u8>> {
     // The reason without the path: errors can end up in the log.
-    let failed = |e: std::io::Error| AppError::invalid(format!("The file cannot be read: {e}"));
+    let failed = |e: std::io::Error| AppError::refused("error.ics.unreadable").with("why", &e);
     if !std::fs::metadata(path).map_err(failed)?.is_file() {
-        return Err(AppError::invalid(
-            "This is not a file. Paste the whole path of an .ics file.",
-        ));
+        return Err(AppError::refused("error.ics.noFile"));
     }
     let mut bytes = Vec::new();
     let file = std::fs::File::open(path).map_err(failed)?;
@@ -86,9 +82,7 @@ pub fn preview(source: IcsSource, now_ms: i64, today_ms: i64) -> AppResult<IcsPr
     let text = ics::read_bytes(&bytes);
     let feed = read(&text, now_ms);
     if !feed.is_calendar {
-        return Err(AppError::invalid(
-            "This file holds no calendar events. Export it again and try the new one.",
-        ));
+        return Err(AppError::refused("error.ics.empty"));
     }
     let items = items(&feed, today_ms);
     let left_out = items.len().saturating_sub(MOST_ITEMS) as i64;
@@ -210,9 +204,7 @@ pub fn import(conn: &mut Connection, new: &CalendarImport, now_ms: i64) -> AppRe
     check_color(&new.color)?;
     let feed = read(&new.ics, now_ms);
     if !feed.is_calendar {
-        return Err(AppError::invalid(
-            "This file holds no calendar events. Export it again and try the new one.",
-        ));
+        return Err(AppError::refused("error.ics.empty"));
     }
     let tx = conn.transaction()?;
     let id = match new.replaces {

@@ -13,6 +13,7 @@ import type { MonitorTarget } from '@/lib/tauri-bindings'
 import { targetId } from '../machine'
 import { useMachineLabel } from '../useMachineLabel'
 import { QUIET_BUTTON } from './RunMarks'
+import { inRow } from '@/i18n/words'
 
 const KEY = 'monitor-alerts-not-now'
 
@@ -65,7 +66,7 @@ export function AlertsOffer({ servers }: { servers: MonitorTarget[] }) {
           machines:
             offered.length > 2
               ? t('monitor.alerts.servers', { count: offered.length })
-              : offered.map(label).join(', '),
+              : inRow(...offered.map(label)),
         })}
       </span>
       <button

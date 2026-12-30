@@ -39,7 +39,7 @@ pub fn running(conn: &Connection) -> AppResult<Option<RunningTimer>> {
 pub fn start(conn: &Connection, task_id: i64) -> AppResult<RunningTimer> {
     let task = query::get(conn, task_id)?;
     if task.done_at.is_some() {
-        return Err(AppError::invalid("the task is already done"));
+        return Err(AppError::refused("error.timer.taskDone"));
     }
     together(conn, || {
         stop(conn)?;
@@ -55,7 +55,7 @@ pub fn start(conn: &Connection, task_id: i64) -> AppResult<RunningTimer> {
         )?;
         Ok(())
     })?;
-    running(conn)?.ok_or_else(|| AppError::invalid("the timer did not start. Try again."))
+    running(conn)?.ok_or_else(|| AppError::refused("error.timer.notStarted"))
 }
 
 /// Stop the running session, if any, and credit its minutes to the task.

@@ -71,7 +71,7 @@ pub fn list_cards(app: AppHandle) -> Vec<CardState> {
 
 fn no_window(e: tauri::Error) -> AppError {
     log::error!("a card's window: {e}");
-    AppError::invalid("Windows did not open or close the card. Restart EnvForIO, then try again.")
+    AppError::refused("error.card")
 }
 
 /// Take a card out of mini mode into its own window, showing `day`

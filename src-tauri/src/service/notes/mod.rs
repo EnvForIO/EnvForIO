@@ -85,7 +85,7 @@ struct State {
     config: Config,
     root: String, // of `folder`, as people write it
     folder: Option<Folder>,
-    problem: Option<String>, // why there is no folder, or it cannot be read
+    problem: Option<AppError>, // why there is no folder, or it cannot be read
     sessions: Vec<Session>,
     last_session: u32,
     page_open: bool,
@@ -178,11 +178,12 @@ impl Notes {
 
     /// Makes a new folder `name` in `parent` and uses it.
     pub fn create_folder_to_use(&self, parent: &str, name: &str) -> AppResult<()> {
-        crate::domain::notes::name::check(name).map_err(AppError::invalid)?;
+        crate::domain::notes::name::check(name)?;
         let path = Path::new(parent).join(name);
-        std::fs::create_dir_all(parent).map_err(|e| files::failed("create", parent, &e))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| files::failed(files::Doing::Create, parent, &e))?;
         std::fs::create_dir(&path)
-            .map_err(|e| files::failed("create", &path.to_string_lossy(), &e))?;
+            .map_err(|e| files::failed(files::Doing::Create, &path.to_string_lossy(), &e))?;
         self.use_folder(&path.to_string_lossy())
     }
 
@@ -269,7 +270,7 @@ impl State {
 }
 
 fn no_folder() -> AppError {
-    AppError::invalid("the notes folder is not open")
+    AppError::refused("error.notes.noFolder")
 }
 
 fn named(path: &str) -> NotesFolder {

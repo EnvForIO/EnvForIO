@@ -20,6 +20,7 @@ import { useJobStore } from '@/store/job-store'
 import { useUIStore } from '@/store/ui-store'
 import { NoteAbout, PaperAbout, TextAbout } from './PreviewPane'
 import type { Row } from './rows'
+import { inRow } from '@/i18n/words'
 
 const ui = useUIStore.getState
 
@@ -58,7 +59,7 @@ export function taskRow(
     id: `task ${task.id}`,
     icon: SquareCheckIcon,
     title: task.title,
-    byline: [project, when].filter(Boolean).join(', '),
+    byline: inRow(project, when),
     about: createElement(TextAbout, { text: task.note }),
     run: () => ui().openTask(task),
   }
@@ -73,9 +74,7 @@ export const runRow = (
   icon: ActivityIcon,
   title: runTitle(run, t),
   // Without a title the script is in it already.
-  byline: [run.aim ? run.name : '', shortDate(run.date, today)]
-    .filter(Boolean)
-    .join(', '),
+  byline: inRow(run.aim ? run.name : '', shortDate(run.date, today)),
   about: createElement(TextAbout, { text: run.result }),
   run: () => useJobStore.getState().showRun(run.id),
 })

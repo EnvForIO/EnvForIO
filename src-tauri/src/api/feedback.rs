@@ -33,7 +33,7 @@ pub fn log_failed_start(window: WebviewWindow, reason: &str) {
 fn log_dir(app: &AppHandle) -> AppResult<PathBuf> {
     app.path()
         .app_log_dir()
-        .map_err(|e| AppError::invalid(format!("no log folder: {e}")))
+        .map_err(|e| AppError::refused("error.log.none").with("why", &e))
 }
 
 /// Open a new GitHub issue on the bug-report form, with the app version,
@@ -55,7 +55,7 @@ pub fn report_problem(app: AppHandle) -> AppResult<()> {
     );
     app.opener()
         .open_url(url, None::<&str>)
-        .map_err(|e| AppError::invalid(format!("cannot open the browser: {e}")))
+        .map_err(|e| AppError::refused("error.browser").with("why", &e))
 }
 
 /// Show the folder with EnvForIO's log file.
@@ -64,8 +64,8 @@ pub fn report_problem(app: AppHandle) -> AppResult<()> {
 pub fn open_log_folder(app: AppHandle) -> AppResult<()> {
     let dir = log_dir(&app)?;
     std::fs::create_dir_all(&dir)
-        .map_err(|e| AppError::invalid(format!("cannot create {}: {e}", dir.display())))?;
+        .map_err(|e| AppError::refused("error.log.none").with("why", &e))?;
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| AppError::invalid(format!("cannot open the log folder: {e}")))
+        .map_err(|e| AppError::refused("error.log.open").with("why", &e))
 }

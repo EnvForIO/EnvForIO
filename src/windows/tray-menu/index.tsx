@@ -4,7 +4,7 @@
  */
 import type { Root } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
-import '@/i18n'
+import { LanguageRoot } from '@/i18n/LanguageRoot'
 import './tray-menu.css'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { TrayMenu } from '@/components/tray-menu/TrayMenu'
@@ -14,7 +14,9 @@ export function renderTrayMenu(root: Root): void {
   root.render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <TrayMenu />
+        <LanguageRoot>
+          <TrayMenu />
+        </LanguageRoot>
       </ThemeProvider>
     </QueryClientProvider>
   )

@@ -117,7 +117,7 @@ pub async fn open_daily_note(app: AppHandle) -> AppResult<String> {
         let said = days::notes(&state_of.state::<AppState>().db(), &today, &today)?;
         let day: NaiveDate = today
             .parse()
-            .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
+            .map_err(|e| AppError::fault(format!("no date for today: {e}")))?;
         notes.open_day(day, said.first().map_or("", |note| &note.text))
     })
     .await
@@ -132,7 +132,7 @@ pub async fn get_last_note(app: AppHandle) -> AppResult<Option<LastNote>> {
         let began = day_start::began(&state_of.state::<AppState>().db())?;
         let day: NaiveDate = today()
             .parse()
-            .map_err(|e| AppError::invalid(format!("no date for today: {e}")))?;
+            .map_err(|e| AppError::fault(format!("no date for today: {e}")))?;
         Ok(notes.left(began, day))
     })
     .await
@@ -181,7 +181,11 @@ pub async fn reveal_note(app: AppHandle, path: String) -> AppResult<()> {
         handle
             .opener()
             .reveal_item_in_dir(notes.full_path(&path)?)
-            .map_err(|e| AppError::invalid(format!("could not show {path}: {e}")))
+            .map_err(|e| {
+                AppError::refused("error.notes.reveal")
+                    .with("path", &path)
+                    .with("why", &e)
+            })
     })
     .await
 }

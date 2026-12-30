@@ -5,7 +5,9 @@
  * Used by the new-project dialog's conference picker, a conference
  * project's page and an idea's target venue.
  */
+import i18n from '@/i18n/config'
 import { dayAndTime } from '@/lib/day-label'
+import { duration, formatMinutes } from '@/lib/duration'
 import type { Conference, Edition, Stage } from '@/lib/tauri-bindings'
 
 export interface Round {
@@ -33,18 +35,13 @@ export const nextRound = (c: Conference, now: number): Round | null =>
   upcoming(c, now)[0] ?? null
 
 const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
+const DAY = 24 * 60 * MINUTE
 
 /** Time left in two units at most: "12d 4h", "5h 20m", "45m". */
 export function countdown(ms: number): string {
-  if (ms < MINUTE) return '<1m'
-  const d = Math.floor(ms / DAY)
-  const h = Math.floor((ms % DAY) / HOUR)
-  const m = Math.floor((ms % HOUR) / MINUTE)
-  if (d > 0) return `${d}d ${h}h`
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
+  if (ms < MINUTE) return i18n.t('duration.underMinute')
+  if (ms >= DAY) return duration(ms / 1000)
+  return formatMinutes(Math.floor(ms / MINUTE))
 }
 
 /** Under a week is urgent, under a month is close, anything later is calm. */

@@ -4,6 +4,7 @@ import { XIcon } from '@/components/marks'
 
 import { cn } from '@/lib/utils'
 import { ReturnFocus } from '@/components/ui/return-focus'
+import { Trans } from 'react-i18next'
 
 function Dialog({
   ...props
@@ -70,7 +71,9 @@ const DialogContent = React.forwardRef<
           className="absolute end-4 top-5 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent active:bg-pressed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
         >
           <XIcon />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">
+            <Trans i18nKey="common.close" />
+          </span>
         </DialogPrimitive.Close>
       )}
     </DialogPrimitive.Content>

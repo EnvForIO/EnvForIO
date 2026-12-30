@@ -28,7 +28,7 @@ use tauri::{
 pub use kept::DeskCard;
 
 use self::kept::Kept;
-use super::{duo, monitor::Monitor};
+use super::{duo, monitor::Monitor, titles};
 use crate::domain::card_place::{hides, stand, Place, Screen};
 use crate::domain::menu_position::Rect;
 
@@ -315,7 +315,7 @@ fn open<R: Runtime>(
         label,
         WebviewUrl::App(format!("index.html?window={label}{day}").into()),
     )
-    .title(card.title())
+    .title(titles::of_card(app, card))
     .inner_size(width, height)
     .min_inner_size(LEAST.0, LEAST.1)
     .decorations(false)

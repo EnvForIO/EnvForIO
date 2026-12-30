@@ -28,7 +28,7 @@ pub struct WeekNote {
 
 fn day(text: &str) -> AppResult<NaiveDate> {
     let day = text.parse();
-    day.map_err(|e| AppError::invalid(format!("no date {text}: {e}")))
+    day.map_err(|e| AppError::fault(format!("no date {text}: {e}")))
 }
 
 async fn waiting<T: Send + 'static>(

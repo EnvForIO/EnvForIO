@@ -37,11 +37,11 @@ impl Notes {
             .open_folder()?
             .notes
             .get(path)
-            .ok_or_else(|| AppError::invalid(format!("no note at {path}")))?;
+            .ok_or_else(|| AppError::refused("error.notes.gone").with("path", path))?;
         let body = entry
             .body
             .as_ref()
-            .ok_or_else(|| AppError::invalid("its text cannot be read"))?;
+            .ok_or_else(|| AppError::refused("error.notes.unreadable"))?;
         let changed = entry.stat.modified.map(DateTime::<Local>::from);
         Ok(NotePeek {
             text: beginning(&body.text, heading),

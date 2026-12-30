@@ -18,7 +18,7 @@ use crate::db;
 use crate::db::rescue::Rescued;
 use crate::db::trouble::{Kind, Trouble};
 use crate::entity::task::Task;
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 use crate::service::find::index::{self, Index};
 use crate::service::settings;
 use crate::service::submissions::texts::{self, Texts};
@@ -39,8 +39,8 @@ pub struct AppState {
     db_holder: Mutex<Option<ThreadId>>,
     undo: Mutex<UndoStack>,
     pub started: DateTime<Local>,
-    pub backup_failure: Mutex<Option<String>>, // why the last daily backup failed
-    pub rescued: Mutex<Option<Rescued>>,       // the database was lost at this start; told once
+    pub backup_failure: Mutex<Option<AppError>>, // why the last daily backup failed
+    pub rescued: Mutex<Option<Rescued>>,         // the database was lost at this start; told once
 }
 
 /// A poisoned lock only means another command panicked while it had it; what

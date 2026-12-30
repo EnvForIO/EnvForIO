@@ -9,6 +9,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { CopyButton } from '@/components/CopyButton'
 import type { ZoteroItemDetail } from '@/lib/tauri-bindings'
 import type { ShownPaper } from './shown'
+import { inRow } from '@/i18n/words'
 
 function PageLink({
   label,
@@ -55,10 +56,10 @@ export function PaperProperties({
   found: ZoteroItemDetail | undefined
 }) {
   const { t } = useTranslation()
-  const collections = found?.collections.join(', ') ?? ''
+  const collections = inRow(...(found?.collections ?? []))
   // Of a paper only in My Library it goes without saying.
   const libraries = found?.libraries.some(name => name !== '')
-    ? found.libraries.map(name => name || t('library.mine')).join(', ')
+    ? inRow(...found.libraries.map(name => name || t('library.mine')))
     : ''
   if (!doi && !arxivId && collections + libraries === '') return null
   return (

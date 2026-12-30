@@ -215,7 +215,7 @@ pub fn change(conn: &Connection, id: i64, change: &JobChange) -> AppResult<()> {
             let url = url.trim();
             let is_web = url.starts_with("http://") || url.starts_with("https://");
             if !url.is_empty() && !is_web {
-                return Err(AppError::invalid("a link starts with http:// or https://"));
+                return Err(AppError::refused("error.link"));
             }
             set("link", &url)
         }
