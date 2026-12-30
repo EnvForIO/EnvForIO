@@ -17,8 +17,11 @@ interface NotesUIState {
   /** Whether the list was opened or folded, and in which kind of window: one
    *  where it lies over the notes or not. null: as that window has it. */
   listOpen: { isOpen: boolean; isOver: boolean } | null
+  /** The note whose versions lie over the notes. */
+  historyOf: string | null
 
   setListOpen: (open: NotesUIState['listOpen']) => void
+  setHistoryOf: (path: string | null) => void
   setFolderOpen: (path: string, open: boolean) => void
   openFoldersOf: (paths: string[]) => void
   setCursor: (path: string | null) => void
@@ -38,8 +41,11 @@ export const useNotesStore = create<NotesUIState>()(
       renaming: null,
       search: '',
       listOpen: null,
+      historyOf: null,
 
       setListOpen: open => set({ listOpen: open }, undefined, 'setListOpen'),
+
+      setHistoryOf: path => set({ historyOf: path }, undefined, 'setHistoryOf'),
 
       setFolderOpen: (path, open) =>
         set(
@@ -76,6 +82,7 @@ export const useNotesStore = create<NotesUIState>()(
               [...state.openFolders].map(path => movedPath(path, from, to))
             ),
             cursor: state.cursor && movedPath(state.cursor, from, to),
+            historyOf: state.historyOf && movedPath(state.historyOf, from, to),
           }),
           undefined,
           'follow'
@@ -83,7 +90,13 @@ export const useNotesStore = create<NotesUIState>()(
 
       forget: () =>
         set(
-          { openFolders: new Set(), cursor: null, renaming: null, search: '' },
+          {
+            openFolders: new Set(),
+            cursor: null,
+            renaming: null,
+            search: '',
+            historyOf: null,
+          },
           undefined,
           'forget'
         ),

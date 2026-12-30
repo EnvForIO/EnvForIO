@@ -30,6 +30,7 @@ export function useRowKeys(
   useEffect(() => {
     // Early: the editor has these for its own.
     const onArrow = (e: KeyboardEvent) => {
+      if (stage.current?.closest('[inert]')) return // the versions lie over it
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key] as -1 | 1 | undefined
       if (!by || !e.altKey || !(e.ctrlKey || e.metaKey) || e.shiftKey) return
       e.preventDefault()

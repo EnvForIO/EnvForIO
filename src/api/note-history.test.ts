@@ -31,7 +31,6 @@ function editor(text: string) {
       it.now = next
       return true
     }),
-    focus: vi.fn(),
   }
   return it
 }

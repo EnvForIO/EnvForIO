@@ -29,11 +29,13 @@ export function VersionView({
   path,
   version,
   now,
+  back,
   onRestore,
 }: {
   path: string
   version: NoteVersion
   now: string
+  back: React.ReactNode // to the list, where that is not beside it
   onRestore: (text: string) => Promise<void>
 }) {
   const { t } = useTranslation()
@@ -65,6 +67,7 @@ export function VersionView({
       aria-label={t('noteHistory.version', { when: dayAndTime(version.at) })}
     >
       <header className="history-bar">
+        {back}
         <h2 className="text-ui font-medium">{dayAndTime(version.at)}</h2>
         <Select
           value={compare}

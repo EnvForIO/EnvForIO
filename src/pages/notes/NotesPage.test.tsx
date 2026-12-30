@@ -3,9 +3,17 @@ import { commands } from '@/lib/tauri-bindings'
 import type { NotesState, NoteStatus } from '@/lib/tauri-bindings'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
-import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@/test/test-utils'
 import type { NoteEditorProps } from '@/components/note-editor'
 import { NotesPage } from './NotesPage'
+import { followMove } from './useTreeActions'
 
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
 
@@ -27,11 +35,13 @@ vi.mock('@/lib/tauri-bindings', () => ({
     deleteNote: vi.fn(),
     countNoteFolder: vi.fn(),
     dismissNoteNotices: vi.fn().mockResolvedValue(null),
+    listNoteVersions: vi.fn(),
   },
 }))
 
 // The real one is tested on its own.
 vi.mock('@/components/note-editor', () => ({
+  MarkedNote: () => <p>the note as it is now</p>,
   NoteEditor: ({
     noteKey,
     initialText,
@@ -228,4 +238,67 @@ it('ends an old search when a note is opened another way', () => {
   expect(useNotesStore.getState().search).toBe('budget')
   useUIStore.getState().openNote('a/x.md')
   expect(useNotesStore.getState().search).toBe('')
+})
+
+/** Opens the versions of the note in use, over the notes. */
+async function openHistory() {
+  vi.mocked(commands.editNote).mockResolvedValue(ok(null))
+  vi.mocked(commands.listNoteVersions).mockResolvedValue(
+    ok({
+      versions: [],
+      now: {} as never,
+      sameAsNow: null,
+      problem: null,
+    })
+  )
+  useUIStore.getState().setNotePath('a/x.md')
+  render(<NotesPage />)
+  const text = await screen.findByLabelText('text')
+  act(() => useNotesStore.getState().setHistoryOf('a/x.md'))
+  const list = await screen.findByRole('complementary', {
+    name: 'Version history',
+  })
+  return { text, list }
+}
+const history = () => screen.queryByRole('complementary')
+
+it('shows the versions over all notes, which stay as they are', async () => {
+  const { text, list } = await openHistory()
+  fireEvent.change(text, { target: { value: 'typed, not saved' } })
+  expect(text.closest('[inert]')).not.toBeNull()
+  expect(list.closest('[inert]')).toBeNull()
+  // The keys of the row do not reach it: Escape closes the versions only.
+  act(() => {
+    useUIStore
+      .getState()
+      .openBeside({ kind: 'note', id: 'b.md' }, { kind: 'note', id: 'a/x.md' })
+  })
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(history()).toBeNull()
+  expect(screen.getByLabelText('text')).toBe(text)
+  expect(text).toHaveValue('typed, not saved')
+  expect(text.closest('[inert]')).toBeNull()
+})
+
+it('keeps the versions of a note that is renamed, and not of another', async () => {
+  const { list } = await openHistory()
+  act(() => followMove('a/x.md', 'a/new.md'))
+  expect(history()).toBe(list)
+  await waitFor(() =>
+    expect(commands.listNoteVersions).toHaveBeenLastCalledWith(
+      'a/new.md',
+      expect.anything()
+    )
+  )
+  act(() => useUIStore.getState().openNote('b.md')) // in the tree, or Alt+Left
+  expect(history()).toBeNull()
+  // Back at the first one it is the note again, not its versions.
+  act(() => useUIStore.getState().openNote('a/new.md'))
+  expect(history()).toBeNull()
+})
+
+it('lets go of the versions with the page', async () => {
+  await openHistory()
+  cleanup()
+  expect(useNotesStore.getState().historyOf).toBeNull()
 })

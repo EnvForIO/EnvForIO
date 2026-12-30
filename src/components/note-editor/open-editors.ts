@@ -11,7 +11,6 @@ export interface OpenEditor {
    * Ctrl+Z takes it back in one step. False when the editor is gone.
    */
   put(text: string): boolean
-  focus(): void
 }
 
 const editors = new Map<string, OpenEditor>()

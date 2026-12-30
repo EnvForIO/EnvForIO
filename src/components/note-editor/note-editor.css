@@ -463,6 +463,7 @@
   height: auto;
 }
 .note-reading .cm-content {
+  margin-inline: 0 auto;
   padding-block: 0;
 }
 .note-reading .note-copy {

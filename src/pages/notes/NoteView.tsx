@@ -6,6 +6,7 @@
  * Rust with every change and saved there; this only says how that went.
  */
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -29,8 +30,8 @@ import { useScaled } from '@/hooks/use-scaled'
 import { useWidth } from '@/hooks/use-width'
 import { WIDTHS } from '@/store/layout-store'
 import type { RowThing } from '@/store/note-row'
+import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
-import { NoteHistory } from './history'
 import { LinkedFrom } from './LinkedFrom'
 import { NoteTitle } from './NoteTitle'
 import { NoteTools } from './NoteTools'
@@ -73,7 +74,6 @@ export function NoteView({
   const isNew = useUIStore(state => state.noteFocus === 'title') && isInUse
   const [renaming, setRenaming] = useState<string | null>(null) // a path
   const [isScrolled, setIsScrolled] = useState(false)
-  const [showsHistory, setShowsHistory] = useState(false)
   const isRenaming = renaming === path
   // `note` may still be under the path before: then that name counts.
   const isSaid = note && saysItsName(note.text, noteName(note.path))
@@ -87,6 +87,9 @@ export function NoteView({
 
   const head = useRef<HTMLElement>(null)
   const rename = () => {
+    // From the bar: the versions go, and the field can be reached again.
+    const { historyOf, setHistoryOf } = useNotesStore.getState()
+    if (historyOf !== null) flushSync(() => setHistoryOf(null))
     const field = head.current?.querySelector('textarea')
     if (!field) return setRenaming(path)
     field.focus()
@@ -99,7 +102,7 @@ export function NoteView({
   const onWheel = (e: React.WheelEvent) => {
     const scroller = text.current?.querySelector('.cm-scroller')
     const at = e.target as Element
-    if (!scroller || scroller.contains(at) || showsHistory) return
+    if (!scroller || scroller.contains(at)) return
     const links = at.closest('.linked-from')
     if (links && links.scrollHeight > links.clientHeight) return
     scroller.scrollTop += e.deltaY
@@ -116,7 +119,7 @@ export function NoteView({
       }
       onWheel={onWheel}
       onKeyDown={e => {
-        if (e.key !== 'F2' || showsHistory) return
+        if (e.key !== 'F2') return
         e.preventDefault()
         rename()
       }}
@@ -139,7 +142,7 @@ export function NoteView({
           <NoteTools
             path={path}
             onRename={rename}
-            onHistory={() => setShowsHistory(true)}
+            onHistory={() => useNotesStore.getState().setHistoryOf(path)}
           />
         }
       >
@@ -195,25 +198,6 @@ export function NoteView({
         </div>
         <LinkedFrom path={path} next={next} />
       </div>
-      {showsHistory && (
-        <div
-          className="absolute inset-0 z-10 flex flex-col bg-background empty:hidden"
-          onKeyDown={e => {
-            if (e.key !== 'Escape' || e.defaultPrevented) return
-            if (e.nativeEvent.isComposing) return
-            e.preventDefault() // or the row would close a note
-            setShowsHistory(false)
-          }}
-        >
-          <NoteHistory
-            path={path}
-            onClose={() => {
-              setShowsHistory(false)
-              toText()
-            }}
-          />
-        </div>
-      )}
     </div>
   )
 }

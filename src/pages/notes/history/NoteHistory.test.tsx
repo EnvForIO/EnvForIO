@@ -26,10 +26,12 @@ vi.mock('@/lib/tauri-bindings', () => ({
     findVersionedNote: vi.fn(),
   },
 }))
+const tree = vi.hoisted(() => ({ notes: ['a.md'] }))
 vi.mock('@/api/notes', () => ({
   afterTyping: (run: () => unknown) => run(),
   editorAt: vi.fn(),
   noteImageUrl: (_: string, path: string) => path,
+  useNoteTree: () => ({ data: { folders: [], notes: tree.notes } }),
 }))
 vi.mock('@/components/note-editor', () => ({
   MarkedNote: ({ parts }: { parts: unknown }) => (
@@ -77,7 +79,7 @@ const line = (how: 'Same' | 'Added' | 'Removed', text: string) => ({
   pieces: [{ how: 'Same' as const, text }],
 })
 
-const editor = { now: '', text: () => editor.now, put: vi.fn(), focus: vi.fn() }
+const editor = { now: '', text: () => editor.now, put: vi.fn() }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -111,7 +113,6 @@ beforeEach(() => {
 const show = async (onClose = vi.fn()) => {
   render(
     <>
-      <div data-testid="note" />
       <NoteHistory path="a.md" onClose={onClose} />
       <Toaster />
     </>
@@ -137,8 +138,6 @@ it('lists the versions by day and shows the newest', async () => {
   expect(screen.queryByText('line 1')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /unchanged lines/ }))
   expect(screen.getByText('line 1')).toBeInTheDocument()
-  // Nobody types into the note below it.
-  expect(screen.getByTestId('note')).toHaveAttribute('inert')
 })
 
 it('goes through them with the arrow keys, up to the note itself', async () => {
@@ -155,7 +154,7 @@ it('goes through them with the arrow keys, up to the note itself', async () => {
   press('ArrowUp')
   press('ArrowUp')
   expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
-  expect(screen.getByTestId('note')).not.toHaveAttribute('inert')
+  expect(await screen.findByTestId('page')).toHaveTextContent('text of now')
 })
 
 it('restores the chosen version, and takes that back', async () => {
@@ -164,8 +163,10 @@ it('restores the chosen version, and takes that back', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
   await waitFor(() => expect(editor.now).toBe('text 3'))
   expect(commands.keepNoteVersion).toHaveBeenCalledWith('a.md', 'text of now')
-  // The note is in sight again, with the cursor in it for Ctrl+Z.
-  await waitFor(() => expect(editor.focus).toHaveBeenCalled())
+  // What the note has now is shown, and the keyboard is still here.
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /^Now/ })).toHaveFocus()
+  )
   expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
   await waitFor(() => expect(editor.now).toBe('text of now'))
@@ -195,10 +196,62 @@ it('says so when there is no version, and closes with Escape', async () => {
     ok({ ...listed, versions: [], problem: 'the disk is full' })
   )
   const onClose = await show()
-  expect(screen.getByText(/No version yet/)).toBeInTheDocument()
+  expect(screen.getAllByText(/No version yet/)).toHaveLength(2)
   expect(screen.getByText(/not kept: the disk is full/)).toBeInTheDocument()
-  fireEvent.keyDown(screen.getByRole('button', { name: /^Now/ }), {
-    key: 'Escape',
-  })
+  fireEvent.keyDown(document.body, { key: 'Escape' })
   expect(onClose).toHaveBeenCalled()
+})
+
+it('takes a restore back with Ctrl+Z, and nothing else', async () => {
+  const elsewhere = vi.fn() // where Ctrl+Z undoes the change of a task
+  window.addEventListener('keydown', elsewhere)
+  await show()
+  await screen.findByText('new in 3')
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+  await waitFor(() => expect(editor.now).toBe('text 3'))
+  const now = await screen.findByRole('button', { name: /^Now/ })
+  fireEvent.keyDown(now, { key: 'z', ctrlKey: true })
+  await waitFor(() => expect(editor.now).toBe('text of now'))
+  fireEvent.keyDown(now, { key: 'z', ctrlKey: true })
+  expect(editor.put).toHaveBeenCalledTimes(2)
+  expect(elsewhere).not.toHaveBeenCalled()
+  window.removeEventListener('keydown', elsewhere)
+})
+
+it('goes when another program took the note away', async () => {
+  tree.notes = ['renamed in Explorer.md']
+  const onClose = await show()
+  expect(onClose).not.toHaveBeenCalled()
+  await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 5000 })
+  tree.notes = ['a.md']
+})
+
+it('takes turns in a narrow window, with a way back', async () => {
+  const width = window.innerWidth
+  window.innerWidth = 700
+  const onClose = await show()
+  // The list first; its arrows only move.
+  expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+  const newest = screen.getByRole('button', { name: /Changed by another/ })
+  expect(newest).toHaveFocus()
+  fireEvent.keyDown(newest, { key: 'ArrowDown' })
+  expect(newest).toBeInTheDocument()
+  fireEvent.click(document.activeElement as Element)
+  expect(await screen.findByText('new in 2')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Now/ })).toBeNull()
+  const cross = { name: 'Close the version history' }
+  expect(screen.getByRole('button', cross)).toBeInTheDocument()
+
+  const back = screen.getByRole('button', { name: 'All versions' })
+  expect(back).toHaveFocus()
+  fireEvent.click(back)
+  const chosen = screen.getByRole('button', { name: /taken out/ })
+  expect(chosen).toHaveFocus()
+  // Escape: one step at a time.
+  fireEvent.click(chosen)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalled()
+  window.innerWidth = width
 })

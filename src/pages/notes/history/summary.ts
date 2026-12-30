@@ -3,6 +3,7 @@
  * taken out, 2 table cells changed". These are facts beside each other, each
  * with a text of its own, and no sentence; the commonest come first.
  */
+import { inRow } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import type { Summary } from '@/lib/tauri-bindings'
 
@@ -24,5 +25,5 @@ export function summaryText(summary: Summary, t: TFunction): string {
     t(`noteHistory.summary.${part}`, { count: summary[part] })
   )
   if (parts.length === 0) return t('noteHistory.summary.marks')
-  return parts.join(t('noteHistory.summary.and')) // TODO: inRow of i18n/words
+  return inRow(...parts)
 }

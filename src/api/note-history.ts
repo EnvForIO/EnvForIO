@@ -47,6 +47,7 @@ export function useNoteVersions(path: string) {
       const listed = unwrapResult(await commands.listNoteVersions(path, text))
       return { ...listed, text }
     },
+    placeholderData: keepPreviousData, // while a rename gives it a new path
     staleTime: 0,
     gcTime: 0, // holds the text of a note
     retry: false,

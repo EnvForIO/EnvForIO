@@ -7,6 +7,7 @@
  * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search.
  */
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ListTreeIcon, SquarePenIcon, WaypointsIcon } from 'lucide-react'
 import {
@@ -29,12 +30,14 @@ import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
 import { openGraph } from './graph/graph-store'
+import { NoteHistory } from './history'
 import { NoteSearchField } from './NoteSearchField'
 import { NoteSearchResults } from './NoteSearchResults'
 import { NoteTree } from './NoteTree'
 import { NotesNotices } from './NotesNotices'
 import { NotesWelcome } from './NotesWelcome'
 import { focusInUse } from './row/focus'
+import { keyOf } from './row/keys'
 import { NoteRow } from './row/NoteRow'
 import { useTreeActions } from './useTreeActions'
 import { Banner } from '@/components/ui/banner'
@@ -106,6 +109,47 @@ function useList() {
     }
   }, [isOver, isOpen, setListOpen])
   return { isOver, isOpen, set }
+}
+
+/** The notes side by side, or the versions of one of them over all that. */
+function NotesPlace() {
+  const historyOf = useNotesStore(state => state.historyOf)
+  const setHistoryOf = useNotesStore(state => state.setHistoryOf)
+  const isOpen = historyOf !== null
+
+  // It goes when one goes on with another note, or to another page. A note
+  // that is renamed has its new path in both stores by then.
+  useEffect(() => {
+    if (!isOpen) return
+    const stop = useUIStore.subscribe((now, last) => {
+      const { historyOf } = useNotesStore.getState()
+      if (now.noteRow !== last.noteRow && now.notePath !== historyOf)
+        setHistoryOf(null)
+    })
+    return () => {
+      stop()
+      setHistoryOf(null)
+    }
+  }, [isOpen, setHistoryOf])
+
+  return (
+    <div className="relative isolate flex min-h-0 min-w-0 flex-1">
+      {/* Nobody can type into a note they do not see. */}
+      <div className="isolate flex min-w-0 flex-1" inert={isOpen}>
+        <NoteRow />
+      </div>
+      {historyOf !== null && (
+        <NoteHistory
+          key={keyOf({ kind: 'note', id: historyOf })}
+          path={historyOf}
+          onClose={() => {
+            flushSync(() => setHistoryOf(null))
+            focusInUse() // where the cursor was
+          }}
+        />
+      )}
+    </div>
+  )
 }
 
 function Workspace({
@@ -242,7 +286,7 @@ function Workspace({
             </EmptyState>
           </div>
         ) : (
-          <NoteRow />
+          <NotesPlace />
         )}
       </div>
     </div>

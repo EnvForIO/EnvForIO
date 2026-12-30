@@ -36,6 +36,15 @@ const SCHEMA: &str = "
         summary TEXT                     -- JSON
     );
     CREATE INDEX versions_note ON versions (note, id);";
+/// What EnvForIO wrote last to a note, until it is in a version.
+const SAVED: &str = "
+    CREATE TABLE IF NOT EXISTS saved (
+        root TEXT    NOT NULL,
+        path TEXT    NOT NULL,
+        hash INTEGER NOT NULL,           -- of the text
+        at   INTEGER NOT NULL,           -- Unix ms
+        PRIMARY KEY (root, path)
+    );";
 const OLD_KEPT: Duration = Duration::from_secs(30 * 24 * 3600);
 
 /// The file beside the database at `path`.
@@ -67,6 +76,7 @@ fn set_up(conn: &Connection) -> rusqlite::Result<()> {
             "BEGIN; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;"
         ))?;
     }
+    conn.execute_batch(SAVED)?;
     let health: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
     if health != "ok" {
         return Err(rusqlite::Error::InvalidQuery);

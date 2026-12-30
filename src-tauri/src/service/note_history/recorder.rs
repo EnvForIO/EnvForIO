@@ -37,6 +37,13 @@ pub enum What {
         path: String,
         at: i64,
     },
+    /// EnvForIO wrote this text, and it is in no version yet. If EnvForIO is
+    /// ended before it is, the next start knows whose text it was.
+    Saved {
+        path: String,
+        body: Arc<Body>,
+        at: i64,
+    },
     /// A note that was not there before: maybe a gone one under a new name.
     Came {
         path: String,
@@ -255,6 +262,13 @@ impl Recorder {
             });
             change.last = now;
             note.is_version = false;
+            if by == By::EnvForIO {
+                self.job(What::Saved {
+                    path: path.to_string(),
+                    body: body.clone(),
+                    at: now,
+                });
+            }
         }
         if let Some(note) = self.notes.get_mut(path) {
             note.body = Some(body);

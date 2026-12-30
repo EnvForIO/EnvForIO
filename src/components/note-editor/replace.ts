@@ -31,5 +31,4 @@ export const openEditor = (
     })
     return true
   },
-  focus: () => view.focus(),
 })

@@ -182,6 +182,39 @@ fn a_change_while_closed_is_found_at_the_next_start() {
     assert!(past.versions("b.md").is_empty());
 }
 
+/// Ended at once: a crash, a power cut, the task manager.
+fn kill(past: &mut Past, meanwhile: impl FnOnce(&Bench)) {
+    past.history.round(past.now);
+    meanwhile(&past.bench);
+    past.bench.crash();
+    past.history = history_of(&past.bench, &past.troubles);
+    past.bench.look();
+    past.history.round(past.now);
+}
+
+#[test]
+fn what_envforio_wrote_before_it_was_ended_is_its_own() {
+    let mut past = Past::new(&[("a.md", "one"), ("b.md", "b"), ("c.md", "see [[b]]")]);
+    past.bench.type_in("a.md", "two"); // no pause, so no version
+    past.bench.type_in("b.md", "bb");
+    past.bench.notes.rename("b.md", "d").unwrap(); // writes in c.md, too
+    kill(&mut past, |_| {});
+    let one = [version("one", First), version("two", EnvForIO)];
+    assert_eq!(past.versions("a.md"), one);
+    assert_eq!(past.versions("d.md")[1], version("bb", EnvForIO));
+    assert_eq!(past.versions("c.md")[1], version("see [[d]]", EnvForIO));
+
+    // Somebody else after that: then it is not.
+    past.bench.type_in("a.md", "three");
+    kill(&mut past, |bench| bench.put("a.md", b"theirs"));
+    assert_eq!(past.versions("a.md")[2..], [version("theirs", WhileClosed)]);
+    // Nor when they brought back a text EnvForIO wrote long ago.
+    past.bench.type_in("a.md", "four");
+    past.restart(|bench| bench.put("a.md", b"three"));
+    let last = past.versions("a.md").pop();
+    assert_eq!(last, Some(version("three", WhileClosed)));
+}
+
 #[test]
 fn an_empty_new_note_is_no_version() {
     let mut past = Past::new(&[]);

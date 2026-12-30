@@ -1,40 +1,42 @@
 /*
- * The versions of a note. The pane makes room for the list with a padding, so
- * all that is measured by the pane's width (`cqw`, see pages.css) follows.
+ * The versions of a note, over the notes that are open: they stay below it as
+ * they are. The marks in the page are in note-editor.css.
  */
-.note-pane:has(> .note-history) {
-  --history: clamp(14rem, 24vw, 17.5rem);
-  padding-inline-end: var(--history);
-}
-.note-pane:has(> .note-history) :is(.linked-from, .linked-from-edge) {
-  display: none;
-}
-
-.history-list,
-.history-version {
+.note-history {
   position: absolute;
-  inset-block: 0;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+  border-radius: 0.75rem;
   background: var(--background);
+  animation: history-in var(--move-in) var(--ease-move);
 }
 .history-list {
-  inset-inline-end: 0;
-  width: var(--history);
+  display: flex;
+  flex: 0 0 clamp(14rem, 32%, 17.5rem);
+  flex-direction: column;
+  min-height: 0;
+}
+.history-version + .history-list {
+  border-inline-start: 1px solid var(--border);
+}
+.history-list:first-child {
+  flex: 1; /* its turn */
+}
+.history-rows {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: 0.75rem 0.5rem 1.5rem;
-  border-inline-start: 1px solid var(--border);
-  animation: history-in var(--move-in) var(--ease-move);
+  padding: 0 0.5rem 1.5rem;
 }
 @keyframes history-in {
   from {
     opacity: 0;
-    transform: translateX(8px);
+    transform: translateY(6px);
   }
 }
-[dir='rtl'] .history-list {
-  animation-name: none;
-}
-
 .history-row {
   display: block;
   width: 100%;
@@ -73,12 +75,11 @@
   padding: 1rem 0.5rem 0;
 }
 
-/* A version covers the note, up to the list. */
 .history-version {
-  inset-inline: 0 var(--history);
-  z-index: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-width: 0;
 }
 .history-bar {
   display: flex;

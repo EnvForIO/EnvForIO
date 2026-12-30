@@ -115,6 +115,10 @@ pub fn apply(conn: &Connection, jobs: &[Job]) -> Done<()> {
             What::Version { path, body, at, by } => {
                 add(&tx, root, path, &body.text, *at, *by)?;
             }
+            What::Saved { path, body, at } => {
+                tx.prepare_cached("INSERT OR REPLACE INTO saved VALUES (?1, ?2, ?3, ?4)")?
+                    .execute(params![root, path, hash(&body.text), at])?;
+            }
             What::Moved { from, to } => moved(&tx, root, from, to)?,
             What::Gone { path, at } => gone(&tx, root, path, *at)?,
             What::Came {
@@ -142,6 +146,8 @@ pub fn add(
     at: i64,
     by: VersionBy,
 ) -> Done<Option<i64>> {
+    conn.prepare_cached("DELETE FROM saved WHERE root = ?1 AND path = ?2")?
+        .execute([root, path])?;
     let known = note_at(conn, root, path)?;
     let last = match known {
         Some(note) => newest(conn, note)?,
@@ -213,6 +219,17 @@ fn moved(conn: &Connection, root: &str, from: &str, to: &str) -> Done<()> {
     for (id, path) in &moving {
         stmt.execute(params![id, format!("{to}{}", &path[from.len()..])])?;
     }
+    let saved: Vec<String> = conn
+        .prepare_cached("SELECT path FROM saved WHERE root = ?1")?
+        .query_map([root], |r| r.get(0))?
+        .collect::<Done<_>>()?;
+    for path in saved.iter().filter(|path| is_within(path, from)) {
+        let now = format!("{to}{}", &path[from.len()..]);
+        conn.execute(
+            "UPDATE OR REPLACE saved SET path = ?3 WHERE root = ?1 AND path = ?2",
+            [root, path, &now],
+        )?;
+    }
     Ok(())
 }
 
@@ -221,7 +238,19 @@ fn gone(conn: &Connection, root: &str, path: &str, at: i64) -> Done<()> {
         "UPDATE notes SET gone_at = ?3 WHERE root = ?1 AND path = ?2 AND gone_at IS NULL",
     )?
     .execute(params![root, path, at])?;
+    conn.execute(
+        "DELETE FROM saved WHERE root = ?1 AND path = ?2",
+        [root, path],
+    )?;
     Ok(())
+}
+
+/// When EnvForIO wrote `text` to a note, if it was the last to write there and
+/// was ended before that became a version.
+fn saved_at(conn: &Connection, root: &str, path: &str, text: &str) -> Done<Option<i64>> {
+    conn.prepare_cached("SELECT at FROM saved WHERE root = ?1 AND path = ?2 AND hash = ?3")?
+        .query_row(params![root, path, hash(text)], |r| r.get(0))
+        .optional()
 }
 
 /// A note that was not there before. If one is gone that had this text, or
@@ -286,14 +315,11 @@ fn opened(conn: &Connection, root: &str, notes: &[Found], now: i64) -> Done<()> 
     {
         let Some(body) = body else { continue };
         if known.contains(path.as_str()) {
-            add(
-                conn,
-                root,
-                path,
-                &body.text,
-                *written,
-                VersionBy::WhileClosed,
-            )?;
+            let (at, by) = match saved_at(conn, root, path, &body.text)? {
+                Some(at) => (at, VersionBy::EnvForIO),
+                None => (*written, VersionBy::WhileClosed),
+            };
+            add(conn, root, path, &body.text, at, by)?;
         } else if any_gone {
             let by = VersionBy::WhileClosed;
             came(conn, root, path, &body.text, (*written, now), by)?;

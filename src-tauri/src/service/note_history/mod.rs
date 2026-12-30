@@ -324,8 +324,8 @@ impl Inner {
         }
     }
 
-    /// Stores all that waits. Returns whether there was anything; what could
-    /// not be stored is tried again.
+    /// Stores all that waits. Returns whether that is news for a window; what
+    /// could not be stored is tried again.
     fn store(&mut self, path: &Path) -> rusqlite::Result<bool> {
         let jobs = self.recorder.take_jobs();
         self.waiting.extend(jobs);
@@ -333,6 +333,9 @@ impl Inner {
             return Ok(false);
         }
         let jobs = std::mem::take(&mut self.waiting);
+        let is_news = jobs
+            .iter()
+            .any(|job| !matches!(job.what, What::Saved { .. }));
         let mut done = self.with(path, |conn| store::apply(conn, &jobs));
         if done.as_ref().is_err_and(file::is_damaged) {
             done = self.with(path, |conn| store::apply(conn, &jobs)); // on the new file
@@ -351,7 +354,7 @@ impl Inner {
         } else {
             self.problem = None;
         }
-        done.map(|()| true)
+        done.map(|()| is_news)
     }
 
     /// Runs `work` on the file, opened when it is first needed. A damaged one

@@ -1,9 +1,9 @@
 /** What the note has now, and its versions below it by day, newest first. */
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import { clock, dayAndTime, inText, shortDay } from '@/lib/day-label'
+import { clock, shortDay } from '@/lib/day-label'
 import type { NoteVersion, NoteVersions } from '@/lib/tauri-bindings'
+import { nowText } from './now-text'
 import { summaryText } from './summary'
 
 const BY = {
@@ -14,24 +14,16 @@ const BY = {
   BeforeRestore: 'noteHistory.beforeRestore',
 } as const
 
-function nowText(listed: NoteVersions, t: TFunction): string {
-  const { versions, now, sameAsNow } = listed
-  const [last] = versions
-  if (!last) return t('noteHistory.none')
-  if (sameAsNow === last.id) return t('noteHistory.asLast')
-  const same = versions.find(version => version.id === sameAsNow)
-  if (same)
-    return t('noteHistory.versionOf', { when: inText(dayAndTime(same.at)) })
-  return summaryText(now, t)
-}
-
 export function VersionList({
   listed,
   chosen,
+  goesAlong,
   onChoose,
 }: {
   listed: NoteVersions
   chosen: number | null // null: now
+  /** The arrow keys show each version they come to. */
+  goesAlong: boolean
   onChoose: (id: number | null) => void
 }) {
   const { t } = useTranslation()
@@ -44,7 +36,7 @@ export function VersionList({
     const next = rows[rows.indexOf(e.target as HTMLButtonElement) + step]
     e.preventDefault()
     next?.focus()
-    next?.click()
+    if (goesAlong) next?.click()
   }
 
   const row = (
