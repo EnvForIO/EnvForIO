@@ -28,3 +28,28 @@ it('goes by the system in a contrast theme, whatever was chosen', () => {
   applyTheme('dark')
   expect(shown()).toBe('light')
 })
+
+it('fades a change, not the first look, and ends with the last one chosen', () => {
+  const updates: (() => void)[] = []
+  const start = vi.fn((update: () => void) => {
+    updates.push(update) // the browser calls it a frame later
+    return { ready: Promise.resolve() }
+  })
+  Object.assign(document, { startViewTransition: start })
+  Object.assign(Element.prototype, { animate: vi.fn() })
+  system()
+  applyTheme('light')
+  expect(start).not.toHaveBeenCalled()
+  applyTheme('dark')
+  expect(shown()).toBe('light')
+  applyTheme('light') // before the first was put on
+  updates.forEach(update => update())
+  expect(shown()).toBe('light')
+
+  system('reduced-motion')
+  applyTheme('dark')
+  expect(shown()).toBe('dark')
+  expect(start).toHaveBeenCalledTimes(1)
+  Reflect.deleteProperty(document, 'startViewTransition')
+  Reflect.deleteProperty(Element.prototype, 'animate')
+})

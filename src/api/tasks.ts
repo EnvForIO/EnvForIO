@@ -14,6 +14,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type keepPreviousData,
   type QueryClient,
 } from '@tanstack/react-query'
 import { emit, listen } from '@tauri-apps/api/event'
@@ -108,8 +109,12 @@ export function useFilteredTasks(
 }
 
 /** One task by id (the details pane); disabled while nothing is selected. */
-export function useTask(id: number | null) {
+export function useTask(
+  id: number | null,
+  placeholderData?: typeof keepPreviousData
+) {
   return useQuery({
+    placeholderData,
     queryKey: taskKeys.one(id ?? -1),
     queryFn: ({ client }) => readEditable(client, editableTask(id ?? -1)),
     enabled: id !== null,

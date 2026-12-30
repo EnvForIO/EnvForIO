@@ -4,6 +4,7 @@
  * Folded it is a rail of icons; open, its edge can be dragged. On macOS the
  * window buttons are at its top.
  */
+import { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelLeftIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { MacOSWindowControls } from '@/components/titlebar/MacOSWindowControls'
@@ -13,6 +14,7 @@ import { useIsMacOS } from '@/hooks/use-platform'
 import { useRail } from '@/hooks/use-rail'
 import { useWidth } from '@/hooks/use-width'
 import { SidebarTimer } from '@/pages/timer/SidebarTimer'
+import { arrive } from '@/lib/motion'
 import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
@@ -20,6 +22,24 @@ import { navItemClass } from './nav-item'
 import { Resizer } from './Resizer'
 import { SidebarNav } from './SidebarNav'
 import { SidebarProjects } from './SidebarProjects'
+
+/** Folding is done at once, as the page beside it has another width with it;
+ *  the names that are there again come from the icons. */
+function useNamesArrive(isOpen: boolean) {
+  const sidebar = useRef<HTMLElement>(null)
+  const wasOpen = useRef(isOpen)
+  useLayoutEffect(() => {
+    if (isOpen && !wasOpen.current && sidebar.current)
+      arrive(
+        sidebar.current.querySelectorAll(
+          '.nav-label, .nav-count, .nav-heading'
+        ),
+        'start'
+      )
+    wasOpen.current = isOpen
+  }, [isOpen])
+  return sidebar
+}
 
 export function Sidebar() {
   const { t } = useTranslation()
@@ -29,6 +49,7 @@ export function Sidebar() {
   const openSearch = useUIStore(state => state.toggleCommandPalette)
   const openPreferences = useUIStore(state => state.togglePreferences)
   const width = useWidth('sidebar')
+  const sidebar = useNamesArrive(isOpen)
   const fold = t(
     isOpen ? 'titlebar.hideLeftSidebar' : 'titlebar.showLeftSidebar'
   )
@@ -49,6 +70,7 @@ export function Sidebar() {
   return (
     <>
       <aside
+        ref={sidebar}
         className="app-sidebar"
         data-folded={!isOpen}
         data-lights={hasLights}
