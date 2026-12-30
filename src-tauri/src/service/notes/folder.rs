@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use super::config::Written;
 use super::files::{self, inside, shown, Listing, Stat};
+use super::heard::{By, Heard};
 use super::saving::{self, To};
 use super::{News, Notes};
 use crate::domain::notes::context::readable;
@@ -86,6 +87,8 @@ pub struct Folder {
     pub notices: Vec<NotesNotice>,
     /// Where typing stopped, until it is in the config.
     pub written: Option<Written>,
+    /// The same as `State::heard`, once it is taken into use.
+    pub heard: Arc<Heard>,
     /// For tests: the program ends after so many notes of a rename.
     #[cfg(test)]
     pub dies_after: Option<usize>,
@@ -109,6 +112,7 @@ impl Folder {
             places: OnceLock::new(),
             notices: Vec::new(),
             written: None,
+            heard: Arc::default(),
             #[cfg(test)]
             dies_after: None,
         };
@@ -176,17 +180,18 @@ impl Folder {
     }
 
     /// Looks at the folder now, for a change that must know all of it.
-    pub fn refresh(&mut self) -> AppResult<()> {
+    /// What it finds new is `by`.
+    pub fn refresh(&mut self, by: By) -> AppResult<()> {
         let listing = files::list(&self.root)?;
         let mut known: Known = self.notes.clone().into_iter().collect();
         read_new(&self.root, &listing, &mut known);
         self.revision += 1;
-        self.take(listing, &known);
+        self.take(listing, &known, by);
         Ok(())
     }
 
     /// Puts what a listing found in place. Returns whether that is news.
-    fn take(&mut self, listing: Listing, known: &Known) -> bool {
+    fn take(&mut self, listing: Listing, known: &Known, by: By) -> bool {
         let mut news = !self.is_read || !listing.surfaced.is_empty();
         self.tell_of(listing.surfaced);
         let mut notes = BTreeMap::new();
@@ -227,6 +232,9 @@ impl Folder {
         self.folders = folders;
         self.files = files;
         self.is_read = true;
+        if news {
+            self.heard.looked(self, by);
+        }
         news
     }
 
@@ -353,7 +361,7 @@ impl Notes {
                 continue; // EnvForIO itself changed something meanwhile
             }
             // Gone for now (a drive that was pulled out): keep what is known.
-            let news = listing.is_ok_and(|listing| folder.take(listing, &known));
+            let news = listing.is_ok_and(|listing| folder.take(listing, &known, By::Others));
             state.problem = problem;
             return news || changed;
         }

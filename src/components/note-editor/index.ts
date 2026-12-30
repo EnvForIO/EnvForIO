@@ -1,4 +1,4 @@
-export { NoteEditor, NotePeek } from './NoteEditor'
+export { MarkedNote, NoteEditor, NotePeek } from './NoteEditor'
 export type {
   EditorHandle,
   LinkOpening,

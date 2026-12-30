@@ -34,6 +34,7 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     desktop::refresh::start(app);
     desktop::submissions::start(app);
     desktop::notes::start(app)?;
+    desktop::note_history::start(app);
     // Its commands need all that is managed above.
     let windows = app.config().app.windows.clone();
     for window in windows.iter().filter(|w| w.label == "main") {

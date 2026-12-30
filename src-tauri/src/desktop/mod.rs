@@ -8,6 +8,7 @@
 pub mod cards;
 pub mod duo;
 pub mod monitor;
+pub mod note_history;
 pub mod notes;
 pub mod notices;
 pub mod refresh;

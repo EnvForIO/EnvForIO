@@ -12,6 +12,7 @@
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
 //! - `query.rs`    search, links, suggestions
+//! - `heard.rs`    what happens to the texts, for their history
 //! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
 //! - `refs.rs`     links to ideas, papers, projects (reads the database)
@@ -29,6 +30,7 @@ mod editing;
 mod files;
 mod folder;
 pub mod graph;
+pub mod heard;
 mod images;
 mod left;
 pub mod mentions;
@@ -42,18 +44,20 @@ mod signal;
 mod swap;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use self::config::Config;
 use self::desk::Desk;
 use self::editing::Session;
 use self::folder::Folder;
+use self::heard::Heard;
 use self::saving::To;
 use self::signal::Signal;
 use crate::entity::note::{NotesFolder, NotesState};
 use crate::errors::{AppError, AppResult};
 
+pub use self::folder::Body;
 pub use self::images::NoteImage;
 
 const SAFETY: &str = "note-saves"; // in the app data folder
@@ -78,10 +82,13 @@ pub struct Notes {
     tell: Box<dyn Fn(News) + Send + Sync>,
     state: Mutex<State>,
     pub desk: Desk,
+    /// What happened to the texts, for their history.
+    pub heard: Arc<Heard>,
     wake: Signal,
 }
 
 struct State {
+    heard: Arc<Heard>,
     config: Config,
     root: String, // of `folder`, as people write it
     folder: Option<Folder>,
@@ -105,7 +112,9 @@ impl Notes {
         recycle: Recycle,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Self {
+        let heard = Arc::new(Heard::default());
         let state = State {
+            heard: heard.clone(),
             config: Config::load(&app_data),
             root: String::new(),
             folder: None,
@@ -117,6 +126,7 @@ impl Notes {
         };
         Self {
             desk: Desk::new(app_data.clone()),
+            heard,
             app_data,
             recycle,
             tell: Box::new(tell),
@@ -256,6 +266,7 @@ impl State {
         desk.clear();
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
+        folder.heard = self.heard.clone();
         folder.mend_all(To::New);
         self.folder = Some(folder);
         self.recover_drafts(app_data, desk);
@@ -285,4 +296,4 @@ fn named(path: &str) -> NotesFolder {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

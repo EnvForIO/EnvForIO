@@ -1,6 +1,7 @@
 /**
  * The backups EnvForIO has made of its database: open their folder, or put
- * one back. Restoring asks first, since it replaces everything.
+ * one back. Restoring asks first, since it replaces everything. Below them
+ * the versions of the notes, which are in no backup.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +29,7 @@ import { errorText } from '@/api/papers'
 import { dayAndTime, fullMoment, inText } from '@/lib/day-label'
 import type { Backup, BackupProblem } from '@/lib/tauri-bindings'
 import { SettingsSection } from '../shared/SettingsComponents'
+import { NoteVersions } from './NoteVersions'
 import { tip } from '@/lib/tip'
 
 const when = (ms: number) => inText(dayAndTime(ms))
@@ -49,6 +51,15 @@ function Problem({ problem }: { problem: BackupProblem }) {
 }
 
 export function BackupsPane() {
+  return (
+    <div className="flex flex-col gap-8">
+      <DatabaseBackups />
+      <NoteVersions />
+    </div>
+  )
+}
+
+function DatabaseBackups() {
   const { t } = useTranslation()
   const { data: backups = [] } = useBackups()
   const { data: problem } = useBackupProblem()

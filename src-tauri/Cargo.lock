@@ -1178,6 +1178,7 @@ dependencies = [
  "diffy",
  "encoding_rs",
  "feed-rs",
+ "flate2",
  "html-escape",
  "log",
  "nvml-wrapper",

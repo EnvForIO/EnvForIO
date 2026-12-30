@@ -13,6 +13,7 @@ pub mod library_map;
 pub mod machines;
 pub mod month;
 pub mod net;
+pub mod note_history;
 pub mod notes;
 pub mod papers;
 pub mod plans;

@@ -558,6 +558,12 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
     let done =
         |folder: &mut Folder, path: &str, bytes: &[u8], swapped: Option<(String, String)>| {
             folder.wrote(path, bytes);
+            folder.heard.saved(
+                folder,
+                path,
+                bytes,
+                swapped.as_ref().map(|(before, _)| before),
+            );
             Ok(Written {
                 path: path.to_string(),
                 version: version(bytes),

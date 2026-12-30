@@ -13,6 +13,7 @@ import { useSquareCornersEffect } from './hooks/useSquareCornersEffect'
 import { useReportUse } from './api/day-start'
 import { useCardAlert } from './api/card-request'
 import { useJobAlerts } from './api/jobs'
+import { useNoteHistoryTrouble } from './api/note-history'
 import { useNotesSync } from './api/notes'
 import { useTaskSync } from './api/tasks'
 import { useSubmissionNotices } from './pages/submissions/around/use-submission-news'
@@ -24,6 +25,7 @@ function App() {
   useCardAlert()
   useSubmissionNotices()
   useNotesSync() // refetch when notes are saved or changed by another program
+  useNoteHistoryTrouble()
   useTaskSync() // refetch when the Todo Duo widgets change tasks
 
   // Initialize command system and cleanup on app startup

@@ -2237,6 +2237,110 @@ async saveNoteImage(note: string, file: string, bytes: number[]) : Promise<Resul
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The versions of the note at `path`, which has `text` in the editor.
+ */
+async listNoteVersions(path: string, text: string) : Promise<Result<NoteVersions, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_note_versions", { path, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One version, and what it changed or what restoring it would change in
+ * `now`, the text in the editor.
+ */
+async getNoteVersion(id: number, compare: CompareWith, now: string) : Promise<Result<VersionText, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note_version", { id, compare, now }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes a version of the text a note has now, before another one is
+ * restored. Returns the note's number in the history.
+ */
+async keepNoteVersion(path: string, text: string) : Promise<Result<number | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_note_version", { path, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where the note with this number is now.
+ */
+async findVersionedNote(note: number) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_versioned_note", { note }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Puts `text` in a note that is not in the editor, in place of `over`.
+ */
+async putNoteText(note: number, text: string, over: string) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("put_note_text", { note, text, over }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deleted notes whose versions are still there.
+ */
+async listDeletedNotes() : Promise<Result<DeletedNote[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_deleted_notes") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns the path of the note, which is there again.
+ */
+async bringBackNote(id: number) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("bring_back_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNoteHistorySize() : Promise<Result<HistorySize, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note_history_size") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes every version of every note. The notes stay as they are.
+ */
+async deleteNoteHistory() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_note_history") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Why versions are not kept, the first time this is asked.
+ */
+async takeNoteHistoryTrouble() : Promise<HistoryTrouble | null> {
+    return await TAURI_INVOKE("take_note_history_trouble");
+},
 async getRunningTimer() : Promise<Result<RunningTimer | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_running_timer") };
@@ -2507,6 +2611,7 @@ async getLastNote() : Promise<Result<LastNote | null, AppError>> {
 
 /** user-defined types **/
 
+export type Align = "start" | "center" | "end"
 export type AppError = 
 /**
  * The row asked for does not exist (deleted, or a stale id from the UI).
@@ -2598,6 +2703,16 @@ export type CheckIns = {
  * Days in a row (up to today) that met their line; days without a line don't break it.
  */
 streak: number; yesterday: DayResult | null; shortfall: number; days: DayResult[] }
+export type CompareWith = 
+/**
+ * The version before it: what changed then.
+ */
+"Before" | 
+/**
+ * The text of now: what restoring changes.
+ */
+"Now"
+export type Comparison = { summary: Summary; lines: LineRow[]; page: PagePart[] }
 export type Conference = { key: string; title: string; description: string; area: string; ccf: string; core: string; editions: Edition[] }
 export type ConferenceList = { 
 /**
@@ -2641,6 +2756,10 @@ export type DayOverride = { date: string; minutes: number }
 export type DayResult = { date: string; line: number; done: number; met: boolean }
 export type Deadline = { kind: DeadlineKind; id: number; title: string; detail: string; date: string; daysLeft: number }
 export type DeadlineKind = "Idea" | "Project" | "Task" | "Conference"
+/**
+ * A note that is gone and can be brought back.
+ */
+export type DeletedNote = { id: number; path: string; deletedAt: number }
 export type DeskCard = "todo" | "month" | "papers" | "gpus"
 export type DiskIoSample = { read: number; written: number }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
@@ -2745,7 +2864,24 @@ export type GraphNode = { id: string; name: string; target: LinkTarget }
  * Ordered from best to worst, so the worst phase is the max.
  */
 export type Health = "Done" | "Unestimated" | "NoDailyTime" | "OnTrack" | "Tight" | "Behind" | "Overdue"
+/**
+ * What the history takes on the disk.
+ */
+export type HistorySize = { bytes: number; versions: number; notes: number }
+/**
+ * Told once, see `NoteHistory::take_trouble`.
+ */
+export type HistoryTrouble = 
+/**
+ * Versions cannot be kept. The notes themselves are saved.
+ */
+{ type: "NotKept"; why: string } | 
+/**
+ * The file was damaged, so the history began anew.
+ */
+{ type: "BeganAnew" }
 export type HoursTask = { id: number; title: string; minutes: number; startTime: string | null; projectId: number | null; done: boolean }
+export type How = "Same" | "Removed" | "Added"
 /**
  * A date or a to-do of a file, before it is imported.
  */
@@ -2900,6 +3036,10 @@ export type Limit = { kind: LimitKind; name: string; date: string }
  * why a day is full ("for phase Method, ending Sun, Nov 22").
  */
 export type LimitKind = "Deadline" | "Phase" | "Due" | "DoOn"
+/**
+ * A line of the file; its pieces say which words of it are new.
+ */
+export type LineRow = { how: How; pieces: Piece[] }
 export type LinkKind = "note" | "paper" | "idea" | "project" | "run"
 /**
  * Offered after `[[`; `insert` goes between the brackets.
@@ -3043,6 +3183,24 @@ otherVersion: string | null }
  * All folders and notes, sorted by path.
  */
 export type NoteTree = { folders: string[]; notes: string[] }
+export type NoteVersion = { id: number; at: number; by: VersionBy; 
+/**
+ * Compared with the version before; None for the first.
+ */
+summary: Summary | null }
+export type NoteVersions = { versions: NoteVersion[]; 
+/**
+ * What the note has now, compared with the newest one.
+ */
+now: Summary; 
+/**
+ * The newest version with just the text the note has now.
+ */
+sameAsNow: number | null; 
+/**
+ * Why new versions are not kept at the moment.
+ */
+problem: string | null }
 /**
  * `since`: the day it changed, today unless said. `look_on`: when to look
  * again.
@@ -3115,6 +3273,22 @@ export type OtherSubmission = { id: number; venue: string; outcome: VenueOutcome
  * How the user judges a run. EnvForIO cannot tell a success from a crash.
  */
 export type Outcome = "Worked" | "Failed" | "Unclear"
+/**
+ * The page, from top to bottom.
+ */
+export type PagePart = 
+/**
+ * Markdown with the old and the new words in it.
+ */
+{ type: "Text"; pieces: Piece[] } | 
+/**
+ * A formula, code or table that is new or gone as a whole.
+ */
+{ type: "Block"; how: How; text: string } | 
+/**
+ * A table with some cells changed. The first row is its head.
+ */
+{ type: "Table"; align: Align[]; rows: Piece[][][] }
 export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus | null; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.
@@ -3145,6 +3319,10 @@ export type PhaseEnd = { id: number; endDate: string }
  * is a phase; the budget is typed like an estimate ("40h").
  */
 export type PhaseInput = { name: string; endDate: string | null; budget: string | null }
+/**
+ * A stretch of text, never cut in the middle of a mark such as `**bold**`.
+ */
+export type Piece = { how: How; text: string }
 /**
  * A plan that was made.
  */
@@ -3446,6 +3624,10 @@ toLook: number[];
  */
 toAsk: SentProject[] }
 export type SubmissionStage = "Submitted" | "WithEditor" | "InReview" | "ReviewsOut" | "ReplySent" | "Revision" | "RevisionSent" | "Decided"
+/**
+ * What changed, counted.
+ */
+export type Summary = { wordsAdded: number; wordsRemoved: number; cells: number; rows: number; columnsAdded: number; columnsRemoved: number; tablesAdded: number; tablesRemoved: number; formulas: number; code: number }
 export type Tag = { id: number; name: string; color: string }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
 /**
@@ -3532,6 +3714,30 @@ url: string }
 export type VenueGuess = { kind: VenueKind | null; publisher: string; site: string }
 export type VenueKind = "Conference" | "Journal"
 export type VenueOutcome = "Accepted" | "Rejected" | "Withdrawn"
+/**
+ * How a version came about.
+ */
+export type VersionBy = 
+/**
+ * How the note was before the first change EnvForIO saw.
+ */
+"First" | "EnvForIO" | "OtherProgram" | 
+/**
+ * Found at a start: changed while EnvForIO was closed.
+ */
+"WhileClosed" | 
+/**
+ * The text that a restored version took the place of.
+ */
+"BeforeRestore"
+/**
+ * The texts of a version and of what it was compared with, see `CompareWith`.
+ */
+export type VersionText = { text: string; 
+/**
+ * None for the first version, which has nothing before it.
+ */
+comparison: Comparison | null }
 /**
  * Minutes per weekday, Monday first; None = no limit.
  */

@@ -15,6 +15,7 @@ use super::desk::Desk;
 use super::editing::take_back;
 use super::files::{self, inside};
 use super::folder::{Body, Folder};
+use super::heard::Event;
 use super::record::MoveRecord;
 use super::saving::{self, To};
 use super::swap::{self, Swapped};
@@ -132,6 +133,8 @@ impl State {
             MoveRecord::forget(app_data, &folder.shown);
             return Err(files::failed(files::Doing::Rename, from, &e));
         }
+        let (from, to) = (moved.from.clone(), moved.to.clone());
+        folder.heard.put(folder, Event::Moved { from, to });
         for session in &mut self.sessions {
             let path = moved.apply(&session.path);
             if path != session.path {

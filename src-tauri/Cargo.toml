@@ -69,6 +69,8 @@ percent-encoding = "2"
 # for a link.
 # Notes: merging what two programs wrote in different places of a note.
 diffy = { version = "0.5", default-features = false, features = ["std"] }
+# Notes: the texts of their versions, made small. reqwest brings it anyway.
+flate2 = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 
 # Notes: putting a new text in place of a file, and renaming one, without

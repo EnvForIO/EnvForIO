@@ -10,6 +10,7 @@ pub mod job;
 pub mod library_map;
 pub mod monitor;
 pub mod note;
+pub mod note_history;
 pub mod paper;
 pub mod project;
 pub mod submission;

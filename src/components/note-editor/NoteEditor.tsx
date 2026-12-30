@@ -8,9 +8,11 @@
  */
 import { lazy, Suspense } from 'react'
 import type { NoteEditorProps } from './host'
+import type { MarkedProps } from './Marked'
 
 const Editor = lazy(() => import('./Editor'))
 const Peek = lazy(() => import('./Peek'))
+const Marked = lazy(() => import('./Marked'))
 
 export function NoteEditor(props: NoteEditorProps) {
   return (
@@ -26,6 +28,15 @@ export function NotePeek({ text }: { text: string }) {
   return (
     <Suspense fallback={null}>
       <Peek key={text} text={text} />
+    </Suspense>
+  )
+}
+
+/** A note to read, with what was added and taken out marked in it. */
+export function MarkedNote(props: MarkedProps) {
+  return (
+    <Suspense fallback={null}>
+      <Marked {...props} />
     </Suspense>
   )
 }

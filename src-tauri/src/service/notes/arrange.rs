@@ -12,6 +12,7 @@ use chrono::NaiveDate;
 
 use super::files::{self, inside, ASSETS};
 use super::folder::Folder;
+use super::heard::By;
 use super::saving::To;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::name::{check, unused};
@@ -31,11 +32,11 @@ impl Notes {
         state.save_all(&self.desk);
         let folder = state.folder.as_mut().ok_or_else(no_folder)?;
         folder.mend_all(To::Old);
-        folder.refresh()?;
+        folder.refresh(By::Others)?;
         let result = change(&mut state);
         // Also after a failure: part of it may have happened.
         if let Some(folder) = &mut state.folder {
-            if let Err(e) = folder.refresh() {
+            if let Err(e) = folder.refresh(By::EnvForIO) {
                 log::warn!("the notes folder cannot be read: {e}");
             }
         }

@@ -29,6 +29,7 @@ import {
   type OpenNote,
 } from '@/lib/tauri-bindings'
 import type { OutsideChange } from '@/components/note-editor'
+import { editorOf } from '@/components/note-editor/open-editors'
 import { movedPath, noteName } from '@/lib/note-path'
 import { notesIn } from '@/store/note-row'
 import { useUIStore } from '@/store/ui-store'
@@ -152,6 +153,12 @@ function remember(note: ShownNote): ShownNote {
 export function closeEditor(key: string): void {
   for (const [path, note] of shownLast)
     if (note.key === key) shownLast.delete(path)
+}
+
+/** The editor that has the note at `path` now, if there is one. */
+export const editorAt = (path: string) => {
+  const note = shownLast.get(path)
+  return note && editorOf(note.key)
 }
 
 // By path. The editor of a note goes along when the note moves.

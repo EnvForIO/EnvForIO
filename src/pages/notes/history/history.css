@@ -1,0 +1,146 @@
+/*
+ * The versions of a note. The pane makes room for the list with a padding, so
+ * all that is measured by the pane's width (`cqw`, see pages.css) follows.
+ */
+.note-pane:has(> .note-history) {
+  --history: clamp(14rem, 24vw, 17.5rem);
+  padding-inline-end: var(--history);
+}
+.note-pane:has(> .note-history) :is(.linked-from, .linked-from-edge) {
+  display: none;
+}
+
+.history-list,
+.history-version {
+  position: absolute;
+  inset-block: 0;
+  background: var(--background);
+}
+.history-list {
+  inset-inline-end: 0;
+  width: var(--history);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0.75rem 0.5rem 1.5rem;
+  border-inline-start: 1px solid var(--border);
+  animation: history-in var(--move-in) var(--ease-move);
+}
+@keyframes history-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+[dir='rtl'] .history-list {
+  animation-name: none;
+}
+
+.history-row {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius);
+  text-align: start;
+}
+.history-row:hover {
+  background: var(--accent);
+}
+.history-row[aria-current='true'] {
+  color: var(--selected-text);
+  background: var(--selected);
+}
+.history-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.history-about,
+.history-day,
+.history-note {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: 1.125rem;
+  color: var(--muted-foreground);
+}
+.history-row[aria-current='true'] .history-about {
+  color: inherit;
+}
+.history-day {
+  padding: 0.875rem 0.5rem 0.125rem;
+  font-weight: 600;
+}
+.history-note {
+  padding: 1rem 0.5rem 0;
+}
+
+/* A version covers the note, up to the list. */
+.history-version {
+  inset-inline: 0 var(--history);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.history-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-block: 1.25rem 4rem;
+}
+
+.history-lines {
+  padding-inline: 1.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.3125rem;
+}
+.history-line {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  padding: 2px 0.5rem 2px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.history-line > :first-child {
+  text-align: center;
+}
+.history-line[data-how='Same'] {
+  color: var(--muted-foreground);
+}
+.history-line[data-how='Added'] {
+  background: var(--success-muted);
+}
+.history-line[data-how='Removed'] {
+  background: var(--error-muted);
+}
+.history-line :is(ins, del) {
+  font-weight: 600;
+  text-decoration: none;
+}
+.history-line ins {
+  background: color-mix(in srgb, var(--finished) 24%, transparent);
+}
+.history-line del {
+  background: color-mix(in srgb, var(--destructive) 20%, transparent);
+}
+.history-lines > button {
+  display: block;
+  margin: 0.25rem 0 0.25rem 0.875rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--link);
+}
+.history-lines > button:hover {
+  background: var(--accent);
+}
