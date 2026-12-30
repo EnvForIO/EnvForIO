@@ -55,6 +55,22 @@ impl Row {
         })
     }
 
+    /// The same in a sentence, also of a row without a name.
+    pub fn called(&self) -> String {
+        match self.title() {
+            Some(title) if !title.is_empty() => format!("\"{title}\""),
+            _ => format!("the {}", noun(&self.table)),
+        }
+    }
+
+    /// The idea that a step of a paper's history holds.
+    pub fn idea_of_step(&self) -> Option<i64> {
+        match self.get("idea_id") {
+            Some(Value::Integer(id)) if self.table == "submission_events" => Some(*id),
+            _ => None,
+        }
+    }
+
     pub fn has_id(&self) -> bool {
         self.columns.iter().any(|c| c == "id")
     }
@@ -77,6 +93,28 @@ impl Row {
             id: self.id,
             stamp: self.get(stamp).cloned(),
         }
+    }
+}
+
+/// What the user calls a row of this table.
+pub fn noun(table: &str) -> &'static str {
+    match table {
+        "tasks" => "task",
+        "projects" => "project",
+        "modules" => "phase",
+        "ideas" => "idea",
+        "idea_steps" | "submission_events" => "step",
+        "idea_links" => "link",
+        "idea_logs" => "log entry",
+        "idea_problems" => "question",
+        "papers" => "paper",
+        "submissions" => "submission",
+        "submission_dates" => "date",
+        "submission_reviews" => "review",
+        "review_points" => "point",
+        "calendars" => "calendar",
+        "jobs" => "run",
+        _ => "entry",
     }
 }
 

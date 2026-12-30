@@ -1,9 +1,10 @@
 /**
  * Submissions at the start of My Day, a line each and only when there is
  * something to say: what the user has to do within a week, what to look at on
- * a venue's site, and a paper deadline gone by without a submission. A date
- * of the user's own can be ticked here. Of several things due only the first
- * two are named, so that the tasks stay in sight.
+ * a venue's site, and a paper deadline, or the target date for a journal, gone
+ * by without a submission. A date of the user's own can be ticked here. Of
+ * several things due only the first two are named, so that the tasks stay in
+ * sight.
  */
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -204,6 +205,7 @@ function Ask({
   const askTomorrow = useKept(state => state.askTomorrow)
   const venue = p.venue || p.name
   const { previous } = p
+  const isJournal = p.kind === 'Journal'
   const add = () =>
     useSubmissionDialog.getState().open({
       // The title of a paper that was turned down is known from there. A
@@ -215,8 +217,10 @@ function Ask({
       author: p.author,
       isCorresponding: p.isCorresponding,
       venue: p.venue,
-      kind: 'Conference',
-      submittedOn: p.deadline,
+      kind: p.kind,
+      // A conference takes papers until its deadline. A target date for a
+      // journal says nothing of the day it was sent.
+      submittedOn: isJournal ? undefined : p.deadline,
       projectId: p.projectId,
       ideaId: p.idea?.id ?? null,
     })
@@ -231,7 +235,7 @@ function Ask({
   return (
     <div className={cn(LINE, 'flex-wrap gap-y-0')}>
       <span className="min-w-0 truncate" {...tip(p.name)}>
-        {t('submissions.around.ask', {
+        {t(`submissions.around.ask.${p.kind}`, {
           venue,
           date: dateInText(p.deadline, today),
         })}

@@ -3,7 +3,8 @@
  * plan is a project for the paper's idea. That of a conference is made in the
  * project's own dialog, by the conference's deadline; a journal has none, so
  * its name is enough, with a target date if the user wants one. As with a
- * conference, a journal that has a project takes the paper into that one.
+ * conference, a journal that has a project takes the paper into that one; its
+ * target date is asked for again only when it has gone by.
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +22,7 @@ import { isEnter } from '@/lib/keys'
 import type { Idea, Submission, VenueKind } from '@/lib/tauri-bindings'
 import { NO_FILTER } from '@/pages/ideas/status'
 import { nextColor } from '@/pages/projects/colors'
+import { dateInText } from '@/pages/tasks/dates'
 import { defaultPhases } from '@/pages/projects/phases'
 import { useUIStore } from '@/store/ui-store'
 import { ideaNamed } from './draft'
@@ -67,11 +69,16 @@ export function PlanNext({
   const { known, isPlanned, ...plan } = usePlanJournal(previous, idea, name)
   const selectProject = useUIStore(state => state.selectProject)
   const isJournal = kind === 'Journal'
+  const over =
+    known?.deadline && known.deadline < today && !isPlanned
+      ? known.deadline
+      : null
+  const takesTarget = !known || over !== null
   const missing = !idea
     ? 'idea'
     : isJournal && name.trim() === ''
       ? 'journal'
-      : isJournal && !known && target !== null && target < today
+      : isJournal && takesTarget && target !== null && target < today
         ? 'targetPast'
         : null
   const why = missing ? t(`submissions.add.missing.${missing}`) : undefined
@@ -79,7 +86,7 @@ export function PlanNext({
   const submit = () => {
     if (!idea || missing || plan.isPending || (isJournal && isPlanned)) return
     if (!isJournal) return onConference(idea)
-    void plan.make(idea.id, target).then(isMade => {
+    void plan.make(idea.id, takesTarget ? target : null).then(isMade => {
       if (isMade) onClose()
     })
   }
@@ -133,7 +140,7 @@ export function PlanNext({
                 placeholder={t('submissions.add.journalExample')}
               />
             </div>
-            {!known && (
+            {takesTarget && (
               <div
                 role="group"
                 aria-labelledby={`${id}-target`}
@@ -174,6 +181,8 @@ export function PlanNext({
                 : 'projects.joinsThere',
               { name: known.name }
             )}
+            {over &&
+              ` ${t('submissions.add.targetOver', { date: dateInText(over, today) })}`}
           </Banner>
         )}
         {plan.error != null && (
@@ -221,7 +230,7 @@ function usePlanJournal(
       name: name.trim(),
       color: nextColor(projects),
       startDate: null,
-      deadline: known ? null : deadline,
+      deadline,
       bufferDays: 0,
       isArchived: false,
     }

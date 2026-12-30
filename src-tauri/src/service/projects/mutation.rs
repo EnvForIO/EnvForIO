@@ -184,6 +184,25 @@ pub fn update(
     query::get(conn, id)
 }
 
+/// Only another deadline; the phases keep their ends.
+pub fn set_deadline(conn: &Connection, id: i64, deadline: &str) -> AppResult<()> {
+    let project = query::get(conn, id)?;
+    let deadline = Some(deadline.to_string());
+    check(&ProjectInput {
+        name: project.name,
+        color: project.color,
+        start_date: project.start_date,
+        deadline: deadline.clone(),
+        buffer_days: project.buffer_days,
+        is_archived: project.is_archived,
+    })?;
+    conn.execute(
+        "UPDATE projects SET deadline = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, deadline, now_timestamp()],
+    )?;
+    Ok(())
+}
+
 /// A task `t` of the project ?1 that goes with it: not a to-do of an idea, nor
 /// a step of one.
 const OWN: &str = "t.project_id = ?1 AND t.idea_id IS NULL AND NOT EXISTS

@@ -9,7 +9,7 @@ use url::Url;
 use super::history::{event, last_decision, new_deadline, sent_on, set_event, SUBMITTED};
 use super::noting::check_words;
 use super::texts::Texts;
-use super::{day, days, noting, own_dates, points, query, reminders, reviews, tasks};
+use super::{day, days, noting, own_dates, plan, points, query, reminders, reviews, tasks};
 use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::domain::submission::steps::Place;
@@ -82,11 +82,11 @@ pub fn add(
             )));
         }
         // Sent where it was planned to go: that project is its own.
-        let plan = query::plan_of(conn, previous.id)?;
-        let plan = plan.filter(|(_, planned)| {
-            planned.eq_ignore_ascii_case(&venue) || venue::is_same(planned, &venue)
+        let plan = plan::of_papers(conn, Some(previous.id))?.remove(&previous.id);
+        let plan = plan.filter(|plan| {
+            plan.venue.eq_ignore_ascii_case(&venue) || venue::is_same(&plan.venue, &venue)
         });
-        project = project.or(plan.map(|(id, _)| id));
+        project = project.or(plan.map(|plan| plan.project));
         idea = idea.or(previous.idea.map(|idea| idea.id));
     }
     if let Some(idea) = idea {
@@ -174,6 +174,17 @@ pub(super) fn set(conn: &Connection, id: i64, column: &str, value: &dyn ToSql) -
     Ok(())
 }
 
+/// The paper is of another idea: what the user did to its plans was about the
+/// one before.
+pub(super) fn set_idea(conn: &Connection, id: i64, idea: Option<i64>) -> AppResult<()> {
+    conn.execute(
+        "UPDATE submissions SET idea_id = ?2, is_plan_deleted = 0
+          WHERE id = ?1 AND idea_id IS NOT ?2",
+        params![id, idea],
+    )?;
+    Ok(())
+}
+
 /// Unix ms within the years that a date picker offers.
 pub(super) fn check_time(at: Option<i64>) -> AppResult<()> {
     let years = 946_684_800_000..4_102_444_800_000; // 2000 to 2100
@@ -240,7 +251,7 @@ pub fn change(
             if let Some(idea) = idea {
                 ideas::query::get(conn, *idea)?;
             }
-            set(conn, id, "idea_id", idea)
+            set_idea(conn, id, *idea)
         }
         C::Author(author) => set(conn, id, "author", author),
         C::Corresponding(is) => set(conn, id, "is_corresponding", is),
@@ -327,8 +338,13 @@ pub fn delete(conn: &Connection, id: i64, task: Option<i64>) -> AppResult<()> {
     if let Some(task) = task {
         crate::service::tasks::mutation::delete(conn, task)?;
     }
+    let held = plan::held_by_paper(conn, id)?;
     if conn.execute("DELETE FROM submissions WHERE id = ?1", [id])? == 0 {
         return Err(AppError::not_found("submission", id));
+    }
+    // Its steps went with it, and so do its plans.
+    for (idea, project) in held {
+        plan::let_go(conn, idea, project)?;
     }
     Ok(())
 }

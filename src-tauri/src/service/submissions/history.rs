@@ -40,6 +40,15 @@ pub(super) fn event(
     Ok(conn.last_insert_rowid())
 }
 
+/// The highest number so far. No later line gets it, also when that one goes.
+pub(super) fn last_number(conn: &Connection) -> AppResult<i64> {
+    let deleted = settings::get(conn, LAST_DELETED)?.and_then(|id| id.parse::<i64>().ok());
+    let sql = "SELECT max(coalesce(max(id), 0), ?1) FROM submission_events";
+    let last: i64 = conn.query_row(sql, [deleted.unwrap_or(0)], |r| r.get(0))?;
+    settings::put(conn, LAST_DELETED, &last.to_string())?;
+    Ok(last)
+}
+
 /// Takes a line away.
 pub(super) fn remove(conn: &Connection, id: i64) -> AppResult<()> {
     let last = settings::get(conn, LAST_DELETED)?.and_then(|id| id.parse::<i64>().ok());

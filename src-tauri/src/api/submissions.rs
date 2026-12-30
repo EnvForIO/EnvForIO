@@ -137,6 +137,9 @@ pub fn note_submission(
     noted: Noted,
 ) -> AppResult<NotedSubmission> {
     let (today, now) = now();
+    if matches!(noted.step, Step::Planned { .. }) {
+        return Err(AppError::invalid("a plan is made with its project")); // `plan_next_venue`
+    }
     let label = step_label(&noted.step, query::get(&state.db(), id)?.kind);
     let (submission, undo) = changing_with_undo(&state, label, id, |db| {
         reminders::while_changing(db, id, today, now, || {
@@ -179,7 +182,7 @@ pub fn plan_next_venue(
     next: NextVenue,
 ) -> AppResult<PlannedNext> {
     let (today, now) = now();
-    let touched = planning::touched(&state.db(), id, next.idea_id)?;
+    let touched = planning::touched_by_plan(&state.db(), id, &next)?;
     let label = match next.template.as_str() {
         "journal" => "Plan for a journal",
         "conference" => "Plan for a conference",
@@ -203,7 +206,9 @@ pub fn plan_next_venue(
 pub fn delete_submission(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     let task = tasks::of_deleted(&state.db(), id)?;
     let parts: [(&str, &[i64]); 2] = [("submissions", &[id]), ("tasks", task.as_slice())];
-    let change = state.removing_parts("Delete submission", &parts, |db| {
+    let moved = planning::touched_by_deleting(&state.db(), id)?;
+    let moved = (&moved.tasks[..], &moved.rows[..]);
+    let change = state.removing_and_moving("Delete submission", &parts, moved, |db| {
         mutation::delete(db, id, task)
     })?;
     forget_unused(&state, &state.db());
@@ -302,10 +307,14 @@ pub fn change_submission_event(
 pub fn delete_submission_event(state: State<'_, AppState>, id: i64) -> AppResult<i64> {
     let (today, now) = now();
     let submission = history::submission_of_event(&state.db(), id)?;
-    let (_, undo) = changing_with_undo(&state, "Delete step", submission, |db| {
+    let touched = planning::touched_by_step(&state.db(), submission, id)?;
+    let delete = |db: &mut Connection| {
         reminders::while_changing(db, submission, today, now, || again::delete(db, id, today))
-    })?;
-    undo.ok_or_else(|| AppError::invalid("the step is already gone"))
+    };
+    let (_, undo) = state.changing_rows("Delete step", &touched.tasks, &touched.rows, delete)?;
+    undo.ok_or_else(|| {
+        AppError::invalid("this step was deleted already, so there is nothing left to do")
+    })
 }
 
 // ---------------------------------------------------------------------------

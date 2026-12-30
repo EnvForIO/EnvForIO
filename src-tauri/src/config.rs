@@ -238,6 +238,19 @@ impl AppState {
             .remove_parts(&mut db, label, parts, remove)
     }
 
+    /// `removing_parts`, which also changes these tasks and rows, that stay.
+    pub fn removing_and_moving(
+        &self,
+        label: &str,
+        parts: &[(&str, &[i64])],
+        moved: (&[i64], &[(&str, i64)]),
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<i64> {
+        let mut db = self.db();
+        self.undo_stack()
+            .remove_moving(&mut db, label, parts, moved, remove)
+    }
+
     /// Create a task so the creation can be undone (undo deletes it).
     pub fn creating(
         &self,

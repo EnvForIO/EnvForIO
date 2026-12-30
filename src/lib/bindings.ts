@@ -3472,7 +3472,7 @@ export type Score = { reviewer: string; score: number; before: number | null }
  * nothing follows it (alerts off).
  */
 export type SeenJob = { target: MonitorTarget; pids: number[]; name: string; gpus: number[]; startedAt: number | null; seenAt: number }
-export type SentProject = { projectId: number; name: string; venue: string; deadline: string; 
+export type SentProject = { projectId: number; name: string; venue: string; kind: VenueKind; deadline: string; 
 /**
  * One entry for each idea of the project that has no submission yet.
  */

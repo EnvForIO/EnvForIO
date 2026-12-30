@@ -7,7 +7,7 @@ use rusqlite::{params, Connection};
 
 use super::history::{check_order, event};
 use super::mutation::{check_time, past_day};
-use super::{days, local, own_dates, projects, query, tasks};
+use super::{days, local, own_dates, plan, projects, query, tasks};
 use crate::db::together;
 use crate::domain::submission::replay;
 use crate::domain::submission::steps::{self, Place};
@@ -135,6 +135,12 @@ pub fn note(
         };
         let line = event(conn, id, date, name(&noted.step), &detail)?;
         keep(conn, line, &noted, &at, &to)?;
+        if let Step::Planned { project_id } = noted.step {
+            let sql = "SELECT idea_id FROM submissions WHERE id = ?1";
+            if let Some(idea) = conn.query_row(sql, [id], |r| r.get(0))? {
+                plan::hold(conn, line, idea, project_id)?;
+            }
+        }
         own_dates::belongs_to(conn, id, line, &noted.step, date, taken)?;
         tasks::follow(conn, id, &at, &to)?;
         let is_sent = matches!(noted.step, Step::ReplySent | Step::RevisionSent);

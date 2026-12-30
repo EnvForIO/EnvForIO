@@ -9,6 +9,7 @@ use crate::db::together;
 use crate::domain::day::now_timestamp;
 use crate::entity::idea::{Idea, IdeaStatus, Tag};
 use crate::errors::{AppError, AppResult};
+use crate::service::submissions;
 use crate::service::validate::{check_date, clean_name};
 
 /// Everything the idea detail can edit, sent whole on every save.
@@ -43,7 +44,19 @@ pub fn create(conn: &mut Connection, title: &str) -> AppResult<Idea> {
 
 /// Links an idea to a project, or unlinks it with `None`. Its todos move
 /// with it: into the project (outside any module), or back to the task pool.
+/// The user says so, which ends what plans of its papers said.
 pub fn set_project(conn: &Connection, id: i64, project_id: Option<i64>) -> AppResult<Idea> {
+    if submissions::plan::project_of(conn, id)? == project_id {
+        return query::get(conn, id); // it is there: no move
+    }
+    together(conn, || {
+        submissions::plan::release(conn, id)?;
+        move_to(conn, id, project_id)
+    })
+}
+
+/// Moves the idea and its to-dos.
+pub fn move_to(conn: &Connection, id: i64, project_id: Option<i64>) -> AppResult<Idea> {
     if let Some(project) = project_id {
         crate::service::projects::query::get(conn, project)?;
     }
@@ -55,14 +68,21 @@ pub fn set_project(conn: &Connection, id: i64, project_id: Option<i64>) -> AppRe
         if changed == 0 {
             return Err(AppError::not_found("idea", id));
         }
-        conn.execute(
-            "UPDATE tasks SET project_id = ?2, module_id = NULL
-         WHERE (idea_id = ?1 OR parent_id IN (SELECT id FROM tasks WHERE idea_id = ?1))
-           AND project_id IS NOT ?2",
-            params![id, project_id],
-        )?;
+        take_todos_along(conn, id)?;
         query::get(conn, id)
     })
+}
+
+/// The idea's to-dos and their steps go to the project it is in.
+pub fn take_todos_along(conn: &Connection, id: i64) -> AppResult<()> {
+    conn.execute(
+        "UPDATE tasks SET project_id = i.project_id, module_id = NULL
+           FROM (SELECT project_id FROM ideas WHERE id = ?1) i
+          WHERE (idea_id = ?1 OR parent_id IN (SELECT id FROM tasks WHERE idea_id = ?1))
+            AND tasks.project_id IS NOT i.project_id",
+        [id],
+    )?;
+    Ok(())
 }
 
 pub fn update(conn: &mut Connection, id: i64, update: &IdeaUpdate) -> AppResult<Idea> {

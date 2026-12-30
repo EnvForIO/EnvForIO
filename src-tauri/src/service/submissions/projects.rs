@@ -9,14 +9,16 @@
 //! - a project with several ideas is for as many papers
 //! - a deadline over a month after it was sent is one for new work
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, NaiveDate};
 use rusqlite::Connection;
 
+use super::plan::Plan;
+use super::planning::JOURNAL;
 use crate::domain::submission::venue;
 use crate::entity::job::JobIdea;
-use crate::entity::submission::VenueOutcome;
+use crate::entity::submission::{VenueKind, VenueOutcome};
 use crate::errors::{AppError, AppResult};
 use crate::service::conferences::project_round;
 use crate::service::{projects, settings};
@@ -50,6 +52,17 @@ pub fn of_conferences(conn: &Connection) -> AppResult<Vec<Planned>> {
     planned(conn, "id IN (SELECT project_id FROM conference_projects)")
 }
 
+/// The open projects of journals, whose deadline is the user's target date.
+pub fn of_journals(conn: &Connection) -> AppResult<Vec<Planned>> {
+    planned(
+        conn,
+        &format!(
+            "template = '{JOURNAL}' AND deadline IS NOT NULL
+                AND id NOT IN (SELECT project_id FROM conference_projects)"
+        ),
+    )
+}
+
 pub fn ideas_of(conn: &Connection, project: i64) -> AppResult<Vec<JobIdea>> {
     let mut stmt = conn.prepare_cached(
         "SELECT id, title FROM ideas WHERE project_id = ?1 AND status <> 'Dropped' ORDER BY id",
@@ -65,6 +78,7 @@ pub fn ideas_of(conn: &Connection, project: i64) -> AppResult<Vec<JobIdea>> {
 
 /// What of a submission decides it.
 pub struct Paper {
+    id: i64,
     venue: String,
     project: Option<i64>,
     idea: Option<i64>,
@@ -72,9 +86,18 @@ pub struct Paper {
     turned_down_on: Option<NaiveDate>, // or withdrawn
 }
 
+impl Paper {
+    /// Is it for this deadline? See above.
+    fn is_for(&self, deadline: NaiveDate) -> bool {
+        deadline - self.submitted_on <= Duration::days(EARLY)
+            && self.turned_down_on.is_none_or(|day| deadline <= day)
+    }
+}
+
 pub fn sent_papers(conn: &Connection) -> AppResult<Vec<Paper>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT venue, project_id, idea_id, submitted_on, outcome, stage_since FROM submissions",
+        "SELECT venue, project_id, idea_id, submitted_on, outcome, stage_since, id
+           FROM submissions",
     )?;
     let day = |text: String| text.parse::<NaiveDate>().unwrap_or(NaiveDate::MIN);
     let rows = stmt.query_map([], |r| {
@@ -87,6 +110,7 @@ pub fn sent_papers(conn: &Connection) -> AppResult<Vec<Paper>> {
             idea: r.get(2)?,
             submitted_on: day(r.get(3)?),
             turned_down_on: is_out.then_some(since),
+            id: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -114,16 +138,43 @@ pub fn unsent(
     deadline: NaiveDate,
     papers: &[Paper],
 ) -> AppResult<Vec<Option<JobIdea>>> {
-    let ideas = ideas_of(conn, project.id)?;
-    let in_time = |paper: &&Paper| {
-        deadline - paper.submitted_on <= Duration::days(EARLY)
-            && paper.turned_down_on.is_none_or(|day| deadline <= day)
+    unsent_of(conn, project, papers, |paper| paper.is_for(deadline))
+}
+
+/// The same for My Day, which asks whether a paper was sent at all: however
+/// long before the deadline, or the target date for a journal, that was. One
+/// turned down there is to be sent again only when it is planned so. A journal
+/// without an idea has no paper to ask about.
+pub fn unasked(
+    conn: &Connection,
+    project: &Planned,
+    kind: VenueKind,
+    papers: &[Paper],
+    plans: &HashMap<i64, Plan>,
+) -> AppResult<Vec<Option<JobIdea>>> {
+    let is_again = |paper: &Paper| {
+        paper.turned_down_on.is_some()
+            && plans
+                .get(&paper.id)
+                .is_some_and(|plan| plan.project == project.id)
     };
+    let mut unsent = unsent_of(conn, project, papers, |paper| !is_again(paper))?;
+    unsent.retain(|idea| idea.is_some() || kind == VenueKind::Conference);
+    Ok(unsent)
+}
+
+fn unsent_of(
+    conn: &Connection,
+    project: &Planned,
+    papers: &[Paper],
+    is_sent: impl Fn(&Paper) -> bool,
+) -> AppResult<Vec<Option<JobIdea>>> {
+    let ideas = ideas_of(conn, project.id)?;
     // The conference's data are large: only read for a paper that has no
     // project of its own.
     let mut venue = None;
     let mut its_own: Vec<&Paper> = Vec::new();
-    for paper in papers.iter().filter(in_time) {
+    for paper in papers.iter().filter(|paper| is_sent(paper)) {
         let is_its = match paper.project {
             Some(id) => id == project.id,
             None => {

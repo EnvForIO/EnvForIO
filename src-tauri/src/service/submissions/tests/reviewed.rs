@@ -3,6 +3,8 @@ use super::*;
 use crate::service::research::overview::deadlines;
 use crate::service::submissions::reminders::take;
 use crate::service::submissions::texts::used;
+use crate::service::tasks::mutation::set_done;
+use crate::service::tasks::query as task_query;
 
 fn say(app: &mut App, time: &str) -> String {
     app.now = ms(time);
@@ -140,7 +142,7 @@ fn undo_all_the_way_back() {
             let r = revs
                 .get(rnd(revs.len().max(1) as u64) as usize)
                 .map(|r| r.id);
-            let op = rnd(26);
+            let op = rnd(30);
             match op {
                 0 => {
                     let _ = app.note(of, out(Some("2027-01-05 04:00")));
@@ -236,6 +238,23 @@ fn undo_all_the_way_back() {
                             ..own("d", "2027-01-30")
                         },
                     );
+                }
+                26 | 27 => {
+                    if let Some(p) = p {
+                        app.change_point(p, PointChange::State(PointState::WontDo))
+                            .unwrap();
+                    }
+                }
+                28 | 29 => {
+                    // As on My Day.
+                    let task = pts.iter().find(|one| Some(one.id) == p);
+                    if let Some(task) = task.and_then(|p| p.task_id) {
+                        let done = |db: &mut Connection| {
+                            let is_open = task_query::get(db, task)?.done_at.is_none();
+                            set_done(db, task, is_open)
+                        };
+                        app.undo.change(&mut app.db, "Tick", &[task], done).unwrap();
+                    }
                 }
                 18 => {
                     let _ = app.note(

@@ -14,18 +14,22 @@
 //!   failed ones are left, they get another try
 
 pub mod edited;
+mod refusals;
 pub mod removed;
 mod rows;
 
+use rusqlite::types::Value;
 use rusqlite::Connection;
 use serde::Serialize;
 use specta::Type;
 
 use self::edited::Edited;
+use self::refusals::check_plan;
 use self::removed::{collect_all, delete_again, Removed};
-use self::rows::{references, Key, NewIds, Reference};
+use self::rows::{references, Key, NewIds, Reference, Row};
 use crate::errors::{AppError, AppResult};
-use crate::service::timer;
+use crate::service::submissions::plan;
+use crate::service::{ideas, timer};
 
 const LIMIT: usize = 50;
 
@@ -41,7 +45,8 @@ struct Change {
 enum Did {
     Edited(Edited),
     Removed(Removed),
-    Restored(Vec<Key>), // rows put back by an undo
+    /// Rows put back by an undo, and what the user knows them by.
+    Restored(Vec<Key>, Vec<String>),
 }
 
 /// What became of what the change was about.
@@ -147,6 +152,19 @@ impl UndoStack {
         parts: &[(&str, &[i64])],
         remove: impl FnOnce(&Connection) -> AppResult<()>,
     ) -> AppResult<i64> {
+        self.remove_moving(conn, label, parts, (&[], &[]), remove)
+    }
+
+    /// `remove_parts`, which also changes these tasks and rows of other tables,
+    /// that stay.
+    pub fn remove_moving(
+        &mut self,
+        conn: &mut Connection,
+        label: &str,
+        parts: &[(&str, &[i64])],
+        (tasks, rows): (&[i64], &[(&str, i64)]),
+        remove: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<i64> {
         let tx = conn.transaction()?;
         let collect = || -> AppResult<Vec<Removed>> {
             let parts = parts.iter().filter(|(_, ids)| !ids.is_empty());
@@ -161,9 +179,12 @@ impl UndoStack {
             timer::stop(&tx)?;
             removed = collect()?;
         }
+        let before = edited::before(&tx, tasks, rows)?;
         remove(&tx)?;
+        let (edited, _) = before.compare(&tx)?;
         tx.commit()?;
-        Ok(self.push(label, removed.into_iter().map(Did::Removed).collect()))
+        let removed = removed.into_iter().map(Did::Removed);
+        Ok(self.push(label, removed.chain(edited.map(Did::Edited)).collect()))
     }
 
     fn push(&mut self, label: &str, did: Vec<Did>) -> i64 {
@@ -285,9 +306,22 @@ impl UndoStack {
             references: Vec::new(),
         };
         let restored = change.did.iter().filter_map(|did| match did {
-            Did::Restored(roots) => Some(roots.as_slice()),
+            Did::Restored(roots, _) => Some(roots.as_slice()),
             _ => None,
         });
+        check_plan(&tx, change)?;
+        let ideas = ideas_of_plans(&tx, change)?;
+        // Told by the paper that comes back or goes, not by what follows it.
+        let of_paper = change.did.iter().any(|did| match did {
+            Did::Removed(removed) => {
+                let mut roots = removed.rows.iter().take(1);
+                roots.any(|row| row.table == "submissions")
+            }
+            Did::Restored(roots, _) => roots.iter().any(|key| key.table == "submissions"),
+            Did::Edited(_) => false,
+        });
+        // A step has no name: it is told by its paper's.
+        let paper = paper_of_step(&tx, change)?;
         let mut came_back = Vec::new(); // titles
         let mut restored: Vec<&[Key]> = restored.collect(); // deleted together
                                                             // Rows come back before the edits that refer to them, and go after the
@@ -296,20 +330,24 @@ impl UndoStack {
         did.sort_by_key(|did| match did {
             Did::Removed(_) => 0,
             Did::Edited(_) => 1,
-            Did::Restored(_) => 2,
+            Did::Restored(..) => 2,
         });
         for did in did {
             match did {
                 Did::Edited(edited) => {
                     // It may refer to rows that came back under other ids.
                     let mut edited = edited.clone();
-                    edited.renumber(&references(&tx)?, &done.new_ids);
+                    let references = references(&tx)?;
+                    edited.renumber(&references, &done.new_ids);
+                    self.check_there(&tx, &mut edited, &references)?;
                     let (back, removed) = edited.undo(&tx)?;
                     let is_alone = change.did.len() == 1;
                     if back.is_empty() && removed.is_empty() && is_alone {
                         return Err(AppError::invalid("it has been changed or deleted since"));
                     }
-                    if !back.is_empty() {
+                    if of_paper {
+                        // Its idea only went along.
+                    } else if !back.is_empty() {
                         done.titles.extend(back.titles(&tx)?);
                     } else if !removed.is_empty() {
                         done.outcome = UndoOutcome::Gone;
@@ -322,21 +360,24 @@ impl UndoStack {
                 }
                 Did::Removed(removed) => {
                     self.check_order(change, removed)?;
+                    self.check_conference(&tx, removed)?;
                     // The parts put back before it may have other ids now.
                     let mut removed = removed.clone();
                     removed.renumber(&references(&tx)?, &done.new_ids);
                     let restored = removed.restore(&tx)?;
-                    done.opposite
-                        .push(Did::Restored(removed.roots_as(&restored.new_ids)));
+                    done.opposite.push(Did::Restored(
+                        removed.roots_as(&restored.new_ids),
+                        removed.titles(),
+                    ));
                     came_back.extend(removed.titles());
                     done.new_ids.extend(restored.new_ids);
                     done.without.extend(restored.without);
                 }
-                Did::Restored(_) if restored.is_empty() => {} // with the first
-                Did::Restored(_) => {
+                Did::Restored(..) if restored.is_empty() => {} // with the first
+                Did::Restored(_, titles) => {
                     // Among edits, they are only a part of the change.
                     let is_whole = done.titles.is_empty();
-                    for removed in delete_again(&tx, &std::mem::take(&mut restored))? {
+                    for removed in delete_again(&tx, &std::mem::take(&mut restored), titles)? {
                         if is_whole {
                             done.outcome = UndoOutcome::Gone;
                             done.titles.extend(removed.titles());
@@ -351,29 +392,88 @@ impl UndoStack {
             done.outcome = UndoOutcome::Back;
             done.titles = came_back;
         }
+        if let Some(paper) = paper {
+            done.titles = vec![paper];
+        }
+        for (idea, was_held, was_in) in ideas {
+            // One that is gone came back under another id, or not at all.
+            if rows::read(&tx, "ideas", idea)?.is_none() {
+                continue;
+            }
+            match was_held {
+                Some(was_held) => plan::settle(&tx, idea, was_held)?,
+                // Back with its project, though its plan was undone meanwhile.
+                None if !plan::is_where_held(&tx, idea)? => {
+                    ideas::mutation::move_to(&tx, idea, was_in)?;
+                }
+                None => {}
+            }
+        }
         done.references = references(&tx)?;
         tx.commit()?;
         Ok(done)
     }
+}
 
-    /// Not before a later deletion of something it is connected to.
-    fn check_order(&self, change: &Change, removed: &Removed) -> AppResult<()> {
-        // One that failed may never come back: do without it.
-        for later in self
-            .changes
-            .iter()
-            .filter(|c| c.id > change.id && !c.failed)
-        {
-            let needs = |did: &Did| matches!(did, Did::Removed(other) if removed.needs(other));
-            if later.did.iter().any(needs) {
-                let first = &later.label;
-                return Err(AppError::invalid(format!(
-                    "undo \"{first}\" first, they belong together"
-                )));
+/// An idea; whether a plan holds it now, None for one that only its project's
+/// deletion took out of that; and the project it is in now.
+type OfPlan = (i64, Option<bool>, Option<i64>);
+
+/// The ideas that undoing the change can move, or whose plans it changes.
+fn ideas_of_plans(tx: &Connection, change: &Change) -> AppResult<Vec<OfPlan>> {
+    let mut ideas = Vec::new();
+    let mut of_projects = Vec::new();
+    for did in &change.did {
+        match did {
+            Did::Edited(edited) => ideas.extend(edited.ideas()),
+            Did::Removed(removed) => {
+                ideas.extend(removed.rows.iter().filter_map(Row::idea_of_step));
+                of_projects.extend(removed.held_ideas());
+            }
+            Did::Restored(roots, _) => {
+                // Steps, or papers with theirs.
+                for key in roots {
+                    for row in removed::collect(tx, &key.table, key.id)?.rows {
+                        ideas.extend(row.idea_of_step());
+                    }
+                }
             }
         }
-        Ok(())
     }
+    ideas.sort_unstable();
+    ideas.dedup();
+    of_projects.retain(|idea| !ideas.contains(idea));
+    let mut found = Vec::new();
+    for idea in ideas {
+        let is_held = plan::is_held(tx, idea)?;
+        found.push((idea, Some(is_held), plan::project_of(tx, idea)?));
+    }
+    for idea in of_projects {
+        found.push((idea, None, plan::project_of(tx, idea)?));
+    }
+    Ok(found)
+}
+
+/// The paper whose history a change took a step out of, or put one back into.
+fn paper_of_step(tx: &Connection, change: &Change) -> AppResult<Option<String>> {
+    for did in &change.did {
+        let key = match did {
+            Did::Removed(removed) => removed.rows.first().map(Row::key),
+            Did::Restored(roots, _) => roots.first().cloned(),
+            Did::Edited(_) => None,
+        };
+        let Some(key) = key.filter(|key| key.table == "submission_events") else {
+            continue;
+        };
+        let of = match did {
+            Did::Removed(removed) => removed.rows[0].get("submission_id").cloned(),
+            _ => rows::find(tx, &key)?.and_then(|row| row.get("submission_id").cloned()),
+        };
+        if let Some(Value::Integer(id)) = of {
+            return Ok(rows::read(tx, "submissions", id)?.and_then(|row| row.title()));
+        }
+    }
+    Ok(None)
 }
 
 impl Change {
@@ -382,7 +482,7 @@ impl Change {
             match did {
                 Did::Edited(edited) => edited.renumber(references, new_ids),
                 Did::Removed(removed) => removed.renumber(references, new_ids),
-                Did::Restored(roots) => {
+                Did::Restored(roots, _) => {
                     for key in roots {
                         rows::renumber(&mut key.id, &key.table, new_ids);
                     }

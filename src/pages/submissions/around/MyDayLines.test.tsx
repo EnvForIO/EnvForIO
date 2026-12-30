@@ -32,6 +32,7 @@ const asked = (projectId: number, venue: string): SentProject => ({
   projectId,
   name: venue,
   venue,
+  kind: 'Conference',
   deadline: '2026-12-21',
   idea: { id: 5, title: 'Budgets' } as SentProject['idea'],
   previous: null,
@@ -153,6 +154,23 @@ it('asks about one project after the other', async () => {
   expect(screen.getByText(/^ICML 2027 closed/)).toBeInTheDocument()
   fireEvent.click(screen.getByText("Don't ask again"))
   await waitFor(() => expect(declineSubmission).toHaveBeenCalledWith(2, 5))
+})
+
+it('asks about a journal by its target date', async () => {
+  given([], [], [{ ...asked(1, 'Neuro Letters'), kind: 'Journal' }])
+  const text = 'Neuro Letters, target date Dec 21. Did you submit it?'
+  const line = await screen.findByText(text)
+  expect(line.className).not.toMatch(/destructive|warning/)
+  fireEvent.click(screen.getByText('Yes'))
+  expect(useSubmissionDialog.getState().prefill).toMatchObject({
+    venue: 'Neuro Letters',
+    kind: 'Journal',
+    submittedOn: undefined, // the target is not the day it was sent
+    projectId: 1,
+    ideaId: 5,
+  })
+  fireEvent.click(screen.getByText('Not yet'))
+  expect(screen.queryByText(text)).toBeNull()
 })
 
 it('goes on from the paper that was turned down', async () => {
