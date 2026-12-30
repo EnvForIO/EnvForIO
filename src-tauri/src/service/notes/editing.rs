@@ -367,6 +367,8 @@ impl State {
             return;
         };
         for session in &mut self.sessions {
+            // Nobody may look again after this: EnvForIO ends, or the folder goes.
+            session.check_last_save(folder);
             if let Err(e) = session.save(folder, desk) {
                 log::warn!("a note could not be saved: {e}");
             }

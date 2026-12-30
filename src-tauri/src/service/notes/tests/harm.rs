@@ -326,6 +326,25 @@ fn half_a_save_is_not_taken_for_an_empty_note() {
 }
 
 #[test]
+fn a_save_overwritten_just_before_the_end_is_not_left_behind() {
+    // At the end no later look can find it: a quit, then another folder.
+    for is_quit in [true, false] {
+        let bench = Bench::new(&[("n.md", "one\ntwo\nthree\n")]);
+        bench.type_in("n.md", "one mine\ntwo\nthree\n");
+        save_there(&bench, "n.md", "one\ntwo\nthree theirs\n");
+        if is_quit {
+            bench.notes.save_now();
+        } else {
+            let other = tempfile::tempdir().unwrap();
+            let other = other.path().to_string_lossy();
+            bench.notes.use_folder(&other).unwrap();
+        }
+        assert_eq!(bench.read("n.md"), "one mine\ntwo\nthree theirs\n");
+        assert_eq!(bench.files().len(), 1);
+    }
+}
+
+#[test]
 fn a_save_that_was_overwritten_unseen_is_saved_again() {
     let bench = Bench::new(&[("n.md", "one\ntwo\nthree\n")]);
     let session = bench.type_in("n.md", "one mine\ntwo\nthree\n");
