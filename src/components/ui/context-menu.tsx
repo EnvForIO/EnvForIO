@@ -66,6 +66,19 @@ function ContextMenuItem({
   )
 }
 
+function ContextMenuShortcut({
+  className,
+  ...props
+}: React.ComponentProps<'span'>) {
+  return (
+    <span
+      data-slot="context-menu-shortcut"
+      className={cn('ms-auto text-xs text-muted-foreground', className)}
+      {...props}
+    />
+  )
+}
+
 function ContextMenuSeparator({
   className,
   ...props
@@ -85,4 +98,5 @@ export {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
 }

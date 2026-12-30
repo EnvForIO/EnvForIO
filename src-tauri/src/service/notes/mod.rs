@@ -135,6 +135,10 @@ impl Notes {
         let state = self.state();
         let mut known = state.config.folders.iter();
         let current = known.next();
+        let is_there = |note: &String| {
+            let folder = state.folder.as_ref();
+            folder.is_none_or(|f| f.notes.contains_key(note))
+        };
         NotesState {
             folder: current.map(|used| named(&used.path)),
             problem: state.problem.clone(),
@@ -143,10 +147,10 @@ impl Notes {
                 && !state.folder.as_ref().is_some_and(|f| f.is_read),
             last_note: current
                 .and_then(|used| used.last_note.clone())
-                .filter(|note| {
-                    let folder = state.folder.as_ref();
-                    folder.is_none_or(|f| f.notes.contains_key(note))
-                }),
+                .filter(is_there),
+            open_notes: current
+                .map(|used| used.open_notes.iter().filter(|n| is_there(n)).cloned())
+                .map_or(Vec::new(), Iterator::collect),
             recent: known.map(|used| named(&used.path)).collect(),
             notices: state
                 .folder
@@ -192,6 +196,11 @@ impl Notes {
         }
         drop(state);
         self.wake.give();
+    }
+
+    /// What is open side by side, for the next start.
+    pub fn set_open(&self, open: Vec<String>, in_use: Option<String>) {
+        self.state().config.notes_open(open, in_use, &self.app_data);
     }
 
     /// The window was brought to the front: maybe from another editor.

@@ -9,6 +9,7 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { logger } from '@/lib/logger'
 import { movedPath } from '@/lib/note-path'
+import { movedRow, noteOf } from '@/store/note-row'
 import { queryClient } from '@/lib/query-client'
 import { movedIn, useGraphStore } from '@/pages/notes/graph/graph-store'
 import { useMapStore } from '@/pages/papers/map/map-store'
@@ -136,14 +137,15 @@ export function followInHistory(from: string, to: string): void {
   useHistoryStore.setState(trail => ({
     steps: trail.steps.map(step => {
       const { ui, graph } = step.place
-      const { notePath } = ui
+      const { noteRow } = ui
       if (graph)
         return {
           ...step,
           place: { ...step.place, graph: movedIn(graph, from, to) },
         }
-      if (!notePath) return step
-      const moved = { ...ui, notePath: movedPath(notePath, from, to) }
+      if (!noteRow) return step
+      const now = movedRow(noteRow, from, to)
+      const moved = { ...ui, noteRow: now, notePath: noteOf(now) }
       return { ...step, place: { ...step.place, ui: moved } }
     }),
     recent: trail.recent.map(({ thing, since }) =>

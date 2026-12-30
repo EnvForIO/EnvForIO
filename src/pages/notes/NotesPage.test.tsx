@@ -22,6 +22,7 @@ vi.mock('@/lib/tauri-bindings', () => ({
     getNoteStatus: vi.fn(),
     listLinkingNotes: vi.fn(),
     setNotesPageOpen: vi.fn().mockResolvedValue(null),
+    setOpenNotes: vi.fn().mockResolvedValue(null),
     renameNote: vi.fn(),
     deleteNote: vi.fn(),
     countNoteFolder: vi.fn(),
@@ -52,6 +53,7 @@ const state: NotesState = {
   problem: null,
   reading: false,
   lastNote: null,
+  openNotes: [],
   recent: [],
   notices: [],
 }
@@ -80,7 +82,8 @@ beforeEach(() => {
   )
   vi.mocked(commands.getNoteStatus).mockResolvedValue(ok(status))
   useNotesStore.getState().forget()
-  useUIStore.setState({ page: 'notes', notePath: null, noteFocus: null })
+  useUIStore.setState({ page: 'notes' })
+  useUIStore.getState().setNotePath(null)
 })
 
 it('offers a folder on the first visit', async () => {
@@ -98,7 +101,7 @@ it('sends what is typed in order, without piling up', async () => {
   vi.mocked(commands.editNote).mockImplementation(
     () => new Promise(done => (answer = () => done(ok(null))))
   )
-  useUIStore.setState({ notePath: 'a/x.md' })
+  useUIStore.getState().setNotePath('a/x.md')
   render(<NotesPage />)
   const text = await screen.findByLabelText('text')
   for (const value of ['1', '12', '123'])
@@ -116,7 +119,7 @@ it('goes along when the text went to a note of its own', async () => {
   vi.mocked(commands.getNoteStatus).mockResolvedValue(
     ok({ ...status, path: 'a/x (yours).md', otherVersion: 'a/x.md' })
   )
-  useUIStore.setState({ notePath: 'a/x.md' })
+  useUIStore.getState().setNotePath('a/x.md')
   render(<NotesPage />)
   const text = await screen.findByLabelText('text')
   expect(await screen.findByDisplayValue('x (yours)')).toBeInTheDocument()
@@ -178,7 +181,7 @@ it('follows a change made elsewhere in the same editor', async () => {
   vi.mocked(commands.getNoteStatus).mockImplementation(async session =>
     ok({ ...status, path: 'c.md', isOutdated: session === 11 })
   )
-  useUIStore.setState({ notePath: 'c.md' })
+  useUIStore.getState().setNotePath('c.md')
   render(<NotesPage />)
   const text = await screen.findByLabelText('text')
   await waitFor(() =>
@@ -198,7 +201,7 @@ it('shows a name once when the text begins with it, and still renames it', async
   vi.mocked(commands.renameNote).mockResolvedValue(
     ok({ path: 'a/new.md', relinked: 0, notRelinked: [] })
   )
-  useUIStore.setState({ notePath: 'a/x.md' })
+  useUIStore.getState().setNotePath('a/x.md')
   render(<NotesPage />)
   const text = await screen.findByLabelText('text')
   expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
@@ -221,7 +224,7 @@ it('shows a name once when the text begins with it, and still renames it', async
 it('ends an old search when a note is opened another way', () => {
   const { setSearch } = useNotesStore.getState()
   setSearch('budget')
-  useUIStore.getState().setNotePath('b.md') // one of the results
+  useUIStore.getState().showNote('b.md') // one of the results
   expect(useNotesStore.getState().search).toBe('budget')
   useUIStore.getState().openNote('a/x.md')
   expect(useNotesStore.getState().search).toBe('')

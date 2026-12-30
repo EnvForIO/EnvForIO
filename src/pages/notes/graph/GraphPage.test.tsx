@@ -31,6 +31,7 @@ const state = {
   problem: null,
   reading: false,
   lastNote: null,
+  openNotes: [],
   recent: [],
   notices: [],
 }

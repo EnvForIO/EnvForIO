@@ -28,9 +28,12 @@ import {
   type OpenNote,
 } from '@/lib/tauri-bindings'
 import type { OutsideChange } from '@/components/note-editor'
-import { noteName } from '@/lib/note-path'
+import { movedPath, noteName } from '@/lib/note-path'
+import { notesIn } from '@/store/note-row'
 import { useUIStore } from '@/store/ui-store'
 import { errorText } from './papers'
+
+type UI = ReturnType<typeof useUIStore.getState>
 
 const noteKeys = {
   all: ['notes'] as const,
@@ -72,7 +75,8 @@ export function useNotesSync(): void {
 // the latest waits, so they arrive in order and never pile up.
 const waiting = new Map<number, string>()
 let sending: Promise<void> | null = null
-let edits = 0
+/** How often each session was typed in. */
+const edits = new Map<number, number>()
 /** The editor's whole text after its last change, by session. */
 const lastText = new Map<number, string>()
 
@@ -91,7 +95,7 @@ export function editNote(
   session: number,
   text: string
 ): void {
-  edits += 1
+  edits.set(session, (edits.get(session) ?? 0) + 1)
   lastText.set(session, text)
   waiting.set(session, text)
   sending ??= send()
@@ -125,28 +129,42 @@ export interface ShownNote extends OpenNote {
   outside: OutsideChange | null
 }
 
-/** The note on screen, also right after it got another path. */
-let shownLast: ShownNote | undefined
+/** The notes on screen by path, also right after one got another path. */
+const shownLast = new Map<string, ShownNote>()
 
 function remember(note: ShownNote): ShownNote {
-  shownLast = note
+  shownLast.set(note.path, note)
   return note
 }
 
-/** The editor is gone: the next one starts with the text it is given. */
-export function closeEditor(): void {
-  shownLast = undefined
+/** The editor with this key is gone: the next one of its note starts with the
+ *  text it is given. */
+export function closeEditor(key: string): void {
+  for (const [path, note] of shownLast)
+    if (note.key === key) shownLast.delete(path)
 }
 
 // By path. The editor of a note goes along when the note moves.
 const editorKeys = new Map<string, string>()
 
-export function moveEditor(from: string, to: string): void {
-  const key = editorKeys.get(from)
-  if (key === undefined || from === to) return
-  editorKeys.set(to, key)
-  editorKeys.delete(from)
-  if (shownLast?.path === from) shownLast = { ...shownLast, path: to }
+/** What was at `from`, a note or a folder, is at `to`. */
+export function moveEditors(from: string, to: string): void {
+  if (from === to) return
+  for (const [path, key] of [...editorKeys]) {
+    const now = movedPath(path, from, to)
+    if (now === path) continue
+    editorKeys.set(now, key)
+    editorKeys.delete(path)
+    const shown = shownLast.get(path)
+    if (shown) shownLast.set(now, { ...shown, path: now })
+    shownLast.delete(path)
+  }
+}
+
+/** Another folder: a note there may have the same path as one here. */
+export function forgetEditors(): void {
+  editorKeys.clear()
+  shownLast.clear()
 }
 
 /**
@@ -174,16 +192,18 @@ export function useOpenNote(path: string) {
   return useQuery({
     queryKey,
     queryFn: async () => {
-      let before = edits
+      const shownNow = () =>
+        queryClient.getQueryData<ShownNote>(queryKey) ?? shownLast.get(path)
+      const editsNow = () => edits.get(shownNow()?.session ?? -1)
+      let before = editsNow()
       const opened = await afterTyping(() => {
-        before = edits
+        before = editsNow()
         return commands.openNote(path)
       })
       // Typed while this was on its way: keep the text on screen. If the
       // file did change, Rust finds out when it saves, and keeps both.
-      const last = shownLast?.path === path ? shownLast : undefined
-      const shown = queryClient.getQueryData<ShownNote>(queryKey) ?? last
-      if (shown && edits !== before) {
+      const shown = shownNow()
+      if (shown && editsNow() !== before) {
         // It may have something new to show: ask again when the typing rests.
         setTimeout(() => void queryClient.invalidateQueries({ queryKey }), 500)
         return shown
@@ -367,5 +387,27 @@ export async function startNote(folder: string): Promise<void> {
   }
 }
 
-/** The note open last in the folder now in use. */
-export const getLastNote = async () => (await commands.getNotesState()).lastNote
+/** Opens what was open last in the folder now in use, if nothing is. */
+export async function showLastNotes(): Promise<void> {
+  const { lastNote, openNotes } = await commands.getNotesState()
+  const { notePath, setNotePath, setNotePaths } = useUIStore.getState()
+  if (notePath !== null || lastNote === null) return
+  // A note deleted since is in neither. A path twice would be two editors.
+  const paths = [...new Set(openNotes)]
+  if (paths.includes(lastNote)) setNotePaths(paths, lastNote)
+  else setNotePath(lastNote)
+}
+
+/** Tells Rust what is open, for the next start. Returns what ends it. */
+export function keepOpenNotes(): () => void {
+  let told = ''
+  const tell = ({ noteRow, notePath }: UI) => {
+    const open = notesIn(noteRow)
+    const all = JSON.stringify([open, notePath])
+    if (notePath === null || all === told) return
+    told = all
+    void commands.setOpenNotes(open, notePath)
+  }
+  tell(useUIStore.getState())
+  return useUIStore.subscribe(tell)
+}

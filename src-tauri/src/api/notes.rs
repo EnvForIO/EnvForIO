@@ -57,6 +57,13 @@ pub async fn set_notes_page_open(app: AppHandle, open: bool) {
     .await
 }
 
+/// What is open side by side, and which of it is in use.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_open_notes(app: AppHandle, open: Vec<String>, in_use: Option<String>) {
+    waiting(app, move |notes| notes.set_open(open, in_use)).await;
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn list_notes(app: AppHandle) -> NoteTree {

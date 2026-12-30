@@ -224,6 +224,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::open_notes_folder,
         notes::create_notes_folder,
         notes::set_notes_page_open,
+        notes::set_open_notes,
         notes::list_notes,
         notes::open_note,
         notes::edit_note,

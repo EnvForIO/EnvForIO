@@ -2,26 +2,43 @@
  * What happened to the user's files while they could not see it: another
  * program's text put in a note of its own, and links a rename left alone.
  */
-import { useTranslation } from 'react-i18next'
+import { Trans } from 'react-i18next'
 import { dismissNoteNotices } from '@/api/notes'
 import { Banner } from '@/components/ui/banner'
 import { noteName } from '@/lib/note-path'
 import type { NotesNotice } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 
-export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
-  const { t } = useTranslation()
-  if (notices.length === 0) return null
-  const open = (path: string) => (
+function NoteButton({
+  path,
+  children,
+}: {
+  path: string
+  children?: React.ReactNode // the name, as it stands in the sentence
+}) {
+  return (
     <button
-      key={path}
       type="button"
-      className="me-2 rounded-sm text-primary hover:underline"
+      className="rounded-sm text-primary hover:underline"
       onClick={() => useUIStore.getState().openNote(path)}
     >
-      {noteName(path)}
+      {children}
     </button>
   )
+}
+
+const NoteButtons = ({ paths }: { paths: string[] }) => (
+  <span className="inline-flex flex-wrap gap-x-2">
+    {paths.map(path => (
+      <NoteButton key={path} path={path}>
+        {noteName(path)}
+      </NoteButton>
+    ))}
+  </span>
+)
+
+export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
+  if (notices.length === 0) return null
   return (
     <Banner
       onDismiss={() => void dismissNoteNotices()}
@@ -31,12 +48,19 @@ export function NotesNotices({ notices }: { notices: NotesNotice[] }) {
         {notices.map((notice, i) =>
           notice.type === 'OtherVersion' ? (
             <p key={i}>
-              {t('notes.otherVersionKept')} {open(notice.path)}
+              <Trans
+                i18nKey="notes.otherVersionKept"
+                values={{ name: noteName(notice.path) }}
+                components={{ note: <NoteButton path={notice.path} /> }}
+              />
             </p>
           ) : (
             <p key={i}>
-              {t('notes.renameFinished', { name: notice.name })}{' '}
-              {notice.notes.map(open)}
+              <Trans
+                i18nKey="notes.renameFinished"
+                values={{ name: notice.name }}
+                components={{ notes: <NoteButtons paths={notice.notes} /> }}
+              />
             </p>
           )
         )}

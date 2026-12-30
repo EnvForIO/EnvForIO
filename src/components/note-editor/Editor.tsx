@@ -13,6 +13,7 @@ import { NoteMenu } from './NoteMenu'
 import { applyOutside } from './outside'
 import { createState } from './setup'
 import { keepCursorInPlace } from './preview/steady'
+import { widthKeeper } from './preview/width'
 import './note-editor.css'
 
 export default function Editor(props: NoteEditorProps) {
@@ -63,6 +64,13 @@ export default function Editor(props: NoteEditorProps) {
     // Back in a note (Alt+Left): the typing goes on, unless in another field.
     const isBack = last !== null && document.activeElement === document.body
     if (latest.current.autoFocus || startAfter != null || isBack) editor.focus()
+    latest.current.onReady?.({
+      keepInSight: widthKeeper(editor),
+      focus: toWrite => {
+        if (toWrite) editor.focus()
+        else editor.scrollDOM.focus({ preventScroll: true })
+      },
+    })
     return () => {
       state.current = editor.state
       view.current = null

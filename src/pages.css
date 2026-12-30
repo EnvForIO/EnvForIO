@@ -191,7 +191,6 @@ textarea.type-item {
    `cqw` is the pane: .note-pane is the container. */
 .app-window {
   --note-width: calc(35rem + var(--page-pad) * 2);
-  --note-top: calc(var(--page-top) + 1rem);
 }
 .note-column {
   width: 100%;
@@ -199,6 +198,13 @@ textarea.type-item {
   padding-inline: var(--page-pad);
 }
 .note-pane {
+  /* Beside another note lines have the length they will have with strips at
+     the edges, too: so they stay as they are while more is opened
+     (pages/notes/row/). */
+  --note-lines: min(
+    var(--note-width),
+    var(--lines, 100rem) + var(--page-pad) * 2
+  );
   --note-bar: 0.75rem; /* room for the scroll bar */
   --note-group: min(
     100cqw - var(--note-bar),
@@ -210,6 +216,7 @@ textarea.type-item {
 .note-pane .note-column,
 .note-pane .cm-content {
   margin-inline: 0 auto !important;
+  max-width: var(--note-lines) !important;
 }
 @container (min-width: 48rem) {
   .note-pane:has(.linked-from) :is(.note-column, .cm-content) {

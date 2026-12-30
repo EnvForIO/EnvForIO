@@ -22,8 +22,10 @@ pub struct NotesState {
     pub problem: Option<String>,
     /// The texts are being read the first time: search is not complete yet.
     pub reading: bool,
-    /// The note that was open last.
+    /// The note that was in use last.
     pub last_note: Option<String>,
+    /// Those that were open side by side, with that one.
+    pub open_notes: Vec<String>,
     /// Other folders used before.
     pub recent: Vec<NotesFolder>,
     pub notices: Vec<NotesNotice>,

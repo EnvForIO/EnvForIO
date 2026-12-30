@@ -4,13 +4,15 @@
  * which change the page behind CodeMirror's back and damage the text; this one
  * looks the same and asks the editor instead.
  */
-import { useState, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { selectAll, undo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
+  ArrowRightIcon,
   ClipboardPasteIcon,
+  Columns2Icon,
   CopyIcon,
   ScissorsIcon,
   TextSelectIcon,
@@ -21,8 +23,12 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import { formatShortcutForDisplay } from '@/lib/shortcut'
+import { host } from './host'
+import { isOutside, linkOf, openLink } from './links'
 import { menuOpen } from './preview/active'
 
 async function paste(view: EditorView): Promise<void> {
@@ -43,7 +49,12 @@ export function NoteMenu({
 }) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState(false)
+  const [link, setLink] = useState<{
+    target: string
+    element: HTMLElement
+  } | null>(null)
 
+  const follows = useRef(false)
   const act = (action: (view: EditorView) => unknown) => () => {
     if (!view.current) return
     view.current.focus()
@@ -56,15 +67,55 @@ export function NoteMenu({
     current.dispatch({ effects: menuOpen.of(open) })
   }
 
+  /** The link under the pointer, if the page can open it here. */
+  const onContextMenu = (e: React.MouseEvent) => {
+    const at = e.target as Element
+    const element = at.closest<HTMLElement>('.note-link')
+    const found =
+      element && view.current && host(view.current.state).opensBeside
+        ? linkOf(view.current, element)
+        : null
+    setLink(
+      element && found && !isOutside(found.target)
+        ? { target: found.target, element }
+        : null
+    )
+  }
+  const follow = (inPlace: boolean) => () => {
+    follows.current = true
+    if (link && view.current)
+      openLink(view.current, link.target, { inPlace, element: link.element })
+  }
+
   return (
     <ContextMenu modal={false} onOpenChange={onOpenChange}>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger asChild onContextMenu={onContextMenu}>
+        {children}
+      </ContextMenuTrigger>
       <ContextMenuContent
         onCloseAutoFocus={event => {
           event.preventDefault()
-          view.current?.focus()
+          // What a link opens gets the focus itself.
+          if (!follows.current) view.current?.focus()
+          follows.current = false
         }}
       >
+        {link && (
+          <>
+            <ContextMenuItem onSelect={follow(false)}>
+              <Columns2Icon />
+              {t('noteEditor.openBeside')}
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={follow(true)}>
+              <ArrowRightIcon />
+              {t('noteEditor.openInPlace')}
+              <ContextMenuShortcut>
+                {formatShortcutForDisplay('CmdOrCtrl+Enter')}
+              </ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
         <ContextMenuItem onSelect={act(undo)}>
           <Undo2Icon />
           {t('editMenu.undo')}

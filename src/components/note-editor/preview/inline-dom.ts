@@ -49,6 +49,7 @@ function drawNode(into: Node, node: SyntaxNode, text: string): void {
     const span = document.createElement('span')
     span.className = 'note-link'
     span.dataset['target'] = link.target
+    span.dataset['to'] = link.target
     span.textContent = text.slice(link.from, link.to)
     into.appendChild(span)
   }

@@ -14,7 +14,11 @@ interface NotesUIState {
   /** The row whose name is being typed. */
   renaming: string | null
   search: string
+  /** Whether the list was opened or folded, and in which kind of window: one
+   *  where it lies over the notes or not. null: as that window has it. */
+  listOpen: { isOpen: boolean; isOver: boolean } | null
 
+  setListOpen: (open: NotesUIState['listOpen']) => void
   setFolderOpen: (path: string, open: boolean) => void
   openFoldersOf: (paths: string[]) => void
   setCursor: (path: string | null) => void
@@ -33,6 +37,9 @@ export const useNotesStore = create<NotesUIState>()(
       cursor: null,
       renaming: null,
       search: '',
+      listOpen: null,
+
+      setListOpen: open => set({ listOpen: open }, undefined, 'setListOpen'),
 
       setFolderOpen: (path, open) =>
         set(

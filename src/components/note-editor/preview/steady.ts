@@ -1,7 +1,8 @@
 /**
  * Keeps the line with the cursor where it is on the screen. Leaving a formula
  * or a table folds its source away, and everything below would jump up by
- * that much; instead the page scrolls by the same amount. Also keeps the live
+ * that much; instead the page scrolls by the same amount. With the cursor out
+ * of sight it is the first line in sight that stays. Also keeps the live
  * picture of a formula in sight, not only the source above it.
  */
 import type { Transaction } from '@codemirror/state'
@@ -46,8 +47,25 @@ export function keepCursorInPlace(
     return
   }
   const { head } = last.state.selection.main
-  const top = () => view.coordsAtPos(head, 1)?.top
+  const topOf = (pos: number) => view.coordsAtPos(pos, 1)?.top
+  const seen = scroller(view)?.getBoundingClientRect()
+  const top = () => topOf(head)
   const before = top()
+  const isInSight =
+    seen && before !== undefined && before >= seen.top && before < seen.bottom
+  // The focus comes back to a note that was scrolled away from its cursor:
+  // then the reader goes on where the eyes are.
+  if (seen && !isInSight && !transactions.some(tr => tr.scrollIntoView)) {
+    const { left } = view.contentDOM.getBoundingClientRect()
+    const first = view.posAtCoords({ x: left + 1, y: seen.top + 14 }, false)
+    const was = topOf(first)
+    view.update(transactions)
+    const now = topOf(first)
+    const box = scroller(view)
+    if (box && was !== undefined && now !== undefined)
+      box.scrollTop += now - was
+    return
+  }
   view.update(transactions)
   const after = top()
   if (before === undefined || after === undefined) return

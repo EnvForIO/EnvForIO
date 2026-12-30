@@ -2015,6 +2015,12 @@ async createNotesFolder(parent: string, name: string) : Promise<Result<null, App
 async setNotesPageOpen(open: boolean) : Promise<void> {
     await TAURI_INVOKE("set_notes_page_open", { open });
 },
+/**
+ * What is open side by side, and which of it is in use.
+ */
+async setOpenNotes(open: string[], inUse: string | null) : Promise<void> {
+    await TAURI_INVOKE("set_open_notes", { open, inUse });
+},
 async listNotes() : Promise<NoteTree> {
     return await TAURI_INVOKE("list_notes");
 },
@@ -3079,9 +3085,13 @@ problem: string | null;
  */
 reading: boolean; 
 /**
- * The note that was open last.
+ * The note that was in use last.
  */
 lastNote: string | null; 
+/**
+ * Those that were open side by side, with that one.
+ */
+openNotes: string[]; 
 /**
  * Other folders used before.
  */

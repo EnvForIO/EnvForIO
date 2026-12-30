@@ -18,6 +18,7 @@ import { useJobStore } from '@/store/job-store'
 import { useLibraryStore } from '@/store/library-store'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
+import { nameOfThing, notesIn } from '@/store/note-row'
 import type { Thing } from './recent'
 
 type UI = ReturnType<typeof useUIStore.getState>
@@ -62,7 +63,7 @@ export function currentPlace(): Place {
     case 'submissions':
       return and('researchTab', 'submissionId')
     case 'notes':
-      return and('notePath')
+      return and('notePath', 'noteRow')
     case 'papers':
       return {
         ...and('researchTab', 'focusPaperId'),
@@ -103,7 +104,12 @@ export function show({ ui, library, map, graph, job }: Place): void {
   if (graph) useGraphStore.setState(graph)
   if (job) useJobStore.setState(job)
   if (ui.page === 'notes') useNotesStore.getState().setSearch('')
-  useUIStore.setState({ ...ui, noteFocus: null, paperNotesAfter: null })
+  useUIStore.setState({
+    ...ui,
+    noteFocus: null,
+    noteFound: null,
+    paperNotesAfter: null,
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +163,11 @@ export function nameOf(place: Place, client: QueryClient): string {
     case 'ideas':
       return `ideas${of(ui.focusIdeaId)}`
     case 'notes':
-      return `notes${of(ui.notePath)}`
+      // Going to another of the row is no step. A row does not count as a list
+      // one walks through (`trail.ts`): opening one beside it is always meant.
+      return ui.noteRow && ui.noteRow.items.length > 1
+        ? `noteRow:${ui.noteRow.items.map(nameOfThing).join('|')}`
+        : `notes${of(ui.notePath)}`
     case 'papers':
       return `papers:${openPaper(place, client) ?? JSON.stringify(library?.view)}`
     case 'paperMap':
@@ -215,8 +225,10 @@ export async function isThere(
     const id = ui.submissionId
     return answers(() => commands.getSubmission(id))
   }
-  if (ui.page === 'notes' && ui.notePath != null)
-    return (await commands.listNotes()).notes.includes(ui.notePath)
+  if (ui.page === 'notes' && ui.noteRow) {
+    const { notes } = await commands.listNotes()
+    return notesIn(ui.noteRow).every(path => notes.includes(path))
+  }
   if (map?.paper) return hasPaper(map.paper.id)
   const centre = graph?.centre ? pathOf(graph.centre) : null
   if (centre !== null)

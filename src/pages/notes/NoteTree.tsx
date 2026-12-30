@@ -14,6 +14,7 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
 import { useScaled } from '@/hooks/use-scaled'
 import { useNotesStore } from '@/store/notes-store'
+import { notesIn } from '@/store/note-row'
 import { useUIStore } from '@/store/ui-store'
 import { DeleteFolderDialog } from './DeleteFolderDialog'
 import { NoteTreeRow } from './NoteTreeRow'
@@ -40,6 +41,8 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
   const cursor = useNotesStore(state => state.cursor)
   const renaming = useNotesStore(state => state.renaming)
   const notePath = useUIStore(state => state.notePath)
+  const noteRow = useUIStore(state => state.noteRow)
+  const open = new Set(notesIn(noteRow))
   const list = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ top: 0, height: 1200 })
   const [menuRow, setMenuRow] = useState<TreeRow | null>(null)
@@ -142,6 +145,7 @@ export function NoteTree({ actions }: { actions: TreeActions }) {
                   height={ROW_HEIGHT}
                   isOpen={openFolders.has(row.path)}
                   isShown={row.path === notePath}
+                  isBeside={row.path !== notePath && open.has(row.path)}
                   isCurrent={row.path === cursor}
                   isDropTarget={row.path === dropFolder}
                   isRenaming={row.path === renaming}

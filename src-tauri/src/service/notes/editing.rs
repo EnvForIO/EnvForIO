@@ -14,6 +14,7 @@
 //!   note beside it, and the user is told
 //! - text that could not be saved is kept and tried again until it is
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -39,7 +40,8 @@ use crate::errors::{AppError, AppResult};
 const SAVE_AFTER: Duration = Duration::from_millis(700); // of not typing
 const SAVE_AT_LATEST: Duration = Duration::from_secs(5); // while typing on
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(5);
-const KEPT_SESSIONS: usize = 20; // for changes that arrive after the next note opened
+const KEPT_SESSIONS: usize = 20; // for changes that arrive after a text was read again
+const KEPT_NOTES: usize = 200; // whose last session the window may still have open
 
 /// A text being edited, and the version of the file it is based on.
 pub(super) struct Session {
@@ -182,7 +184,6 @@ impl Notes {
         })?;
         let base = Some(version(&bytes));
 
-        state.config.note_opened(path, &self.app_data);
         // The same text as in the window already: it can stay as it is.
         let known = state.sessions.iter().rev().find(of_path);
         if let Some(session) = known.filter(|s| s.base == base && !s.is_outdated) {
@@ -296,10 +297,19 @@ impl State {
     }
 
     fn start(&mut self, desk: &Desk, path: &str, base: Option<u64>, saved: String) -> &mut Session {
+        // Notes stay open side by side for hours while others change: the last
+        // session of a note is kept, or typing in it would come to nothing.
+        let mut last: HashMap<&str, u32> = HashMap::new();
+        for session in &self.sessions {
+            last.insert(&session.path, session.id);
+        }
+        let mut last: Vec<u32> = last.into_values().collect();
+        last.sort_unstable();
+        let open = last.split_off(last.len().saturating_sub(KEPT_NOTES));
         let mut spare = self.sessions.len().saturating_sub(KEPT_SESSIONS);
         self.sessions.retain(|s| {
-            let keep = s.is_pending() || spare == 0;
-            spare -= usize::from(!keep);
+            let keep = s.is_pending() || spare == 0 || open.binary_search(&s.id).is_ok();
+            spare = spare.saturating_sub(1);
             if !keep {
                 desk.take_away(s.id);
             }

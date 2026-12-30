@@ -102,8 +102,9 @@ export const usePastJobs = (filter: RunFilter, limit: number) =>
   })
 
 /** One run, for the card on a link to it. */
-export const useRun = (id: number) =>
+export const useRun = (id: number, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.one(id),
     queryFn: async () => unwrapResult(await commands.getJob(id)),
     staleTime: 0,

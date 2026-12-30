@@ -135,7 +135,7 @@ it('shows what a run showed, and a click goes to that run', async () => {
   expect(card()).toHaveTextContent(
     /train.py on lab9f3c2ab on main, 3 files changed, as of .*For Small organs/
   )
-  fireEvent.click(link())
+  fireEvent.click(link(), { clientX: 9, clientY: 9 }) // not where the next test points
   await wait(25)
   expect(useJobStore.getState()).toMatchObject({ pastOpen: true, openRun: 7 })
   expect(useUIStore.getState().page).toBe('monitor')

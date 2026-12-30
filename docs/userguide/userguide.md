@@ -288,8 +288,16 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 - **The tree** shows folders and notes. Click a note to open it. Right-click for a new note or folder, renaming, deleting and showing it in the file manager. Drag to move. Other files are not shown, and neither are folders named `assets`.
 - **Saving** is automatic, when you pause. "Saved" shows at the top right of the note. If a file cannot be saved (its drive was pulled out, it is read-only), EnvForIO says so, keeps your text, also after closing, and tries again.
 - **Other programs** can have the same files open, such as VS Code, Obsidian, Git or a cloud drive. Their changes appear after a few seconds, and the cursor stays where it is. If you write in both at once, both changes end up in the note. Only when both changed the same place does your text go on in a new note named "... (your version ...)", while the other version stays where it was.
-- **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to go there; a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, or press F2, to rename it. Beside the text, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
-- **A number that leads to its run**: type `[[` and the beginning of a number, such as `[[72`, and the runs with it in their result are offered; the link shows the number. Words from a run's title, result, script or idea find it too, and then the link shows its title. The text after the `|` in a link is yours to change; the link stays with its run. A click opens the run in Past runs. This works in reading notes and in the notes on ideas and tasks as well.
+- **Side by side**: a click on a link opens its note at the right of the one you read. The link you clicked stays at its height and is tinted, so the row reads as the path you took. Every open note can be typed in and saves by itself.
+  - When there is no room for all, the others become strips with their title at the edges; a click on one brings it back. A strip with **+2** stands for two more. A window with room for one shows that one, and the bar at the top has the path.
+  - A link in an earlier note replaces what is right of it. A link to a note that is open already goes to it and tints it for a moment; no note is open twice.
+  - **Ctrl+click**, Ctrl+Enter with the cursor in the link, or **Open in place** in its right-click menu opens it in place of the note.
+  - A run, a paper or an idea opens beside the text as well, with what one wants to know of it while writing: what the run showed, its commit, branch and how many files had changed. A button leads to its page. A project opens on its own page.
+  - The cross closes one; what you opened from it stays. Escape closes the last one, if no menu, suggestion or input method needs the key. A click in the tree starts a new row.
+  - Back and Forward bring a row back, each note where you were in it. After a restart the notes are open again; runs, papers and ideas are not.
+- **The list** of folders and notes folds with the button at the left of the bar. In a window under 1150 px it is folded, and the button opens it over the notes.
+- **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to open it beside the note (see **Side by side**); a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, choose **Rename** in the note's **...** menu, or press F2 to rename it. Beside the text, or below it when there is less room, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+- **A number that leads to its run**: type `[[` and the beginning of a number, such as `[[72`, and the runs with it in their result are offered; the link shows the number. Words from a run's title, result, script or idea find it too, and then the link shows its title. The text after the `|` in a link is yours to change; the link stays with its run. A click shows the run beside the note. This works in reading notes and in the notes on ideas and tasks as well.
 - **Marked text**: `==like this==` is shown as if marked with a pen.
 - **Code** between ` ``` ` lines has **Copy** at its top right.
 - **Images**: paste or drop one. It is saved in `assets` at the top of the folder. An image from the web loads only when you click **Load image**, because loading it tells its site that you read the note. That then counts for images from the same site while the note is open.
@@ -315,6 +323,13 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 | Delete            | Move to the recycle bin        |
 | Ctrl+N            | New note, anywhere on the page |
 | Ctrl+Shift+F      | Search, anywhere on the page   |
+
+| With notes side by side | Action                               |
+| ----------------------- | ------------------------------------ |
+| Ctrl+Alt+Left, Right    | Go to the note before, or after      |
+| Escape                  | Close the last one                   |
+| Ctrl+Enter              | Open the link at the cursor in place |
+| Alt+Left, Alt+Right     | Back, forward                        |
 
 | In the graph's list | Action                       |
 | ------------------- | ---------------------------- |

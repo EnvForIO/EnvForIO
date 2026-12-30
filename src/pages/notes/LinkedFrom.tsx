@@ -9,7 +9,13 @@ import { Resizer } from '@/components/layout/Resizer'
 import { useWidth } from '@/hooks/use-width'
 import { LinkingNotes } from './LinkingNotes'
 
-export function LinkedFrom({ path }: { path: string }) {
+export function LinkedFrom({
+  path,
+  next,
+}: {
+  path: string
+  next: string | undefined
+}) {
   const { t } = useTranslation()
   const width = useWidth('linkedFrom')
   const { data: notes = [] } = useLinkingNotes({ type: 'Note', path })
@@ -23,11 +29,15 @@ export function LinkedFrom({ path }: { path: string }) {
       />
       <aside
         aria-label={t('notes.linkedFrom')}
-        className="linked-from max-h-44 shrink-0 overflow-y-auto border-t px-[calc(var(--page-pad)-0.5rem)] py-3 [scrollbar-width:thin] @3xl:max-h-none @3xl:w-(--linked) @3xl:border-t-0 @3xl:px-0 @3xl:pe-4 @3xl:pt-(--note-top)"
+        className="linked-from max-h-44 shrink-0 overflow-y-auto border-t px-[calc(var(--page-pad)-0.5rem)] py-3 [scrollbar-width:thin] @3xl:max-h-none @3xl:w-(--linked) @3xl:border-t-0 @3xl:px-0 @3xl:pe-4 @3xl:pt-1"
         style={{ '--linked': `${width}px` } as React.CSSProperties}
       >
         <h2 className="type-section px-2">{t('notes.linkedFrom')}</h2>
-        <LinkingNotes notes={notes} />
+        <LinkingNotes
+          notes={notes}
+          from={{ kind: 'note', id: path }}
+          next={next}
+        />
       </aside>
     </>
   )
