@@ -13,5 +13,6 @@
   "duration.underMinute": "不到1分钟",
   "list.separator": "，",
   "list.lastSeparator": "，",
-  "list.end": "。"
+  "list.end": "。",
+  "list.nextSentence": "。"
 }

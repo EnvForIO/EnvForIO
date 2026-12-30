@@ -2,6 +2,7 @@
  * A run, a paper or an idea beside the note that links to it: what one wants
  * to know of it while writing, only to read. Its page is one click away.
  */
+import { inRow } from '@/i18n/words'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIdea, useIdeaNotes } from '@/api/ideas'
@@ -276,7 +277,7 @@ function PaperCard({ card, next }: Props) {
       <p className="-mt-3">
         {authors.join(', ')}
         <span className="block text-muted-foreground">
-          {[venue, year].filter(Boolean).join(', ')}
+          {inRow(venue, year)}
         </span>
       </p>
       <Facts

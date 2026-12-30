@@ -12,7 +12,7 @@ A language is offered once its entry in `locales/languages.json` says `"ready": 
 | `locales/<tag>.json`                | The other languages. A key that is missing shows in English                      |
 | `locales/languages.json`            | The languages, each with its own name, and whether it is offered                 |
 | `src/i18n/start.ts`                 | Loads the window's language before it shows anything, and follows a change of it |
-| `src/i18n/words.ts`                 | Lists (`inRow`), first letters (`startSmall`), numbers (`counted`)               |
+| `src/i18n/words.ts`                 | Lists (`inRow`), first letters (`startSmall`, `startBig`), numbers (`counted`)   |
 | `src/i18n/LanguageRoot.tsx`         | Draws a window anew when the language changes                                    |
 | `src/i18n/pseudo.ts`                | A made-up language that shows what is not translated                             |
 | `src-tauri/src/language.rs`         | Which language it is, and the texts Rust shows itself                            |
@@ -34,7 +34,7 @@ t('plans.streak', { count }) // plans.streak_one, plans.streak_other
 Outside React use `i18n.t(...)` from `@/i18n/config`, when the text is needed and never in a constant of the module: that one would keep the first language.
 
 - **One text is one whole sentence**, with placeholders. No `' and '`, no `+ 's'`, no half sentence before a button. For a button or a link in the middle use `<Trans>` with a tag, as `plans.moveRest` does.
-- **Facts beside each other** may be a list: `inRow(project, day)`. It takes the language's comma. Never build a sentence with it.
+- **Facts beside each other** may be a list: `inRow(project, day)`. It takes the language's comma. Never build a sentence with it. Whole sentences after each other: `inSentences`.
 - **No `toLowerCase()` for looks.** `startSmall(text)` changes the first letter only in English, so `GPU 2` stays whole elsewhere.
 - **Plurals** always go through `count`. Chinese and Japanese have only `_other`, and `_zero` where English has it.
 - **Days, times, durations and numbers** come from the files above. ast-grep refuses `toLocaleDateString`, `Intl.DateTimeFormat` and `Intl.NumberFormat` elsewhere.
@@ -52,7 +52,9 @@ AppError::fault("weekday is 0-6") // cannot happen through the interface
 
 - Write the key out in full, so that the test finds it.
 - A column that keeps why something failed gets `to_column()`, and `AppError::from_column` reads it.
-- `AppError::invalid("...")` is English in every language. Only `service/undo` and `service/submissions` still use it.
+- A value can be a text of its own (`with_words`, also with values in it) or a day (`with_day`).
+- `Invalid` is only for English sentences that an older version kept in a column. Nothing makes it any more.
+- Windows notifications of submissions are worded in Rust (`reminder.*`, `service/submissions/reminders.rs`) and never name a paper. Those about runs and GPUs are worded by the main window.
 - Rust shows a few texts itself: the dialog when the database does not open (`rescue.*`), window titles (`desktop/titles.rs`) and Linux's tray menu.
 - The name of a change that can be undone (`"Delete task"`) is worded with `undo.what.<name>`.
 - The page of the start guard in `index.html` is English: it is for when no file loads.
@@ -76,7 +78,7 @@ Rust and the frontend read durations and times each for themselves. `domain/dura
 
 ## Input Methods
 
-While an input method composes a word, Enter, Escape and the arrows belong to it. `quietWhileComposing` (`src/lib/keys.ts`) keeps them from every handler in every window, those of libraries too; only CodeMirror sees them, inside the editor. A new handler needs no check of its own.
+While an input method composes a word, Enter, Escape and the arrows belong to it. `quietWhileComposing` (`src/lib/keys.ts`) keeps them from every handler in every window, those of libraries too; only CodeMirror sees them, inside the editor. A handler needs no check of its own, unless it listens on the window in the capture phase and is for the editor too (`use-row-keys.ts`). A test of such keys calls `quietWhileComposing()` first.
 
 ## Fonts
 

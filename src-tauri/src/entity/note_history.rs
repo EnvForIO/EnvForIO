@@ -4,6 +4,7 @@ use serde::Serialize;
 use specta::Type;
 
 use crate::domain::notes::compare::Summary;
+use crate::errors::Said;
 
 /// How a version came about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -37,7 +38,7 @@ pub struct NoteVersions {
     /// The newest version with just the text the note has now.
     pub same_as_now: Option<i64>,
     /// Why new versions are not kept at the moment.
-    pub problem: Option<String>,
+    pub problem: Option<Said>,
 }
 
 /// The texts of a version and of what it was compared with, see `CompareWith`.
@@ -79,7 +80,7 @@ pub struct HistorySize {
 #[serde(tag = "type")]
 pub enum HistoryTrouble {
     /// Versions cannot be kept. The notes themselves are saved.
-    NotKept { why: String },
+    NotKept { why: Said },
     /// The file was damaged, so the history began anew.
     BeganAnew,
 }

@@ -58,7 +58,7 @@ function CardBlock({
       data-no-tip // the card says it all
       {...props}
       className={cn(
-        'flex h-12 min-w-0 flex-col items-center justify-center rounded-md border px-1 text-2xs leading-tight tabular-nums',
+        'flex h-12 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 text-2xs leading-tight tabular-nums',
         LOOK[state],
         outlined && 'outline-2 outline-offset-1 outline-foreground'
       )}

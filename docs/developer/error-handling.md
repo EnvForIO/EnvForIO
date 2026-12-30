@@ -20,7 +20,7 @@ type AppError =
   | { type: 'Refused'; said: Said } // the key of a text and its values
   | { type: 'Network'; said: Said }
   | { type: 'Database'; said: Said }
-  | { type: 'Invalid'; message: string } // English only, on its way out
+  | { type: 'Invalid'; message: string } // kept by an older version
 ```
 
 - `rusqlite::Error` converts into `Database` with `?` and is logged at error level.

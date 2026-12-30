@@ -123,12 +123,12 @@ fn insert(conn: &Connection, submission: i64, key: &str, point: &ReviewPoint) ->
 pub fn add(conn: &Connection, texts: &Texts, new: &NewPoint) -> AppResult<i64> {
     let (title, quote) = (new.title.trim(), new.quote.trim());
     if title.is_empty() && quote.is_empty() {
-        return Err(AppError::invalid("the point is empty"));
+        return Err(AppError::refused("error.point.empty"));
     }
     query::place(conn, new.submission_id)?;
     if let Some(review) = new.review_id {
         if reviews::submission_of(conn, review)? != new.submission_id {
-            return Err(AppError::invalid("that review is of another submission"));
+            return Err(AppError::fault("that review is of another submission"));
         }
     }
     let key = new_key(conn)?;
@@ -257,7 +257,7 @@ pub fn change(
         PointChange::Quote(quote) => {
             let quote = quote.trim();
             if quote.is_empty() && old.point.title.is_empty() {
-                return Err(AppError::invalid("the point is empty"));
+                return Err(AppError::refused("error.point.empty"));
             }
             // Under a new key, as an edited review: undo finds the old one.
             let key = new_key(conn)?;
@@ -300,11 +300,11 @@ fn same_as(conn: &Connection, old: &Stored, other: Option<i64>) -> AppResult<()>
     };
     let other = get_stored(conn, other)?;
     if other.submission != old.submission {
-        return Err(AppError::invalid("that point is of another submission"));
+        return Err(AppError::fault("that point is of another submission"));
     }
     let answer = other.point.same_as.unwrap_or(other.point.id);
     if answer == old.point.id {
-        return Err(AppError::invalid("the two points refer to each other"));
+        return Err(AppError::refused("error.point.circle"));
     }
     conn.execute(
         "UPDATE review_points SET same_as = ?2 WHERE id = ?1 OR same_as = ?1",

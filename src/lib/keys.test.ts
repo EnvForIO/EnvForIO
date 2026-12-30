@@ -40,12 +40,13 @@ it('lets the note editor see them, but nothing around it', () => {
   document.body.append(editor)
   const [inside, around] = [vi.fn(), vi.fn()]
   text.addEventListener('keydown', inside)
-  document.body.addEventListener('keydown', around)
+  const everywhere = [document.body, document, window]
+  for (const at of everywhere) at.addEventListener('keydown', around)
   press(text, { key: 'Enter', isComposing: true })
   press(text, { key: 'Enter', isComposing: true })
   expect(inside).toHaveBeenCalledTimes(2)
   expect(around).not.toHaveBeenCalled()
   press(text, { key: 'Enter' })
-  expect(around).toHaveBeenCalledTimes(1)
-  document.body.removeEventListener('keydown', around)
+  expect(around).toHaveBeenCalledTimes(everywhere.length)
+  for (const at of everywhere) at.removeEventListener('keydown', around)
 })

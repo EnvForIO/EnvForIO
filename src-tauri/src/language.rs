@@ -9,10 +9,12 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
+use chrono::{Datelike, NaiveDate};
 use serde::Deserialize;
 use tauri::{AppHandle, Runtime};
 
 use crate::commands::preferences;
+use crate::domain::day;
 
 type Texts = HashMap<String, String>;
 pub type Values = BTreeMap<String, String>;
@@ -87,6 +89,32 @@ pub fn current<R: Runtime>(app: &AppHandle<R>) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Days, as `src/lib/day-label.ts` writes them
+
+/// "Tue", "周二", "火曜"
+pub fn weekday(language: &str, day: NaiveDate) -> String {
+    let i = day.weekday().num_days_from_monday() as usize;
+    let of = |names: &str| names.chars().nth(i).unwrap_or_default();
+    match language {
+        "zh-Hans" => format!("周{}", of("一二三四五六日")),
+        "zh-Hant" => format!("週{}", of("一二三四五六日")),
+        "ja" => format!("{}曜", of("月火水木金土日")),
+        _ => day.format("%a").to_string(),
+    }
+}
+
+/// "Dec 27" or "12月27日", with the year when it is far from today.
+pub fn month_day(language: &str, day: NaiveDate, today: NaiveDate) -> String {
+    match language {
+        "zh-Hans" | "zh-Hant" | "ja" if day::is_far(day, today) => {
+            day.format("%Y年%-m月%-d日").to_string()
+        }
+        "zh-Hans" | "zh-Hant" | "ja" => day.format("%-m月%-d日").to_string(),
+        _ => day::month_day(day, today),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Its texts
 
 /// The text, in English where the language does not have it yet.
@@ -110,6 +138,10 @@ fn fill(text: &str, values: &Values) -> String {
         rest = next;
     }
     out + rest
+}
+
+pub fn has(key: &str) -> bool {
+    TEXTS[ENGLISH].contains_key(key)
 }
 
 pub fn english(key: &str, values: &Values) -> String {
@@ -150,6 +182,24 @@ mod tests {
         // Not translated yet, whoever asks for it.
         let english = |tag: &str| tag == "en";
         assert_eq!(choose(Some("ja"), Some("zh-CN"), english), "en");
+    }
+
+    #[test]
+    fn days_in_each_language() {
+        let day = |text: &str| -> NaiveDate { text.parse().unwrap() };
+        let (tuesday, today) = (day("2027-01-05"), day("2026-12-28"));
+        let say = |tag| {
+            let (near, far) = (tuesday, day("2025-12-05"));
+            [
+                weekday(tag, tuesday),
+                month_day(tag, near, today),
+                month_day(tag, far, today),
+            ]
+        };
+        assert_eq!(say("en"), ["Tue", "Jan 5", "Dec 5, 2025"]);
+        assert_eq!(say("zh-Hans"), ["周二", "1月5日", "2025年12月5日"]);
+        assert_eq!(say("zh-Hant"), ["週二", "1月5日", "2025年12月5日"]);
+        assert_eq!(say("ja"), ["火曜", "1月5日", "2025年12月5日"]);
     }
 
     #[test]

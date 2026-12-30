@@ -8,27 +8,34 @@ use super::edited::{Edited, Lost};
 use super::removed::Removed;
 use super::rows::{noun, read, Reference};
 use super::{Change, Did, UndoStack};
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
+use crate::language;
 use crate::service::submissions::projects::venue_by_id;
 
+/// Puts the name of a change into the text: "Delete task". It is a text of
+/// its own, "undo.what.Delete task".
+pub(super) fn naming(said: Said, value: &str, label: &str) -> Said {
+    let key = format!("undo.what.{label}");
+    match language::has(&key) {
+        true => said.with_words(value, key.as_str()),
+        false => said.with(value, label),
+    }
+}
+
 fn first(label: &str) -> AppError {
-    AppError::invalid(format!("undo \"{label}\" first, they belong together"))
+    naming(Said::new("error.undo.first"), "change", label).into()
 }
 
 /// It cannot go back to something deleted that will not come back either.
-pub(super) fn without_its(what: &str, table: &str) -> AppError {
-    let parent = noun(table);
-    AppError::invalid(format!(
-        "{what} cannot come back without its {parent}, which is deleted. \
-         Add it to another {parent} instead"
-    ))
+pub(super) fn without_its(what: Said, table: &str) -> AppError {
+    AppError::refused("error.undo.withoutIts")
+        .with_words("what", what)
+        .with_words("parent", noun(table))
 }
 
 /// `what` is not there to be taken away.
-pub(super) fn gone(what: &str) -> AppError {
-    AppError::invalid(format!(
-        "{what} was deleted since, so there is nothing left to undo"
-    ))
+pub(super) fn gone(what: Said) -> AppError {
+    AppError::refused("error.undo.gone").with_words("what", what)
 }
 
 /// A step that planned a paper comes back, but the idea that went with it was
@@ -51,23 +58,23 @@ pub(super) fn check_plan(tx: &Connection, change: &Change) -> AppResult<()> {
     for did in &change.did {
         let Did::Edited(edited) = did else { continue };
         if let Some((idea, now)) = edited.moved_again(tx)? {
-            let place = match now {
-                Some(id) => format!("in {}", name(tx, id)?),
-                None => "in no project".into(),
+            let error = match now {
+                Some(id) => {
+                    AppError::refused("error.undo.ideaMoved").with_words("place", name(tx, id)?)
+                }
+                None => AppError::refused("error.undo.ideaOut"),
             };
-            let planned = name(tx, *planned)?;
-            return Err(AppError::invalid(format!(
-                "{idea} is {place} now, so the paper would not be planned for {planned}. \
-                 Plan it there again instead"
-            )));
+            return Err(error
+                .with_words("idea", idea)
+                .with_words("planned", name(tx, *planned)?));
         }
     }
     Ok(())
 }
 
-fn name(tx: &Connection, project: i64) -> AppResult<String> {
+fn name(tx: &Connection, project: i64) -> AppResult<Said> {
     let row = read(tx, "projects", project)?;
-    Ok(row.map_or("a deleted project".into(), |row| row.called()))
+    Ok(row.map_or("error.undo.deletedProject".into(), |row| row.called()))
 }
 
 impl UndoStack {
@@ -104,7 +111,7 @@ impl UndoStack {
         }
         edited.forget(&table, id);
         match (of, edited.lost(tx, references)?) {
-            (Some(of), Some(_)) => Err(without_its(&of, &table)),
+            (Some(of), Some(_)) => Err(without_its(of, &table)),
             _ => Ok(()),
         }
     }
@@ -130,16 +137,13 @@ impl UndoStack {
             let venue = venue_by_id(tx, project)?;
             for later in self.changes.iter().rev() {
                 if later.only_made(tx, project)? {
-                    let label = &later.label;
-                    return Err(AppError::invalid(format!(
-                        "{venue} was planned again since. Undo \"{label}\" first"
-                    )));
+                    let said = Said::new("error.undo.plannedAgain").with("venue", venue);
+                    return Err(naming(said, "change", &later.label).into());
                 }
             }
-            return Err(AppError::invalid(format!(
-                "{venue} has another project now, \"{name}\". \
-                 A conference can have only one, so go on in that one"
-            )));
+            return Err(AppError::refused("error.undo.otherProject")
+                .with("venue", venue)
+                .with("name", name));
         }
         Ok(())
     }

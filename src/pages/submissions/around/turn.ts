@@ -2,15 +2,16 @@
  * Which papers the rest of the app speaks of, and where they are. What is due
  * of them is in `due-items.ts`.
  */
+import { inRow, startSmall } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import type { Submission } from '@/lib/tauri-bindings'
 import { daysTo } from '@/pages/tasks/dates'
 import { statusText } from '../words'
-import { dueItems, isLate, lower, type DueItem } from './due-items'
+import { dueItems, isLate, type DueItem } from './due-items'
 
 /** "AAMAS 2027, reviews out" */
 export const whereText = (s: Submission, today: string, t: TFunction) =>
-  `${s.venue}, ${lower(statusText(s, today, t))}`
+  inRow(s.venue, startSmall(statusText(s, today, t)))
 
 /** The user has to do it, and nobody has said until when. */
 export const lacksDate = ({ submission, finishOn }: DueItem): boolean =>

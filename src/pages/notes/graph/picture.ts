@@ -1,4 +1,5 @@
 /** The graph as dots and lines, for `components/map`. */
+import { inRow } from '@/i18n/words'
 import type { Picture } from '@/components/map/picture'
 import { DIM } from '@/components/map/scene'
 import { titleLines } from '@/components/map/title-lines'
@@ -48,9 +49,7 @@ export function pictureOf(
       const rest = isLoose(thing) && !isBare ? DIM : 1
       return {
         ...place,
-        title: [nameOf(thing), folders.get(thing.id)]
-          .filter(Boolean)
-          .join(', '),
+        title: inRow(nameOf(thing), folders.get(thing.id)),
         label: [
           ...titleLines(thing.name),
           ...titleLines(ends.get(thing.id) ?? '').slice(0, 1),

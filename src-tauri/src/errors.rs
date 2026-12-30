@@ -9,9 +9,11 @@
 
 use std::collections::BTreeMap;
 
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::domain::day;
 use crate::language::english;
 
 /// A text of `locales/en.json` by its key.
@@ -20,8 +22,12 @@ pub struct Said {
     pub key: String,
     /// `{{path}}` in the text and what stands there, as it is.
     pub values: BTreeMap<String, String>,
-    /// The same for a value that is a text too, by its key: "it is gone".
-    pub words: BTreeMap<String, String>,
+    /// The same for a value that is a text too: "it is gone".
+    pub words: BTreeMap<String, Said>,
+    /// The same for a day, 'YYYY-MM-DD', written as the language does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub days: Option<BTreeMap<String, String>>,
 }
 
 impl Said {
@@ -30,6 +36,7 @@ impl Said {
             key: key.into(),
             values: BTreeMap::new(),
             words: BTreeMap::new(),
+            days: None,
         }
     }
 
@@ -38,17 +45,35 @@ impl Said {
         self
     }
 
-    pub fn with_words(mut self, name: &str, key: &str) -> Self {
-        self.words.insert(name.into(), key.into());
+    pub fn with_words(mut self, name: &str, words: impl Into<Said>) -> Self {
+        self.words.insert(name.into(), words.into());
+        self
+    }
+
+    pub fn with_day(mut self, name: &str, day: NaiveDate) -> Self {
+        let days = self.days.get_or_insert_default();
+        days.insert(name.into(), day.to_string());
         self
     }
 
     pub fn english(&self) -> String {
         let mut values = self.values.clone();
-        for (name, key) in &self.words {
-            values.insert(name.clone(), english(key, &BTreeMap::new()));
+        for (name, words) in &self.words {
+            values.insert(name.clone(), words.english());
+        }
+        for (name, day) in self.days.iter().flatten() {
+            let today = day::today().parse().unwrap_or_default();
+            let day = day.parse().map(|day| day::month_day(day, today));
+            values.insert(name.clone(), day.unwrap_or_default());
         }
         english(&self.key, &values)
+    }
+}
+
+/// By its key alone.
+impl From<&str> for Said {
+    fn from(key: &str) -> Self {
+        Self::new(key)
     }
 }
 
@@ -63,18 +88,12 @@ pub enum AppError {
     Network { said: Said },
     /// SQLite failed. Its own words are in the log, not in the message.
     Database { said: Said },
-    /// TODO: English in every language. Only `service/undo` and
-    /// `service/submissions` still use it, and errors saved by older versions.
+    /// A sentence in English that an older version kept in a column, never
+    /// made any more.
     Invalid { message: String },
 }
 
 impl AppError {
-    pub fn invalid(message: impl Into<String>) -> Self {
-        Self::Invalid {
-            message: message.into(),
-        }
-    }
-
     /// The text `key` of `locales/en.json`, "error.name.empty".
     pub fn refused(key: &str) -> Self {
         Said::new(key).into()
@@ -91,9 +110,13 @@ impl AppError {
         self.change(|said| said.with(name, value))
     }
 
-    /// Puts the text `key` into the text.
-    pub fn with_words(self, name: &str, key: &str) -> Self {
-        self.change(|said| said.with_words(name, key))
+    /// Puts another text into the text.
+    pub fn with_words(self, name: &str, words: impl Into<Said>) -> Self {
+        self.change(|said| said.with_words(name, words))
+    }
+
+    pub fn with_day(self, name: &str, day: NaiveDate) -> Self {
+        self.change(|said| said.with_day(name, day))
     }
 
     fn change(self, change: impl FnOnce(Said) -> Said) -> Self {
@@ -161,7 +184,7 @@ impl std::fmt::Display for AppError {
             Self::Refused { said } => write!(f, "refused: {}", said.english()),
             Self::Network { said } => write!(f, "network error: {}", said.english()),
             Self::Database { said } => write!(f, "database error: {}", said.english()),
-            Self::Invalid { message } => write!(f, "invalid input: {message}"),
+            Self::Invalid { message } => f.write_str(message),
         }
     }
 }
@@ -184,7 +207,7 @@ mod tests {
         assert_eq!(sent["type"], "Refused");
         assert_eq!(sent["said"]["key"], "error.file.open");
         assert_eq!(sent["said"]["values"]["path"], "a.md");
-        assert_eq!(sent["said"]["words"]["why"], "error.why.gone");
+        assert_eq!(sent["said"]["words"]["why"]["key"], "error.why.gone");
     }
 
     #[test]

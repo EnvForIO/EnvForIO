@@ -48,7 +48,7 @@ use crate::errors::{AppError, AppResult};
 /// A real day, written as the database sorts it.
 fn day(text: &str) -> AppResult<NaiveDate> {
     NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d")
-        .map_err(|_| AppError::invalid(format!("not a date: {text}")))
+        .map_err(|_| AppError::fault(format!("not a date: {text}")))
 }
 
 fn days(text: Option<&str>) -> AppResult<Option<String>> {

@@ -116,7 +116,8 @@ export function TaskSubtasks({ task }: { task: Task }) {
           }}
           placeholder={t('projects.estimatePlaceholder')}
           aria-label={t('tasks.estimate')}
-          className="h-8 w-20 bg-transparent text-end text-sm outline-none"
+          size={8} // where field-sizing is unknown
+          className="field-sizing-content h-8 w-auto max-w-40 min-w-20 bg-transparent text-end text-sm outline-none"
         />
       </div>
       <FieldNote id={noteId} className="text-end">

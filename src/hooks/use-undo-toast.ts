@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { useUndo } from '@/api/tasks'
-import { errorText } from '@/api/papers'
+import { errorText, saidText } from '@/api/error-text'
 import { names } from '@/lib/names'
 import { notice } from '@/lib/notice'
 import type { Undone } from '@/lib/tauri-bindings'
@@ -58,7 +58,7 @@ export function useUndoAndTell() {
         toast.dismiss(offerOf(undone.undid)) // it says that it happened
         notice(told(undone, t), {
           id: inPlaceOfLast(undone.back),
-          description: undone.note ?? undefined,
+          description: undone.note ? saidText(undone.note) : undefined,
           action: {
             label: t(undone.isRedo ? 'undo.undo' : 'undo.redo'),
             onClick: () => run(undone.back),

@@ -65,6 +65,10 @@ export const monthDay = (d: Date, withYear = false): string =>
     year: withYear ? 'numeric' : undefined,
   })
 
+/** 'Dec 27', with the year when it is far: for a text that names a day. */
+export const dayOfYear = (d: Date, today: Date): string =>
+  monthDay(d, isFar(d, today))
+
 export function shortDay(d: Date, today: Date): string {
   const away = daysBetween(today, d)
   if (away === 0) return i18n.t('tasks.today')
@@ -72,7 +76,7 @@ export function shortDay(d: Date, today: Date): string {
   if (away === -1) return i18n.t('tasks.yesterday')
   // Only days to come: of a past one "Fri" would read as the next.
   if (away > 1 && away < 7) return weekday(d)
-  return monthDay(d, isFar(d, today))
+  return dayOfYear(d, today)
 }
 
 /** 'Sunday, December 27, 2026', '2026年12月27日 周日', '2026年12月27日(日)' */

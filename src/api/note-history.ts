@@ -17,6 +17,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useInvalidateOn } from '@/hooks/useInvalidateOn'
 import { commands, unwrapResult, type CompareWith } from '@/lib/tauri-bindings'
+import { saidText } from './error-text'
 import { afterTyping, editorAt } from './notes'
 
 const KEYS = {
@@ -149,7 +150,7 @@ export function useNoteHistoryTrouble(): void {
     const trouble = await commands.takeNoteHistoryTrouble()
     if (trouble === null) return
     if (trouble.type === 'BeganAnew') toast(t('noteHistory.beganAnew'))
-    else toast(t('noteHistory.notKept', { why: trouble.why }))
+    else toast(t('noteHistory.notKept', { why: saidText(trouble.why) }))
   })
   useEffect(() => {
     void ask() // it may have come before this window

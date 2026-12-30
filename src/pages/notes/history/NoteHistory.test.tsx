@@ -193,7 +193,11 @@ it('has nothing to restore when the note has that text', async () => {
 
 it('says so when there is no version, and closes with Escape', async () => {
   vi.mocked(commands.listNoteVersions).mockResolvedValue(
-    ok({ ...listed, versions: [], problem: 'the disk is full' })
+    ok({
+      ...listed,
+      versions: [],
+      problem: { key: 'error.why.diskFull', values: {}, words: {} },
+    })
   )
   const onClose = await show()
   expect(screen.getAllByText(/No version yet/)).toHaveLength(2)

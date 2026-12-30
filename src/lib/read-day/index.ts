@@ -61,8 +61,12 @@ function nearest(said: Said, today: string, way: 1 | -1): string | null {
 
   switch (said.kind) {
     case 'date':
-      // This year's, or the one after or before it.
-      return first([0, 1].map(n => dayIn(y + n * way, said.month, said.day)))
+      // This year's, or the one after or before it; back also to a Feb 29.
+      return first(
+        (way === 1 ? [0, 1] : [0, 1, 2, 3, 4, 5, 6, 7, 8]).map(n =>
+          dayIn(y + n * way, said.month, said.day)
+        )
+      )
     case 'nth':
       // Two months without that day never follow each other: 3 are enough.
       return first(

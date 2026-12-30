@@ -138,7 +138,7 @@ pub fn note_submission(
 ) -> AppResult<NotedSubmission> {
     let (today, now) = now();
     if matches!(noted.step, Step::Planned { .. }) {
-        return Err(AppError::invalid("a plan is made with its project")); // `plan_next_venue`
+        return Err(AppError::fault("a plan is made with its project")); // `plan_next_venue`
     }
     let label = step_label(&noted.step, query::get(&state.db(), id)?.kind);
     let (submission, undo) = changing_with_undo(&state, label, id, |db| {
@@ -312,9 +312,7 @@ pub fn delete_submission_event(state: State<'_, AppState>, id: i64) -> AppResult
         reminders::while_changing(db, submission, today, now, || again::delete(db, id, today))
     };
     let (_, undo) = state.changing_rows("Delete step", &touched.tasks, &touched.rows, delete)?;
-    undo.ok_or_else(|| {
-        AppError::invalid("this step was deleted already, so there is nothing left to do")
-    })
+    undo.ok_or_else(|| AppError::refused("error.submission.stepGone"))
 }
 
 // ---------------------------------------------------------------------------

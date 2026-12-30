@@ -352,9 +352,7 @@ fn delete_one(conn: &Connection, of: i64, id: i64, today: NaiveDate) -> AppResul
     };
     let gone = &all[i];
     if gone.what == SUBMITTED {
-        return Err(AppError::invalid(
-            "a paper here was always sent. Correct that day, or delete the paper",
-        ));
+        return Err(AppError::refused("error.submission.alwaysSent"));
     }
     let held = own_dates::held(conn, of)?;
     let before = again(&all, &held);

@@ -1,7 +1,7 @@
 /**
  * The keys of the row: Ctrl+Alt+Left and Right go from one to the next, and
- * Escape closes the last one, but only when nothing else has a use for it: an
- * input method, a menu, a dialog, the suggestions, a selection, a field.
+ * Escape closes the last one, but only when nothing else has a use for it: a
+ * menu, a dialog, the suggestions, a selection, a field.
  */
 import { useEffect, useEffectEvent } from 'react'
 import { useUIStore } from '@/store/ui-store'
@@ -35,13 +35,14 @@ export function useRowKeys(
       if (!by || !e.altKey || !(e.ctrlKey || e.metaKey) || e.shiftKey) return
       e.preventDefault()
       e.stopPropagation()
+      // The guard of lib/keys lets the editor see these, and so this too.
       if (!e.isComposing && !isBusy()) go(by)
     }
     // Late: whoever used it before has said so with preventDefault.
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return
       if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return
-      if (e.isComposing || e.keyCode === 229 || isBusy()) return // see lib/keys
+      if (isBusy()) return
       const at = e.target as Element
       const isHere = at === document.body || stage.current?.contains(at)
       if (!isHere || at.closest('input, textarea')) return

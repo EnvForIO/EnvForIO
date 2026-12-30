@@ -8,7 +8,7 @@ use crate::service::tasks::query as task_query;
 
 fn say(app: &mut App, time: &str) -> String {
     app.now = ms(time);
-    let r = take(&app.db, app.today(), app.now).unwrap();
+    let r = take(&app.db, app.today(), app.now, "en").unwrap();
     r.map_or(String::new(), |r| r.title)
 }
 
@@ -489,7 +489,7 @@ fn a_decision_day_is_asked_for_while_a_reply_is_open() {
     )
     .unwrap();
     app.now = ms("2027-01-22 09:00");
-    let both = take(&app.db, app.today(), app.now).unwrap().unwrap();
+    let both = take(&app.db, app.today(), app.now, "en").unwrap().unwrap();
     assert_eq!(
         (both.title.as_str(), both.id),
         ("A submission needs you", Some(id))

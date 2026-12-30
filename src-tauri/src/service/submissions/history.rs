@@ -12,7 +12,6 @@ use super::mutation::{check_time, past_day};
 use super::noting::{check_words, written, DECISIONS};
 use super::{again, own_dates, query};
 use crate::db::together;
-use crate::domain::day;
 use crate::domain::submission::steps::Place;
 use crate::entity::submission::{Need, SubmissionEvent, VenueKind};
 use crate::errors::{AppError, AppResult};
@@ -115,27 +114,27 @@ pub(super) fn set_deadline(conn: &Connection, asking: i64, due_at: Option<i64>) 
 // ---------------------------------------------------------------------------
 // The order of the steps
 
-/// A step in a sentence: "the revision was marked as sent". None for what has
+/// The key of a step in a sentence: "the revision was marked as sent". None for what has
 /// no place in the order.
 fn told(what: &str, venue: VenueKind) -> Option<&'static str> {
     let is_journal = venue == VenueKind::Journal;
     Some(match what {
-        SUBMITTED => "the paper was sent",
-        "WithEditor" => "the paper was with the editor",
-        "InReview" => "the paper was in review",
-        "ReviewsOut" => "the reviews were out",
-        "ReplySent" if is_journal => "the reply was marked as sent",
-        "ReplySent" => "the rebuttal was marked as sent",
-        "RevisionAsked" => "a revision was asked for",
-        "RevisionSent" if is_journal => "the response letter was marked as sent",
-        "RevisionSent" => "the revision was marked as sent",
-        "Accepted" => "the paper was accepted",
-        "FinalSent" if is_journal => "the final files were marked as sent",
-        "FinalSent" => "the camera-ready was marked as sent",
-        "Rejected" => "the paper was rejected",
-        "Withdrawn" => "the paper was withdrawn",
-        "LetRest" => "the paper was put to rest",
-        "Planned" => "the paper was planned for another venue",
+        SUBMITTED => "error.step.Submitted",
+        "WithEditor" => "error.step.WithEditor",
+        "InReview" => "error.step.InReview",
+        "ReviewsOut" => "error.step.ReviewsOut",
+        "ReplySent" if is_journal => "error.step.ReplySent.Journal",
+        "ReplySent" => "error.step.ReplySent.Conference",
+        "RevisionAsked" => "error.step.RevisionAsked",
+        "RevisionSent" if is_journal => "error.step.RevisionSent.Journal",
+        "RevisionSent" => "error.step.RevisionSent.Conference",
+        "Accepted" => "error.step.Accepted",
+        "FinalSent" if is_journal => "error.step.FinalSent.Journal",
+        "FinalSent" => "error.step.FinalSent.Conference",
+        "Rejected" => "error.step.Rejected",
+        "Withdrawn" => "error.step.Withdrawn",
+        "LetRest" => "error.step.LetRest",
+        "Planned" => "error.step.Planned",
         _ => return None,
     })
 }
@@ -180,12 +179,10 @@ pub(super) fn check_order(
     let Some(step) = wrong else {
         return Ok(());
     };
-    let known = told(&step.what, venue).unwrap_or("something was noted");
-    let on: NaiveDate = step.date.parse().unwrap_or_default();
-    let on = day::month_day(on, day::today().parse().unwrap_or(on));
-    Err(AppError::invalid(format!(
-        "{known} on {on}. Correct that day first"
-    )))
+    let known = told(&step.what, venue).unwrap_or("error.step.other");
+    Err(AppError::refused("error.submission.order")
+        .with_words("known", known)
+        .with_day("on", step.date.parse().unwrap_or_default()))
 }
 
 // ---------------------------------------------------------------------------
@@ -260,13 +257,11 @@ pub fn change_event(
     };
     let is_decision = DECISIONS.contains(&old.what.as_str());
     if !is_decision && !decision.is_empty() {
-        return Err(AppError::invalid("the venue decided nothing in this step"));
+        return Err(AppError::refused("error.submission.noDecision"));
     }
     check_time(due_at)?;
     if due_at.is_some() && !again::asks_for_something(conn, id)? {
-        return Err(AppError::invalid(
-            "the venue asked for nothing in this step",
-        ));
+        return Err(AppError::refused("error.submission.nothingAsked"));
     }
     if old.what == SUBMITTED {
         return together(conn, || sent_on(conn, of, &date));
@@ -275,7 +270,7 @@ pub fn change_event(
         check_order(conn, of, &old.what, Some(id), &date)?;
     }
     if date < query::get(conn, of)?.submitted_on {
-        return Err(AppError::invalid("the paper was not sent by then"));
+        return Err(AppError::refused("error.submission.notSentYet"));
     }
     together(conn, || {
         own_dates::keep_unsaid(conn, of)?;

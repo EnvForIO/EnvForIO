@@ -27,7 +27,7 @@ use crate::domain::notes::compare::{compare, Summary};
 use crate::entity::note_history::{
     CompareWith, DeletedNote, HistorySize, HistoryTrouble, NoteVersions, VersionBy, VersionText,
 };
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
 use crate::service::notes::heard::Heard;
 use crate::service::notes::{Body, Notes};
 
@@ -59,7 +59,7 @@ struct Inner {
     recorder: Recorder,
     waiting: Vec<Job>, // to be stored, in this order
     conn: Option<Connection>,
-    problem: Option<String>, // why they cannot be stored
+    problem: Option<Said>, // why they cannot be stored
     untold: Option<HistoryTrouble>,
     was_told: bool,
     tidied_at: Option<i64>,
@@ -69,19 +69,17 @@ fn now() -> i64 {
     Local::now().timestamp_millis()
 }
 
-fn why(e: &rusqlite::Error) -> String {
+/// The key of a few words, to go into a sentence.
+fn why(e: &rusqlite::Error) -> &'static str {
     use rusqlite::ErrorCode::{
         CannotOpen, DatabaseBusy, DatabaseLocked, DiskFull, PermissionDenied, ReadOnly,
     };
     match e.sqlite_error_code() {
-        Some(DiskFull) => "the disk is full",
-        Some(DatabaseBusy | DatabaseLocked) => "another program is using the file",
-        Some(ReadOnly | CannotOpen | PermissionDenied) => {
-            "the file note-history.db cannot be written"
-        }
-        _ => "the file note-history.db cannot be used",
+        Some(DiskFull) => "error.why.diskFull",
+        Some(DatabaseBusy | DatabaseLocked) => "error.why.fileInUse",
+        Some(ReadOnly | CannotOpen | PermissionDenied) => "error.why.historyReadOnly",
+        _ => "error.why.historyUnusable",
     }
-    .to_string()
 }
 
 impl NoteHistory {
@@ -167,7 +165,7 @@ impl NoteHistory {
         self.told(inner, stored.is_ok_and(|any| any));
         answer.map_err(|e| {
             log::error!("the history of notes: {e}");
-            AppError::invalid(format!("the version history cannot be read: {}", why(&e)))
+            AppError::refused("error.history.read").with_words("why", why(&e))
         })
     }
 
@@ -211,8 +209,8 @@ impl NoteHistory {
     /// Unlike the versions made by themselves it must succeed. Returns the
     /// note, to find it again after a rename; None if there was no text.
     pub fn keep(&self, path: &str, text: &str) -> AppResult<Option<i64>> {
-        let body = Body::new(text.as_bytes())
-            .ok_or_else(|| AppError::invalid("this text cannot be kept as a version"))?;
+        let body =
+            Body::new(text.as_bytes()).ok_or_else(|| AppError::refused("error.history.text"))?;
         let mut inner = self.inner();
         inner.listen(&self.heard, now());
         inner.recorder.finish(path);
@@ -220,7 +218,7 @@ impl NoteHistory {
             .recorder
             .root()
             .cloned()
-            .ok_or_else(|| AppError::invalid("the notes folder is not open"))?;
+            .ok_or_else(|| AppError::refused("error.notes.noFolder"))?;
         let from = inner.recorder.take_jobs();
         inner.waiting.extend(from);
         let before = inner.waiting.len();
@@ -240,18 +238,13 @@ impl NoteHistory {
         let note =
             stored.and_then(|_| inner.with(&self.path, |conn| store::note_at(conn, &root, path)));
         self.told(inner, note.is_ok());
-        note.map_err(|e| {
-            AppError::invalid(format!(
-                "nothing was restored, because the text of now could not be kept first: {}",
-                why(&e)
-            ))
-        })
+        note.map_err(|e| AppError::refused("error.history.notRestored").with_words("why", why(&e)))
     }
 
     /// Where the note is now.
     pub fn path_of(&self, note: i64) -> AppResult<String> {
         let path = self.ask(|conn, root| store::path_of(conn, root, note))?;
-        path.ok_or_else(|| AppError::invalid("this note is gone, or in another notes folder"))
+        path.ok_or_else(|| AppError::refused("error.history.noteGone"))
     }
 
     /// Puts `text` into a note that is not in the editor any more, as if it
@@ -278,9 +271,7 @@ impl NoteHistory {
         let (path, text) = last.ok_or_else(gone)?;
         match notes.start_with(&path, &text)? {
             (path, None) => Ok(path),
-            (path, Some(_)) => Err(AppError::invalid(format!(
-                "there is another note \"{path}\" now. Rename that one first, then try again."
-            ))),
+            (path, Some(_)) => Err(AppError::refused("error.history.nameTaken").with("path", path)),
         }
     }
 
@@ -305,16 +296,13 @@ impl NoteHistory {
         self.told(inner, true);
         deleted.map_err(|e| {
             log::error!("the history of notes was not deleted: {e}");
-            AppError::invalid(
-                "the versions could not be deleted. If another program is using \
-                 note-history.db, close that, then try again.",
-            )
+            AppError::refused("error.history.delete")
         })
     }
 }
 
 fn gone() -> AppError {
-    AppError::invalid("this version is gone")
+    AppError::refused("error.history.versionGone")
 }
 
 impl Inner {
@@ -346,10 +334,12 @@ impl Inner {
             self.waiting = jobs;
             let over = self.waiting.len().saturating_sub(MOST_WAITING);
             self.waiting.drain(..over);
-            self.problem = Some(why(e));
+            self.problem = Some(Said::new(why(e)));
             if !self.was_told {
                 self.was_told = true;
-                self.untold = Some(HistoryTrouble::NotKept { why: why(e) });
+                self.untold = Some(HistoryTrouble::NotKept {
+                    why: Said::new(why(e)),
+                });
             }
         } else {
             self.problem = None;

@@ -109,10 +109,10 @@ fn checked(
 ) -> AppResult<SubmissionDateInput> {
     let name = date.name.trim();
     if name.is_empty() && date.kind == Kind::Other {
-        return Err(AppError::invalid("the date needs a name"));
+        return Err(AppError::refused("error.date.noName"));
     }
     if name.chars().count() > LONGEST {
-        return Err(AppError::invalid("the name is too long"));
+        return Err(AppError::refused("error.date.longName"));
     }
     check_time(date.due_at)?;
     let day = match date.due_at.and_then(local) {
@@ -124,14 +124,10 @@ fn checked(
     if date.kind != Kind::Other && done_on.is_none() {
         let needs = query::place(conn, submission)?.needs;
         if needs.and_then(kind_of) == Some(date.kind) {
-            return Err(AppError::invalid(
-                "the venue asks for it now: set the day it is due there",
-            ));
+            return Err(AppError::refused("error.date.askedNow"));
         }
         if open(conn, submission, date.kind)?.is_some_and(|other| Some(other.id) != id) {
-            return Err(AppError::invalid(
-                "there is such a date already: change that one",
-            ));
+            return Err(AppError::refused("error.date.twice"));
         }
     }
     Ok(SubmissionDateInput {
@@ -175,9 +171,7 @@ pub fn change(
     let old = get(conn, id)?;
     let is_ticked = old.done_on.is_none() && date.done_on.is_some();
     if is_ticked && (old.kind != Kind::Other || date.kind != Kind::Other) {
-        return Err(AppError::invalid(
-            "this one is done once you note that it is sent",
-        ));
+        return Err(AppError::refused("error.date.doneByStep"));
     }
     let date = checked(conn, old.submission_id, Some(id), date, today)?;
     // Ticked or opened by hand: no step has done it.

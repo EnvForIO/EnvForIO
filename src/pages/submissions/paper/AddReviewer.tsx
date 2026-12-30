@@ -2,6 +2,7 @@
  * A reviewer's score or recommendation without the text of the review: a
  * letter often has no more, and the text can be pasted later.
  */
+import { inRow } from '@/i18n/words'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/api/error-text'
@@ -35,7 +36,7 @@ export function AddReviewer({
       isOpen={isOpen}
       onOpen={setIsOpen}
       align="start"
-      className="w-80"
+      className="w-auto max-w-[calc(100vw-2rem)] min-w-80"
       trigger={
         <button
           type="button"
@@ -97,14 +98,14 @@ function Form({
   const pair = (name: 'score' | 'confidence') => {
     const label = t(`submissions.review.${name}`)
     return (
-      <div className="flex items-center gap-1.5 text-ui">
-        <span className="w-24 text-muted-foreground">{label}</span>
+      <>
+        <span className="pe-3 text-muted-foreground">{label}</span>
         {number(name, label)}
         <span className="text-muted-foreground">
-          {t('submissions.paper.of').toLowerCase()}
+          {t('submissions.paper.scoreOf')}
         </span>
-        {number(`${name}Max`, `${label}, ${t('submissions.paper.max')}`)}
-      </div>
+        {number(`${name}Max`, inRow(label, t('submissions.paper.max')))}
+      </>
     )
   }
   return (
@@ -122,8 +123,11 @@ function Form({
         aria-label={t('submissions.review.reviewer')}
         className="h-8"
       />
-      {pair('score')}
-      {pair('confidence')}
+      {/* The numbers stand under each other, however long the words are. */}
+      <div className="grid grid-cols-[auto_auto_auto_auto] items-center justify-start gap-x-1.5 gap-y-2.5 text-ui">
+        {pair('score')}
+        {pair('confidence')}
+      </div>
       <Input
         value={draft.recommendation}
         onChange={e => set({ recommendation: e.target.value })}

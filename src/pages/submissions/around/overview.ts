@@ -1,6 +1,7 @@
 /** The deadlines of submissions among those of the research overview. What the
  *  user has to do without a date comes right after what is late: it is the
  *  easiest to miss. */
+import { inRow } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/api/submissions'
@@ -14,10 +15,10 @@ import {
 } from '@/pages/tasks/dates'
 import { clock } from '@/lib/day-label'
 import {
-  bareName,
   dueItems,
   isCoauthors,
   isLate,
+  itemCalled,
   type DueItem,
 } from './due-items'
 import { isSentFor, lacksDate } from './turn'
@@ -65,9 +66,7 @@ function dueLabel(
   const left = away > 1 && t('research.daysLeft', { count: away })
   return {
     text: [shortDate(day, today), hour].filter(Boolean).join(' '),
-    tip: [fullDate(day), dueAt !== null && clock(dueAt), left]
-      .filter(Boolean)
-      .join(', '),
+    tip: inRow(fullDate(day), dueAt !== null && clock(dueAt), left),
     tone: isLate(item, today, Date.now())
       ? 'late'
       : daysTo(finish, today) <= SOON && !isCoauthors(item)
@@ -92,15 +91,13 @@ export function withSubmissions(
       kind: 'Submission' as const,
       id: s.id,
       key: item.key,
-      title: `${bareName(item, t)}, ${s.venue}`,
+      title: inRow(itemCalled(item, t).bare, s.venue),
       detail: s.title,
-      note: [
+      note: inRow(
         isCoauthors(item) && t('submissions.around.withCoauthor'),
         isEarlier &&
-          t('submissions.around.finish', { day: dateInText(finishOn, today) }),
-      ]
-        .filter(Boolean)
-        .join(', '),
+          t('submissions.around.finish', { day: dateInText(finishOn, today) })
+      ),
       date,
       due: date === null ? null : dueLabel(item, date, today, t),
       at: item.dueAt ?? Infinity, // of one day the one with an hour first

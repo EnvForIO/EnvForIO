@@ -44,7 +44,7 @@ function HoursInput({
       field={hours}
       aria-label={weekdayName(WEEK[weekday] ?? 'mon', 'long')}
       placeholder={t('preferences.planning.noLimit')}
-      className="px-1 text-center"
+      className="px-0.5 text-center placeholder:text-xs"
       noteClassName="absolute start-0 top-full pt-1"
     />
   )
@@ -63,9 +63,9 @@ export function PlanningPane() {
         </p>
         {/* The line under it says what is wrong with one of them: a field is
             too narrow for its own. */}
-        <div className="relative flex gap-2 pt-2">
+        <div className="relative grid grid-cols-7 gap-2 pt-2">
           {WEEK.map((day, i) => (
-            <div key={day} className="flex w-17 flex-col items-center gap-1">
+            <div key={day} className="flex min-w-0 flex-col items-center gap-1">
               <span className="text-xs text-muted-foreground">
                 {weekdayName(day)}
               </span>

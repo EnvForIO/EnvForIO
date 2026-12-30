@@ -84,9 +84,13 @@ const codeIn = (folder: string) =>
 it('has every text that Rust names, and none that it does not', () => {
   const code = codeIn('')
   const named = new Set(
-    [...code.matchAll(/"((?:error|rescue)\.[\w.]+)"/g)].map(match => match[1])
+    [...code.matchAll(/"((?:error|rescue|reminder|undone)\.[\w.]+)"/g)].map(
+      match => match[1]
+    )
   )
-  const ours = Object.keys(english).filter(key => /^(error|rescue)\./.test(key))
+  const ours = Object.keys(english).filter(key =>
+    /^(error|rescue|reminder|undone)\./.test(key)
+  )
   expect(ours.sort()).toEqual([...named].sort())
 })
 

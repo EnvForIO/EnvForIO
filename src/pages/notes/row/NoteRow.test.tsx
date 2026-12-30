@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { commands } from '@/lib/tauri-bindings'
 import type { NoteEditorProps } from '@/components/note-editor'
 import { goBack, goForward, startHistory } from '@/lib/history/history'
+import { quietWhileComposing } from '@/lib/keys'
 import { useUIStore } from '@/store/ui-store'
 import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { followMove } from '../useTreeActions'
@@ -26,6 +27,8 @@ vi.mock('@/lib/tauri-bindings', () => ({
     listJobMentions: vi.fn(),
   },
 }))
+
+quietWhileComposing() // as every window does, see main.tsx
 
 /** The real one is tested on its own: a text, and buttons for its links. */
 vi.mock('@/components/note-editor', async () => {
@@ -185,13 +188,16 @@ it('closes the last one with Escape, but not while something else wants it', asy
   render(<NoteRow />)
   await link('a', 'b')
   await link('b', 'c')
-  const press = (init = {}) =>
-    act(async () =>
-      fireEvent.keyDown(document.body, { key: 'Escape', ...init })
-    )
+  const press = (init = {}, on: Element = document.body) =>
+    act(async () => fireEvent.keyDown(on, { key: 'Escape', ...init }))
 
-  await press({ isComposing: true })
-  await press({ keyCode: 229 }) // an input method, as WebKit tells it
+  // An input method; the second as WebKit tells it. Also within the editor.
+  const editor = block('c').appendChild(document.createElement('div'))
+  editor.className = 'cm-editor'
+  for (const on of [document.body, editor]) {
+    await press({ isComposing: true }, on)
+    await press({ keyCode: 229 }, on)
+  }
   const menu = document.body.appendChild(document.createElement('div'))
   menu.setAttribute('role', 'menu')
   await press()

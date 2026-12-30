@@ -94,7 +94,7 @@ export function NumbersFact({
           {fields.map((field, i) => (
             <label
               key={field.label}
-              className="flex w-24 flex-col gap-1 text-xs text-muted-foreground"
+              className="flex w-min min-w-24 flex-col gap-1 text-xs text-muted-foreground"
             >
               {field.label}
               <Input

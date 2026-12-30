@@ -14,7 +14,7 @@ use rusqlite::{params, params_from_iter, Connection};
 use super::refusals::gone;
 use super::removed::{collect, Removed};
 use super::rows::{find, noun, read, renumber, Key, NewIds, Reference, Row};
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
 use crate::service::ideas;
 
 /// Set by every write, so a difference here is no change of its own.
@@ -55,7 +55,7 @@ pub struct Edited {
 pub struct Lost {
     /// What the edit is of, for the user; None: of a row that it added, and
     /// that goes.
-    pub of: Option<String>,
+    pub of: Option<Said>,
     pub table: String,
     pub id: i64,
 }
@@ -171,7 +171,7 @@ impl Before {
 /// What has become of a row since it was added, in words; None: it is as it
 /// was. Its place in a list and its last change do not matter; a subtask, a
 /// timer session or an edit does.
-fn used(conn: &Connection, then: &Removed, now: &Removed) -> AppResult<Option<String>> {
+fn used(conn: &Connection, then: &Removed, now: &Removed) -> AppResult<Option<Said>> {
     // The tasks and ideas of a project only refer to it, and would be left
     // behind.
     let refers = now
@@ -182,19 +182,23 @@ fn used(conn: &Connection, then: &Removed, now: &Removed) -> AppResult<Option<St
     if let Some(row) = refers.as_ref().or(now.rows.iter().find(is_new)) {
         let name = row.title().filter(|title| !title.is_empty());
         let what = match (row.table.as_str(), name) {
-            ("time_entries", _) => "recorded time".into(),
-            (table, Some(name)) => format!("the {} \"{name}\"", noun(table)),
-            (table, None) => format!("a {}", noun(table)),
+            ("time_entries", _) => Said::new("error.undo.time"),
+            (table, Some(name)) => Said::new("error.undo.named")
+                .with_words("noun", noun(table))
+                .with("name", name),
+            (table, None) => Said::new("error.undo.a").with_words("noun", noun(table)),
         };
-        return Ok(Some(format!("{what} was added to it")));
+        return Ok(Some(
+            Said::new("error.undo.wasAdded").with_words("what", what),
+        ));
     }
     if now.rows.len() < then.rows.len() {
-        return Ok(Some("a part of it was deleted".into()));
+        return Ok(Some("error.undo.partDeleted".into()));
     }
     let (then, now) = (&then.rows[0], &now.rows[0]);
     let mut columns = then.columns.iter();
     let is_same = columns.all(|c| c == TOUCHED || c == "sort_order" || then.get(c) == now.get(c));
-    Ok((!is_same).then(|| "it was changed".into()))
+    Ok((!is_same).then(|| "error.undo.wasChanged".into()))
 }
 
 impl Edited {
@@ -248,7 +252,7 @@ impl Edited {
 
     /// An idea that it moved and that was moved again since: what it is called,
     /// and the project (id) it is in now. Not when it is back already.
-    pub fn moved_again(&self, tx: &Connection) -> AppResult<Option<(String, Option<i64>)>> {
+    pub fn moved_again(&self, tx: &Connection) -> AppResult<Option<(Said, Option<i64>)>> {
         for edit in self.edits.iter().filter(|edit| edit.row.table == "ideas") {
             let project = edit
                 .columns
@@ -331,16 +335,17 @@ impl Edited {
         let mut removed = Vec::new();
         for row in &self.added {
             let (table, id) = (row.rows[0].table.as_str(), row.rows[0].id);
-            let what = if table == "tasks" { "the task" } else { "it" };
+            let what = match table {
+                "tasks" => "error.undo.taskUsed",
+                _ => "error.undo.used",
+            };
             if find(tx, &row.rows[0].key())?.is_none() {
-                return Err(gone(&row.rows[0].called()));
+                return Err(gone(row.rows[0].called()));
             }
             // What was put into it since would go with it.
             let now = collect(tx, table, id)?;
             if let Some(how) = used(tx, row, &now)? {
-                return Err(AppError::invalid(format!(
-                    "{what} has been used since: {how}"
-                )));
+                return Err(AppError::refused(what).with_words("how", how));
             }
             removed.push(now);
         }

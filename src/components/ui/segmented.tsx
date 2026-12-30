@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
       className={cn(
         // On the page's own ground also in a popover: in dark that is lighter,
         // and the words on the track would be too faint on it.
-        'inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-background bg-linear-(--track) p-0.5 [--track:var(--color-neutral),var(--color-neutral)]',
+        'inline-flex max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-lg bg-background bg-linear-(--track) p-0.5 [--track:var(--color-neutral),var(--color-neutral)]',
         className
       )}
     >

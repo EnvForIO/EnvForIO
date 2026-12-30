@@ -100,14 +100,16 @@ fn project_for(conn: &Connection, next: &NextVenue, today: NaiveDate) -> AppResu
             if next.template == JOURNAL {
                 // Never a second one without a word.
                 if let Some(name) = of_journal(conn, &next.input.name)? {
-                    return Err(AppError::invalid(format!("{name} has a project already")));
+                    return Err(
+                        AppError::refused("error.submission.journalPlanned").with("name", name)
+                    );
                 }
             }
             project_mutation::create(conn, &next.input, &next.template, Some(&next.phases))?
         }
     };
     match project.is_archived {
-        true => Err(AppError::invalid("that project is archived")),
+        true => Err(AppError::refused("error.submission.projectArchived")),
         false => Ok(project.id),
     }
 }
@@ -127,22 +129,18 @@ pub fn plan(
         Some(VenueOutcome::Rejected | VenueOutcome::Withdrawn)
     );
     if !is_out {
-        return Err(AppError::invalid("the paper is still at this venue"));
+        return Err(AppError::refused("error.submission.stillThere"));
     }
     if let Some(sent) = s.next {
         let venue = sent.venue;
-        return Err(AppError::invalid(format!(
-            "it was sent on to {venue} already"
-        )));
+        return Err(AppError::refused("error.submission.sentOn").with("venue", venue));
     }
     let before = plan::of_papers(conn, Some(id))?.remove(&id);
     together(conn, || {
         let project = project_for(conn, next, today)?;
         if before.is_some_and(|before| before.project == project) {
             let venue = projects::venue_by_id(conn, project)?;
-            return Err(AppError::invalid(format!(
-                "it is planned for {venue} already"
-            )));
+            return Err(AppError::refused("error.submission.plannedThere").with("venue", venue));
         }
         ideas::query::get(conn, next.idea_id)?;
         mutation::set_idea(conn, id, Some(next.idea_id))?;

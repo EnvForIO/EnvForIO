@@ -3,6 +3,7 @@
  * under it, number, score, the day it was sent and where it is. In a narrow
  * window the number and then the day join the line under the title.
  */
+import { startBig } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import type { Submission } from '@/lib/tauri-bindings'
 import { formatDate, fullDay, parseDate, shortDay } from '@/lib/day-label'
@@ -80,7 +81,7 @@ export function PaperRow({
       className={cn(COLUMNS, 'items-start py-1.5!')}
     >
       <span
-        {...tip(roleText(s, t).replace(/^./, c => c.toUpperCase()))}
+        {...tip(startBig(roleText(s, t)))}
         className={cn(
           'relative flex h-5 items-center gap-0.5',
           !s.counts && 'opacity-50'

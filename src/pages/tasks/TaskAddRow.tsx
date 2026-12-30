@@ -155,9 +155,10 @@ export function TaskAddRow({
           }}
           placeholder={t('projects.estimatePlaceholder')}
           aria-label={t('projects.estimatePlaceholder')}
+          size={8} // where field-sizing is unknown
           // Its end is that of the hours in the rows: the date, the star and
           // the gaps between them stand to its right.
-          className="me-32 w-20 bg-transparent text-end text-xs outline-none placeholder:text-muted-foreground"
+          className="me-32 field-sizing-content w-auto max-w-48 min-w-20 bg-transparent text-end text-xs outline-none placeholder:text-muted-foreground"
         />
       )}
     </AddRow>

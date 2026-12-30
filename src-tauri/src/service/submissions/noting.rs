@@ -41,9 +41,7 @@ pub(super) const DECISIONS: [&str; 3] = ["RevisionAsked", "Accepted", "Rejected"
 pub(super) fn check_words(words: &str) -> AppResult<()> {
     match words.chars().count() <= 200 {
         true => Ok(()),
-        false => Err(AppError::invalid(
-            "only a few words: the letter goes under Reviews",
-        )),
+        false => Err(AppError::refused("error.submission.fewWords")),
     }
 }
 
@@ -77,7 +75,7 @@ pub fn send_date(
     now: i64,
 ) -> AppResult<()> {
     if date.done_on.is_some() {
-        return Err(AppError::invalid("the step says when it was sent"));
+        return Err(AppError::fault("the step says when it was sent"));
     }
     together(conn, || {
         match id {
@@ -106,9 +104,7 @@ pub fn note(
         .as_ref()
         .is_some_and(|day| *day <= today.to_string())
     {
-        return Err(AppError::invalid(
-            "the day to look again has to be a later one",
-        ));
+        return Err(AppError::refused("error.submission.lookLater"));
     }
     if let Step::ReviewsOut { due_at, .. }
     | Step::RevisionAsked { due_at, .. }
@@ -121,7 +117,7 @@ pub fn note(
         since,
         look_on,
     };
-    let mut to = steps::note(&at, &noted, today, now).map_err(AppError::invalid)?;
+    let mut to = steps::note(&at, &noted, today, now).map_err(AppError::refused)?;
     check_words(&to.decision)?;
     together(conn, || {
         own_dates::keep_unsaid(conn, id)?;

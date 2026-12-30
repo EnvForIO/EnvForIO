@@ -1,5 +1,6 @@
 /** Submissions in the search (Ctrl+K): by title, venue, number, publisher,
  *  decision or the name of a date, and how one looks as a row. */
+import { inRow } from '@/i18n/words'
 import { createElement } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -29,7 +30,7 @@ function aboutText(s: Submission, today: string, t: TFunction): string {
     more > 0 && t('submissions.around.more', { count: more }),
     s.needs === 'ChooseNext' && nextText({ ...s, dates: [] }, today, t)?.text,
     t('submissions.around.sentOn', { date: shortDate(s.submittedOn, today) }),
-    [s.publisher, s.number, roleText(s, t)].filter(Boolean).join(', '),
+    inRow(s.publisher, s.number, roleText(s, t)),
   ]
     .filter(Boolean)
     .join('\n')

@@ -2630,8 +2630,8 @@ export type AppError =
  */
 { type: "Database"; said: Said } | 
 /**
- * TODO: English in every language. Only `service/undo` and
- * `service/submissions` still use it, and errors saved by older versions.
+ * A sentence in English that an older version kept in a column, never
+ * made any more.
  */
 { type: "Invalid"; message: string }
 /**
@@ -2875,7 +2875,7 @@ export type HistoryTrouble =
 /**
  * Versions cannot be kept. The notes themselves are saved.
  */
-{ type: "NotKept"; why: string } | 
+{ type: "NotKept"; why: Said } | 
 /**
  * The file was damaged, so the history began anew.
  */
@@ -3200,7 +3200,7 @@ sameAsNow: number | null;
 /**
  * Why new versions are not kept at the moment.
  */
-problem: string | null }
+problem: Said | null }
 /**
  * `since`: the day it changed, today unless said. `look_on`: when to look
  * again.
@@ -3454,9 +3454,13 @@ export type Said = { key: string;
  */
 values: Partial<{ [key in string]: string }>; 
 /**
- * The same for a value that is a text too, by its key: "it is gone".
+ * The same for a value that is a text too: "it is gone".
  */
-words: Partial<{ [key in string]: string }> }
+words: Partial<{ [key in string]: Said }>; 
+/**
+ * The same for a day, 'YYYY-MM-DD', written as the language does.
+ */
+days?: Partial<{ [key in string]: string }> | null }
 /**
  * One second's readings. Network traffic and the machine's whole process
  * list are not read; GPU programs are.
@@ -3690,7 +3694,7 @@ export type UndoOutcome = "Changed" | "Gone" | "Back"
 /**
  * What an undo did, for its message.
  */
-export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: string | null; isRedo: boolean; undid: number; back: number }
+export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: Said | null; isRedo: boolean; undid: number; back: number }
 export type UpdateCheck = { 
 /**
  * The running version, e.g. "0.1.0".

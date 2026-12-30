@@ -4,6 +4,7 @@
  * made, and nothing is kept from Zotero, as a click on the link would do.
  * Quick answers show at once; for a slow one it says "Reading" after a moment.
  */
+import { inRow } from '@/i18n/words'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToday } from '@/api/tasks'
@@ -48,7 +49,7 @@ function About({
   facts: (string | number | null | false | undefined)[]
   text?: string
 }) {
-  const line = facts.filter(Boolean).join(', ')
+  const line = inRow(...facts)
   return (
     <div className="flex flex-col gap-1">
       <p className="line-clamp-2 text-ui font-medium">{title}</p>

@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { errorText } from '@/api/error-text'
+import { errorText, saidText } from '@/api/error-text'
 import {
   restoreText,
   takeBack,
@@ -203,7 +203,7 @@ export function NoteHistory({
             )}
             {listed?.problem && (
               <p className="history-note text-soon">
-                {t('noteHistory.notKept', { why: listed.problem })}
+                {t('noteHistory.notKept', { why: saidText(listed.problem) })}
               </p>
             )}
             <p className="history-note">{t('noteHistory.about')}</p>

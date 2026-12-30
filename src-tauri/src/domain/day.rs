@@ -92,7 +92,7 @@ pub fn written_to_stay(at: DateTime<Local>, now: DateTime<Local>) -> String {
 /// Nearer than this a day needs no year: there is only one it can be.
 const HALF_YEAR: u64 = 183; // days
 
-fn is_far(day: NaiveDate, today: NaiveDate) -> bool {
+pub fn is_far(day: NaiveDate, today: NaiveDate) -> bool {
     (today - day).num_days().unsigned_abs() > HALF_YEAR
 }
 

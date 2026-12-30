@@ -27,7 +27,7 @@ use self::edited::Edited;
 use self::refusals::check_plan;
 use self::removed::{collect_all, delete_again, Removed};
 use self::rows::{references, Key, NewIds, Reference, Row};
-use crate::errors::{AppError, AppResult};
+use crate::errors::{AppError, AppResult, Said};
 use crate::service::submissions::plan;
 use crate::service::{ideas, timer};
 
@@ -64,7 +64,7 @@ pub struct Undone {
     pub what: String, // the change's label: "Delete task"
     pub outcome: UndoOutcome,
     pub titles: Vec<String>, // what it was about
-    pub note: Option<String>,
+    pub note: Option<Said>,
     pub is_redo: bool,
     pub undid: i64, // the change that was undone: a message that offers it can go
     pub back: i64,  // the change to undo for the opposite: Redo, or Undo after that
@@ -250,12 +250,15 @@ impl UndoStack {
     pub fn undo_one(&mut self, conn: &mut Connection, id: i64) -> AppResult<Undone> {
         let known = self.changes.iter().chain(&self.undone);
         let Some(change) = known.into_iter().find(|c| c.id == id).cloned() else {
-            return Err(AppError::invalid("it is already undone, or too long ago"));
+            return Err(AppError::refused("error.undo.tooLate"));
         };
         let is_redo = self.undone.iter().any(|c| c.id == id);
         let label = change.label.clone();
         let done = self.put_back(conn, &change).map_err(|e| match e {
-            AppError::Invalid { message } => AppError::invalid(format!("{label} ({message})")),
+            AppError::Refused { said } => {
+                let of = Said::new("error.undo.of").with_words("why", said);
+                refusals::naming(of, "what", &label).into()
+            }
             other => other,
         })?;
         self.changes.retain(|c| c.id != id);
@@ -282,13 +285,17 @@ impl UndoStack {
         if list.len() > LIMIT {
             list.remove(0);
         }
-        let without = done.without.join(" and ");
+        let without = done.without.iter().map(|name| Said::from(*name));
+        let without = without.reduce(|all, name| {
+            Said::new("undone.and")
+                .with_words("one", all)
+                .with_words("other", name)
+        });
         Ok(Undone {
             what: label,
             outcome: done.outcome,
             titles: done.titles,
-            note: (!without.is_empty())
-                .then(|| format!("Without its {without}, another one has it now.")),
+            note: without.map(|what| Said::new("undone.without").with_words("what", what)),
             is_redo,
             undid: id,
             back: self.last_id,
@@ -343,7 +350,7 @@ impl UndoStack {
                     let (back, removed) = edited.undo(&tx)?;
                     let is_alone = change.did.len() == 1;
                     if back.is_empty() && removed.is_empty() && is_alone {
-                        return Err(AppError::invalid("it has been changed or deleted since"));
+                        return Err(AppError::refused("error.undo.changed"));
                     }
                     if of_paper {
                         // Its idea only went along.

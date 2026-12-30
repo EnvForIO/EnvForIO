@@ -48,7 +48,7 @@ it('says when the daily backup fails, and why', async () => {
       said: {
         key: 'error.backups.save',
         values: {},
-        words: { why: 'error.why.diskFull' },
+        words: { why: { key: 'error.why.diskFull', values: {}, words: {} } },
       },
     },
     newest: null,

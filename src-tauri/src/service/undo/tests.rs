@@ -16,10 +16,13 @@ use crate::service::{ideas, papers, projects};
 
 fn undo(stack: &mut UndoStack, conn: &mut Connection) -> String {
     let undone = stack.undo(conn).unwrap().unwrap();
-    [undone.what, undone.note.unwrap_or_default()]
-        .join(" ")
-        .trim()
-        .into()
+    [
+        undone.what,
+        undone.note.map_or(String::new(), |note| note.english()),
+    ]
+    .join(" ")
+    .trim()
+    .into()
 }
 
 /// Why the next undo fails.

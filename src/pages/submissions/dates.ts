@@ -15,11 +15,33 @@ export const kindName = (
   t: TFunction
 ): string => t(`submissions.date.${kind}.${venue}`)
 
+/** What a date is called, and how that fits into a sentence. */
+export interface Called {
+  name: string // "Rebuttal due", "Copyright form"
+  bare: string // "Rebuttal", where the day stands beside it
+  saysDue: boolean // so a day can follow at once
+}
+
+const DUE = / due$/i // typed by the user
+
+export const calledOf = (
+  { kind, name }: Pick<SubmissionDate, 'kind' | 'name'>,
+  venue: VenueKind,
+  t: TFunction
+): Called =>
+  name || kind === 'Other'
+    ? { name, bare: name.replace(DUE, ''), saysDue: DUE.test(name) }
+    : {
+        name: kindName(kind, venue, t),
+        bare: t(`submissions.dateBare.${kind}.${venue}`),
+        saysDue: true,
+      }
+
 export const dateName = (
   { kind, name }: Pick<SubmissionDate, 'kind' | 'name'>,
   venue: VenueKind,
   t: TFunction
-): string => (name || kind === 'Other' ? name : kindName(kind, venue, t))
+): string => calledOf({ kind, name }, venue, t).name
 
 /** Is it over without having been done? After a decision nothing is sent to
  *  the reviewers any more. It is there again when the decision is deleted. */

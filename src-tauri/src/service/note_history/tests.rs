@@ -492,7 +492,7 @@ fn nothing_is_restored_when_the_text_of_now_cannot_be_kept() {
     past.history.path = past.bench.data.path().join("missing").join("h.db");
     past.history.inner().conn = None;
     let failed = past.history.keep("a.md", "typed").unwrap_err();
-    assert!(failed.message().starts_with("nothing was restored"));
+    assert!(failed.message().starts_with("Nothing was restored"));
     assert!(past.history.inner().waiting.is_empty());
 }
 

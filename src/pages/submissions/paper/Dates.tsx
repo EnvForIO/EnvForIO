@@ -6,6 +6,7 @@
  * ones are a line each until they are opened. Which are open is known by their
  * steps: the numbers of the rounds change when a step is deleted.
  */
+import { inRow } from '@/i18n/words'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon, PlusIcon } from 'lucide-react'
@@ -175,7 +176,7 @@ function RoundHead({
       {isFolded && (
         <>
           <span className="min-w-0 flex-1 truncate text-ui">
-            {words.join(', ')}
+            {inRow(...words)}
           </span>
           {first && last && today && (
             <span className="shrink-0 text-ui text-muted-foreground tabular-nums">

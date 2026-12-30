@@ -89,8 +89,8 @@ function useList() {
         close()
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-      if (e.keyCode === 229 || document.querySelector('[role="menu"]')) return
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[role="menu"]')) return
       e.preventDefault() // or the row would close a note
       close()
     }

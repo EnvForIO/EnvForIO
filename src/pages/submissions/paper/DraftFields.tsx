@@ -1,4 +1,5 @@
 /** One review read from a pasted text, to check: who, the scores, its words. */
+import { inRow } from '@/i18n/words'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScissorsIcon } from 'lucide-react'
@@ -64,7 +65,7 @@ export function DraftFields({
       inputMode="decimal"
       value={draft[name]}
       onChange={e => onChange({ [name]: e.target.value })}
-      aria-label={`${label}, ${draft.reviewer}`}
+      aria-label={inRow(label, draft.reviewer)}
       className="w-14 px-2 text-center text-foreground"
       {...field(name)}
     />
@@ -75,8 +76,8 @@ export function DraftFields({
       <span className="flex items-center gap-1.5 text-ui text-muted-foreground">
         {label}
         {number(name, label)}
-        {t('submissions.paper.of').toLowerCase()}
-        {number(`${name}Max`, `${label}, ${t('submissions.paper.max')}`)}
+        {t('submissions.paper.scoreOf')}
+        {number(`${name}Max`, inRow(label, t('submissions.paper.max')))}
       </span>
     )
   }
@@ -146,7 +147,10 @@ export function DraftFields({
               value={draft.recommendation}
               onChange={e => onChange({ recommendation: e.target.value })}
               placeholder={t('submissions.review.recommendationPlaceholder')}
-              aria-label={`${t('submissions.review.recommendation')}, ${draft.reviewer}`}
+              aria-label={inRow(
+                t('submissions.review.recommendation'),
+                draft.reviewer
+              )}
               className="w-64"
             />
           </>

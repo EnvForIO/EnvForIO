@@ -6,6 +6,7 @@
  * several things due only the first two are named, so that the tasks stay in
  * sight.
  */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorText } from '@/api/error-text'
@@ -174,7 +175,7 @@ function Tick({ date, today }: { date: SubmissionDate; today: string }) {
 /** Stays until each is answered; the list asks about one after the other. */
 function Look({ at }: { at: Submission[] }) {
   const { t } = useTranslation()
-  const venues = [...new Set(at.map(s => s.venue))].join(', ')
+  const venues = inRow(...new Set(at.map(s => s.venue)))
   return (
     <button
       type="button"

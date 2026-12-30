@@ -119,10 +119,7 @@ impl Texts {
             };
             *conn = Some(opened.map_err(|e| {
                 log::error!("the file of the reviews did not open: {e}");
-                AppError::invalid(
-                    "the file with the reviews (reviews.db) cannot be opened. If another \
-                     program is using it, close that, then try again.",
-                )
+                AppError::refused("error.review.file")
             })?);
         }
         let result = work(conn.as_ref().expect("just opened"));

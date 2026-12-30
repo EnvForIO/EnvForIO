@@ -11,6 +11,8 @@
  * - of what the venue asks for and the dates the user added, the sooner one
  *   is said
  */
+import i18n from '@/i18n/config'
+import { inRow, startSmall } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import {
   addDays,
@@ -27,7 +29,7 @@ import type {
   SubmissionDate,
   VenueKind,
 } from '@/lib/tauri-bindings'
-import { dateName, DECISIONS, kindName, openDates } from './dates'
+import { calledOf, DECISIONS, openDates, type Called } from './dates'
 
 const QUIET_AFTER = 90 // days
 const LETTER_RESTS = 30 // days a letter to the editor is given
@@ -59,12 +61,6 @@ export function isQuiet(s: Submission, today: string): boolean {
   return !isAnswering && daysWaiting(s, today) >= QUIET_AFTER
 }
 
-/** 'Oral' -> 'oral', but not 'AC-reject'. */
-const lower = (text: string) =>
-  /^[A-Z][^A-Z]/.test(text)
-    ? text.charAt(0).toLowerCase() + text.slice(1)
-    : text
-
 /** What the venue decided on last, where the paper's state does not say it
  *  already: "Oral" of an accepted one, "Major revision" of one that is in
  *  review again. '' if there is nothing to add. */
@@ -88,7 +84,7 @@ export function statusText(s: Submission, today: string, t: TFunction): string {
     // "Conditional accept" says both.
     if (/\b(accept|reject)/i.test(decision)) return decision
     const where = t(`submissions.list.status.${outcome}`)
-    return decision ? `${where}, ${lower(decision)}` : where
+    return inRow(where, startSmall(decision))
   }
   const where =
     stage === 'InReview' && reviewsIn !== null && reviewsOf !== null
@@ -99,8 +95,10 @@ export function statusText(s: Submission, today: string, t: TFunction): string {
           (stage === 'RevisionSent'
             ? t(`submissions.list.status.RevisionSent.${s.kind}`)
             : t(`submissions.list.status.${stage}`))
-  const text =
-    round > 0 ? `${where}, ${t('submissions.list.round', { n: round })}` : where
+  const text = inRow(
+    where,
+    round > 0 && t('submissions.list.round', { n: round })
+  )
   // How long is only news while others have it, and a venue answers replies
   // on a day of its own.
   const isCounted = !['ReviewsOut', 'Revision', 'ReplySent'].includes(stage)
@@ -188,10 +186,16 @@ const DAY = 86_400_000 // ms
 const endOf = ({ day, dueAt }: SubmissionDate): number =>
   dueAt ?? addDays(parseDate(day), 1).getTime() - 1
 
-const DUE = / due$/i // a name that says it already
 /** Names of what happens on a day, not of what has to be ready by then. */
 const EVENTS =
   /^(reviews?|decisions?|notification|presentation|talk|poster|conference)\b/i
+/** The first two are offered in the form in the interface's language. */
+const isEventName = (name: string): boolean =>
+  EVENTS.test(name) ||
+  [
+    i18n.t('submissions.paper.date.reviews'),
+    i18n.t('submissions.paper.date.presentation'),
+  ].includes(name)
 
 /** The open ones, the first first. What only happens on its day needs no
  *  tick: it is over with it. */
@@ -200,7 +204,7 @@ export const comingDates = (
   now = Date.now()
 ): SubmissionDate[] =>
   openDates(s)
-    .filter(date => endOf(date) >= now || !EVENTS.test(date.name))
+    .filter(date => endOf(date) >= now || !isEventName(date.name))
     .sort((a, b) => endOf(a) - endOf(b))
 
 export interface NextDate {
@@ -255,7 +259,7 @@ export function nextText(
   const needed = neededText(s, today, t, now)
   if (!s.withCoauthor) return needed
   const theirs = (text: string) =>
-    t('submissions.list.coauthorDoes', { text: lower(text) })
+    t('submissions.list.coauthorDoes', { text: startSmall(text) })
   return {
     text: theirs(needed.text),
     brief: needed.brief && theirs(needed.brief),
@@ -272,16 +276,16 @@ function neededText(
 ): Next {
   if (needs === null || needs === 'ChooseNext')
     return { text: t('submissions.list.next.ChooseNext'), urgency: null }
-  const name = kindName(needs, kind, t)
+  const called = calledOf({ kind: needs, name: '' }, kind, t)
   if (dueAt === null)
     return {
-      text: t('submissions.list.next.open', { name }),
+      text: t('submissions.list.next.open', { name: called.name }),
       // The time to reply is short: not knowing it is no reason to be calm.
       urgency: needs === 'Reply' ? 'soon' : null,
     }
   const day = formatDate(new Date(dueAt))
   const due = { day, dueAt, finishOn: finishOn ?? day }
-  return dueWords(due, name, today, t, now)
+  return dueWords(due, called, today, t, now)
 }
 
 const NAME = 28 // letters of a long name, so that the day after it is seen
@@ -297,8 +301,10 @@ function ownText(
   now: number,
   isWhole = false
 ): Next {
-  const name = dateName(date, s.kind, t)
-  return dueWords(date, isWhole ? name : short(name), today, t, now)
+  const called = calledOf(date, s.kind, t)
+  if (isWhole) return dueWords(date, called, today, t, now)
+  const cut = { name: short(called.name), bare: short(called.bare) }
+  return dueWords(date, { ...called, ...cut }, today, t, now)
 }
 
 /** All that is still to come, whole and in order, for a tip. */
@@ -327,7 +333,7 @@ export function allText(
  *  its day and never late; anything else is "by" it. */
 function dueWords(
   { day, dueAt, finishOn }: Pick<SubmissionDate, 'day' | 'dueAt' | 'finishOn'>,
-  name: string,
+  { name, bare, saysDue }: Called,
   today: string,
   t: TFunction,
   now: number
@@ -339,13 +345,13 @@ function dueWords(
   const label = dayInText(day, today)
   const when =
     dueAt !== null && (isNear || isAtNight) ? `${label} ${clock(dueAt)}` : label
-  const isEvent = EVENTS.test(name)
+  const isEvent = isEventName(name)
   const isLate = !isEvent && (dueAt === null ? day < today : dueAt < now)
-  const how = isLate ? 'late' : isEvent || DUE.test(name) ? 'named' : 'by'
+  const how = isLate ? 'late' : isEvent || saysDue ? 'named' : 'by'
   const said = (when: string) =>
     t(`submissions.list.next.${how}`, {
       when,
-      name: isLate ? name.replace(DUE, '') : name,
+      name: isLate ? bare : name,
     })
   const text = said(when)
   return {
@@ -369,8 +375,8 @@ export const URGENCY_TEXT = { late: 'text-destructive', soon: 'text-soon' }
 
 /** "first author, corresponding", "coauthor" */
 export function roleText(s: Submission, t: TFunction): string {
-  const place = t(`submissions.list.author.${s.author}`)
-  return s.isCorresponding
-    ? `${place}, ${t('submissions.list.author.corresponding')}`
-    : place
+  return inRow(
+    t(`submissions.list.author.${s.author}`),
+    s.isCorresponding && t('submissions.list.author.corresponding')
+  )
 }

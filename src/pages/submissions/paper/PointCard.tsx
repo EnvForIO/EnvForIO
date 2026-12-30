@@ -4,6 +4,7 @@
  * task, or another point with the same answer. It is dragged by its line, or
  * moved with Alt and the arrows.
  */
+import { inRow } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import {
   CopyCheckIcon,
@@ -133,7 +134,7 @@ export function PointCard(props: Props) {
             )}
           </button>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-            <span>{about.join(', ')}</span>
+            <span>{inRow(...about)}</span>
             {!isOpen && !isSame && (point.title || point.quote) && (
               <span className="min-w-0 flex-1 truncate">
                 {firstWords(point.reply)}

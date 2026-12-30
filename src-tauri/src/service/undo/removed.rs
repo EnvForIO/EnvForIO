@@ -16,7 +16,8 @@ use rusqlite::{params, Connection};
 
 use super::refusals;
 use super::rows::{
-    find, give_up_taken, insert, noun, read, references, renumber, Key, NewIds, Reference, Row,
+    find, give_up_taken, insert, quoted, read, references, renumber, the, Key, NewIds, Reference,
+    Row,
 };
 use crate::errors::{AppError, AppResult};
 use crate::service::{ideas, submissions, timer};
@@ -25,7 +26,7 @@ use crate::service::{ideas, submissions, timer};
 #[derive(Debug, Default)]
 pub struct Restored {
     pub new_ids: NewIds,            // of the rows whose own id was taken
-    pub without: Vec<&'static str>, // what another row has now: "DOI"
+    pub without: Vec<&'static str>, // what another row has now: "undone.doi"
 }
 
 /// A row that stays but referred to a deleted one.
@@ -136,10 +137,10 @@ pub fn delete_again(
     if found.is_empty() {
         let table = parts.iter().find_map(|roots| roots.first());
         let what = match titles.first() {
-            Some(title) => format!("\"{title}\""),
-            None => format!("the {}", noun(table.map_or("", |key| &key.table))),
+            Some(title) => quoted(title),
+            None => the(table.map_or("", |key| &key.table)),
         };
-        return Err(refusals::gone(&what));
+        return Err(refusals::gone(what));
     }
     let collect = || -> AppResult<Vec<Removed>> {
         let all = found.iter();
@@ -338,7 +339,7 @@ impl Removed {
         gone: &HashSet<(&str, i64)>,
     ) -> AppError {
         let row = self.rows.iter().find(|row| row.key() == *root);
-        let what = row.map_or_else(|| format!("the {}", noun(&root.table)), Row::called);
+        let what = row.map_or_else(|| the(&root.table), Row::called);
         let is_gone = |r: &&Reference| {
             let to = row.and_then(|row| row.get(&r.column));
             matches!(to, Some(Value::Integer(id)) if gone.contains(&(r.to.as_str(), *id)))
@@ -347,7 +348,7 @@ impl Removed {
             .iter()
             .filter(|r| r.cascade && r.table == root.table);
         let parent = parents.find(is_gone).map_or("", |r| &r.to);
-        refusals::without_its(&what, parent)
+        refusals::without_its(what, parent)
     }
 
     /// New ids for the rows whose own is taken by now.
