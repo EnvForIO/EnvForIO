@@ -827,10 +827,41 @@ fn bibtex_keeps_citation_keys_and_never_repeats_one() {
         starts,
         [
             "@article{mullerRoots20,",
-            "@article{mller2020stems,",
-            "@article{mller2020stems-2,",
+            "@article{muller2020stems,",
+            "@article{muller2020stems-2,",
             "@misc{stems,"
         ]
+    );
+}
+
+#[test]
+fn after_the_update_an_unchanged_library_is_read_once_more() {
+    let who = json!([{ "creatorType": "author", "name": "World Health Organization" }]);
+    let ids = json!({ "creators": who, "citationKey": "who20" });
+    let zotero = Zotero::start(vec![entry("AAAA1111", "Report", ids)]);
+    let db = database();
+    zotero.refresh(&db);
+    let count = |sql: &str| -> i64 {
+        let db = db.lock().unwrap();
+        db.query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    let named = "SELECT count(*) FROM zotero_items WHERE whole_names = 'World Health Organization'";
+    let keys = "SELECT count(*) FROM citation_keys";
+    assert_eq!((count(named), count(keys)), (1, 1));
+    // As the update from 39 leaves it.
+    let old = "UPDATE zotero_items SET whole_names = ''; UPDATE zotero_libraries SET version = 0;";
+    db.lock().unwrap().execute_batch(old).unwrap();
+    zotero.refresh(&db);
+    assert_eq!((count(named), count(keys)), (1, 1));
+    // A sync that fails, or that finds nothing any more, keeps the keys.
+    zotero.change(|l| l.raw = Some("HTTP/1.0 500 Internal Server Error\r\n\r\n".into()));
+    zotero.refresh(&db);
+    assert_eq!(count(keys), 1);
+    zotero.change(|l| (l.raw, l.version, l.items) = (None, 9, Vec::new()));
+    zotero.refresh(&db);
+    assert_eq!(
+        (count("SELECT count(*) FROM zotero_items"), count(keys)),
+        (0, 1)
     );
 }
 

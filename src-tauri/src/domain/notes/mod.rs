@@ -5,9 +5,11 @@
 //! Paths of notes are written with `/` and start at the notes folder:
 //! `Reading/Attention.md`.
 
+pub mod cites;
 pub mod compare;
 pub mod context;
 pub mod daily;
+pub mod equations;
 pub mod expiry;
 pub mod last_words;
 pub mod links;

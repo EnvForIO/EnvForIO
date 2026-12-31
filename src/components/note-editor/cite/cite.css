@@ -1,0 +1,201 @@
+/* Citations, their list of papers and the references. */
+.note-editor .note-cite,
+.note-editor .note-cite * {
+  cursor: pointer;
+}
+.note-editor .note-cited {
+  color: var(--link);
+}
+.note-editor .note-cited:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.note-editor .note-cited-lost {
+  color: var(--muted-foreground);
+}
+.note-editor .note-cited-lost,
+.note-editor .note-cited-unsure {
+  text-decoration: underline dotted var(--soon) 2px;
+  text-underline-offset: 4px;
+}
+.note-editor .note-cited-flash {
+  border-radius: 4px;
+  animation: note-cited-flash 1.6s ease-out;
+}
+@keyframes note-cited-flash {
+  0%,
+  60% {
+    background: var(--selected);
+    box-shadow: 0 0 0 3px var(--selected);
+  }
+}
+.note-editor .note-cite-source,
+.note-editor .note-cite-source * {
+  color: var(--muted-foreground);
+}
+
+/* The number of an equation: at the right, the formula stays in the middle. */
+.note-editor .note-formula-numbered {
+  display: flex;
+  align-items: center;
+}
+.note-editor .note-formula-numbered > :first-child {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 3rem;
+}
+.note-editor .note-formula-number {
+  flex: none;
+  min-width: 3rem;
+  font-family: var(--font-sans); /* in a list the line has that of code */
+  font-size: 1.0625rem;
+  text-align: end;
+  color: var(--muted-foreground);
+}
+
+/* The list after @ ------------------------------------------------------- */
+
+.note-editor .cm-tooltip.note-cite-list {
+  width: min(560px, 100cqi - 24px);
+  max-width: calc(100vw - 16px);
+  margin-top: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  box-shadow: var(--float);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.note-cite-list [role='option'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.note-cite-list [role='option']:hover {
+  background: var(--accent);
+}
+.note-cite-list [aria-selected='true'],
+.note-cite-list [aria-selected='true']:hover {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+.note-cite-list b {
+  font-weight: 600;
+}
+.note-cite-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-cite-names,
+.note-cite-year,
+.note-cite-key {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-cite-names {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-cite-year {
+  min-width: 2rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.note-cite-key {
+  font-family: var(--font-mono);
+}
+.note-cite-list [aria-selected='true'] > * {
+  color: inherit;
+}
+/* Beside another note: the names below the title. */
+@container (max-width: 32rem) {
+  .note-cite-title {
+    flex-basis: 100%;
+  }
+}
+.note-cite-more {
+  display: block;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.note-cite-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 4px;
+  padding: 7px 8px 5px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-cite-hints kbd {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* References ------------------------------------------------------------- */
+
+.note-editor .note-references {
+  padding-top: 44px;
+  white-space: normal;
+}
+.note-editor .note-references h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+.note-editor .note-references > p,
+.note-editor .note-references li > p {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.note-editor .note-references ul {
+  margin-top: 8px;
+  font-size: 0.90625rem;
+  line-height: 1.3125rem;
+}
+.note-editor .note-references li > p {
+  padding-block: 5px;
+  overflow-wrap: anywhere;
+}
+/* Every line but the first stands further in. */
+.note-editor .note-reference {
+  display: block;
+  width: calc(100% + 24px);
+  margin-inline: -12px;
+  padding: 5px 12px 5px 34px;
+  border-radius: var(--radius-md);
+  text-align: start;
+  text-indent: -22px;
+  overflow-wrap: anywhere;
+}
+.note-editor .note-reference:hover {
+  background: var(--accent);
+}
+.note-choose {
+  color: var(--link);
+}
+.note-choose:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-editor .note-cited-flash {
+    animation: none;
+    background: var(--selected);
+  }
+}

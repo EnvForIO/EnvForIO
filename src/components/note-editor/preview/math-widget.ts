@@ -3,17 +3,33 @@ import { type EditorView, WidgetType } from '@codemirror/view'
 import { showLive } from '../math/live-preview'
 import { renderMath } from '../math/render'
 
+/** "(3)" at the right edge. */
+function addNumber(box: HTMLElement, number: number): void {
+  const formula = document.createElement('div')
+  formula.append(...box.childNodes)
+  const sign = document.createElement('span')
+  sign.className = 'note-formula-number'
+  sign.textContent = `(${number})`
+  box.classList.add('note-formula-numbered')
+  box.append(formula, sign)
+}
+
 /** A formula at rest. A click puts the cursor in its source. */
 export class FormulaWidget extends WidgetType {
   constructor(
     readonly tex: string,
-    readonly display: boolean
+    readonly display: boolean,
+    readonly number: number | null = null
   ) {
     super()
   }
 
   override eq(other: FormulaWidget): boolean {
-    return other.tex === this.tex && other.display === this.display
+    return (
+      other.tex === this.tex &&
+      other.display === this.display &&
+      other.number === this.number
+    )
   }
 
   override get estimatedHeight(): number {
@@ -34,6 +50,7 @@ export class FormulaWidget extends WidgetType {
       box.textContent = this.tex
       box.title = error
     }
+    if (this.number !== null) addNumber(box, this.number)
     box.addEventListener('mousedown', (event: MouseEvent) => {
       if (event.button !== 0) return
       event.preventDefault()

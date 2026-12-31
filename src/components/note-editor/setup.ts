@@ -13,6 +13,9 @@ import {
   placeholder,
 } from '@codemirror/view'
 import i18n from '@/i18n/config'
+import { citing } from './cite'
+import { diagrams } from './diagrams'
+import { footnotes } from './footnotes'
 import { hostFacet, type NoteEditorProps } from './host'
 import { linkSuggestions } from './link-suggestions'
 import { links } from './links'
@@ -27,6 +30,8 @@ import { activeRanges } from './preview/active'
 import { blockPreview } from './preview/blocks'
 import { inlinePreview } from './preview/inline'
 import { roomBelow } from './preview/steady'
+import { selectKeys } from './select-tools/change'
+import { tableEditing } from './table'
 
 /** A Windows file keeps its line ends; CodeMirror itself only knows \n. */
 function lineEnd(text: string): string {
@@ -71,9 +76,14 @@ export function createState(
       blockPreview,
       roomBelow,
       links,
+      footnotes,
+      diagrams,
       linkSuggestions,
+      citing(getHost().keepsPlace ?? false),
       // Before the general keys: Tab and Enter mean more inside a formula.
       Prec.high(mathInput),
+      Prec.high(tableEditing),
+      selectKeys,
       formulaTooltip,
       imagePasting,
       htmlPasting,

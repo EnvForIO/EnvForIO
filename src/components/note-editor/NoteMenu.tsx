@@ -30,10 +30,12 @@ import { formatShortcutForDisplay } from '@/lib/shortcut'
 import { host } from './host'
 import { isOutside, linkOf, openLink } from './links'
 import { menuOpen } from './preview/active'
+import { pasteCells } from './table/clipboard'
+import { TableMenuItems } from './table/TableTools'
 
 async function paste(view: EditorView): Promise<void> {
   const text = await readText().catch(() => '')
-  if (text === '') return
+  if (text === '' || pasteCells(view, text)) return
   view.dispatch(view.state.replaceSelection(text), {
     userEvent: 'input.paste',
     scrollIntoView: true,
@@ -145,6 +147,7 @@ export function NoteMenu({
           <TextSelectIcon />
           {t('editMenu.selectAll')}
         </ContextMenuItem>
+        <TableMenuItems view={view} />
       </ContextMenuContent>
     </ContextMenu>
   )

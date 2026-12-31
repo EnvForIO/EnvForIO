@@ -38,8 +38,8 @@ pub fn insert_as(
     let now = now_timestamp();
     conn.execute(
         "INSERT INTO papers (title, authors, year, venue, kind, doi, arxiv_id, url, summary,
-                             status, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+                             status, created_at, updated_at, whole_names)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12)",
         params![
             title,
             meta.authors.join("\n"),
@@ -55,7 +55,8 @@ pub fn insert_as(
             meta.url,
             meta.summary,
             status,
-            now
+            now,
+            meta.whole_names.join("\n")
         ],
     )?;
     query::get(conn, conn.last_insert_rowid())

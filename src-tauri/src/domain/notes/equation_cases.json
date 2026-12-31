@@ -1,0 +1,25 @@
+[
+  {
+    "text": "$$\nx\n$$ {#eq:a}\n\ntext\n\n$$ y $$ {#eq:b}",
+    "labels": ["eq:a", "eq:b"]
+  },
+  { "text": "$$\nx\n$$\n\n$$\ny\n$$ {#eq:only}", "labels": ["eq:only"] },
+  {
+    "text": "$$\nx\n$$ {#eq:a}\n\n$$\ny\n$$ {#eq:a}\n\n$$\nz\n$$ {#eq:b}",
+    "labels": ["eq:a", "eq:b"]
+  },
+  {
+    "text": "```\n$$\nx\n$$ {#eq:code}\n```\n\n$$\ny\n$$ {#eq:real}",
+    "labels": ["eq:real"]
+  },
+  {
+    "text": "> $$\n> x\n> $$ {#eq:quoted}\n\n- $$ y $$ {#eq:listed}",
+    "labels": ["eq:quoted", "eq:listed"]
+  },
+  { "text": "$$\na\n\nb\n$$ {#eq:gap}", "labels": ["eq:gap"] },
+  {
+    "text": "$$x$$ in text {#eq:no}\n\n$$\ny\n$$ {#eq:能量}",
+    "labels": ["eq:能量"]
+  },
+  { "text": "$$\nx\n$$ {#eq:a .wide}", "labels": ["eq:a"] }
+]

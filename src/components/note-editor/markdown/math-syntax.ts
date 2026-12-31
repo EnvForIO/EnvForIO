@@ -7,7 +7,8 @@
  * Inline `$...$` follows Pandoc: no space just inside the dollars and no digit
  * right after, so "$5 and $6" stays text. A block starts with `$$` at the
  * start of a line and ends at the next `$$` that ends a line. Like a code
- * fence, a block that is never closed runs to the end.
+ * fence, a block that is never closed runs to the end. Behind the last `$$` a
+ * block can have a label, `{#eq:limit}`, see `math/numbers.ts`.
  */
 import { tags } from '@lezer/highlight'
 import type {
@@ -82,12 +83,15 @@ function parseWikiLink(cx: InlineContext, next: number, pos: number): number {
 // ---------------------------------------------------------------------------
 // Blocks
 
+/** The end of a block: its last dollars, and the label if it has one. */
+const END = /\$\$(?:[ \t]*(\{#eq:[^\s{}]+[^{}]*\}))?$/
+
 /** `$$` alone, `$$ a`, or `$$ a $$`; not `$$a$$ and more text`. */
 function startsBlock(line: Line): boolean {
   const text = line.text.slice(line.pos).trimEnd()
   if (!text.startsWith('$$')) return false
   const close = text.indexOf('$$', 2)
-  return close < 0 || (close > 2 && close === text.length - 2)
+  return close < 0 || (close > 2 && close === END.exec(text)?.index)
 }
 
 function parseBlockMath(cx: BlockContext, line: Line): boolean {
@@ -96,18 +100,25 @@ function parseBlockMath(cx: BlockContext, line: Line): boolean {
   const marks = [cx.elt('MathMark', from, from + 2)]
   // Less than this, and the quote or list around the block has ended.
   const base = line.basePos
-  let end = line.text.trimEnd().length
-  let closed = end - line.pos > 2 && line.text.slice(0, end).endsWith('$$')
-  let last = cx.lineStart + line.text.length
-  while (!closed && cx.nextLine()) {
-    if (line.basePos < base && line.text.trim() !== '') break
-    end = line.text.trimEnd().length
-    closed = line.text.slice(line.basePos, end).endsWith('$$')
-    last = cx.lineStart + (closed ? end : line.text.length)
+  /** Where the line's last dollars are. */
+  const endFrom = (start: number) => {
+    const found = END.exec(line.text.trimEnd().slice(start))
+    return found && { at: start + found.index, label: found[1] }
   }
-  if (closed) {
-    marks.push(cx.elt('MathMark', cx.lineStart + end - 2, cx.lineStart + end))
-    last = cx.lineStart + end
+  let end = endFrom(line.pos + 1)
+  if (end?.at === line.pos + 1) end = null // the `$$` it starts with
+  let last = cx.lineStart + line.text.length
+  while (!end && cx.nextLine()) {
+    if (line.basePos < base && line.text.trim() !== '') break
+    end = endFrom(line.basePos)
+    last = cx.lineStart + line.text.length
+  }
+  if (end) {
+    const { at, label } = end
+    const mark = cx.lineStart + at
+    marks.push(cx.elt('MathMark', mark, mark + 2))
+    last = cx.lineStart + line.text.trimEnd().length
+    if (label) marks.push(cx.elt('EquationLabel', last - label.length, last))
     cx.nextLine()
   }
   cx.addElement(cx.elt('BlockMath', from, last, marks))
@@ -119,6 +130,7 @@ export const mathSyntax: MarkdownConfig = {
     { name: 'InlineMath', style: tags.special(tags.string) },
     { name: 'BlockMath', block: true, style: tags.special(tags.string) },
     { name: 'MathMark', style: tags.processingInstruction },
+    { name: 'EquationLabel' },
     { name: 'WikiLink' },
   ],
   parseInline: [

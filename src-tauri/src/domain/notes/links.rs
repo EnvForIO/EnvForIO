@@ -15,6 +15,8 @@ use std::sync::LazyLock;
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 
+use super::cites::{self, is_label, Cite};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
     Wiki,
@@ -22,6 +24,8 @@ pub enum Kind {
     Markdown {
         angle: bool,
     },
+    /// The `@key` of a citation, see `cites`; `target` is the key.
+    Cite,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,11 +74,36 @@ pub fn parse(text: &str) -> Vec<Link> {
 }
 
 pub fn find(text: &str) -> Found {
+    let (mut found, cites) = read(text);
+    found.links.extend(cites.into_iter().flat_map(cited));
+    found.links.sort_by_key(|link| link.at.start);
+    found
+}
+
+/// The citations, whole: `find` has their keys only.
+#[allow(dead_code)] // for the export
+pub fn cites(text: &str) -> Vec<Cite> {
+    read(text).1
+}
+
+/// Each `@key` of a citation as a link, shown as it is written.
+fn cited(cite: Cite) -> impl Iterator<Item = Link> {
+    let papers = cite.parts.into_iter().filter(|part| !is_label(&part.key));
+    papers.map(|part| Link {
+        kind: Kind::Cite,
+        at: part.at.clone(),
+        label: part.at.clone(),
+        whole: part.at,
+        target: part.key,
+    })
+}
+
+fn read(text: &str) -> (Found, Vec<Cite>) {
     let mut found = Found::default();
     // Most notes have few links: skip the work when there cannot be any.
-    if !(text.contains("[[") || text.contains("](") || text.contains("]:") || text.contains("<img"))
-    {
-        return found;
+    let has_any = |signs: &[&str]| signs.iter().any(|sign| text.contains(sign));
+    if !has_any(&["[[", "](", "]:", "<img", "@"]) {
+        return (found, Vec::new());
     }
     let areas = Areas::of(text);
     let mut add = |link: Link, is_link: bool| {
@@ -150,23 +179,28 @@ pub fn find(text: &str) -> Found {
             add(link, is_tag);
         }
     }
-    found.links.sort_by_key(|link| link.at.start);
-    found
+    let cites = cites::parse(text, |at| {
+        let mut links = found.links.iter().chain(&found.unsure);
+        areas.is_text(at) && !links.any(|link| touches(&link.whole, at))
+    });
+    (found, cites)
 }
 
 /// What the parser says of the parts of a text.
 #[derive(Default)]
-struct Areas {
-    hidden: Vec<Range<usize>>, // code, formulas, comments: no links in these
-    html: Vec<Range<usize>>,   // Markdown in it is shown as written by most
+pub(super) struct Areas {
+    pub code: Vec<Range<usize>>, // blocks of it
+    hidden: Vec<Range<usize>>,   // code, formulas, comments: no links in these
+    html: Vec<Range<usize>>,     // Markdown in it is shown as written by most
     doubtful: Vec<Range<usize>>,
     top: Option<Range<usize>>,     // the properties between --- lines
     inline: HashMap<usize, usize>, // [text](path) by where it ends: its start
     definitions: Vec<Range<usize>>,
+    addresses: Vec<Range<usize>>, // <https://a.b>, and [text](address) with its text
 }
 
 impl Areas {
-    fn of(text: &str) -> Self {
+    pub fn of(text: &str) -> Self {
         let options = Options::ENABLE_TABLES
             | Options::ENABLE_FOOTNOTES
             | Options::ENABLE_STRIKETHROUGH
@@ -180,10 +214,13 @@ impl Areas {
         let mut code: Option<usize> = None; // where a <code> began
         for (event, range) in parser.into_offset_iter() {
             match event {
-                Event::Start(Tag::CodeBlock(_))
-                | Event::Code(_)
-                | Event::InlineMath(_)
-                | Event::DisplayMath(_) => areas.hidden.push(range),
+                Event::Start(Tag::CodeBlock(_)) => {
+                    areas.code.push(range.clone());
+                    areas.hidden.push(range);
+                }
+                Event::Code(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {
+                    areas.hidden.push(range)
+                }
                 Event::Start(Tag::HtmlBlock) | Event::InlineHtml(_) => {
                     let tag = text[range.clone()].trim_start().to_ascii_lowercase();
                     let is = |names: &[&str]| names.iter().any(|name| tag.starts_with(name));
@@ -216,12 +253,23 @@ impl Areas {
                     },
                 ) => {
                     areas.inline.insert(range.end, range.start);
+                    areas.addresses.push(range);
                 }
+                Event::Start(Tag::Link {
+                    link_type: LinkType::Autolink | LinkType::Email,
+                    ..
+                }) => areas.addresses.push(range),
                 _ => {}
             }
         }
         areas.doubtful = DOUBTFUL.find_iter(text).map(|m| m.range()).collect();
         areas
+    }
+
+    /// Neither code, a formula, HTML nor an address.
+    fn is_text(&self, at: &Range<usize>) -> bool {
+        let mut others = self.hidden.iter().chain(&self.addresses).chain(&self.top);
+        !self.is_doubtful(at) && !others.any(|area| touches(area, at))
     }
 
     fn is_doubtful(&self, link: &Range<usize>) -> bool {
@@ -234,7 +282,7 @@ fn covers(area: &Range<usize>, link: &Range<usize>) -> bool {
     area.start <= link.start && link.end <= area.end
 }
 
-fn touches(area: &Range<usize>, link: &Range<usize>) -> bool {
+pub(super) fn touches(area: &Range<usize>, link: &Range<usize>) -> bool {
     area.start < link.end && link.start < area.end
 }
 

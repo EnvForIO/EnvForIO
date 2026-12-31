@@ -1,8 +1,9 @@
 import { undo } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { act } from 'react'
 import { beforeAll, expect, it, vi } from 'vitest'
+import { render } from '@/test/test-utils'
 import type { NoteEditorProps } from './host'
 import { NoteEditor } from './NoteEditor'
 

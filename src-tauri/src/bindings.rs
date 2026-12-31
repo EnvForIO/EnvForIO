@@ -2,9 +2,10 @@ use tauri_specta::{collect_commands, Builder};
 
 pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
-        backups, calendar, calendars, card_request, conferences, day_start, export, feedback,
-        feeds, find, ideas, jobs, library_map, monitor, note_history, notes, papers, plans,
-        projects, research, stats, submissions, tasks, timer, week_note, windows, zotero,
+        backups, calendar, calendars, card_request, citations, conferences, day_start, export,
+        feedback, feeds, find, ideas, jobs, library_map, monitor, note_export, note_history, notes,
+        papers, plans, projects, research, stats, submissions, tasks, timer, week_note, windows,
+        zotero,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
@@ -218,6 +219,10 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         zotero::list_zotero_collections,
         zotero::keep_zotero_item,
         zotero::library_bibtex,
+        citations::suggest_citations,
+        citations::get_citations,
+        citations::keep_citation_keys,
+        citations::cite_paper,
         zotero::open_in_zotero,
         find::find_sentences,
         find::open_pdf_at,
@@ -258,6 +263,10 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         note_history::get_note_history_size,
         note_history::delete_note_history,
         note_history::take_note_history_trouble,
+        note_export::start_note_export,
+        note_export::preview_note_export,
+        note_export::export_note,
+        note_export::open_exported_note,
         timer::get_running_timer,
         timer::start_timer,
         timer::stop_timer,

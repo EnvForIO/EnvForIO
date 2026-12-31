@@ -74,6 +74,20 @@ fn marks_stay_whole_so_the_page_is_still_markdown() {
 }
 
 #[test]
+fn footnotes_stay_whole_and_their_labels_are_no_words() {
+    assert_eq!(
+        page(
+            "As shown[^1] and ^[said here].",
+            "As shown[^2] and ^[seen here]."
+        ),
+        "As shown[-[^1]-]{+[^2]+} and [-^[said here]-]{+^[seen here]+}."
+    );
+    assert_eq!(page("[^1]: One.", "[^x]: One."), "[-[^1]:-]{+[^x]:+} One.");
+    let change = summary("As shown.", "As shown[^1].\n\n[^1]: Two words.");
+    assert_eq!(change.words_added, 2);
+}
+
+#[test]
 fn paragraphs_come_and_go() {
     let old = "One two.\n\nThree four.\n\nFive.";
     assert_eq!(
@@ -177,6 +191,8 @@ fn no_word_is_lost_or_made_up() {
         "code | x",
         "中文 字",
         "> quote *a*",
+        "a[^1] ^[b]",
+        "[^1]: c",
         "$$ y $$",
         "\u{200d}é",
         "~~~",

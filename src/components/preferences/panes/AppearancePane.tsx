@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { useThemeChoice } from '@/hooks/use-theme-choice'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
@@ -83,6 +84,20 @@ export function AppearancePane() {
           description={t('preferences.appearance.textSizeDescription')}
         >
           <TextSizeChoice />
+        </SettingsField>
+        <SettingsField
+          label={t('selectTools.setting')}
+          description={t('selectTools.settingAbout')}
+        >
+          <Switch
+            aria-label={t('selectTools.setting')}
+            checked={preferences?.select_tools ?? true}
+            disabled={!preferences || savePreferences.isPending}
+            onCheckedChange={select_tools =>
+              preferences &&
+              savePreferences.mutate({ ...preferences, select_tools })
+            }
+          />
         </SettingsField>
       </SettingsSection>
 

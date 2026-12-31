@@ -222,7 +222,7 @@ One sidebar entry with four tabs: **Overview**, **Ideas**, **Submissions** (see 
   - **Several papers**: select them with Ctrl or Shift to set their status, read them today, add them to an idea or copy their BibTeX.
   - **Keys in the list** (with Zotero connected): **N** writes notes (Escape goes back), **S** sets the next status, **I** adds to an idea, **B** copies BibTeX.
   - **DOI and arXiv**: click to open the paper's page; the button beside it copies the address.
-  - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses Zotero's citation key if there is one.
+  - **BibTeX**: copy it for one paper, or select several with Ctrl or Shift. It uses the key your notes cite the paper by: Zotero's if there is one.
   - **Files without details**: a PDF, book or saved page you dropped into Zotero is in the list too, marked "No details in Zotero yet". It cannot be cited until Zotero has its details.
   - **Without Zotero**: paste a DOI or an arXiv id or link and the details are looked up online. Anything else becomes a paper with that title. With Zotero connected this is in the **...** menu, together with **Disconnect Zotero**.
 - **Maps** show how your own papers belong together. They are made on this computer, without a connection.
@@ -298,9 +298,47 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
   - Back and Forward bring a row back, each note where you were in it. After a restart the notes are open again; runs, papers and ideas are not.
 - **The list** of folders and notes folds with the button at the left of the bar. In a window under 1150 px it is folded, and the button opens it over the notes.
 - **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to open it beside the note (see **Side by side**); a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, choose **Rename** in the note's **...** menu, or press F2 to rename it. Beside the text, or below it when there is less room, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+- **Cite a paper**: type `@` and words of its title, an author, the year or its key. Papers of your Zotero library (as last synced) and those only in EnvForIO are offered.
+  - Enter cites it, `;` adds another paper, `,` adds a page, and Shift+Enter makes it a part of the sentence. In the text it reads "(Rivera et al., 2025, p. 4)" or "Rivera et al. (2025)"; the file has Pandoc's `[@rivera2025silence, p. 4]`. Names in Chinese characters read "陈晓明等 (2023)" and "陈晓明和李华 (2023)", Japanese ones have と and ほか. Click it to change it: `[-@key]` leaves the names out, `[see @key]` adds words. Enter goes on behind the brackets.
+  - Rest the pointer on a citation to see the paper and to open it beside the note; Ctrl+click opens it in place.
+  - **References** at the end of a note list what it cites. The list is not in the file. Click an entry to see where it is cited.
+  - In Chinese and Japanese text EnvForIO writes `正如 @{chen2023}指出`, with a space before and braces around the key, so that Pandoc reads it too. Typed without them it still works here; the card on it offers **Set it apart**.
+  - **Keys**: a paper has the key it has in Zotero (or Better BibTeX). One without a key gets one from EnvForIO, as in `rivera2025silence`, and keeps it for good. If a key changes in Zotero, sync, and notes with the old one still find the paper.
+  - A dotted line below a citation means that no paper has this key, or that several have it. **Choose the paper** puts it right in the whole note.
+  - A note that cites a paper is under **Linked from** on the paper's page, and joined to it in the graph.
+- **Numbered equations**: put `{#eq:name}` after the `$$` that ends a formula, and it gets a number. `@eq:name` refers to it; type `@eq` to pick one. **Add a numbered equation** is in the note's **...** menu.
+- **Export** (the note's **...** menu, or Ctrl+Shift+E) writes a note as a file for others. EnvForIO makes it itself; nothing has to be installed. The note is not changed.
+  - **LaTeX**: "The whole document" is an article that is ready to compile; "Only the text" is for pasting into a paper, with the packages it needs in comments at the top. Citations become `\cite`, numbered equations `equation` with `\label` and `\eqref`, and the title comes from `title:` in the properties at the top, else from the first heading, else from the note's name. LaTeX that you write in a note goes through as it is. If it has commands that read or write files or start a program when the PDF is made, such as `\\input` or `\\write18`, the dialog names them first: look at them before you make a PDF of someone else's note.
+  - A note with Chinese, Japanese or Korean needs XeLaTeX (in Overleaf: Menu, Compiler). The dialog says so, and so does the first line of the file.
+  - **Markdown and .bib**: the note as it is, only the paths of its pictures lead back to where they are. Other programs such as Pandoc read its citations and equations.
+  - The papers a note cites go into a **.bib** file beside it. Its name has "-" for spaces, which BibTeX does not allow.
+  - **What will be different** is counted in the note before anything is written, such as links that become plain text, or a paper that is not in your library. **Show** goes to the place. Pictures from the web are never loaded, and HTML is left out. Emoji are missing in a PDF made by LaTeX.
+  - EnvForIO remembers for each note where it went. If a file is open in another program, or the disk is full, nothing is written and the old file stays.
 - **A number that leads to its run**: type `[[` and the beginning of a number, such as `[[72`, and the runs with it in their result are offered; the link shows the number. Words from a run's title, result, script or idea find it too, and then the link shows its title. The text after the `|` in a link is yours to change; the link stays with its run. A click shows the run beside the note. This works in reading notes and in the notes on ideas and tasks as well.
 - **Marked text**: `==like this==` is shown as if marked with a pen.
+- **Tables**: click into a cell, or go there with the arrows, and type. The note stays plain Markdown, and only the cell you type in changes.
+  - Tab and Shift+Tab go to the next cell and back, Enter to the one below. Tab in the last cell adds a row. Enter in an empty last row takes the row away and leaves the table, as in a list; Escape leaves it, too. Shift+Enter begins a new line in the cell.
+  - The bar at the table aligns the column and has menus to add, move and delete rows and columns. Point at a row or column for its grip: drag it, or click it for the same menu. By keyboard, Alt+Up and Alt+Down move the row, Alt+Shift+Left and Alt+Shift+Right the column.
+  - **From and to a spreadsheet**: cells copied in Excel, Google Sheets or a web page go into the table from the cell you are in, and it grows if needed. Outside a table two or more rows become a new one. Cells that had something are written over, as in a spreadsheet; the message says so and has **Undo**. Ordinary text with line breaks, such as a sentence from a PDF, stays in the one cell. Drag over several cells and copy to take them along; **Copy for a spreadsheet** in the bar's last menu takes the whole table.
+  - To make one, right-click and choose **Add a table**, or type its head, such as `| a | b |`, the line `|---|---|` below it, and Enter.
+  - **Edit as Markdown** in the bar's last menu shows the table as it is written, until you press Escape or **Back to the table**.
+  - If another program changes the table while a menu of it is open or a row is being dragged, nothing is done and a message says so.
+  - If you line up the bars in another editor, a bar stays in line as long as the spaces in its cell allow. Nothing else is lined up for you. A cell beyond the columns of the head is shown pale, as most other programs leave it out.
+- **Bold and italic**: Ctrl+B and Ctrl+I, for what is selected or the word at the cursor, and again to take it back. When you select text with the mouse, a small bar offers these, a marker, a link to a note, a citation and a formula. It goes with the next key you press. Turn it off in Settings → Appearance, **Tools at selected text**.
 - **Code** between ` ``` ` lines has **Copy** at its top right.
+- **Footnotes**: type `[^` and pick **New footnote**, or one the note has. For a new one, type what it says in the field that opens; it goes to the end of the note as you type, and Enter or Escape closes the field. Shift+Enter starts a new line there. Ctrl+Z in the note takes the footnote back. What another program changes in it meanwhile shows in the field.
+  - The text shows the label as it is in the file, `[^1]` or `[^name]`. Rest the pointer on it to read what it says. A click goes there, and **Back to the text** after its words leads back; with the cursor in it, Ctrl+Enter does both and Ctrl+Shift+Space shows the card.
+  - A label with a dotted line is not finished: it has no words yet (click it to write them), or nothing in the text leads to it.
+  - When you delete the last mark of a footnote, its words stay, and a message offers to delete them too.
+  - `^[like this]` is a footnote said on the spot. It shows as a star; click it to edit.
+  - Further paragraphs of a footnote are indented by four spaces in the file. Pandoc, GitHub and Obsidian read footnotes the same way.
+- **Diagrams**: a block of code that starts with ` ```mermaid ` is shown as its drawing. Click it for its source, with the drawing below it as you write. EnvForIO draws what [Mermaid](https://mermaid.js.org) 13 knows: flowcharts, sequence, class, state and entity diagrams, Gantt and pie charts, mind maps, timelines, quadrants, xy charts, Git graphs, Sankey diagrams and more.
+  - A mistake is named with its line, and the last good drawing stays, paler. **Details** has Mermaid's own words, in English.
+  - Names in Chinese or other letters need quotes in some kinds, as in `branch "阈值"`. Sankey diagrams take English letters only.
+  - Charts, such as Gantt and xy charts and timelines, are drawn for the width of the text, and again when that changes. A `timeline` that does not fit goes down the page; `timeline LR` keeps it across.
+  - The colors and the font are EnvForIO's, light or dark; a theme set in the diagram is ignored. Colors given to single boxes with `style` or `classDef` are kept.
+  - Point at a drawing for **Larger**, **Copy as picture** and **Copy as SVG**. One too wide for the text scrolls.
+  - A drawing loads nothing from the web, and links in it lead nowhere. One that takes longer than 5 seconds is given up.
 - **Images**: paste or drop one. It is saved in `assets` at the top of the folder. An image from the web loads only when you click **Load image**, because loading it tells its site that you read the note. That then counts for images from the same site while the note is open.
 - **Graph** shows how your notes hang together: each note is a dot, each `[[link]]` a line, and the ideas, papers, projects and past runs you link to are dots of other colors. Open it with the button above the tree, with **Graph of your notes** in Ctrl+K, or right-click a note and choose **Show in graph**. The same folder always gives the same picture, and nothing of it is stored.
   - **All notes** shows the whole folder; notes without links stand in rows below. With some hundreds of notes, those that link to each other most stand together in groups. **Around one** shows what is one or two steps from a note: the one you picked, else the one open on the Notes page.
@@ -332,6 +370,7 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 | Delete            | Move to the recycle bin        |
 | Ctrl+N            | New note, anywhere on the page |
 | Ctrl+Shift+F      | Search, anywhere on the page   |
+| Ctrl+Shift+E      | Export the note in use         |
 
 | With notes side by side | Action                               |
 | ----------------------- | ------------------------------------ |
@@ -426,7 +465,7 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - **Report a problem** opens a bug report on GitHub in your browser, with EnvForIO's version, your Windows version and where the log file is already filled in. Nothing is sent until you submit it yourself; the app has no telemetry.
   - **Open the log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.
   - All three are also in the search (Ctrl+K).
-- **Appearance**: language; Light, Dark or System theme; text size; the look of mini mode.
+- **Appearance**: language; Light, Dark or System theme; text size; the tools at selected text; the look of mini mode.
   EnvForIO follows what your system asks for, in every window and at once: on Windows a contrast theme, **Transparency effects** off and **Animation effects** off (Settings → Accessibility); on a Mac **Increase contrast** and **Reduce motion**. With a contrast theme, light or dark is the system's choice.
 - **Planning**: available time per weekday, day start, even out the days, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).

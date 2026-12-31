@@ -215,6 +215,10 @@ pub fn run() {
             desktop::notes::IMAGE_SCHEME,
             desktop::notes::image,
         )
+        .register_uri_scheme_protocol(
+            desktop::diagram_frame::SCHEME,
+            desktop::diagram_frame::answer,
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())

@@ -2,22 +2,28 @@
 import { useTranslation } from 'react-i18next'
 import {
   EllipsisIcon,
+  FileDownIcon,
   FolderSearchIcon,
   HistoryIcon,
   PencilIcon,
+  QuoteIcon,
+  SigmaIcon,
   WaypointsIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { revealNote } from '@/api/notes'
+import { editorAt, revealNote } from '@/api/notes'
 import { errorText } from '@/api/papers'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { formatShortcutForDisplay } from '@/lib/shortcut'
+import { useNotesStore } from '@/store/notes-store'
 import { openGraphAround } from './graph/graph-store'
 
 export function NoteTools({
@@ -45,12 +51,37 @@ export function NoteTools({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem
+          onSelect={() => setTimeout(() => editorAt(path)?.cite())}
+        >
+          <QuoteIcon />
+          {t('cite.citePaper')}
+          <DropdownMenuShortcut>@</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => setTimeout(() => editorAt(path)?.addEquation())}
+        >
+          <SigmaIcon />
+          {t('cite.addEquation')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
           // After the menu has given the focus back.
           onSelect={() => setTimeout(onRename)}
         >
           <PencilIcon />
           {t('notes.rename')}
           <DropdownMenuShortcut>F2</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            setTimeout(() => useNotesStore.getState().setExportOf(path))
+          }
+        >
+          <FileDownIcon />
+          {t('noteExport.menu')}
+          <DropdownMenuShortcut>
+            {formatShortcutForDisplay('CmdOrCtrl+Shift+E')}
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onHistory}>
           <HistoryIcon />

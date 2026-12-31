@@ -6,6 +6,7 @@
 //! when the database will not open.
 
 pub mod cards;
+pub mod diagram_frame;
 pub mod duo;
 pub mod monitor;
 pub mod note_history;

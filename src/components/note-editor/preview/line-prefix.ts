@@ -72,6 +72,18 @@ export class LinePrefixes {
       this.marks.push(bullet.range(sign.from, sign.to))
   }
 
+  /** What a footnote says: its label stands before it. */
+  footnote(node: SyntaxNode, from: number, to: number): void {
+    const sign = node.getChild('FootnoteSign')
+    if (!sign) return
+    const first = this.doc.lineAt(sign.from).from
+    for (const line of this.each(node, from, to)) {
+      const spaces = /^\s*/.exec(line.text)?.[0].length ?? 0
+      const start = line.from === first ? sign.to + 1 : line.from + spaces
+      this.grow(line.from, start, { level: 1 })
+    }
+  }
+
   /** Takes more of the line into the box, as for a check box. */
   extend(at: number, end: number): void {
     this.grow(at, end, {})

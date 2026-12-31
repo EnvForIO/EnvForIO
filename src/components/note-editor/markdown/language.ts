@@ -11,6 +11,8 @@ import {
   type StreamParser,
 } from '@codemirror/language'
 import { GFM } from '@lezer/markdown'
+import { citeSyntax } from '../cite/syntax'
+import { footnoteSyntax } from '../footnotes/syntax'
 import { marking } from './marking'
 import { mathSyntax } from './math-syntax'
 
@@ -55,6 +57,8 @@ export const noteLanguage = markdown({
     GFM,
     mathSyntax,
     marking,
+    citeSyntax,
+    footnoteSyntax,
     // A "-" under a paragraph would turn it into a heading, and make the page
     // jump, each time a list is begun.
     { remove: ['SetextHeading'] },

@@ -19,6 +19,7 @@
 //! - `run_refs.rs` links to runs; `mentions.rs` links in the notes kept in the
 //!   database
 //! - `images.rs`   pasted and shown images
+//! - `for_export.rs` files as an exported note writes them
 //! - `config.rs`   the folders used, and drafts, in the app data folder
 //!
 //! Lock order: never hold the database while calling anything here.
@@ -29,6 +30,7 @@ mod desk;
 mod editing;
 mod files;
 mod folder;
+mod for_export;
 pub mod graph;
 pub mod heard;
 mod images;

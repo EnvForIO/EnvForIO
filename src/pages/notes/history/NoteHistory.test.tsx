@@ -79,7 +79,14 @@ const line = (how: 'Same' | 'Added' | 'Removed', text: string) => ({
   pieces: [{ how: 'Same' as const, text }],
 })
 
-const editor = { now: '', text: () => editor.now, put: vi.fn() }
+const editor = {
+  now: '',
+  text: () => editor.now,
+  put: vi.fn(),
+  show: vi.fn(),
+  cite: vi.fn(),
+  addEquation: vi.fn(),
+}
 
 beforeEach(() => {
   vi.clearAllMocks()

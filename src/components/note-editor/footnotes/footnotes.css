@@ -1,0 +1,153 @@
+/* Footnotes in a note, see index.ts. The boxes over the page are at the end;
+   they lie in the body. */
+
+/* Small and raised, without making its line taller. */
+.note-editor .note-foot {
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.0625rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  vertical-align: 0.4em;
+}
+.note-editor .note-foot,
+.note-editor .note-foot * {
+  color: var(--link);
+  cursor: pointer;
+}
+.note-editor .note-foot:hover,
+.note-editor .note-lit .note-foot,
+.note-editor .note-foot:has(.note-lit),
+.note-editor .note-foot-lit {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+.note-editor .note-foot-open,
+.note-editor .note-foot-open * {
+  color: var(--link);
+}
+/* Nothing wrong, only not finished: no red. */
+.note-editor .note-foot-missing,
+.note-editor .note-def-lonely,
+.note-editor .note-def-lonely .note-prefix {
+  text-decoration: underline dotted var(--soon);
+  text-underline-offset: 2px;
+}
+
+/* What a footnote says: a little smaller, its label before it. */
+.note-editor .note-def {
+  line-height: calc(var(--note-line) * 0.9);
+}
+.note-editor .note-def:not(.note-code-line, .note-tex-line, .note-heading) {
+  font-size: 0.88em;
+}
+.note-editor .note-def-first .note-prefix {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.note-editor .note-def-top {
+  padding-top: 0.5rem;
+}
+.note-editor .note-def-top::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inset-inline-start: 0;
+  width: 6rem;
+  border-top: 1px solid var(--border);
+}
+.note-editor .note-lit {
+  border-radius: 0.25rem;
+  background: var(--selected);
+}
+.note-editor .note-lit .note-def-end {
+  background: var(--background);
+}
+.note-editor .note-def-none,
+.note-editor .note-def-unused {
+  color: var(--muted-foreground);
+}
+.note-editor .note-def-back,
+.note-editor .note-def-unused {
+  margin-inline-start: 0.5rem;
+  font-size: 0.8125rem;
+  opacity: 0;
+}
+.note-editor .cm-line .note-def-back {
+  color: var(--link);
+  cursor: pointer;
+}
+.note-editor .note-def-back:hover {
+  text-decoration: underline;
+}
+.note-editor .note-def:hover :is(.note-def-back, .note-def-unused) {
+  opacity: 1;
+}
+
+/* A card about a link shows a note's beginning, and its end is not there. */
+.note-peek .note-foot {
+  pointer-events: none;
+}
+.note-peek .note-def {
+  line-height: inherit;
+}
+
+/* Over the page ---------------------------------------------------------- */
+
+.note-float {
+  position: fixed;
+  z-index: 60;
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  box-shadow: var(--float);
+  color: var(--foreground);
+}
+.note-foot-card {
+  max-width: 24rem;
+  max-height: 17.5rem;
+  overflow: hidden;
+  padding: 0.75rem 1rem;
+  font-size: var(--text-ui);
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.note-foot-card p + p {
+  margin-top: 0.5rem;
+}
+.note-foot-card .note-link {
+  color: var(--link);
+}
+.note-foot-card .katex-display {
+  margin: 0;
+}
+.note-foot-none {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+.note-foot-ask {
+  width: min(24rem, calc(100vw - 1rem));
+  padding: 0.75rem;
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.note-foot-ask textarea {
+  display: block;
+  width: 100%;
+  min-height: 3.5rem;
+  max-height: 12rem;
+  margin-block: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  resize: none;
+  field-sizing: content;
+  border-radius: var(--radius);
+  background: var(--field);
+  font-size: var(--text-ui);
+  color: var(--foreground);
+}
+.note-foot-ask textarea:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}

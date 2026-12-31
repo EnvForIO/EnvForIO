@@ -29,7 +29,7 @@ const KEYS = {
 }
 
 /** What a note has now: in its editor, else what is typed or in its file. */
-async function textNow(path: string): Promise<string> {
+export async function textNow(path: string): Promise<string> {
   const editor = editorAt(path)
   if (editor) return editor.text()
   const open = await afterTyping(() => commands.openNote(path, null))

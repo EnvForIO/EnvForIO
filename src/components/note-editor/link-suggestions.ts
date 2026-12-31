@@ -11,6 +11,7 @@ import {
 } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
 import i18n from '@/i18n/config'
+import { suggestFootnotes } from './footnotes/suggest'
 import { host, type LinkSuggestion } from './host'
 import { formulaAt, inCode } from './math/context'
 
@@ -73,7 +74,7 @@ function aboutIt({ about }: Suggested): Node | null {
 }
 
 export const linkSuggestions = autocompletion({
-  override: [suggest],
+  override: [suggest, suggestFootnotes],
   icons: false,
   activateOnTypingDelay: 0,
   addToOptions: [{ render: aboutIt, position: 60 }],

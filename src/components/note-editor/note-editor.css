@@ -348,6 +348,298 @@
   line-height: 1;
 }
 
+/* Tables edited in their cells (table/show.ts). Every row is a line of the
+   text; what stands between the cells is in it, but not shown. ------------ */
+
+.note-editor .note-cells {
+  position: relative;
+  width: fit-content;
+  min-width: 50%;
+  max-width: calc(100% - var(--level) * var(--note-step) + 16px);
+  /* Not a margin: the editor would not count it, and miss with clicks. */
+  padding-block: calc(var(--note-line) / 2);
+  margin-inline-start: calc(var(--level) * var(--note-step) - 8px);
+}
+.note-editor .note-cells[data-mark]::before {
+  content: attr(data-mark);
+  position: absolute;
+  white-space: nowrap; /* "12." in the little room beside the table */
+  top: calc(var(--note-line) / 2);
+  inset-inline-end: calc(100% - 8px + 0.4em);
+  color: var(--muted-foreground);
+  line-height: calc(var(--note-line) + 2px);
+}
+.note-editor .note-cells-quoted {
+  color: var(--muted-foreground);
+}
+.note-editor .note-cells-quoted::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(0.2em + 8px - var(--level) * var(--note-step));
+  width: 3px;
+  background: var(--border);
+}
+.note-editor .note-cells-scroll {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), auto);
+  overflow-x: auto;
+}
+.note-editor .note-cells-wide {
+  grid-template-columns: repeat(var(--columns), max-content);
+  padding-bottom: 4px;
+}
+.note-editor .note-cells-wide .note-cell {
+  max-width: 260px;
+}
+.note-editor .note-cells-scroll > * {
+  grid-column: 1 / -1;
+}
+.note-editor .cm-line.note-cells-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+}
+.note-editor .note-cells-row::before,
+.note-editor .note-cells-row > :not(.note-cell) {
+  display: none;
+}
+.note-editor .note-cells-row > .note-cells-bar {
+  display: block;
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  white-space: pre;
+  opacity: 0;
+}
+.note-editor .note-cells-row > .note-cells-last {
+  inset: auto 0 0 auto;
+}
+.note-editor .note-cell {
+  min-width: calc-size(min-content, max(size, var(--own, 56px)));
+  min-height: var(--note-line);
+  padding: 3px 14px 3px 8px;
+  font-size: 0.9412em;
+  line-height: calc(var(--note-line) - 6px);
+  /* A column is as wide as its longest word; then the table scrolls. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
+.note-editor .note-cells-head .note-cell {
+  font-weight: 600;
+}
+.note-editor .note-cell-center {
+  text-align: center;
+}
+.note-editor .note-cell-end {
+  text-align: end;
+}
+/* More cells than the head has: Markdown shows them nowhere. */
+.note-editor .note-cell-outside {
+  opacity: 0.55;
+}
+.note-editor .note-cell-on {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.note-editor .note-cell-picked {
+  background: var(--selected);
+}
+.note-editor .note-cells-wide .note-cell:first-child,
+.note-editor .note-cells-wide .note-cells-bar:first-child + .note-cell {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--background);
+}
+.note-editor .note-cell .katex {
+  line-height: 1;
+}
+
+/* In a cell it is the browser that draws the cursor and the selection: they
+   scroll with the table and are cut off with it. */
+.note-editor .note-in-cell .cm-cursorLayer,
+.note-editor .note-in-cell .cm-selectionLayer {
+  display: none;
+}
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell,
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell * {
+  caret-color: var(--foreground) !important;
+}
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell-on::selection,
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell-on *::selection {
+  background: color-mix(in oklab, var(--primary) 22%, transparent) !important;
+}
+.note-editor .cm-focused .note-cell-unwritten.note-cell-on::before {
+  content: '';
+  display: inline-block;
+  height: 1.2em;
+  border-inline-start: 1.5px solid var(--foreground);
+  vertical-align: text-bottom;
+}
+
+/* The line below a table that ends the note, before it is in the text. */
+.note-editor .note-below-table .cm-cursorLayer {
+  display: none;
+}
+.note-editor .cm-editor.note-below-table .cm-content,
+.note-editor .cm-editor.note-below-table .cm-content * {
+  caret-color: transparent !important;
+}
+.note-editor .note-cells-below {
+  height: var(--note-line);
+  padding-block: 0.3em;
+  padding-inline-start: 8px;
+}
+.note-editor .cm-focused .note-cells-below::before {
+  content: '';
+  display: block;
+  height: 1.2em;
+  border-inline-start: 1.5px solid var(--foreground);
+}
+
+/* The buttons at a table (table/tools.ts says where). */
+.note-cells-tools {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 0;
+  height: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.note-cells-tools button {
+  cursor: default;
+}
+/* Ends with the table; the bar begins at the edge if it is longer. */
+.note-bar-room {
+  position: absolute;
+  top: var(--bar-top);
+  left: 8px;
+  display: flex;
+  justify-content: flex-end;
+  width: calc(var(--bar-end) - 8px);
+  min-width: max-content;
+  pointer-events: none;
+}
+.note-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  white-space: nowrap;
+  background: var(--popover);
+  box-shadow: var(--float);
+  animation: note-bar-in var(--move-in) var(--ease-move);
+}
+@keyframes note-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-bar {
+    animation: none;
+  }
+}
+.note-cells-tools .note-grip {
+  position: absolute;
+  top: var(--row-top);
+  left: calc(var(--table-start) - 15px);
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  cursor: grab;
+  touch-action: none;
+}
+.note-grip svg {
+  width: 14px;
+  height: 14px;
+}
+.note-cells-tools .note-grip:is(:hover, [aria-expanded='true']) {
+  color: var(--foreground);
+  background:
+    linear-gradient(var(--neutral), var(--neutral)), var(--background);
+}
+.note-cells-tools .note-grip-column {
+  top: calc(var(--table-top) - 17px);
+  left: var(--column-start);
+  width: 28px;
+  height: 16px;
+}
+.note-cells-tools .note-plus-row {
+  top: calc(var(--table-bottom) + 2px);
+  left: calc(var(--table-start) + 12px);
+  width: 28px;
+  height: 18px;
+  cursor: default;
+}
+.note-cells-tools .note-plus-column {
+  top: calc(var(--table-top) + 3px);
+  left: calc(var(--table-end) + 2px);
+  width: 20px;
+  cursor: default;
+}
+.note-cells-drop,
+.note-cells-moving {
+  position: absolute;
+  pointer-events: none;
+}
+.note-cells-drop {
+  border-radius: 2px;
+  background: var(--link);
+}
+.note-cells-moving {
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+}
+.note-source-end {
+  position: absolute;
+  top: var(--source-top);
+  left: calc(var(--page-pad, 3rem) + 8px);
+  height: 2rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  white-space: nowrap;
+  background: var(--popover);
+  box-shadow: var(--float);
+}
+.note-cells-tools .note-source-end:hover {
+  background: linear-gradient(var(--accent), var(--accent)), var(--popover);
+}
+
+/* Tools at text selected with the mouse. */
+.note-select-tools {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: var(--float);
+  animation: note-bar-in var(--move-in) var(--ease-move);
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-select-tools {
+    animation: none;
+  }
+}
+
 /* Images ----------------------------------------------------------------- */
 
 .note-editor .note-image {

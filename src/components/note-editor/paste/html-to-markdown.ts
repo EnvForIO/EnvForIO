@@ -109,12 +109,53 @@ function gatherFormulas(page: Document): void {
   }
 }
 
-export function htmlToMarkdown(html: string): string | null {
+function pageOf(html: string): Document {
   const page = new DOMParser().parseFromString(html, 'text/html')
   gatherFormulas(page)
   // Google Docs wraps everything in one <b> that is not bold.
   for (const b of page.querySelectorAll('b[style*="font-weight:normal"]'))
     b.replaceWith(...b.childNodes)
+  return page
+}
+
+export function htmlToMarkdown(html: string): string | null {
+  const page = pageOf(html)
   if (!page.querySelector(`${STRUCTURE}, [data-tex]`)) return null
   return service.turndown(page.body).trim()
+}
+
+/** What a cell says. Nothing can begin a list or a heading in there. */
+function cellMarkdown(cell: Element): string {
+  const text = service.turndown(cell.innerHTML).trim()
+  return text
+    .replace(/^(\d*)\\(?=[-+>#=~.])/, '$1')
+    .replace(/\s*\n\s*/g, '<br>')
+}
+
+/**
+ * The cells of the one table `html` holds; null if there is something else
+ * beside it. A cell over several rows or columns stands in the first.
+ */
+export function htmlTable(html: string): string[][] | null {
+  const page = pageOf(html)
+  const [table, other] = page.querySelectorAll('table')
+  if (!table || other) return null
+  const rows: string[][] = []
+  Array.from(table.rows, (row, i) => {
+    const cells = (rows[i] ??= [])
+    let column = 0
+    for (const cell of row.cells) {
+      while (cells[column] !== undefined) column++
+      const text = cellMarkdown(cell)
+      const width = Math.min(cell.colSpan, 100)
+      for (let y = 0; y < Math.min(cell.rowSpan, table.rows.length - i); y++)
+        for (let x = 0; x < width; x++)
+          (rows[i + y] ??= [])[column + x] = x + y === 0 ? text : ''
+    }
+  })
+  table.remove()
+  for (const element of page.querySelectorAll('style, script, title'))
+    element.remove()
+  if (page.body.textContent.trim() !== '' || rows.length === 0) return null
+  return rows.map(cells => Array.from(cells, cell => cell ?? ''))
 }

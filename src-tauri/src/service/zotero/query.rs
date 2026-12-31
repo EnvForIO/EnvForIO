@@ -178,15 +178,17 @@ pub fn is_file(conn: &Connection, key: &str) -> AppResult<bool> {
     found.ok_or_else(gone)
 }
 
-/// An item as a paper is made from, and its citation key.
-pub fn meta(conn: &Connection, key: &str) -> AppResult<(PaperMeta, Option<String>)> {
+/// An item as a paper is made from.
+pub fn meta(conn: &Connection, key: &str) -> AppResult<PaperMeta> {
     conn.query_row(
-        "SELECT title, authors, year, venue, kind, doi, arxiv_id, url, summary, citation_key
+        "SELECT title, authors, year, venue, kind, doi, arxiv_id, url, summary, whole_names
          FROM zotero_items WHERE key = ?1",
         params![key],
         |r| {
             let authors: String = r.get(1)?;
-            let meta = PaperMeta {
+            let whole: String = r.get(9)?;
+            Ok(PaperMeta {
+                whole_names: whole.lines().map(str::to_string).collect(),
                 title: r.get(0)?,
                 authors: authors.lines().map(str::to_string).collect(),
                 year: r.get(2)?,
@@ -196,8 +198,7 @@ pub fn meta(conn: &Connection, key: &str) -> AppResult<(PaperMeta, Option<String
                 arxiv_id: r.get(6)?,
                 url: r.get(7)?,
                 summary: r.get(8)?,
-            };
-            Ok((meta, r.get(9)?))
+            })
         },
     )
     .optional()?

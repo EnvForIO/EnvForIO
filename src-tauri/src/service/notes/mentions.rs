@@ -3,6 +3,7 @@
 
 use rusqlite::Connection;
 
+use super::refs;
 use crate::domain::notes::context::sentence;
 use crate::domain::notes::links::find;
 use crate::entity::note::{Mention, MentionIn};
@@ -15,15 +16,15 @@ pub fn list(conn: &Connection, leads: impl Fn(&str) -> bool) -> AppResult<Vec<Me
     for (place, sql) in [
         (
             MentionIn::Idea,
-            "SELECT id, NULL, title, notes FROM ideas WHERE instr(notes, '[[') > 0",
+            "SELECT id, NULL, title, notes FROM ideas WHERE (instr(notes, '[[') > 0 OR instr(notes, '@') > 0)",
         ),
         (
             MentionIn::Paper,
-            "SELECT id, NULL, title, notes FROM papers WHERE instr(notes, '[[') > 0",
+            "SELECT id, NULL, title, notes FROM papers WHERE (instr(notes, '[[') > 0 OR instr(notes, '@') > 0)",
         ),
         (
             MentionIn::Task,
-            "SELECT id, project_id, title, note FROM tasks WHERE instr(note, '[[') > 0",
+            "SELECT id, project_id, title, note FROM tasks WHERE (instr(note, '[[') > 0 OR instr(note, '@') > 0)",
         ),
     ] {
         let mut stmt = conn.prepare_cached(&format!("{sql} ORDER BY updated_at DESC, id DESC"))?;
@@ -31,7 +32,7 @@ pub fn list(conn: &Connection, leads: impl Fn(&str) -> bool) -> AppResult<Vec<Me
         while let Some(r) = rows.next()? {
             let text: String = r.get(3)?;
             let links = find(&text).links;
-            let hits = links.iter().enumerate().filter(|(_, l)| leads(&l.target));
+            let hits = links.iter().enumerate().filter(|(_, l)| leads(&refs::reference_of(l)));
             let sentences: Vec<_> = hits.map(|(i, _)| sentence(&text, &links, i)).collect();
             if !sentences.is_empty() {
                 mentions.push(Mention {

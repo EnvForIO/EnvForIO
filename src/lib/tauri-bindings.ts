@@ -23,6 +23,10 @@
 
 export { commands, type Result } from './bindings'
 export type {
+  Difference,
+  ExportChoices,
+  ExportFormat,
+  ExportPreview,
   AppError,
   AppPreferences,
   AuthorPlace,
@@ -35,6 +39,9 @@ export type {
   CardState,
   CardWish,
   CheckIns,
+  Citation,
+  CitationHits,
+  CitedPaper,
   CompareWith,
   Conference,
   ConferenceList,

@@ -2,10 +2,11 @@
  * Mounts one CodeMirror view for one note. React only owns the box around
  * it: typing never renders a component.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
+import { CitePreview } from './cite/CitePreview'
 import type { NoteEditorProps } from './host'
 import { lastPlace, placeAfter, rememberPlace } from './last-place'
 import { LinkPreview } from './LinkPreview'
@@ -14,6 +15,8 @@ import { addEditor } from './open-editors'
 import { applyOutside } from './outside'
 import { openEditor } from './replace'
 import { createState } from './setup'
+import { SelectTools } from './select-tools/SelectTools'
+import { TableTools } from './table/TableTools'
 import { keepCursorInPlace } from './preview/steady'
 import { widthKeeper } from './preview/width'
 import './note-editor.css'
@@ -22,6 +25,7 @@ export default function Editor(props: NoteEditorProps) {
   const box = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
   const view = useRef<EditorView | null>(null)
+  const [drawn, setDrawn] = useState<EditorView | null>(null)
   // Kept over an unmount, as React may run an effect twice for one note.
   const state = useRef<EditorState | null>(null)
 
@@ -63,6 +67,7 @@ export default function Editor(props: NoteEditorProps) {
       dispatchTransactions: keepCursorInPlace,
     })
     view.current = editor
+    setDrawn(editor)
     const isThere = () => view.current === editor
     const forget = keepsPlace && addEditor(noteKey, openEditor(editor, isThere))
     // Back in a note (Alt+Left): the typing goes on, unless in another field.
@@ -78,6 +83,7 @@ export default function Editor(props: NoteEditorProps) {
     return () => {
       state.current = editor.state
       view.current = null
+      setDrawn(null)
       if (forget) forget()
       editor.destroy()
     }
@@ -98,9 +104,13 @@ export default function Editor(props: NoteEditorProps) {
 
   return (
     <LinkPreview view={view} preview={props.previewLink}>
-      <NoteMenu view={view}>
-        <div ref={box} className="note-editor h-full" />
-      </NoteMenu>
+      <CitePreview view={view}>
+        <NoteMenu view={view}>
+          <div ref={box} className="note-editor h-full" />
+        </NoteMenu>
+      </CitePreview>
+      {drawn && <TableTools view={drawn} />}
+      {drawn && <SelectTools view={drawn} />}
     </LinkPreview>
   )
 }

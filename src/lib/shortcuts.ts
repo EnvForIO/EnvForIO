@@ -97,6 +97,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
     rows: [
       { keys: ['CmdOrCtrl+N'], labelKey: 'notes.new' },
       { keys: ['CmdOrCtrl+Shift+F'], labelKey: 'shortcuts.searchNotes' },
+      { keys: ['CmdOrCtrl+Shift+E'], labelKey: 'noteExport.shortcut' },
       { keys: ['F2'], labelKey: 'shortcuts.renameNote' },
       { keys: ['ArrowUp', 'ArrowDown'], labelKey: 'shortcuts.otherNote' },
       { keys: ['ArrowRight', 'ArrowLeft'], labelKey: 'shortcuts.foldFolder' },
@@ -107,6 +108,16 @@ export const SHORTCUTS: ShortcutGroup[] = [
       {
         keys: ['CmdOrCtrl+Alt+ArrowLeft', 'CmdOrCtrl+Alt+ArrowRight'],
         labelKey: 'shortcuts.besideNote',
+      },
+      { keys: ['CmdOrCtrl+B'], labelKey: 'selectTools.bold' },
+      { keys: ['CmdOrCtrl+I'], labelKey: 'selectTools.italic' },
+      {
+        keys: ['Alt+ArrowUp', 'Alt+ArrowDown'],
+        labelKey: 'noteTable.keys.row',
+      },
+      {
+        keys: ['Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowRight'],
+        labelKey: 'noteTable.keys.column',
       },
       { keys: ['Escape'], labelKey: 'shortcuts.closeNote' },
     ],

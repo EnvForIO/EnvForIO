@@ -1,7 +1,8 @@
 /** A text put into an editor in place of another: see `open-editors.ts`. */
 import { isolateHistory } from '@codemirror/commands'
-import { ChangeSet, Transaction } from '@codemirror/state'
+import { ChangeSet, EditorSelection, Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { addEquation, startCiting } from './cite/change'
 import type { OpenEditor } from './open-editors'
 import { lineChanges } from './outside'
 import { wholeText } from './setup'
@@ -31,4 +32,19 @@ export const openEditor = (
     })
     return true
   },
+  show(from, to) {
+    if (!isThere()) return
+    const end = view.state.doc.length // it may be shorter by now
+    const selection = EditorSelection.range(
+      Math.min(from, end),
+      Math.min(to, end)
+    )
+    view.dispatch({
+      selection,
+      effects: EditorView.scrollIntoView(selection, { y: 'center' }),
+    })
+    view.focus()
+  },
+  cite: () => isThere() && startCiting(view),
+  addEquation: () => isThere() && addEquation(view),
 })

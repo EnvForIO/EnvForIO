@@ -19,6 +19,8 @@ static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
         r"!?\[\[[^\]\n]+\]\]",
         r"!?\[[^\]\n]*\]\([^)\n]*\)",
         r"\[[^\[\]\n]*@[^\[\]\n]+\]", // a citation
+        r"\[\^[^\s\^\[\]]+\]:?",      // a footnote, or its text
+        r"\^\[[^\[\]\n]+\]",
         r"https?://[^\s)>\]]+",
         r"\*\*[^*\n]+\*\*",
         r"\*[^*\s][^*\n]*\*",
@@ -38,9 +40,11 @@ static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
 static WORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"{HAN}|{LETTER}+(?:[.,’'\-]{LETTER}+)*")).expect("a pattern")
 });
-/// What a reader does not see of a link: its target, when it has a label.
+/// What a reader does not see of a link: its target, when it has a label. The
+/// label of a footnote is no word either.
 static UNSEEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[\[[^\]|\n]*\||\]\([^)\n]*\)|https?://[^\s)>\]]+").expect("a pattern")
+    Regex::new(r"\[\[[^\]|\n]*\||\]\([^)\n]*\)|https?://[^\s)>\]]+|\[\^[^\s\^\[\]]+\]:?")
+        .expect("a pattern")
 });
 static FORMULA: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$[^$\s][^$\n]*\$").expect("a pattern"));

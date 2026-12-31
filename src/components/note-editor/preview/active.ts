@@ -5,6 +5,7 @@
  * not move under a click or a drag.
  */
 import {
+  Facet,
   StateEffect,
   StateField,
   type EditorState,
@@ -58,6 +59,16 @@ const active = StateField.define<Active>({
 export const activeRanges: Extension = [
   active,
   EditorView.focusChangeEffect.of((_, focused) => focus.of(focused)),
+  // CodeMirror drops that effect when something else changes the state first,
+  // as two changes right after the focus came back do.
+  EditorView.updateListener.of(({ view, state }) => {
+    if (view.hasFocus === state.field(active).focused) return
+    queueMicrotask(() => {
+      const { hasFocus: focused } = view
+      if (view.dom.isConnected && focused !== view.state.field(active).focused)
+        view.dispatch({ effects: focus.of(focused) })
+    })
+  }),
   EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0) return
@@ -74,7 +85,13 @@ export const activeRanges: Extension = [
 /** Compare this between two states to see whether the previews must change. */
 export const activeOf = (state: EditorState) => state.field(active).ranges
 
+/** True while whole table cells are selected: no mark in them is being edited. */
+export const wholeCells = Facet.define<boolean, boolean>({
+  combine: values => values.includes(true),
+})
+
 /** Whether a selection touches from..to, its ends included. */
 export function isActive(state: EditorState, from: number, to: number) {
+  if (state.facet(wholeCells)) return false
   return activeOf(state).some(r => r.from <= to && r.to >= from)
 }

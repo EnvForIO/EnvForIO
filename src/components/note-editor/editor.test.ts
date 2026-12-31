@@ -158,7 +158,7 @@ describe('pictures from the web', () => {
 it('follows a link in a drawn table', () => {
   const openLink = vi.fn()
   openNote('text|\n\n a | b \n---|---\n [[Method]] | c ', { openLink })
-  const link = document.querySelector('.note-table .note-link')
+  const link = document.querySelector('.note-cells .note-link')
   for (const type of ['mousedown', 'click'])
     link?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
   expect(openLink).toHaveBeenCalledWith(

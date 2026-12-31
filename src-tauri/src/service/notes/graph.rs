@@ -41,6 +41,7 @@ fn note_meant(link: &Link) -> Option<&str> {
         (Some(name), _) => name,
         (None, Kind::Wiki) => &link.target,
         (None, Kind::Markdown { .. }) => return None, // a folder, a file
+        (None, Kind::Cite) => return None,
     };
     let ending = name.rsplit_once('.').map(|(_, end)| end.to_lowercase());
     let is_file = ending.is_some_and(|end| FILES.split(' ').any(|file| file == end));
@@ -61,7 +62,9 @@ impl Notes {
         let mut links = Vec::new();
         for (i, (from, entry)) in folder.notes.iter().enumerate() {
             for link in entry.body.iter().flat_map(|body| &body.links) {
-                if link.kind == Kind::Wiki && refs::is_reference(&link.target) {
+                if link.kind == Kind::Cite {
+                    links.push((i, Goal::Reference(refs::cited(&link.target))));
+                } else if link.kind == Kind::Wiki && refs::is_reference(&link.target) {
                     links.push((i, Goal::Reference(link.target.clone())));
                 } else if let Some(path) = places.resolve(from, link) {
                     // Else a file that is there.

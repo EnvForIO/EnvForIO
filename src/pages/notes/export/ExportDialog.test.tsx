@@ -1,0 +1,164 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { save } from '@tauri-apps/plugin-dialog'
+import { commands } from '@/lib/tauri-bindings'
+import type { ExportPreview } from '@/lib/tauri-bindings'
+import { editorAt } from '@/api/notes'
+import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { ExportDialog } from '.'
+
+const ok = <T,>(data: T) => ({ status: 'ok' as const, data })
+
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }))
+vi.mock('@/lib/tauri-bindings', () => ({
+  unwrapResult: (r: { status: string; data: unknown; error: unknown }) => {
+    if (r.status === 'ok') return r.data
+    throw r.error
+  },
+  commands: {
+    startNoteExport: vi.fn(),
+    previewNoteExport: vi.fn(),
+    exportNote: vi.fn(),
+    openExportedNote: vi.fn(),
+  },
+}))
+vi.mock('@/api/notes', () => ({
+  afterTyping: (run: () => unknown) => run(),
+  editorAt: vi.fn(),
+}))
+
+const choices = {
+  format: 'Latex' as const,
+  isWhole: true,
+  to: 'C:\\out\\A note',
+}
+const preview: ExportPreview = {
+  folder: 'C:\\out',
+  files: [
+    { name: 'A note.tex', replaces: true },
+    { name: 'A-note.bib', replaces: false },
+  ],
+  differences: [
+    {
+      kind: 'NoteLinks',
+      count: 2,
+      words: ['Plan'],
+      place: { from: 3, to: 11 },
+    },
+    { kind: 'RunLinks', count: 1, words: ['72.4'], place: null },
+  ],
+  needsXelatex: false,
+}
+const editor = {
+  text: () => 'typed',
+  put: vi.fn(),
+  show: vi.fn(),
+  cite: vi.fn(),
+  addEquation: vi.fn(),
+}
+const onClose = vi.fn()
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(editorAt).mockReturnValue(editor)
+  vi.mocked(commands.startNoteExport).mockResolvedValue(ok(choices))
+  vi.mocked(commands.previewNoteExport).mockResolvedValue(ok(preview))
+  vi.mocked(commands.openExportedNote).mockResolvedValue(ok(null))
+})
+const show = () => render(<ExportDialog path="A note.md" onClose={onClose} />)
+const press = async (name: string | RegExp) =>
+  fireEvent.click(await screen.findByRole('button', { name }))
+
+it('says what will be different, and goes there', async () => {
+  show()
+  await screen.findByText('2 links to other notes become plain text')
+  screen.getByText(
+    '1 number that leads to its run becomes a plain number: 72.4'
+  )
+  screen.getByText('A note.tex')
+  screen.getByText('A-note.bib')
+  screen.getByText('Replaces A note.tex, which is there already.')
+  expect(commands.previewNoteExport).toHaveBeenCalledWith(
+    'A note.md',
+    'typed',
+    choices
+  )
+  await press(/Show in the note/)
+  expect(onClose).toHaveBeenCalled()
+  await waitFor(() => expect(editor.show).toHaveBeenCalledWith(3, 11))
+  expect(commands.exportNote).not.toHaveBeenCalled()
+})
+
+it('exports what was chosen and opens it', async () => {
+  vi.mocked(save).mockResolvedValue('D:\\paper\\main.md')
+  vi.mocked(commands.exportNote).mockResolvedValue(ok(['D:\\paper\\main.md']))
+  show()
+  fireEvent.click(
+    await screen.findByRole('radio', { name: 'Markdown and .bib' })
+  )
+  await press('Change')
+  await waitFor(() =>
+    expect(commands.previewNoteExport).toHaveBeenLastCalledWith(
+      'A note.md',
+      'typed',
+      { format: 'Markdown', isWhole: true, to: 'D:\\paper\\main' }
+    )
+  )
+  await press('Export')
+  await screen.findByText('main.md is ready')
+  expect(commands.exportNote).toHaveBeenCalledWith('A note.md', 'typed', {
+    format: 'Markdown',
+    isWhole: true,
+    to: 'D:\\paper\\main',
+  })
+  await press('Show in folder')
+  expect(commands.openExportedNote).toHaveBeenCalledWith(
+    'D:\\paper\\main.md',
+    true
+  )
+})
+
+it('offers another name for a read-only file, too', async () => {
+  vi.mocked(commands.exportNote).mockResolvedValue({
+    status: 'error',
+    error: {
+      type: 'Refused',
+      said: {
+        key: 'error.noteExport.readOnly',
+        values: { file: 'A note.tex' },
+        words: {},
+      },
+    },
+  })
+  show()
+  await screen.findByText('A note.tex')
+  await press('Export')
+  await screen.findByText(/"A note.tex" is read-only/)
+  screen.getByRole('button', { name: 'Save as “A note 2”' })
+})
+
+it('offers another name for a file that is open elsewhere', async () => {
+  vi.mocked(commands.exportNote).mockResolvedValueOnce({
+    status: 'error',
+    error: {
+      type: 'Refused',
+      said: {
+        key: 'error.noteExport.inUse',
+        values: { file: 'A note.tex' },
+        words: {},
+      },
+    },
+  })
+  vi.mocked(commands.exportNote).mockResolvedValueOnce(
+    ok(['C:\\out\\A note 2.tex'])
+  )
+  show()
+  await screen.findByText('A note.tex')
+  await press('Export')
+  await screen.findByText(/"A note.tex" is open in another program/)
+  await press('Save as “A note 2”')
+  await screen.findByText('A note 2.tex is ready')
+  expect(commands.exportNote).toHaveBeenLastCalledWith('A note.md', 'typed', {
+    ...choices,
+    to: 'C:\\out\\A note 2',
+  })
+})

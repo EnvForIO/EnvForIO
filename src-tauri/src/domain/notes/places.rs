@@ -95,6 +95,7 @@ impl Places {
             }
             Kind::Wiki if target.starts_with("./") || target.starts_with("../") => return beside(),
             Kind::Wiki => {}
+            Kind::Cite => return None, // a paper
         }
 
         let target = relative("", target)?;
@@ -147,6 +148,7 @@ impl Places {
                     false => target.to_string(),
                 }
             }
+            Kind::Cite => link.target.clone(),
             Kind::Markdown { angle } => {
                 let path = path_between(folder_of(from), to);
                 let path = match without_md(&path) {

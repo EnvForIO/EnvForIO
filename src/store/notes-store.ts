@@ -19,9 +19,12 @@ interface NotesUIState {
   listOpen: { isOpen: boolean; isOver: boolean } | null
   /** The note whose versions lie over the notes. */
   historyOf: string | null
+  /** The note that is being exported. */
+  exportOf: string | null
 
   setListOpen: (open: NotesUIState['listOpen']) => void
   setHistoryOf: (path: string | null) => void
+  setExportOf: (path: string | null) => void
   setFolderOpen: (path: string, open: boolean) => void
   openFoldersOf: (paths: string[]) => void
   setCursor: (path: string | null) => void
@@ -42,10 +45,13 @@ export const useNotesStore = create<NotesUIState>()(
       search: '',
       listOpen: null,
       historyOf: null,
+      exportOf: null,
 
       setListOpen: open => set({ listOpen: open }, undefined, 'setListOpen'),
 
       setHistoryOf: path => set({ historyOf: path }, undefined, 'setHistoryOf'),
+
+      setExportOf: path => set({ exportOf: path }, undefined, 'setExportOf'),
 
       setFolderOpen: (path, open) =>
         set(
@@ -96,6 +102,7 @@ export const useNotesStore = create<NotesUIState>()(
             renaming: null,
             search: '',
             historyOf: null,
+            exportOf: null,
           },
           undefined,
           'forget'

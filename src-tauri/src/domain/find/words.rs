@@ -50,6 +50,22 @@ fn push(word: &mut String, c: char) {
     }
 }
 
+/// `text` with small letters and without accents, all else as it is: to look
+/// for a part of it.
+pub fn plain(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match is_unspaced(c) {
+            true => out.push(c),
+            false => push(&mut out, c),
+        }
+    }
+    out
+}
+
 /// Calls `found` with each word and where it stands, without keeping any.
 pub fn each_word(text: &str, mut found: impl FnMut(Range<usize>, &str)) {
     let mut word = String::new();

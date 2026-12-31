@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use chrono::{DateTime, Local};
 
-use super::{Notes, State};
+use super::{refs, Notes, State};
 use crate::domain::notes::context::sentence;
 use crate::domain::notes::links::Link;
 use crate::domain::notes::peek::beginning;
@@ -122,7 +122,7 @@ impl Notes {
     /// The notes with a reference (see `refs`) that `leads` to one thing,
     /// last changed first.
     pub fn referring(&self, leads: impl Fn(&str) -> bool) -> Vec<LinkingNote> {
-        self.linking(|_, _, link| leads(&link.target))
+        self.linking(|_, _, link| leads(&refs::reference_of(link)))
     }
 
     fn linking(&self, leads: impl Fn(&Places, &str, &Link) -> bool) -> Vec<LinkingNote> {
@@ -229,7 +229,7 @@ pub(super) fn missing(from: &str, target: &str) -> String {
 }
 
 impl State {
-    fn is_note(&self, path: &str) -> bool {
+    pub(super) fn is_note(&self, path: &str) -> bool {
         self.folder
             .as_ref()
             .is_some_and(|f| f.notes.contains_key(path))

@@ -59,5 +59,10 @@ export function inCode(state: EditorState, pos: number): boolean {
 export function formulaTex(state: EditorState, formula: Formula): string {
   const tex = state.sliceDoc(formula.start, formula.end)
   const quoted = /^\s*>/.test(state.doc.lineAt(formula.from).text)
-  return (quoted ? tex.replace(/^[ \t]*(?:>[ \t]?)+/gm, '') : tex).trim()
+  if (quoted && formula.block)
+    return tex.replace(/^[ \t]*(?:>[ \t]?)+/gm, '').trim()
+  // In a table a bar has a backslash, which is not a part of the formula.
+  const isCell =
+    tex.includes('\\|') && ancestor(state, formula.start, ['Table'])
+  return (isCell ? tex.replaceAll('\\|', '|') : tex).trim()
 }

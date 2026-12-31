@@ -2,6 +2,7 @@
 
 pub mod calendars;
 pub mod capacity;
+pub mod citations;
 pub mod conferences;
 pub mod day_start;
 pub mod days;
@@ -13,6 +14,7 @@ pub mod library_map;
 pub mod machines;
 pub mod month;
 pub mod net;
+pub mod note_export;
 pub mod note_history;
 pub mod notes;
 pub mod papers;

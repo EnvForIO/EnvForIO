@@ -23,6 +23,7 @@ import { CheckboxWidget } from './checkbox-widget'
 import { CopyWidget, codeOf } from './copy-widget'
 import { LinePrefixes } from './line-prefix'
 import { linkTarget } from './link-target'
+import { tableAt } from '../table/tables'
 import { FormulaWidget } from './math-widget'
 
 const hidden = Decoration.replace({})
@@ -121,6 +122,9 @@ class Builder {
       case 'ListItem':
         this.prefixes.item(node.node, this.from, this.to)
         return true
+      case 'Footnote':
+        this.prefixes.footnote(node.node, this.from, this.to)
+        return true
       case 'TaskMarker':
         this.checkbox(node)
         return false
@@ -139,7 +143,8 @@ class Builder {
         this.lines(texLine, from, to)
         return false
       case 'Table':
-        if (isActive(state, from, to)) this.lines(tableLine, from, to)
+        if (tableAt(state, from)) return true // drawn: its cells are text
+        this.lines(tableLine, from, to)
         return false
       default:
         return true

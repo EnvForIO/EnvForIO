@@ -1950,6 +1950,51 @@ async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<Library
 }
 },
 /**
+ * What to offer after `@`; `used` are the keys the note has already.
+ */
+async suggestCitations(search: string, used: string[]) : Promise<Result<CitationHits, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggest_citations", { search, used }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The papers of the keys in a note, in the same order. Writes nothing.
+ */
+async getCitations(keys: string[]) : Promise<Result<Citation[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_citations", { keys }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * These keys were put into a note: from now on they are their papers' for
+ * ever. Call it for what is written, never for what is only shown.
+ */
+async keepCitationKeys(keys: string[]) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_citation_keys", { keys }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The person picked a paper, by its `reference`, to be cited with this key.
+ */
+async citePaper(key: string, reference: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cite_paper", { key, reference }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Shows an item in Zotero, or opens its PDF there. Starts Zotero if it is
  * closed. `key` is the item's in both cases.
  */
@@ -2346,6 +2391,51 @@ async deleteNoteHistory() : Promise<Result<null, AppError>> {
 async takeNoteHistoryTrouble() : Promise<HistoryTrouble | null> {
     return await TAURI_INVOKE("take_note_history_trouble");
 },
+/**
+ * What to begin the dialog with for the note at `path`.
+ */
+async startNoteExport(path: string) : Promise<Result<ExportChoices, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_note_export", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What exporting would write, and what will be different in it. `text` is
+ * what the editor has.
+ */
+async previewNoteExport(path: string, text: string, choices: ExportChoices) : Promise<Result<ExportPreview, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_note_export", { path, text, choices }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes the files, remembers the choices, and returns the files' paths.
+ */
+async exportNote(path: string, text: string, choices: ExportChoices) : Promise<Result<string[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_note", { path, text, choices }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens an exported file, or shows it in its folder.
+ */
+async openExportedNote(file: string, inFolder: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_exported_note", { file, inFolder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getRunningTimer() : Promise<Result<RunningTimer | null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_running_timer") };
@@ -2670,7 +2760,12 @@ start_page?: StartPage;
 /**
  * How large all text is, in every window. Missing in files saved before it existed.
  */
-text_size?: TextSize }
+text_size?: TextSize; 
+/**
+ * A few tools at text selected with the mouse, in notes. On, also for files saved
+ * before it existed.
+ */
+select_tools?: boolean }
 /**
  * Where the user's name stands. Corresponding is told apart from it.
  */
@@ -2708,6 +2803,40 @@ export type CheckIns = {
  * Days in a row (up to today) that met their line; days without a line don't break it.
  */
 streak: number; yesterday: DayResult | null; shortfall: number; days: DayResult[] }
+/**
+ * A key as it is written in a note.
+ */
+export type Citation = { key: string; 
+/**
+ * None: no paper in the library has it.
+ */
+paper: CitedPaper | null; 
+/**
+ * It may be meant for another paper: the person has to say.
+ */
+isUnsure: boolean; 
+/**
+ * Those that have the same key in Zotero, or had it.
+ */
+others: CitedPaper[]; 
+/**
+ * A paper had it once, so it is a key and not somebody's name.
+ */
+wasKnown: boolean }
+export type CitationHits = { papers: CitedPaper[]; total: number }
+export type CitedPaper = { 
+/**
+ * The key to cite it with from now on.
+ */
+key: string; 
+/**
+ * What a `[[link]]` to it goes by: "paper:10.1038/nature14539".
+ */
+reference: string; title: string; authors: string[]; 
+/**
+ * Those of them that are one piece, as organisations are.
+ */
+wholeNames: string[]; year: number | null; venue: string }
 export type CompareWith = 
 /**
  * The version before it: what changed then.
@@ -2766,6 +2895,65 @@ export type DeadlineKind = "Idea" | "Project" | "Task" | "Conference"
  */
 export type DeletedNote = { id: number; path: string; deletedAt: number }
 export type DeskCard = "todo" | "month" | "papers" | "gpus"
+export type Difference = { kind: DifferenceKind; count: number; 
+/**
+ * The first few it is about, each once.
+ */
+words: string[]; 
+/**
+ * The first of them in the note.
+ */
+place: Place | null }
+export type DifferenceKind = 
+/**
+ * LaTeX of the note that reads or writes files, or starts programs, when
+ * someone makes the PDF. First, as the note may be someone else's.
+ */
+"FileCommands" | 
+/**
+ * Links to notes become their words.
+ */
+"NoteLinks" | 
+/**
+ * Links to ideas, papers, projects and files do too.
+ */
+"OtherLinks" | 
+/**
+ * Numbers that lead to their run become plain numbers; `words` has them.
+ */
+"RunLinks" | 
+/**
+ * ==Marked== text loses its mark.
+ */
+"Marks" | "Diagrams" | "Html" | 
+/**
+ * A footnote no text refers to.
+ */
+"LostFootnotes" | 
+/**
+ * A formula with a bracket too many or too few stays as its text.
+ */
+"BadFormulas" | 
+/**
+ * LaTeX in the note that is not complete.
+ */
+"BadLatex" | "WebImages" | "MissingImages" | 
+/**
+ * Of a kind or name LaTeX cannot read.
+ */
+"OddImages" | 
+/**
+ * Not copied: the file points to them where they are.
+ */
+"ImagesStay" | 
+/**
+ * Cited, and not in the library.
+ */
+"MissingPapers" | "MissingEquations" | 
+/**
+ * Signs the usual fonts of LaTeX do not have, such as emoji.
+ */
+"OddSigns"
 export type DiskIoSample = { read: number; written: number }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
 export type DuoFont = "system" | "serif" | "mono"
@@ -2789,6 +2977,29 @@ export type EventDetails = { calendar: string; description: string; organizer: s
  */
 export type EventTask = { key: string; title: string; note: string; date: string | null; start: string | null; end: string | null; minutes: number | null; due: string | null }
 export type Export = { title: string; rows: ExportRow[] }
+export type ExportChoices = { format: ExportFormat; 
+/**
+ * LaTeX: a document of its own, not only the text to paste.
+ */
+isWhole: boolean; 
+/**
+ * The whole path of the file, without its extension.
+ */
+to: string }
+export type ExportFile = { name: string; 
+/**
+ * It takes the place of one that is there.
+ */
+replaces: boolean }
+export type ExportFormat = "Latex" | "Markdown"
+/**
+ * What an export would write.
+ */
+export type ExportPreview = { folder: string; 
+/**
+ * The note's own first, then the .bib when it cites papers.
+ */
+files: ExportFile[]; differences: Difference[]; needsXelatex: boolean }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Range"; from: string; to: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: AppError | null; unread: number }
@@ -3329,6 +3540,10 @@ export type PhaseInput = { name: string; endDate: string | null; budget: string 
  * A stretch of text, never cut in the middle of a mark such as `**bold**`.
  */
 export type Piece = { how: How; text: string }
+/**
+ * A part of the note's text, counted as the editor does (UTF-16).
+ */
+export type Place = { from: number; to: number }
 /**
  * A plan that was made.
  */

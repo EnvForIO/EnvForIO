@@ -50,20 +50,26 @@ fn arxiv_ref(value: &str) -> Option<PaperRef> {
     parse_ref(id.split_whitespace().next()?)
 }
 
-/// The authors, or everyone named when there are none (an edited book).
-fn authors(data: &Value) -> Vec<String> {
+/// The authors, or everyone named when there are none (an edited book), and
+/// those of them that have one field for their name.
+fn authors(data: &Value) -> (Vec<String>, Vec<String>) {
     let creators = data["creators"].as_array().map_or(&[][..], Vec::as_slice);
     let is_author = |c: &&Value| text(c, "creatorType") == "author";
     let any = creators.iter().any(|c| is_author(&c));
-    creators
+    let mut whole = Vec::new();
+    let all = creators
         .iter()
         .filter(|c| !any || is_author(c))
         .map(|c| match text(c, "name") {
             "" => line(&format!("{} {}", text(c, "firstName"), text(c, "lastName"))),
-            name => line(name),
+            name => {
+                whole.push(line(name));
+                line(name)
+            }
         })
         .filter(|name| !name.is_empty())
-        .collect()
+        .collect();
+    (all, whole)
 }
 
 fn year(item: &Value) -> Option<i64> {
@@ -181,10 +187,12 @@ fn item(json: &Value, key: String) -> Item {
         "" => extra(data, "Citation Key"), // Better BibTeX, before Zotero had the field
         key => Some(key),
     };
+    let (authors, whole_names) = authors(data);
     Item {
         meta: PaperMeta {
             title: first(data, &["title", "caseName", "nameOfAct", "subject"]),
-            authors: authors(data),
+            authors,
+            whole_names,
             year: year(json),
             venue: first(data, &venue),
             kind: kind.into(),

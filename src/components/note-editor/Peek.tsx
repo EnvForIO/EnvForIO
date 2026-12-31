@@ -8,6 +8,8 @@ import { syntaxHighlighting } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
+import { citesToRead } from './cite'
+import { footnotesToRead } from './footnotes'
 import { noteHighlight } from './markdown/highlight'
 import { noteLanguage } from './markdown/language'
 import { blockPreview } from './preview/blocks'
@@ -32,6 +34,8 @@ export default function Peek({ text }: { text: string }) {
           syntaxHighlighting(noteHighlight),
           inlinePreview,
           blockPreview,
+          citesToRead,
+          footnotesToRead,
         ],
       }),
     })

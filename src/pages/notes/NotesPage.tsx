@@ -4,7 +4,8 @@
  * screen that offers to.
  *
  * In a smaller window the list is folded, and lies over the notes when it is
- * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search.
+ * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search,
+ * Ctrl+Shift+E export.
  */
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -30,6 +31,7 @@ import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
 import { FolderMenu } from './FolderMenu'
 import { openGraph } from './graph/graph-store'
+import { ExportDialog } from './export'
 import { NoteHistory } from './history'
 import { NoteSearchField } from './NoteSearchField'
 import { NoteSearchResults } from './NoteSearchResults'
@@ -166,6 +168,8 @@ function Workspace({
   const width = useWidth('noteTree')
   const search = useNotesStore(state => state.search)
   const setSearch = useNotesStore(state => state.setSearch)
+  const exportOf = useNotesStore(state => state.exportOf)
+  const setExportOf = useNotesStore(state => state.setExportOf)
   const searchField = useRef<HTMLInputElement>(null)
   const list = useList()
   const setListOpen = useNotesStore(state => state.setListOpen)
@@ -181,6 +185,11 @@ function Workspace({
       if (key === 'n' && !e.shiftKey) {
         e.preventDefault()
         void startNote(folderOf(useUIStore.getState().notePath ?? ''))
+      } else if (key === 'e' && e.shiftKey) {
+        e.preventDefault()
+        const { exportOf, setExportOf } = useNotesStore.getState()
+        const path = useUIStore.getState().notePath
+        if (exportOf === null && path !== null) setExportOf(path)
       } else if (key === 'f' && e.shiftKey) {
         e.preventDefault()
         setListOpen({ isOpen: true, isOver })
@@ -287,6 +296,13 @@ function Workspace({
           </div>
         ) : (
           <NotesPlace />
+        )}
+        {exportOf !== null && (
+          <ExportDialog
+            key={exportOf}
+            path={exportOf}
+            onClose={() => setExportOf(null)}
+          />
         )}
       </div>
     </div>

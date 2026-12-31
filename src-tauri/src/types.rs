@@ -46,6 +46,14 @@ pub struct AppPreferences {
     /// How large all text is, in every window. Missing in files saved before it existed.
     #[serde(default)]
     pub text_size: TextSize,
+    /// A few tools at text selected with the mouse, in notes. On, also for files saved
+    /// before it existed.
+    #[serde(default = "on")]
+    pub select_tools: bool,
+}
+
+fn on() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
@@ -122,6 +130,7 @@ impl Default for AppPreferences {
             check_for_updates: false,
             start_page: StartPage::default(),
             text_size: TextSize::default(),
+            select_tools: true,
         }
     }
 }
@@ -204,6 +213,7 @@ mod tests {
         assert_eq!(prefs.theme, "dark");
         assert_eq!(prefs.start_page, StartPage::MyDay);
         assert_eq!(prefs.text_size, TextSize::Default);
+        assert!(prefs.select_tools);
     }
 
     #[test]

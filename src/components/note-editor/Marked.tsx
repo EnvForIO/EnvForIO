@@ -16,7 +16,9 @@ import { Decoration, EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
 import type { PagePart, Piece } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
+import { citesToRead } from './cite'
 import { hostFacet, type NoteEditorProps } from './host'
+import { footnotesToRead } from './footnotes'
 import { noteHighlight } from './markdown/highlight'
 import { noteLanguage } from './markdown/language'
 import { blockPreview } from './preview/blocks'
@@ -90,6 +92,8 @@ function Text({
           syntaxHighlighting(noteHighlight),
           inlinePreview,
           blockPreview,
+          citesToRead,
+          footnotesToRead,
         ],
       }),
     })

@@ -16,20 +16,25 @@
 //!   deletion is undone
 //! - papers by DOI, else arXiv number, else Zotero key, else when they were
 //!   added, so a link to a paper also means something outside EnvForIO
+//! - a citation, `[@vaswani2017attention]`, counts as a link to its paper: see
+//!   `service::citations`. Here it is `cite:vaswani2017attention`
 //! - runs by when they started and their process: see `run_refs`
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
 use super::run_refs;
+use crate::domain::notes::links::{Kind, Link};
 use crate::entity::note::{LinkKind, LinkSuggestion, LinkTarget};
 use crate::errors::AppResult;
+use crate::service::citations::Library;
 
 const MOST_SUGGESTED: usize = 5; // of each kind
 const ARXIV: &str = "arXiv:";
 const ZOTERO: &str = "zotero:";
+const CITE: &str = "cite:"; // only in here, never in a note
 
 /// A link to a paper, as `[[` would write it.
 pub struct PaperLink {
@@ -98,11 +103,11 @@ fn papers(conn: &Connection) -> AppResult<Vec<PaperRef>> {
              SELECT coalesce(work, key), group_concat(key || ' ' || coalesce(pdf_key, ''), ' ')
                FROM zotero_items GROUP BY 1)
          SELECT p.id, p.title, p.authors, p.year, p.doi, p.arxiv_id, p.zotero_key, p.created_at,
-                coalesce(k.keys, '') || ' ' || coalesce(p.zotero_key, '')
+                coalesce(k.keys, '') || ' ' || coalesce(p.zotero_key, ''), p.whole_names
            FROM papers p LEFT JOIN zotero_items z ON z.key = p.zotero_key
            LEFT JOIN known k ON k.work = coalesce(z.work, z.key)
          UNION ALL
-         SELECT NULL, z.title, z.authors, z.year, z.doi, z.arxiv_id, z.key, '', k.keys
+         SELECT NULL, z.title, z.authors, z.year, z.doi, z.arxiv_id, z.key, '', k.keys, z.whole_names
            FROM zotero_items z JOIN known k ON k.work = z.key
           WHERE NOT EXISTS (SELECT 1 FROM zotero_items c JOIN papers p ON p.zotero_key = c.key
                              WHERE coalesce(c.work, c.key) = z.key)",
@@ -110,10 +115,15 @@ fn papers(conn: &Connection) -> AppResult<Vec<PaperRef>> {
     let rows = stmt.query_map([], |r| {
         let authors: String = r.get(2)?;
         let first = authors.lines().next().unwrap_or_default();
+        let whole: String = r.get(9)?;
+        let author = match whole.lines().any(|name| name == first) {
+            true => first, // an organisation
+            false => first.split_whitespace().last().unwrap_or_default(),
+        };
         Ok(PaperRef {
             id: r.get(0)?,
             title: r.get(1)?,
-            author: first.split_whitespace().last().unwrap_or_default().into(),
+            author: author.into(),
             year: r.get(3)?,
             doi: r.get(4)?,
             arxiv_id: r.get(5)?,
@@ -125,16 +135,46 @@ fn papers(conn: &Connection) -> AppResult<Vec<PaperRef>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+fn by_first(
+    doi: Option<&String>,
+    arxiv_id: Option<&String>,
+    zotero_key: Option<&String>,
+) -> Option<String> {
+    // A few old DOIs have signs that would end the link.
+    let fits = |id: &&String| !id.contains(['[', ']', '|', '#', '^']);
+    let arxiv = arxiv_id.map(|id| format!("{ARXIV}{id}"));
+    let zotero = zotero_key.map(|k| format!("{ZOTERO}{k}"));
+    doi.filter(fits).cloned().or(arxiv).or(zotero)
+}
+
+/// What a link to this paper goes by, `paper:` and all.
+pub fn paper(
+    doi: Option<&String>,
+    arxiv_id: Option<&String>,
+    zotero_key: Option<&String>,
+    created_at: &str,
+) -> String {
+    let by = by_first(doi, arxiv_id, zotero_key).unwrap_or_else(|| key(created_at));
+    format!("paper:{by}")
+}
+
+/// The reference of a citation with this key.
+pub(super) fn cited(key: &str) -> String {
+    format!("{CITE}{key}")
+}
+
+/// What `named` and `leads_to` know a link by.
+pub(super) fn reference_of(link: &Link) -> String {
+    match link.kind {
+        Kind::Cite => cited(&link.target),
+        _ => link.target.clone(),
+    }
+}
+
 impl PaperRef {
     fn reference(&self) -> String {
-        // A few old DOIs have signs that would end the link.
-        let fits = |id: &&String| !id.contains(['[', ']', '|', '#', '^']);
-        let doi = self.doi.as_ref().filter(fits).cloned();
-        let arxiv = self.arxiv_id.as_ref().map(|id| format!("{ARXIV}{id}"));
-        let zotero = self.zotero_key.as_ref().map(|k| format!("{ZOTERO}{k}"));
-        doi.or(arxiv)
-            .or(zotero)
-            .unwrap_or_else(|| self.added.clone())
+        let (doi, arxiv_id) = (self.doi.as_ref(), self.arxiv_id.as_ref());
+        by_first(doi, arxiv_id, self.zotero_key.as_ref()).unwrap_or_else(|| self.added.clone())
     }
 
     fn is(&self, reference: &str) -> bool {
@@ -234,6 +274,13 @@ fn normal(reference: &str) -> String {
     format!("{start}{}", reference[start.len()..].to_lowercase())
 }
 
+fn titled_or(title: &str) -> String {
+    match title.is_empty() {
+        true => "Untitled".into(),
+        false => title.into(),
+    }
+}
+
 /// Where each reference leads and what that is called now, all at once.
 /// Those that lead to nothing any more are left out.
 pub(super) fn named(
@@ -267,6 +314,14 @@ pub(super) fn named(
         add(wanted, projects(conn)?, |id| LinkTarget::Project { id });
     }
 
+    let wanted = of(CITE);
+    if !wanted.is_empty() {
+        let library = Library::load(conn)?;
+        found.extend(wanted.into_iter().filter_map(|(written, key)| {
+            let paper = library.find(&key)?.paper;
+            Some((written, (paper.target(), titled_or(&paper.title))))
+        }));
+    }
     let wanted = of("paper:");
     if !wanted.is_empty() {
         let all = papers(conn)?;
@@ -278,11 +333,7 @@ pub(super) fn named(
         }
         found.extend(wanted.into_iter().filter_map(|(written, reference)| {
             let paper = by_reference.get(&normal(&reference))?;
-            let name = match paper.title.is_empty() {
-                true => "Untitled".into(),
-                false => paper.title.clone(),
-            };
-            Some((written, (paper.target(), name)))
+            Some((written, (paper.target(), titled_or(&paper.title))))
         }));
     }
 
@@ -367,6 +418,7 @@ pub fn leads_to(conn: &Connection, goal: &LinkTarget) -> AppResult<impl Fn(&str)
     let added = |all: Vec<Titled>, id: i64| all.into_iter().find(|t| t.id == id).map(|t| t.added);
     let mut exact = None; // the whole reference
     let mut paper = None;
+    let mut keys = HashSet::new(); // that cite it
     match goal {
         LinkTarget::Idea { id } => {
             exact = added(ideas(conn)?, *id).map(|key| format!("idea:{key}"));
@@ -389,8 +441,14 @@ pub fn leads_to(conn: &Connection, goal: &LinkTarget) -> AppResult<impl Fn(&str)
         | LinkTarget::Missing { .. }
         | LinkTarget::Gone => {}
     }
+    if paper.is_some() {
+        keys = Library::load(conn)?.keys_of(goal);
+    }
     Ok(move |target: &str| {
         let target = target.trim();
+        if let Some(key) = target.strip_prefix(CITE) {
+            return keys.contains(key);
+        }
         exact.as_deref() == Some(target)
             || paper.as_ref().is_some_and(|p| {
                 target

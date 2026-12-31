@@ -13,7 +13,7 @@ use crate::domain::zotero::{pair, works, FileType, Ids};
 use crate::entity::paper::Paper;
 use crate::entity::zotero::{LibraryChanges, Reading};
 use crate::errors::AppResult;
-use crate::service::papers;
+use crate::service::{citations, papers};
 
 /// Puts an answer in place of the reading `before` it was asked with,
 /// unless something newer happened meanwhile (then None). A library that was
@@ -71,6 +71,7 @@ pub fn store(
     // Also when nothing changed in Zotero: papers may have been added here.
     match_papers(&tx)?;
     take_details(&tx)?;
+    citations::remember(&tx)?;
     tx.commit()?;
     Ok(Some(changes))
 }
@@ -148,9 +149,9 @@ fn insert(tx: &Connection, library: i64, content: &Content) -> AppResult<()> {
     let mut add_item = tx.prepare(
         "INSERT OR REPLACE INTO zotero_items (key, title, authors, year, venue, kind, doi, arxiv_id,
                                               url, summary, citation_key, pdf_key, added_at,
-                                              library, file_type, work)
+                                              library, file_type, work, whole_names)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-                 ?14, ?15, ?1)",
+                 ?14, ?15, ?1, ?16)",
     )?;
     let mut put_in = tx.prepare("INSERT OR IGNORE INTO zotero_item_collections VALUES (?1, ?2)")?;
     let known: HashSet<&str> = collections.iter().map(|c| c.key.as_str()).collect();
@@ -171,7 +172,8 @@ fn insert(tx: &Connection, library: i64, content: &Content) -> AppResult<()> {
             item.pdf_key,
             item.added_at,
             library,
-            item.file_type.map(FileType::as_str)
+            item.file_type.map(FileType::as_str),
+            m.whole_names.join("\n")
         ])?;
         // One made between the two requests is not known yet.
         for c in item
@@ -260,9 +262,16 @@ fn take_details(tx: &Connection) -> AppResult<()> {
             AND NOT EXISTS (SELECT 1 FROM papers other WHERE other.id <> n.id
                              AND (other.doi = n.doi OR other.arxiv_id = n.arxiv_id))",
     )?;
+    // By itself, as it is no change of the paper that anyone sees.
+    let mut take_whole = tx.prepare(
+        "UPDATE papers SET whole_names = z.whole_names FROM zotero_items z
+          WHERE papers.id = ?1 AND z.key = papers.zotero_key AND z.authors = papers.authors
+            AND papers.whole_names <> z.whole_names",
+    )?;
     let now = now_timestamp();
     for id in matched {
         take.execute(params![id, now])?;
+        take_whole.execute(params![id])?;
     }
     Ok(())
 }
@@ -278,7 +287,7 @@ pub fn keep(conn: &mut Connection, key: &str) -> AppResult<Paper> {
     let id = match found.paper {
         Some(paper) => paper.id,
         None => {
-            let (mut meta, _) = query::meta(&tx, key)?;
+            let mut meta = query::meta(&tx, key)?;
             if meta.title.is_empty() {
                 meta.title = "Untitled".into(); // a paper must have a title
             }

@@ -60,6 +60,37 @@ fn a_thing_is_one_dot_however_it_is_linked() {
 }
 
 #[test]
+fn a_citation_is_a_link_to_its_paper() {
+    use crate::entity::note::LinkTarget;
+    use crate::service::notes::refs::leads_to;
+    let conn = open_in_memory();
+    conn.execute_batch(
+        "INSERT INTO papers (id, title, authors, year, created_at, updated_at) VALUES
+             (3, 'Deep learning', 'Yann LeCun', 2015, '2026-12-01T00:00:00Z', 'u');",
+    )
+    .unwrap();
+    let bench = Bench::new(&[
+        (
+            "One.md",
+            "It was said [@lecun2015deep, p. 4] twice. @lecun2015deep [p. 5]",
+        ),
+        (
+            "Two.md",
+            "Ask @someone, or `[@lecun2015deep]`, a@lecun2015deep, @eq:limit",
+        ),
+    ]);
+    assert_eq!(lines(&bench, &conn), ["One.md > paper:3"]);
+    let leads = leads_to(&conn, &LinkTarget::Paper { id: 3 }).unwrap();
+    let from = bench.notes.referring(leads);
+    assert_eq!(from.len(), 1);
+    let said = from[0].sentences[0].iter().map(|part| part.text.as_str());
+    assert_eq!(
+        said.collect::<String>(),
+        "It was said [@lecun2015deep, p. 4] twice."
+    );
+}
+
+#[test]
 fn a_reference_leads_where_a_click_on_it_leads() {
     use crate::service::notes::refs::{follow, suggest};
     let conn = open_in_memory();

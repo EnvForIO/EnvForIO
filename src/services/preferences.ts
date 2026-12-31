@@ -55,6 +55,7 @@ export function usePreferences() {
           check_for_updates: false,
           start_page: 'myDay',
           text_size: 'default',
+          select_tools: true,
         }
       }
 

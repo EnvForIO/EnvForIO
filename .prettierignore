@@ -27,3 +27,6 @@ docs/PLAN.md
 .claude/worktrees/
 # Design review snapshots written by the Impeccable skill (git-ignored)
 .impeccable/
+
+# Prettier does not know formulas and changes them
+scripts/latex-notes

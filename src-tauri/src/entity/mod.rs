@@ -2,6 +2,7 @@
 
 pub mod calendar;
 pub mod card_request;
+pub mod citation;
 pub mod conference;
 pub mod feed;
 pub mod found;

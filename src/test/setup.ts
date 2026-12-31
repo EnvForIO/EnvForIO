@@ -16,6 +16,9 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+// jsdom lays nothing out and cannot scroll
+Element.prototype.scrollIntoView = () => undefined
+
 // Mock Tauri APIs for tests
 vi.mock('@tauri-apps/api/event', () => ({
   emit: vi.fn().mockResolvedValue(undefined),
