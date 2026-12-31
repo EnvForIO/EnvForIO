@@ -1,6 +1,7 @@
 /* Todo Duo widgets: the page is transparent so only the rounded panels show. */
 @import 'tailwindcss';
 @import '../../theme-variables.css';
+@import '../../palettes.css';
 @import '../../system-settings.css';
 
 @custom-variant dark (&:is(.dark *));

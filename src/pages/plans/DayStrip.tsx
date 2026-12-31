@@ -29,6 +29,7 @@ import {
   type Drawn,
 } from './day-blocks'
 import { tip } from '@/lib/tip'
+import { named } from '@/i18n/words'
 
 const HEIGHT = 440 // px at most for the whole day's scale
 const HOUR = 32 // px at most for an hour, so a short day stays small
@@ -165,7 +166,7 @@ function BlockButton({
   return (
     <button
       type="button"
-      {...tip(`${label}: ${formatMinutes(minutes)}`)}
+      {...tip(named(label, formatMinutes(minutes)))}
       onClick={() => open(block)}
       className={cn(BLOCK, done && 'text-muted-foreground line-through')}
       style={{

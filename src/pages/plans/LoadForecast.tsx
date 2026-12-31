@@ -5,10 +5,10 @@
  */
 import { useTranslation } from 'react-i18next'
 import { useLoadForecast } from '@/api/plans'
-import { formatMinutes } from '@/lib/duration'
+import { formatMinutes, barTime } from '@/lib/duration'
 import { cn } from '@/lib/utils'
 import { fullDate, parseDate } from '@/pages/tasks/dates'
-import { DAY_MINUTES, shortMinutes } from './limit'
+import { DAY_MINUTES } from './limit'
 import { tip } from '@/lib/tip'
 
 const HEIGHT = 64 // px for the tallest bar or capacity
@@ -71,7 +71,7 @@ export function LoadForecast() {
                   bottom: Math.max(height, px(day.capacity ?? 0)) + FOOT + 1,
                 }}
               >
-                {shortMinutes(day.minutes)}
+                {barTime(day.minutes)}
               </span>
             )}
             <div

@@ -8,6 +8,7 @@
 import type { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { formulaAt } from '../math/context'
+import { scrollsTo } from '../folding/folds'
 import { blocksOf } from './blocks'
 
 /** Room kept below the cursor when it is scrolled into view. */
@@ -40,14 +41,20 @@ export function keepCursorInPlace(
   const last = transactions.at(-1)
   const moves =
     last !== undefined &&
-    !transactions.some(tr => tr.docChanged) &&
+    // A closed note is told that it lost the focus a moment after it is gone,
+    // and with a table in it CodeMirror fails when it is measured then.
+    view.dom.isConnected &&
+    // One that says itself where to go is left to it.
+    !transactions.some(tr => tr.docChanged || scrollsTo(tr).length > 0) &&
     blocksOf(last.state) !== blocksOf(view.state)
   if (!moves) {
     view.update(transactions)
     return
   }
   const { head } = last.state.selection.main
-  const topOf = (pos: number) => view.coordsAtPos(pos, 1)?.top
+  // The change itself can close the note, too.
+  const topOf = (pos: number) =>
+    view.dom.isConnected ? view.coordsAtPos(pos, 1)?.top : undefined
   const seen = scroller(view)?.getBoundingClientRect()
   const top = () => topOf(head)
   const before = top()

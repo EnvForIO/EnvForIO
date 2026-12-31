@@ -10,9 +10,9 @@ use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
+use super::clock;
 use super::swap::{clear_left, is_busy, is_swap_folder};
 use crate::domain::notes::join;
 use crate::errors::{AppError, AppResult};
@@ -41,7 +41,7 @@ impl Stat {
     /// Whether the file may change once more without this changing: clocks
     /// of file systems tick slowly (Git calls such a file racy).
     pub fn is_fresh(&self) -> bool {
-        let age = self.modified.and_then(|at| at.elapsed().ok());
+        let age = self.modified.and_then(clock::age);
         age.is_none_or(|age| age < Duration::from_secs(1))
     }
 }
@@ -190,7 +190,7 @@ pub fn list(root: &Path) -> AppResult<Listing> {
 /// A temporary file EnvForIO could not rename or remove because it, or
 /// Windows, stopped. Not a fresh one: another EnvForIO may be writing it.
 fn remove_leftover(path: &Path, meta: &Metadata) {
-    let age = meta.modified().ok().and_then(|at| at.elapsed().ok());
+    let age = meta.modified().ok().and_then(clock::age);
     if meta.is_file() && age.is_some_and(|age| age > TEMPORARY_LEFT_AFTER) {
         let _ = fs::remove_file(path);
     }
@@ -203,7 +203,7 @@ pub fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
         if !read.as_ref().is_err_and(is_busy) {
             break;
         }
-        thread::sleep(Duration::from_millis(50));
+        clock::sleep(Duration::from_millis(50));
         read = fs::read(path);
     }
     read
@@ -213,27 +213,33 @@ pub fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
 /// empties a file and then writes it: in between it is empty, or not there
 /// for programs that replace it. Waits for a second at most.
 pub fn read_settled(path: &Path) -> io::Result<Vec<u8>> {
-    let started = Instant::now();
+    let started = clock::now();
     loop {
         let read = fs::read(path);
         let modified = fs::metadata(path).and_then(|meta| meta.modified());
-        let age = modified.ok().and_then(|at| at.elapsed().ok());
+        let age = modified.ok().and_then(clock::age);
         let quiet = Duration::from_millis(match &read {
             Ok(bytes) if bytes.is_empty() => 600,
             _ => 120,
         });
         let is_settled = match &read {
             Ok(_) => age.is_none_or(|age| age > quiet),
-            Err(e) if e.kind() == io::ErrorKind::NotFound || is_busy(e) => {
-                started.elapsed() > Duration::from_millis(400)
+            Err(e) if is_passing(e) => {
+                clock::now().duration_since(started) > Duration::from_millis(400)
             }
             Err(_) => true,
         };
-        if is_settled || started.elapsed() > Duration::from_secs(1) {
+        if is_settled || clock::now().duration_since(started) > Duration::from_secs(1) {
             return read;
         }
-        thread::sleep(Duration::from_millis(40));
+        clock::sleep(Duration::from_millis(40));
     }
+}
+
+/// Whether it may be over in a moment: a program is replacing the file, or
+/// has it for itself.
+pub fn is_passing(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::NotFound || is_busy(e)
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +252,8 @@ pub fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
+    #[cfg(test)]
+    clock::wrote(path);
     result
 }
 
@@ -329,7 +337,7 @@ fn patiently(mut work: impl FnMut() -> io::Result<()>) -> io::Result<()> {
     for _ in 0..4 {
         match work() {
             Err(e) if is_busy(&e) => {
-                thread::sleep(Duration::from_millis(50));
+                clock::sleep(Duration::from_millis(50));
             }
             done => return done,
         }

@@ -1,7 +1,8 @@
 /**
  * One line of facts under an idea's title: status, priority, venue with the
  * days left, where its paper is, project, tags and the step it is at. Each is text that a click
- * changes. What is not set is not there; "+ Detail" adds it.
+ * changes. What is not set is not there; "+ Detail" adds it. At the end the
+ * note about the idea in the notes folder.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +32,7 @@ import { PaperFact } from '@/pages/submissions/around/IdeaPaper'
 import { useSubmissionDialog } from '@/pages/submissions/dialog-store'
 import { FACT, type FactProps } from './fact'
 import { ProjectFact } from './ProjectFact'
+import { WriteNote } from '@/pages/notes/templates'
 import { isPastDeadlines, STATUS_COLOR, STATUSES } from './status'
 import { hasOwnSteps, stepText } from './steps'
 import { TagsFact } from './TagsFact'
@@ -64,7 +66,7 @@ export function IdeaFacts({
   const [paper] = useIdeaSubmissions(idea.id)
   // Once it is sent, where it is says more than where it was to go.
   const isSent = paper !== undefined && isPastDeadlines(idea.status)
-  const canAddSteps = !stepsOpen && !hasOwnSteps(steps)
+  const canAddSteps = !stepsOpen && !hasOwnSteps(steps, t)
   const fact = (detail: Detail) => ({
     // Again from the start each time it is asked for.
     key: `${detail} ${asked === detail}`,
@@ -85,7 +87,7 @@ export function IdeaFacts({
       <PaperFact idea={idea} />
       <ProjectFact key={projectKey} {...project} />
       <TagsFact key={tagsKey} {...tags} />
-      {(stepsOpen || hasOwnSteps(steps)) && (
+      {(stepsOpen || hasOwnSteps(steps, t)) && (
         <button
           type="button"
           aria-expanded={stepsOpen}
@@ -133,6 +135,7 @@ export function IdeaFacts({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      <WriteNote about={{ type: 'Idea', id: idea.id }} className={FACT} />
     </div>
   )
 }

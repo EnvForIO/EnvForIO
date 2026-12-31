@@ -14,6 +14,7 @@ import { dateWith } from '@/pages/tasks/dates'
 import { readTitle } from '@/pages/tasks/read-title'
 import { useUIStore } from '@/store/ui-store'
 import type { Group } from './rows'
+import { inRow } from '@/i18n/words'
 
 export function useNewThings(search: string): Group {
   const { t } = useTranslation()
@@ -52,7 +53,7 @@ export function useNewThings(search: string): Group {
               shortcut: 'CmdOrCtrl+Enter',
               icon: PlusIcon,
               title: t('commandPalette.addTask', { title: read.title }),
-              byline: read.estimate ? `${when}, ${read.estimate}` : when,
+              byline: inRow(when, read.estimate),
               run: () =>
                 tell(
                   createTask.mutateAsync(title),

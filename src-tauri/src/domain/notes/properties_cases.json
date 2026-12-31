@@ -1,0 +1,66 @@
+[
+  {
+    "text": "---\ntitle: x\n---\nText",
+    "properties": "---\ntitle: x\n---\n"
+  },
+  {
+    "text": "--- \ntitle: x\n---  \nText",
+    "properties": "--- \ntitle: x\n---  \n"
+  },
+  {
+    "text": "---\ntags:\n- a\n  - b\ndate created: 2026-01-01\n\n# comment\nabstract: |\n  Some words\n  more: words\n...\nText",
+    "properties": "---\ntags:\n- a\n  - b\ndate created: 2026-01-01\n\n# comment\nabstract: |\n  Some words\n  more: words\n...\n"
+  },
+  {
+    "text": "---\n\"a b\": [c,\n  d\n]\n---",
+    "properties": "---\n\"a b\": [c,\n  d\n]\n---"
+  },
+  {
+    "text": "---\nup: \"[[n1]]\"\n---\n",
+    "properties": "---\nup: \"[[n1]]\"\n---\n"
+  },
+  {
+    "text": "---\nIntro words [[n1]].\n---\nText",
+    "properties": null
+  },
+  {
+    "text": "---\nNote to self: call Ann\nBuy milk\n---\nText",
+    "properties": null
+  },
+  { "text": "---\n- a list\n- of two\n---\nText", "properties": null },
+  { "text": "---\n# A heading\n---\nText", "properties": null },
+  { "text": "---\nsee https://a.b/c\n---", "properties": null },
+  { "text": "---\n\n---\nText", "properties": null },
+  { "text": "---\n---\nText", "properties": null },
+  { "text": "---\ntitle: x\nno end", "properties": null },
+  { "text": "\n---\ntitle: x\n---", "properties": null },
+  { "text": "----\ntitle: x\n----", "properties": null },
+  { "text": "", "properties": null },
+  {
+    "text": "---\n\"a \\\" b\" : 1\n'it''s': 2\n---\nText",
+    "properties": "---\n\"a \\\" b\" : 1\n'it''s': 2\n---\n"
+  },
+  {
+    "text": "---\ndc:title: x\na#b: y\n---\nText",
+    "properties": "---\ndc:title: x\na#b: y\n---\n"
+  },
+  { "text": "---\nword #x: y\n---\nText", "properties": null },
+  {
+    "text": "---\na: [b\nc: \"d\n---\nText",
+    "properties": "---\na: [b\nc: \"d\n---\n"
+  },
+  { "text": "---\na: b\nwhat is this\n---\nText", "properties": null },
+  { "text": "---\n# mine\n---\nText", "properties": null },
+  {
+    "text": "---\na: b\n---\n---\nc: d\n---\nText",
+    "properties": "---\na: b\n---\n"
+  },
+  { "text": "﻿---\na: b\n---\nText", "properties": "﻿---\na: b\n---\n" },
+  { "text": "---\na:　b\n---\nText", "properties": null },
+  { "text": "---\n键: 值\n{{field}}: {{x}}\n---\nText", "properties": null },
+  {
+    "text": "---\n\"key\" : x\nplain : y\n---\nText",
+    "properties": "---\n\"key\" : x\nplain : y\n---\n"
+  },
+  { "text": "---\nat 10:30 we met\n---\nText", "properties": null }
+]

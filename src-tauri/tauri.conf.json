@@ -33,7 +33,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: note-image: http://note-image.localhost; font-src 'self' data:; connect-src 'self' tauri: ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: note-image: http://note-image.localhost; font-src 'self' data:; connect-src 'self' tauri: ipc: http://ipc.localhost; frame-src diagram: http://diagram.localhost http://diagram.r1.localhost http://diagram.r2.localhost http://diagram.r3.localhost"
     },
     "macOSPrivateApi": true
   },

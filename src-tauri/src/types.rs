@@ -46,6 +46,24 @@ pub struct AppPreferences {
     /// How large all text is, in every window. Missing in files saved before it existed.
     #[serde(default)]
     pub text_size: TextSize,
+    /// A few tools at text selected with the mouse, in notes. On, also for files saved
+    /// before it existed.
+    #[serde(default = "on")]
+    pub select_tools: bool,
+    /// The colours of every window. Missing in files saved before it existed.
+    #[serde(default)]
+    pub palette: Palette,
+    /// The colours in dark. None, as in files saved before it existed: `palette`, which is
+    /// for light alone once this is set.
+    #[serde(default)]
+    pub dark_palette: Option<Palette>,
+    /// The look of the text of notes. Missing in files saved before it existed.
+    #[serde(default)]
+    pub note_text: NoteText,
+}
+
+fn on() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
@@ -55,6 +73,62 @@ pub enum TextSize {
     #[default]
     Default,
     Large,
+}
+
+/// The palettes of `src/palettes.css`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Palette {
+    #[default]
+    Petrol,
+    Cobalt,
+    Linen,
+    Plum,
+    Cocoa,
+    Graphite,
+    OneDark, // for dark only
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(default)]
+pub struct NoteText {
+    /// The name of a font of `src/lib/note-text`; None: the app's own.
+    pub font: Option<String>,
+    pub size: u8, // px, at the default text size
+    pub line: NoteLine,
+    pub width: NoteWidth,
+}
+
+impl Default for NoteText {
+    fn default() -> Self {
+        Self {
+            font: None,
+            size: 17,
+            line: NoteLine::Normal,
+            width: NoteWidth::Normal,
+        }
+    }
+}
+
+/// How high its lines are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteLine {
+    Close,
+    #[default]
+    Normal,
+    Open,
+}
+
+/// How long its lines are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteWidth {
+    Narrow,
+    #[default]
+    Normal,
+    Wide,
+    Full,
 }
 
 /// The sidebar's pages, any of which EnvForIO can open on.
@@ -122,6 +196,10 @@ impl Default for AppPreferences {
             check_for_updates: false,
             start_page: StartPage::default(),
             text_size: TextSize::default(),
+            select_tools: true,
+            palette: Palette::default(),
+            dark_palette: None,
+            note_text: NoteText::default(),
         }
     }
 }
@@ -204,6 +282,27 @@ mod tests {
         assert_eq!(prefs.theme, "dark");
         assert_eq!(prefs.start_page, StartPage::MyDay);
         assert_eq!(prefs.text_size, TextSize::Default);
+        assert!(prefs.select_tools);
+        assert_eq!((prefs.palette, prefs.dark_palette), (Palette::Petrol, None));
+        assert_eq!(prefs.note_text, NoteText::default());
+    }
+
+    #[test]
+    fn one_palette_for_both_loads_as_it_was_and_two_are_kept() {
+        let one = r#"{"theme":"dark","palette":"plum"}"#;
+        let mut prefs: AppPreferences = serde_json::from_str(one).unwrap();
+        assert_eq!((prefs.palette, prefs.dark_palette), (Palette::Plum, None));
+        prefs.dark_palette = Some(Palette::OneDark);
+        let json = serde_json::to_string(&prefs).unwrap();
+        assert!(json.contains(r#""palette":"plum","dark_palette":"onedark""#));
+        let again: AppPreferences = serde_json::from_str(&json).unwrap();
+        assert_eq!(again.dark_palette, Some(Palette::OneDark));
+    }
+
+    #[test]
+    fn a_look_of_notes_with_only_a_part_of_it_loads() {
+        let look: NoteText = serde_json::from_str(r#"{"size":19}"#).unwrap();
+        assert_eq!((look.size, look.line), (19, NoteLine::Normal));
     }
 
     #[test]

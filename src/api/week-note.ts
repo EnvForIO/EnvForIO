@@ -11,7 +11,10 @@ import { useUIStore } from '@/store/ui-store'
 import { afterTyping } from './notes'
 import { errorText } from './papers'
 
-const ID = 'week-note' // one message about it at a time
+// One message about it at a time, each with an id of its own: sonner drops a
+// message that comes with the id of one it is just taking away.
+let tries = 0
+const idOf = (n: number) => `week-note ${n}`
 
 async function addNews(week: string): Promise<void> {
   try {
@@ -29,13 +32,14 @@ async function addNews(week: string): Promise<void> {
 export async function draftWeekNote(offset: number): Promise<void> {
   const { openPage, openNote } = useUIStore.getState()
   const t = i18n.t.bind(i18n)
-  toast.dismiss(ID) // of the last try
+  toast.dismiss(idOf(tries)) // of the last try
+  const id = idOf(++tries)
   try {
     const { folder } = await commands.getNotesState()
     if (folder === null) {
       openPage('notes')
       notice(t('weekNote.noFolder'), {
-        id: ID,
+        id,
         description: t('weekNote.noFolderHint'),
       })
       return
@@ -45,7 +49,7 @@ export async function draftWeekNote(offset: number): Promise<void> {
     )
     if (path === null) {
       notice(t('weekNote.nothing'), {
-        id: ID,
+        id,
         description: t('weekNote.nothingHint'),
       })
       return
@@ -53,7 +57,7 @@ export async function draftWeekNote(offset: number): Promise<void> {
     openNote(path)
     if (news > 0)
       notice(t('weekNote.news', { count: news }), {
-        id: ID,
+        id,
         action: {
           label: t('weekNote.add'),
           onClick: () => void addNews(week),

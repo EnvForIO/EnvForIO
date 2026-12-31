@@ -74,6 +74,16 @@ textarea.type-item {
 .task-row > * {
   z-index: 1;
 }
+/* The buttons of a to-do take the room of its words only when it is used. */
+.todo-acts {
+  display: flex;
+  flex-shrink: 0;
+}
+.task-row:not(:hover, :focus-visible, [data-state='open']) > .todo-acts {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
 /* The focus ring goes around that colour, not inside it under the next row.
    In the layer of the common ring (App.css), which it takes the place of. */
 @layer base {
@@ -184,13 +194,13 @@ textarea.type-item {
   padding-block-end: 0.25rem;
 }
 
-/* A note: the title, the text and "Linked from" share their edges.
-   The text and "Linked from" are one group that begins where every page does. It is
-   as wide for a note nobody links to, so the text does not jump between
+/* A note: the title, the text and what is at its side share their edges.
+   The text and its side are one group that begins where every page does. It is
+   as wide for a note with nothing at its side, so the text does not jump between
    notes. The text itself fills the pane, so its scroll bar is at the edge.
    `cqw` is the pane: .note-pane is the container. */
 .app-window {
-  --note-width: calc(35rem + var(--page-pad) * 2);
+  --note-width: calc(var(--note-measure, 35rem) + var(--page-pad) * 2);
 }
 .note-column {
   width: 100%;
@@ -203,7 +213,7 @@ textarea.type-item {
      (pages/notes/row/). */
   --note-lines: min(
     var(--note-width),
-    var(--lines, 100rem) + var(--page-pad) * 2
+    var(--lines, 999rem) + var(--page-pad) * 2
   );
   --note-bar: 0.75rem; /* room for the scroll bar */
   --note-group: min(
@@ -213,28 +223,35 @@ textarea.type-item {
   --note-rest: calc(100cqw - var(--note-group)); /* beside the group */
   position: relative;
 }
+/* The title and what is beside the text are of one hand with it. The app's
+   own title face stays for the app's own font. */
+.note-pane .linked-from {
+  font-family: var(--note-font, var(--font-sans));
+}
+.note-pane .type-note {
+  font-family: var(--note-title, var(--font-title));
+  font-size: var(--note-h1, 1.5rem);
+  line-height: 1.3333;
+}
 .note-pane .note-column,
 .note-pane .cm-content {
   margin-inline: 0 auto !important;
   max-width: var(--note-lines) !important;
 }
 @container (min-width: 48rem) {
-  .note-pane:has(.linked-from) :is(.note-column, .cm-content) {
+  .note-pane[data-side='beside']:has(.note-side-part)
+    :is(.note-column, .cm-content) {
     max-width: min(
       var(--note-width),
       var(--note-group) - var(--linked)
     ) !important;
   }
-  .note-pane .linked-from,
-  .note-pane .linked-from-edge {
+  .note-pane[data-side='beside'] :is(.note-side, .note-side-edge) {
     position: absolute;
     inset-block: 0;
     inset-inline-end: var(--note-rest);
   }
-  .note-pane .linked-from {
-    scrollbar-width: none; /* the text has the one there is */
-  }
-  .note-pane .linked-from-edge {
+  .note-pane .note-side-edge {
     margin-inline-end: calc(var(--linked) - 0.25rem);
   }
 }

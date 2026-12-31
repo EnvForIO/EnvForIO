@@ -3,20 +3,15 @@
  * so nothing moves while the cursor does. Loaded with the editor.
  */
 .note-editor {
-  --note-line: 1.8125rem;
+  /* As chosen in Preferences (lib/note-text.ts). The numbers below are those
+     at a text of 17px: a share of it, so all of a note goes with its size. */
+  --note-text: var(--note-size, 1.0625rem);
+  --note-line: var(--note-line-height, 1.8125rem);
+  --note-small: calc(
+    var(--note-text) * 14 / 17
+  ); /* code, and what is like it */
   --note-step: 1.6em; /* one level of a list or quote */
-  --note-keyword: #7c3aa8;
-  --note-string: #1a7f4b;
-  --note-number: #a4520a;
-  --note-function: #0b61a4;
-  --note-marker: #fdf0a6;
-}
-.dark .note-editor {
-  --note-keyword: #c9a2ec;
-  --note-string: #8fd0a4;
-  --note-number: #e6b17a;
-  --note-function: #82bdf5;
-  --note-marker: #5c4c12;
+  color: var(--note-ink);
 }
 
 .note-editor .cm-editor {
@@ -24,13 +19,14 @@
   outline: none;
 }
 .note-editor .cm-scroller {
-  font-family: var(--font-sans);
-  font-size: 1.0625rem;
+  font-family: var(--note-font, var(--font-sans));
+  font-size: var(--note-text);
   line-height: var(--note-line);
   overflow-x: hidden;
 }
 .note-editor .cm-content {
-  /* About 72 characters; the sides leave room for the hanging # marks. */
+  min-width: 0; /* else a wide formula would make all of the note as wide */
+  /* As many characters as chosen; the sides leave room for the hanging # marks. */
   max-width: var(--note-width, 44rem);
   margin-inline: auto;
   padding: 0.5rem var(--page-pad, 3rem) 40vh;
@@ -76,19 +72,20 @@
 .note-editor .note-heading {
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--foreground);
 }
 .note-editor .note-h1 {
-  font-size: 1.5rem;
-  line-height: 2.25rem;
+  font-size: var(--note-h1, 1.5rem);
+  line-height: var(--note-h1-line, 2.25rem);
   padding-top: 12px;
 }
 .note-editor .note-h2 {
-  font-size: 1.25rem;
-  line-height: 1.875rem;
+  font-size: var(--note-h2, 1.25rem);
+  line-height: var(--note-h2-line, 1.875rem);
   padding-top: 9px;
 }
 .note-editor .note-h3 {
-  font-size: 1.0625rem;
+  font-size: var(--note-text);
   padding-top: 3px;
 }
 .note-editor .cm-line.note-heading:first-child {
@@ -97,7 +94,17 @@
 .note-editor .note-hanging,
 .note-editor .note-h1 .note-hanging,
 .note-editor .note-h2 .note-hanging {
-  font-size: 1rem;
+  font-size: calc(var(--note-text) * 16 / 17);
+}
+
+/* The app's face has no italic of its own: then one from its family. Only
+   signs that have one are slanted (App.css). */
+:is(.note-editor, .note-float) :is(.note-em, em) {
+  font-family: var(--note-italic, 'Segoe UI', var(--font-sans));
+  font-style: italic;
+}
+.note-editor .note-strong {
+  font-weight: 600;
 }
 
 /* Lists and quotes: see preview/line-prefix.ts. */
@@ -171,13 +178,23 @@
   text-underline-offset: 3px;
 }
 
+/* Greys only: a link is known by its line, not by its colour. */
+[data-palette='graphite'] .note-editor .note-link:not(:hover) {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
 /* As a pen marks it; the height of the line stays. */
 .note-editor .note-marked,
 .note-editor .note-table mark {
   padding-block: 2px;
   border-radius: 2px;
-  color: inherit;
   background: var(--note-marker);
+}
+/* The pen's colour is made for this ink; a link in it keeps its own. */
+:where(.note-editor) :is(.note-marked, mark) {
+  color: var(--foreground);
 }
 
 /* Code ------------------------------------------------------------------- */
@@ -186,6 +203,7 @@
 .note-editor .note-table code {
   font-family: var(--font-mono);
   font-size: 0.875em;
+  font-variant-ligatures: none; /* every sign as it was typed */
   line-height: 1; /* or the line would grow by 2px */
   padding: 2px 4px;
   border-radius: 4px;
@@ -193,7 +211,8 @@
 }
 .note-editor .note-code-line {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-variant-ligatures: none;
+  font-size: var(--note-small);
   background: var(--muted);
 }
 .note-editor .note-code-line:not(.note-indented) {
@@ -207,21 +226,25 @@
   color: var(--muted-foreground);
 }
 
-/* "Copy", at the end of a block's first line. */
-.note-editor .note-copy {
+/* "Save as picture" and "Copy", at the end of a block's first line. */
+.note-editor .note-code-tools {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 12px;
+  display: flex;
+  gap: 12px;
+}
+.note-editor .note-code-tools button {
   font-family: var(--font-sans);
   font-size: 0.75rem;
   color: var(--link);
   opacity: 0;
 }
-.note-editor .note-copy:hover {
+.note-editor .note-code-tools button:hover {
   color: var(--foreground);
 }
-.note-editor .cm-content:hover .note-copy,
-.note-editor .note-copy:is(:focus-visible, .note-copied) {
+.note-editor .cm-content:hover .note-code-tools button,
+.note-editor .note-code-tools button:is(:focus-visible, .note-copied) {
   opacity: 1;
 }
 
@@ -245,7 +268,7 @@
 .note-peek .note-link {
   pointer-events: none;
 }
-.note-peek .note-copy {
+.note-peek .note-code-tools {
   display: none;
 }
 
@@ -261,7 +284,7 @@
 .note-editor .note-tex-line,
 .note-editor .note-table-line {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--note-small);
 }
 .note-editor .note-tex {
   border-radius: 4px;
@@ -269,8 +292,17 @@
 }
 .note-editor .note-formula-block {
   padding-block: 6px;
+  font-size: var(--note-text); /* also in a list, where the line is small */
   text-align: center;
   cursor: text;
+}
+/* In a list or quote it stands within the line, which would break before and
+   behind a block. */
+.note-editor .cm-line > .note-formula-block {
+  display: inline-block;
+  width: calc(100% - 1px);
+  text-indent: 0;
+  vertical-align: top;
 }
 .note-editor .note-formula-block .katex-display,
 .note-live .katex-display {
@@ -280,11 +312,20 @@
 }
 .note-editor .note-formula-broken {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--note-small);
   white-space: pre-wrap;
   text-align: start;
   text-decoration: underline dotted var(--destructive);
   text-underline-offset: 4px;
+}
+.note-editor .note-formula-block .note-live-note {
+  text-align: start;
+}
+.note-editor .note-formula-source {
+  font-family: var(--font-mono);
+  font-size: var(--note-small);
+  white-space: pre-wrap;
+  text-align: start;
 }
 .note-live {
   color: var(--foreground);
@@ -337,7 +378,7 @@
 .note-editor .note-table th,
 .note-editor .note-table td {
   padding: 0 24px 0 0;
-  font-size: 1rem;
+  font-size: calc(var(--note-text) * 16 / 17);
   line-height: var(--note-line);
   white-space: nowrap;
 }
@@ -346,6 +387,298 @@
 }
 .note-editor .note-table .katex {
   line-height: 1;
+}
+
+/* Tables edited in their cells (table/show.ts). Every row is a line of the
+   text; what stands between the cells is in it, but not shown. ------------ */
+
+.note-editor .note-cells {
+  position: relative;
+  width: fit-content;
+  min-width: 50%;
+  max-width: calc(100% - var(--level) * var(--note-step) + 16px);
+  /* Not a margin: the editor would not count it, and miss with clicks. */
+  padding-block: calc(var(--note-line) / 2);
+  margin-inline-start: calc(var(--level) * var(--note-step) - 8px);
+}
+.note-editor .note-cells[data-mark]::before {
+  content: attr(data-mark);
+  position: absolute;
+  white-space: nowrap; /* "12." in the little room beside the table */
+  top: calc(var(--note-line) / 2);
+  inset-inline-end: calc(100% - 8px + 0.4em);
+  color: var(--muted-foreground);
+  line-height: calc(var(--note-line) + 2px);
+}
+.note-editor .note-cells-quoted {
+  color: var(--muted-foreground);
+}
+.note-editor .note-cells-quoted::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(0.2em + 8px - var(--level) * var(--note-step));
+  width: 3px;
+  background: var(--border);
+}
+.note-editor .note-cells-scroll {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), auto);
+  overflow-x: auto;
+}
+.note-editor .note-cells-wide {
+  grid-template-columns: repeat(var(--columns), max-content);
+  padding-bottom: 4px;
+}
+.note-editor .note-cells-wide .note-cell {
+  max-width: 260px;
+}
+.note-editor .note-cells-scroll > * {
+  grid-column: 1 / -1;
+}
+.note-editor .cm-line.note-cells-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+}
+.note-editor .note-cells-row::before,
+.note-editor .note-cells-row > :not(.note-cell) {
+  display: none;
+}
+.note-editor .note-cells-row > .note-cells-bar {
+  display: block;
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  white-space: pre;
+  opacity: 0;
+}
+.note-editor .note-cells-row > .note-cells-last {
+  inset: auto 0 0 auto;
+}
+.note-editor .note-cell {
+  min-width: calc-size(min-content, max(size, var(--own, 56px)));
+  min-height: var(--note-line);
+  padding: 3px 14px 3px 8px;
+  font-size: 0.9412em;
+  line-height: calc(var(--note-line) - 6px);
+  /* A column is as wide as its longest word; then the table scrolls. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  font-variant-numeric: lining-nums tabular-nums; /* Sitka has old ones */
+}
+.note-editor .note-cells-head .note-cell {
+  font-weight: 600;
+}
+.note-editor .note-cell-center {
+  text-align: center;
+}
+.note-editor .note-cell-end {
+  text-align: end;
+}
+/* More cells than the head has: Markdown shows them nowhere. */
+.note-editor .note-cell-outside {
+  opacity: 0.55;
+}
+.note-editor .note-cell-on {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.note-editor .note-cell-picked {
+  background: var(--selected);
+}
+.note-editor .note-cells-wide .note-cell:first-child,
+.note-editor .note-cells-wide .note-cells-bar:first-child + .note-cell {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--background);
+}
+.note-editor .note-cell .katex {
+  line-height: 1;
+}
+
+/* In a cell it is the browser that draws the cursor and the selection: they
+   scroll with the table and are cut off with it. */
+.note-editor .note-in-cell .cm-cursorLayer,
+.note-editor .note-in-cell .cm-selectionLayer {
+  display: none;
+}
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell,
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell * {
+  caret-color: var(--foreground) !important;
+}
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell-on::selection,
+.note-editor .cm-editor.note-in-cell .cm-line .note-cell-on *::selection {
+  background: color-mix(in oklab, var(--primary) 22%, transparent) !important;
+}
+.note-editor .cm-focused .note-cell-unwritten.note-cell-on::before {
+  content: '';
+  display: inline-block;
+  height: 1.2em;
+  border-inline-start: 1.5px solid var(--foreground);
+  vertical-align: text-bottom;
+}
+
+/* The line below a table that ends the note, before it is in the text. */
+.note-editor .note-below-table .cm-cursorLayer {
+  display: none;
+}
+.note-editor .cm-editor.note-below-table .cm-content,
+.note-editor .cm-editor.note-below-table .cm-content * {
+  caret-color: transparent !important;
+}
+.note-editor .note-cells-below {
+  height: var(--note-line);
+  padding-block: 0.3em;
+  padding-inline-start: 8px;
+}
+.note-editor .cm-focused .note-cells-below::before {
+  content: '';
+  display: block;
+  height: 1.2em;
+  border-inline-start: 1.5px solid var(--foreground);
+}
+
+/* The buttons at a table (table/tools.ts says where). */
+.note-cells-tools {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 0;
+  height: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.note-cells-tools button {
+  cursor: default;
+}
+/* Ends with the table; the bar begins at the edge if it is longer. */
+.note-bar-room {
+  position: absolute;
+  top: var(--bar-top);
+  left: 8px;
+  display: flex;
+  justify-content: flex-end;
+  width: calc(var(--bar-end) - 8px);
+  min-width: max-content;
+  pointer-events: none;
+}
+.note-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  white-space: nowrap;
+  background: var(--popover);
+  box-shadow: var(--float);
+  animation: note-bar-in var(--move-in) var(--ease-move);
+}
+@keyframes note-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-bar {
+    animation: none;
+  }
+}
+.note-cells-tools .note-grip {
+  position: absolute;
+  top: var(--row-top);
+  left: calc(var(--table-start) - 15px);
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  cursor: grab;
+  touch-action: none;
+}
+.note-grip svg {
+  width: 14px;
+  height: 14px;
+}
+.note-cells-tools .note-grip:is(:hover, [aria-expanded='true']) {
+  color: var(--foreground);
+  background:
+    linear-gradient(var(--neutral), var(--neutral)), var(--background);
+}
+.note-cells-tools .note-grip-column {
+  top: calc(var(--table-top) - 17px);
+  left: var(--column-start);
+  width: 28px;
+  height: 16px;
+}
+.note-cells-tools .note-plus-row {
+  top: calc(var(--table-bottom) + 2px);
+  left: calc(var(--table-start) + 12px);
+  width: 28px;
+  height: 18px;
+  cursor: default;
+}
+.note-cells-tools .note-plus-column {
+  top: calc(var(--table-top) + 3px);
+  left: calc(var(--table-end) + 2px);
+  width: 20px;
+  cursor: default;
+}
+.note-cells-drop,
+.note-cells-moving {
+  position: absolute;
+  pointer-events: none;
+}
+.note-cells-drop {
+  border-radius: 2px;
+  background: var(--link);
+}
+.note-cells-moving {
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+}
+.note-source-end {
+  position: absolute;
+  top: var(--source-top);
+  left: calc(var(--page-pad, 3rem) + 8px);
+  height: 2rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  white-space: nowrap;
+  background: var(--popover);
+  box-shadow: var(--float);
+}
+.note-cells-tools .note-source-end:hover {
+  background: linear-gradient(var(--accent), var(--accent)), var(--popover);
+}
+
+/* Tools at text selected with the mouse. */
+.note-select-tools {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: var(--float);
+  animation: note-bar-in var(--move-in) var(--ease-move);
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-select-tools {
+    animation: none;
+  }
 }
 
 /* Images ----------------------------------------------------------------- */
@@ -429,6 +762,26 @@
   font-style: normal;
   color: var(--muted-foreground);
 }
+/* A heading a link has led to, for a moment (headings/go.ts). The line below
+   it is in the accent: the tint alone is faint in some palettes. */
+.note-editor .note-heading .note-lit {
+  box-shadow: 0 0.125em 0 var(--primary);
+  color: var(--selected-text);
+}
+/* Below notes: what a `#` after the name does (headings/suggest.ts). */
+.note-editor .cm-tooltip.note-suggestions.has-headings::after {
+  content: var(--note-heading-hint);
+  display: block;
+  padding: 7px 12px 8px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-editor .note-suggestion-step {
+  flex: none;
+  margin-inline-end: -16px; /* the gap of the row */
+}
 .note-editor .note-suggestion-about {
   flex: 0 100 auto; /* gives way before the label */
   min-width: 25%;
@@ -447,10 +800,8 @@
   margin-inline: calc(var(--edge) * -1);
 }
 .note-embedded .note-editor {
-  --note-line: 1.625rem;
-}
-.note-embedded .cm-scroller {
-  font-size: 0.9375rem;
+  --note-text: calc(var(--note-size, 1.0625rem) * 15 / 17);
+  --note-line: calc(var(--note-line-height, 1.8125rem) * 26 / 29);
 }
 .note-embedded .cm-content {
   max-width: none;
@@ -466,7 +817,7 @@
   margin-inline: 0 auto;
   padding-block: 0;
 }
-.note-reading .note-copy {
+.note-reading .note-code-tools {
   display: none;
 }
 .note-reading :is(.cm-content, .cm-line, .cm-line *) {
@@ -479,7 +830,8 @@
   display: block;
   max-width: var(--note-width, 44rem);
   padding-inline: var(--page-pad, 3rem);
-  font-size: 1.0625rem;
+  font-family: var(--note-font, var(--font-sans));
+  font-size: var(--note-text);
   line-height: var(--note-line);
 }
 .note-reading .note-part .cm-content {
@@ -514,4 +866,16 @@
 .note-reading del.note-part-marked > div {
   background: var(--error-muted);
   box-shadow: inset 3px 0 var(--destructive);
+}
+
+/* The {{fields}} of a template: see fields/index.ts. */
+.note-editor .note-field {
+  border-radius: 0.25rem;
+  background: var(--selected);
+  padding-block: 0.125rem;
+  color: var(--selected-text);
+}
+.note-editor .note-field-wrong {
+  text-decoration: underline dotted var(--destructive);
+  text-underline-offset: 0.25rem;
 }

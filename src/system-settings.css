@@ -29,7 +29,8 @@
    colours of marks from here too, all others from the system, see below. ---- */
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  :root {
+  :root,
+  [data-palette] {
     --foreground: #0a1112;
     --muted-foreground: #334043;
     --muted: #f4f6f7;
@@ -69,7 +70,8 @@
     --map-centre: #0a1112;
     --map-lines: 0.9;
   }
-  .dark {
+  .dark,
+  :where(.dark) [data-palette]:where(:not(.light)) {
     --frame: #000000;
     --background: #0d1213;
     --foreground: #ffffff;
@@ -219,7 +221,8 @@
 
 @media (forced-colors: active) {
   :root,
-  .dark {
+  .dark,
+  [data-palette] {
     --frame: Canvas;
     --background: Canvas;
     --card: Canvas;

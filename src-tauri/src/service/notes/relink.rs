@@ -7,6 +7,7 @@
 //! is and is named to the user.
 
 use std::fs;
+use std::mem;
 use std::path::Path;
 use std::thread;
 
@@ -19,6 +20,7 @@ use super::heard::Event;
 use super::record::MoveRecord;
 use super::saving::{self, To};
 use super::swap::{self, Swapped};
+use super::watch::Ours;
 use super::{no_folder, State};
 use crate::domain::notes::links::find;
 use crate::domain::notes::moves::{relink, swap_targets, Move};
@@ -35,18 +37,20 @@ const MOST_NAMES: usize = 500; // looked for in files that are not text
 static DIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A note to update.
-struct Update {
-    path: String, // now
-    before: u64,  // the version `text` was made from
-    text: String,
-    swaps: Vec<(String, String)>,
+pub(super) struct Update {
+    pub path: String, // now
+    pub before: u64,  // the version `text` was made from
+    pub text: String,
+    pub swaps: Vec<(String, String)>,
 }
 
 /// How that went; `now` is None when it could not be done.
 struct Updated {
     update: Update,
     now: Option<u64>,
-    is_changed: bool, // not so if it needed nothing after all
+    /// What the file held and what we put there; None if it needed nothing
+    /// after all.
+    texts: Option<(String, String)>,
     displaced: Option<String>,
 }
 
@@ -145,6 +149,10 @@ impl State {
                 session.path = path;
             }
         }
+        let watched = mem::take(&mut self.watched).into_iter();
+        let watched = watched.map(|(path, watch)| (moved.apply(&path), watch));
+        self.watched = watched.collect();
+        self.todos.moved(moved);
         let (count, failed) = self.update_links(updates, desk);
         #[cfg(test)]
         if self.folder.as_ref().is_some_and(|f| f.dies_after.is_some()) {
@@ -218,7 +226,11 @@ impl State {
 
     /// Writes them, and tells the sessions of the open ones. Returns how many
     /// were changed, and those that could not be written.
-    fn update_links(&mut self, updates: Vec<Update>, desk: &Desk) -> (usize, Vec<String>) {
+    pub(super) fn update_links(
+        &mut self,
+        updates: Vec<Update>,
+        desk: &Desk,
+    ) -> (usize, Vec<String>) {
         let Some(folder) = &mut self.folder else {
             return (0, Vec::new());
         };
@@ -227,17 +239,20 @@ impl State {
             let Updated {
                 update,
                 now,
-                is_changed,
+                texts,
                 displaced,
             } = done;
-            count += usize::from(is_changed);
-            if let Some(path) = displaced {
+            count += usize::from(texts.is_some());
+            if let (Some(path), Some(folder)) = (displaced, &mut self.folder) {
                 folder.tell(NotesNotice::OtherVersion { path });
             }
             let Some(now) = now else {
                 failed.push(update.path);
                 continue;
             };
+            if let Some((before, text)) = &texts {
+                self.wrote(&update.path, before, text, Ours::Mark);
+            }
             for session in self.sessions.iter_mut().filter(|s| s.path == update.path) {
                 session.relinked(desk, update.before, now, &update.text, &update.swaps);
             }
@@ -247,7 +262,7 @@ impl State {
 }
 
 impl Body {
-    fn found(&self) -> crate::domain::notes::links::Found {
+    pub(super) fn found(&self) -> crate::domain::notes::links::Found {
         crate::domain::notes::links::Found {
             links: self.links.clone(),
             unsure: self.unsure.clone(),
@@ -279,14 +294,14 @@ fn write_all(folder: &Folder, updates: Vec<Update>) -> Vec<Updated> {
         shares.push(some);
     }
     let write = &|update: Update| {
-        let (now, is_changed, displaced) = rewrite(folder, &update).unwrap_or_else(|e| {
+        let (now, texts, displaced) = rewrite(folder, &update).unwrap_or_else(|e| {
             log::warn!("links in a note could not be updated: {e}");
-            (None, false, None)
+            (None, None, None)
         });
         Updated {
             update,
             now,
-            is_changed,
+            texts,
             displaced,
         }
     };
@@ -300,15 +315,17 @@ fn write_all(folder: &Folder, updates: Vec<Update>) -> Vec<Updated> {
     })
 }
 
-/// The version there now, whether that is by us, and the note that holds what
-/// another program wrote.
-fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Option<String>)> {
+/// The version there now, the texts if that is by us, and the note that holds
+/// what another program wrote.
+type Rewritten = (Option<u64>, Option<(String, String)>, Option<String>);
+
+fn rewrite(folder: &Folder, update: &Update) -> AppResult<Rewritten> {
     #[cfg(test)]
     if folder
         .dies_after
         .is_some_and(|n| DIED.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= n)
     {
-        return Ok((None, false, None)); // the program is gone: nothing more happens
+        return Ok((None, None, None)); // the program is gone: nothing more happens
     }
     let path = &update.path;
     let fail = |e| files::failed(files::Doing::Relink, path, &e);
@@ -323,19 +340,25 @@ fn rewrite(folder: &Folder, update: &Update) -> AppResult<(Option<u64>, bool, Op
             let theirs = decode(&now).unwrap_or_default();
             text = swap_targets(&theirs, &update.swaps);
             if text == theirs {
-                return Ok((Some(version(&now)), false, None));
+                return Ok((Some(version(&now)), None, None));
             }
         }
         let bytes = encode(&now, &text);
         match swap::replace(&full, &now, &bytes, &folder.safety).map_err(fail)? {
             Swapped::Changed => {}
-            Swapped::Done => return Ok((Some(version(&bytes)), true, None)),
+            Swapped::Done => {
+                let before = decode(&now).unwrap_or_default();
+                return Ok((Some(version(&bytes)), Some((before, text)), None));
+            }
             Swapped::Displaced(name) => {
                 let other = join(folder_of(path), &name);
-                let common = decode(&now).unwrap_or_default();
-                return Ok(match take_back(folder, path, &common, &bytes, &other) {
-                    Some(bytes) => (Some(version(&bytes)), true, None),
-                    None => (Some(version(&bytes)), true, Some(other)),
+                let before = decode(&now).unwrap_or_default();
+                return Ok(match take_back(folder, path, &before, &bytes, &other) {
+                    Some(bytes) => {
+                        let both = decode(&bytes).unwrap_or_default();
+                        (Some(version(&bytes)), Some((before, both)), None)
+                    }
+                    None => (Some(version(&bytes)), Some((before, text)), Some(other)),
                 });
             }
         }

@@ -1,0 +1,28 @@
+[
+  ["#method at the start", ["method"]],
+  [
+    "see #method/loss, #2026-plan and #a_b.",
+    ["method/loss", "2026-plan", "a_b"]
+  ],
+  ["关于 #方法 和 #消融/损失。", ["方法", "消融/损失"]],
+  ["#été #ひらがな #한글", ["été", "ひらがな", "한글"]],
+  ["- #a\n1. #b\n> #c\n>#d\n- [ ] #e do", ["a", "b", "c", "d", "e"]],
+  ["# Title #one\n## #two", ["one", "two"]],
+  ["**#bold** *#slant* ~~#gone~~ ==#lit==", ["bold", "slant", "gone", "lit"]],
+  ["#hot🔥 and #🔥", ["hot🔥", "🔥"]],
+  ["#12 #2026 fix #7, C# a#b (#c) \"#d\" x/#e \\#f", []],
+  ["# no\n#\n## \n#- #/a", []],
+  ["#a/ #b//c #d#e", ["a", "b", "d"]],
+  ["`#a` and\n```\n#b\n```\n$x #c$ $$ #d $$", []],
+  ["[[Note#x]] [[Note #y]] [see #z](a.md) <https://a.b/ #q>", ["q"]],
+  ["https://a.b/#frag and [x](#top) <!-- #c -->", []],
+  ["{{ #a }} {{a #b}} #c", ["c"]],
+  ["| a | #b |\n| - | - |\n| #c | d |", ["b", "c"]],
+  ["#Same #same #SAME", ["Same"]],
+  ["text[^1] #a\n\n[^1]: with #b", ["a", "b"]],
+  ["\\begin{align}\n a &= b \\\\ #no\n\n #no\n\\end{align} #yes", ["yes"]],
+  ["#a\n\n\\[\n x = #b y\n\\]\n\nand \\(x = #c y\\) #d", ["a", "d"]],
+  ["\\begin{align}\n #no\n\n#yes", ["yes"]],
+  ["#a\n\n$$\nx #no", ["a"]],
+  ["---\nk: a\n---\n---\nx: #b\n---\n#c", ["b", "c"]]
+]

@@ -36,3 +36,34 @@ describe('htmlToMarkdown', () => {
     ).toBeNull()
   })
 })
+
+describe('LaTeX and brackets of a page', () => {
+  const md = (html: string) => htmlToMarkdown(`<h2>T</h2>${html}`)?.slice(6)
+
+  it('keeps a formula of LaTeX to its own end', () => {
+    const tex =
+      '\\begin{align} \\begin{cases} a_1 \\\\ b_2 \\end{cases} + c_3 \\end{align}'
+    expect(md(`<p>${tex}</p><p>next *one*</p>`)).toBe(
+      `${tex}\n\nnext \\*one\\*`
+    )
+  })
+
+  it('writes brackets as they are where they mean nothing', () => {
+    expect(
+      md(
+        '<p>we found [F(1, 20) = 4.2, p = .03] in both, [n = 20]</p><p>[b = 2]</p><p>see <b>[1]</b> [a_b] and [https://a.b/?x=1]</p>'
+      )
+    ).toBe(
+      'we found [F(1, 20) = 4.2, p = .03] in both, [n = 20]\n\n[b = 2]\n\nsee **[1]** [a\\_b] and [https://a.b/?x=1]'
+    )
+  })
+
+  it('and not where they would', () => {
+    expect(md('<p>[ ] a [x] b [^1] [@key] [a](b) [[c]] [d]: e</p>')).toBe(
+      '\\[ \\] a \\[x\\] b \\[^1\\] \\[@key\\] \\[a\\](b) \\[\\[c\\]\\] \\[d\\]: e'
+    )
+    expect(md('<p><code>\\[ a \\]</code> and [z]</p>')).toBe(
+      '`\\[ a \\]` and [z]'
+    )
+  })
+})

@@ -1,0 +1,171 @@
+/*
+ * What is at the side of a note (NoteSide.tsx). `data-side` of the pane says
+ * how it shows: beside the text, over it, or not. Where it stands beside the
+ * text is in pages.css, with the width of the text.
+ */
+.note-side,
+.note-side-edge,
+.note-side:has(> .note-side-part) > .note-side-none {
+  display: none;
+}
+.note-side {
+  flex-direction: column;
+  outline: none;
+  font-size: var(--text-ui);
+}
+.note-side-none {
+  padding: 0.25rem 0.5rem;
+  color: var(--muted-foreground);
+}
+.note-side-part {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+.outline-part {
+  flex: 0 1 auto;
+}
+.outline-part + .note-side-part {
+  min-height: 6rem;
+  flex: 1 1 0;
+  margin-block-start: 1.5rem;
+}
+.outline-list {
+  position: relative;
+  font-family: var(--note-font, var(--font-sans)); /* of one hand with it */
+  min-height: 0;
+  margin-block-start: 0.25rem;
+  contain: layout paint style;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.outline-item {
+  position: relative;
+}
+.outline-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--radius);
+  padding-block: 0.25rem;
+  padding-inline-end: 0.5rem;
+  text-align: start;
+  color: var(--muted-foreground);
+}
+.outline-row:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.outline-row:focus-visible {
+  outline-offset: -2px;
+}
+.outline-row[aria-current] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.outline-row[aria-current]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.375rem;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 99px;
+  background: var(--link);
+}
+.outline-todos {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.outline-item .outline-link {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.outline-item:is(:hover, :focus-within) .outline-link {
+  opacity: 1;
+}
+/* Room for it, behind the number of to-dos. */
+.outline-item:is(:hover, :focus-within) .outline-row {
+  padding-inline-end: 1.875rem;
+}
+
+[data-side='over'] .note-side {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto auto;
+  z-index: 7;
+  display: flex;
+  width: 19rem;
+  max-width: calc(100% - 1rem);
+  max-height: calc(100% - 1rem);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.5rem;
+  background: var(--popover);
+  box-shadow: var(--float);
+  animation: note-side-in var(--move-in) var(--ease-move);
+}
+/* As high as what is in it, up to the note's own height. */
+[data-side='over'] .outline-part + .note-side-part {
+  flex: 0 1 auto;
+}
+@keyframes note-side-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-side='over'] .note-side {
+    animation: none;
+  }
+}
+/* In a narrow note the field to find something would cover whole lines, and
+   those at the top could not be scrolled from under it: it has its own room. */
+@container (max-width: 47.99rem) {
+  .note-pane .note-find-place {
+    position: relative;
+    height: auto;
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem 0.5rem;
+  }
+  .note-pane .note-find-place:empty {
+    display: none;
+  }
+  .note-pane .note-find {
+    position: relative;
+    inset: auto;
+    width: auto;
+  }
+  .note-pane .note-find .field {
+    min-width: 7rem;
+  }
+}
+@container (min-width: 48rem) {
+  [data-side='beside'] .note-side-edge:has(+ .note-side > .note-side-part) {
+    display: block;
+  }
+  [data-side='beside'] .note-side:has(> .note-side-part) {
+    display: flex;
+    width: var(--linked);
+    padding: 0.25rem 1rem 1rem 0;
+  }
+  [data-side='beside'] .outline-part:has(+ .note-side-part) {
+    max-height: 65%;
+  }
+  /* See giveRoom in find/FindField.tsx. */
+  .note-pane .note-editor[data-room] .cm-content {
+    padding-block-start: var(--find-room) !important;
+  }
+  /* The search lies over the text, not over the outline. */
+  [data-side='beside']:has(.note-side-part) .note-find {
+    inset-inline-end: calc(var(--note-rest) + var(--linked) + 0.75rem);
+  }
+}

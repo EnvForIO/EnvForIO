@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import type { RowThing } from '@/store/note-row'
 import { openPageOf } from './follow-link'
 import { openFrom } from './row/open-in-row'
+import { onceEach } from './same-sentence'
 
 /** Where a link stands: what it is in, and the sentence around each. */
 export function LinkingRow({
@@ -70,7 +71,7 @@ export function LinkingNotes({
       key={note.path}
       title={noteName(note.path)}
       hint={note.path}
-      sentences={note.sentences}
+      sentences={onceEach(note.sentences)}
       isOpen={next === `note:${note.path}`}
       onOpen={e => open({ kind: 'note', id: note.path }, e)}
     />

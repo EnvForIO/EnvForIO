@@ -49,6 +49,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             .on_menu_event(|app, event| match event.id.as_ref() {
                 "show" => leave_mini_mode(app),
                 "mini" => super::duo::enter_mini_mode(app),
+                "plain" => super::style::restart_without(app),
                 "quit" => app.exit(0),
                 _ => {}
             });
@@ -71,8 +72,9 @@ fn native_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
     };
     let show = item("show", "trayMenu.show")?;
     let mini = item("mini", "trayMenu.mini")?;
+    let plain = item("plain", "trayMenu.withoutCss")?; // always: it is not made anew
     let quit = item("quit", "trayMenu.quit")?;
-    Menu::with_items(app, &[&show, &mini, &quit])
+    Menu::with_items(app, &[&show, &mini, &plain, &quit])
 }
 
 #[cfg(target_os = "linux")]

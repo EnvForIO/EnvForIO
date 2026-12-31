@@ -1,9 +1,9 @@
 /**
- * Blocks drawn in place of their source: $$...$$ formulas and tables, and the
+ * Blocks drawn in place of their source: formulas on lines of their own, and the
  * picture above an image's line. Being taller than a line, they have to come
  * from a state field rather than from the view plugin in `inline.ts`.
  *
- * Kept from jumping: a table is as tall as its source, an image's line stays
+ * Kept from jumping: an image's line stays
  * as its caption, and a formula's source opens above its picture.
  */
 import { syntaxTree } from '@codemirror/language'
@@ -20,11 +20,14 @@ import {
   type DecorationSet,
 } from '@codemirror/view'
 import type { Tree } from '@lezer/common'
-import { formulaOf, formulaTex } from '../math/context'
+import { hiddenBy } from '../folding/folds'
+import { diagramOf, DiagramPreview, DiagramWidget } from '../diagrams'
+import { isBlankScan } from '../math/drawable'
+import { drawnAt, equationNumbers, isDefining } from '../math/numbers'
 import { activeOf, activeRanges, isActive } from './active'
 import { ImageWidget, imageSource } from './image-widget'
-import { FormulaPreview, FormulaWidget } from './math-widget'
-import { TableWidget } from './table-widget'
+import { FormulaBlockWidget, FormulaPreview } from './math-widget'
+import { tablePreview } from '../table/show'
 
 /** A drawn block: `closed` in place of its source, `open` beside it. */
 interface Block {
@@ -43,8 +46,9 @@ interface Blocks {
 }
 
 /** What may hold a block, and what its text has if it does. */
-const CONTAINERS = /^(Blockquote|BulletList|OrderedList|ListItem|Paragraph)$/
-const BLOCK_SIGNS = /\$\$|!\[|\|/
+const CONTAINERS =
+  /^(Blockquote|BulletList|OrderedList|ListItem|Footnote|Paragraph)$/
+const BLOCK_SIGNS = /\$\$|\\\[|\\begin\{|!\[|mermaid/i
 
 function findBlocks(state: EditorState, tree: Tree): Block[] {
   const { doc } = state
@@ -54,7 +58,7 @@ function findBlocks(state: EditorState, tree: Tree): Block[] {
   const drawn = (
     from: number,
     to: number,
-    widget: FormulaWidget | TableWidget
+    widget: FormulaBlockWidget | DiagramWidget
   ) => {
     const whole = doc.lineAt(from).from === from && doc.lineAt(to).to === to
     return Decoration.replace({ widget, block: whole }).range(from, to)
@@ -63,14 +67,17 @@ function findBlocks(state: EditorState, tree: Tree): Block[] {
     enter: ref => {
       const { name, from, to } = ref
       if (name === 'BlockMath') {
-        const formula = formulaOf(ref.node)
-        if (formula) {
-          const tex = formulaTex(state, formula)
-          const preview = new FormulaPreview(tex)
+        const formula = drawnAt(state, from)
+        // One with nothing but definitions stays as it is written.
+        if (
+          formula &&
+          !(isBlankScan(formula.scan) && isDefining(state, from))
+        ) {
+          const preview = new FormulaPreview(formula)
           blocks.push({
             from,
             to,
-            closed: drawn(from, to, new FormulaWidget(tex, true)),
+            closed: drawn(from, to, new FormulaBlockWidget(formula)),
             open: Decoration.widget({
               widget: preview,
               block: true,
@@ -78,9 +85,19 @@ function findBlocks(state: EditorState, tree: Tree): Block[] {
             }).range(doc.lineAt(to).to),
           })
         }
-      } else if (name === 'Table') {
-        const widget = new TableWidget(doc.sliceString(from, to))
-        blocks.push({ from, to, closed: drawn(from, to, widget), open: null })
+      } else if (name === 'FencedCode') {
+        const source = diagramOf(state, ref.node)
+        if (source !== null)
+          blocks.push({
+            from,
+            to,
+            closed: drawn(from, to, new DiagramWidget(source)),
+            open: Decoration.widget({
+              widget: new DiagramPreview(source),
+              block: true,
+              side: 1,
+            }).range(doc.lineAt(to).to),
+          })
       } else if (name === 'Image') {
         const source = imageSource(state, ref.node)
         const line = doc.lineAt(from).from
@@ -147,10 +164,11 @@ function enterBlock(view: EditorView, forward: boolean): boolean {
   const { main } = view.state.selection
   if (!main.empty) return false
   const target = view.moveVertically(main, forward).head
-  const over = blocksOf(view.state).filter(b =>
-    forward
-      ? b.from > main.head && b.from <= target
-      : b.to < main.head && b.to >= target
+  const over = blocksOf(view.state).filter(
+    b =>
+      (forward
+        ? b.from > main.head && b.from <= target
+        : b.to < main.head && b.to >= target) && !hiddenBy(view.state, b.from)
   )
   const block = forward ? over[0] : over.at(-1)
   if (!block) return false
@@ -166,7 +184,9 @@ function enterBlock(view: EditorView, forward: boolean): boolean {
 
 export const blockPreview: Extension = [
   activeRanges,
+  equationNumbers,
   field,
+  tablePreview,
   keymap.of([
     { key: 'ArrowDown', run: view => enterBlock(view, true) },
     { key: 'ArrowUp', run: view => enterBlock(view, false) },

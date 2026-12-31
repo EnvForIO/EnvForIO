@@ -2,7 +2,7 @@
 import type { CalendarMode } from './calendar-range'
 
 const KEY = 'calendar-view'
-const MODES: readonly string[] = ['week', 'weeks', 'month']
+const MODES: readonly string[] = ['week', 'weeks', 'month', 'gantt']
 
 export function savedMode(): CalendarMode {
   try {

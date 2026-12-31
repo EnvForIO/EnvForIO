@@ -62,6 +62,7 @@ fn first_str(value: &Value) -> &str {
 
 /// The `message` of a Crossref `/works/{doi}` answer.
 pub fn from_crossref(msg: &Value, doi: &str) -> PaperMeta {
+    let mut whole_names = Vec::new();
     let authors = msg["author"]
         .as_array()
         .map(|list| {
@@ -72,7 +73,11 @@ pub fn from_crossref(msg: &Value, doi: &str) -> PaperMeta {
                     let name = format!("{given} {family}");
                     let name = name.trim();
                     match name {
-                        "" => a["name"].as_str().map(str::to_string),
+                        "" => {
+                            let name = a["name"].as_str()?.to_string();
+                            whole_names.push(name.clone());
+                            Some(name)
+                        }
                         _ => Some(name.to_string()),
                     }
                 })
@@ -98,6 +103,7 @@ pub fn from_crossref(msg: &Value, doi: &str) -> PaperMeta {
     PaperMeta {
         title: plain_text(first_str(&msg["title"])),
         authors,
+        whole_names,
         year,
         venue: plain_text(first_str(&msg["container-title"])),
         kind: kind.into(),
@@ -138,6 +144,7 @@ pub fn from_arxiv(atom: &str, id: &str) -> Option<PaperMeta> {
         arxiv_id: Some(id.to_string()),
         url: format!("https://arxiv.org/abs/{id}"),
         summary: tag(entry, "summary").unwrap_or_default(),
+        ..PaperMeta::default()
     })
 }
 
@@ -165,6 +172,7 @@ mod tests {
             "Highly accurate protein structure prediction with AlphaFold"
         );
         assert_eq!(meta.authors, vec!["John Jumper", "The AlphaFold Team"]);
+        assert_eq!(meta.whole_names, vec!["The AlphaFold Team"]);
         assert_eq!(
             (meta.year, meta.venue.as_str(), meta.kind.as_str()),
             (Some(2021), "Nature", "article")

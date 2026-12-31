@@ -11,17 +11,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use super::clock;
 use super::config::Written;
 use super::files::{self, inside, shown, Listing, Stat};
 use super::heard::{By, Heard};
 use super::saving::{self, To};
 use super::{News, Notes};
 use crate::domain::notes::context::readable;
-use crate::domain::notes::links::{self, Found, Link};
+use crate::domain::notes::links::{self, Link};
 use crate::domain::notes::places::Places;
+use crate::domain::notes::properties::{self, Property};
+use crate::domain::notes::tags::{self, Tag};
 use crate::domain::notes::text::{decode, form, version};
+use crate::domain::notes::todos::{self, Todo};
 use crate::entity::note::NotesNotice;
 use crate::errors::AppResult;
 
@@ -32,6 +36,7 @@ pub const LARGEST: u64 = 5_000_000; // bytes; more is not a note someone wrote
 const EMPTY: u64 = 0xcbf2_9ce4_8422_2325; // the version of a file without a byte
 const READERS: usize = 8; // most of the time goes to waiting for the disk
 
+#[derive(Debug)]
 pub struct Body {
     pub version: u64,
     pub text: String,
@@ -39,19 +44,28 @@ pub struct Body {
     readable: Option<String>, // None: no link in it, the same as `text`
     pub links: Vec<Link>,
     pub unsure: Vec<Link>, // see `Found`
+    pub todos: Vec<Todo>,  // open, and with a day
+    pub tags: Vec<Tag>,
+    pub properties: Vec<Property>,
 }
 
 impl Body {
     /// None for a file that is not UTF-8.
     pub fn new(bytes: &[u8]) -> Option<Self> {
         let text = decode(bytes)?;
-        let Found { links, unsure } = links::find(&text);
+        let found = links::find(&text);
+        let properties = properties::read(&text);
+        let tags = tags::find(&text, &found, &properties);
+        let links::Found { links, unsure } = found;
         Some(Self {
             version: version(bytes),
             form: form(bytes),
             readable: (!links.is_empty()).then(|| readable(&text, &links)),
             links,
             unsure,
+            todos: todos::planned(&text),
+            tags,
+            properties,
             text,
         })
     }
@@ -84,7 +98,7 @@ pub struct Folder {
     /// Goes up with every change EnvForIO makes, so a look that began before
     /// it is not taken for the news.
     pub revision: u64,
-    places: OnceLock<Places>,
+    places: OnceLock<Arc<Places>>,
     /// What the user must know and has not dismissed.
     pub notices: Vec<NotesNotice>,
     /// Where typing stopped, until it is in the config.
@@ -200,9 +214,10 @@ impl Folder {
         }
     }
 
-    pub fn places(&self) -> &Places {
+    /// Shared: whoever looks through all notes need not keep others waiting.
+    pub fn places(&self) -> &Arc<Places> {
         self.places
-            .get_or_init(|| Places::new(self.notes.keys(), self.files.iter()))
+            .get_or_init(|| Arc::new(Places::new(self.notes.keys(), self.files.iter())))
     }
 
     /// Looks at the folder now, for a change that must know all of it.
@@ -348,7 +363,7 @@ impl Notes {
             true => LOOK_EVERY,
             false => LOOK_SELDOM,
         };
-        state.look_at = Instant::now() + every.max(took * SHARE_OF_TIME);
+        state.look_at = clock::now() + every.max(took * SHARE_OF_TIME);
         drop(state);
         if news {
             (self.tell)(News::Changed);
@@ -373,9 +388,9 @@ impl Notes {
             }
             drop(state);
 
-            let started = Instant::now();
+            let started = clock::now();
             let listing = files::list(&root);
-            *took = started.elapsed();
+            *took = clock::now().duration_since(started);
             if let Ok(listing) = &listing {
                 read_new(&root, listing, &mut known);
             }

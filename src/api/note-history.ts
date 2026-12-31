@@ -29,7 +29,7 @@ const KEYS = {
 }
 
 /** What a note has now: in its editor, else what is typed or in its file. */
-async function textNow(path: string): Promise<string> {
+export async function textNow(path: string): Promise<string> {
   const editor = editorAt(path)
   if (editor) return editor.text()
   const open = await afterTyping(() => commands.openNote(path, null))
@@ -132,6 +132,12 @@ function useChange<T, R>(run: (given: T) => Promise<R>) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEYS.all }),
   })
 }
+
+/** Whether versions are made from now on. */
+export const useTurnVersions = () =>
+  useChange(async (on: boolean) =>
+    unwrapResult(await commands.turnNoteHistory(on))
+  )
 
 export const useDeleteVersions = () =>
   useChange(async () => unwrapResult(await commands.deleteNoteHistory()))

@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { shortDate } from '@/pages/tasks/dates'
 import { PlusIcon } from 'lucide-react'
 import { lineKey } from './parts'
+import { inRow } from '@/i18n/words'
 
 const LOOKED = 60 // runs read, most are connected already
 const OFFERED = 4
@@ -126,10 +127,12 @@ export function AddResult({
                 {run.result || runTitle(run, t)}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {run.aim || run.result ? `${run.name}, ` : ''}
-                {run.endedAt === null
-                  ? t('ideas.stillRunning')
-                  : shortDate(run.date, today)}
+                {inRow(
+                  (run.aim || run.result) && run.name,
+                  run.endedAt === null
+                    ? t('ideas.stillRunning')
+                    : shortDate(run.date, today)
+                )}
               </span>
             </div>
           ))}

@@ -10,6 +10,7 @@ import type { Limit } from '@/lib/tauri-bindings'
 import { TaskAddRow } from '@/pages/tasks/TaskAddRow'
 import { useUIStore } from '@/store/ui-store'
 import { nextTasks } from './next-tasks'
+import { named } from '@/i18n/words'
 
 export function NextInProject({
   projectId,
@@ -62,7 +63,7 @@ export function NextInProject({
           <button
             type="button"
             className="ms-auto shrink-0 rounded-sm text-xs text-primary hover:underline"
-            aria-label={`${t('tasks.today')}: ${task.title}`}
+            aria-label={named(t('tasks.today'), task.title)}
             onClick={() => scheduleTask.mutate({ id: task.id, date: today })}
           >
             {t('tasks.today')}

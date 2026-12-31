@@ -21,8 +21,8 @@ const QUOTE = {
 const lines = (text: string) =>
   text.split('\n').flatMap((line, i) => (i === 0 ? [line] : [h('br'), line]))
 
-const group = ({ reviewer, replies }: ReplyGroup, withName: boolean) => [
-  withName && h('h2', { key: reviewer }, reviewer),
+const group = ({ heading, replies }: ReplyGroup, withName: boolean) => [
+  withName && h('h2', { key: heading }, heading),
   ...replies.map(({ id, title, quote, text }) =>
     h(
       'div',

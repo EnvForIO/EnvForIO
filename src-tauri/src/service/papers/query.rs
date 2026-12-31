@@ -4,9 +4,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::domain::paper_ref::{bibtex_as, bibtex_key, PaperMeta, PaperRef};
+use crate::domain::paper_ref::{PaperMeta, PaperRef};
 use crate::entity::paper::{IdeaPaper, Paper, PaperIdea, ReadingStatus, PAPER_COLUMNS};
 use crate::errors::{AppError, AppResult};
+use crate::service::zotero::bibtex;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -86,22 +87,15 @@ pub fn counts(conn: &Connection) -> AppResult<PaperCounts> {
     })
 }
 
-/// What a BibTeX entry is made from: the paper, and its citation key in
-/// Zotero if it has one there.
-pub fn meta(conn: &Connection, id: i64) -> AppResult<(PaperMeta, Option<String>)> {
+/// What a BibTeX entry is made from.
+pub fn meta(conn: &Connection, id: i64) -> AppResult<PaperMeta> {
     let p = get(conn, id)?;
-    let citation_key = conn
-        .query_row(
-            "SELECT z.citation_key FROM papers p JOIN zotero_items z ON z.key = p.zotero_key
-             WHERE p.id = ?1",
-            params![id],
-            |r| r.get(0),
-        )
-        .optional()?
-        .flatten();
-    let meta = PaperMeta {
+    let sql = "SELECT whole_names FROM papers WHERE id = ?1";
+    let whole: String = conn.query_row(sql, params![id], |r| r.get(0))?;
+    Ok(PaperMeta {
         title: p.title,
         authors: p.authors,
+        whole_names: whole.lines().map(str::to_string).collect(),
         year: p.year,
         venue: p.venue,
         kind: p.kind,
@@ -109,14 +103,11 @@ pub fn meta(conn: &Connection, id: i64) -> AppResult<(PaperMeta, Option<String>)
         arxiv_id: p.arxiv_id,
         url: p.url,
         summary: p.summary,
-    };
-    Ok((meta, citation_key))
+    })
 }
 
 pub fn bibtex(conn: &Connection, id: i64) -> AppResult<String> {
-    let (meta, citation_key) = meta(conn, id)?;
-    let key = citation_key.unwrap_or_else(|| bibtex_key(&meta));
-    Ok(bibtex_as(&meta, &key))
+    Ok(bibtex::bibtex(conn, &[], &[id])?.text)
 }
 
 /// The papers attached to an idea, in the order they were attached.

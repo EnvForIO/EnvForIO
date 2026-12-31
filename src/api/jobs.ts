@@ -32,6 +32,7 @@ import {
 import { useJobStore } from '@/store/job-store'
 import { useMonitorStore } from '@/store/monitor-store'
 import { errorText } from './papers'
+import { together } from '@/i18n/words'
 
 /** Emitted by `desktop::monitor` and `desktop::notices` in Rust. */
 const JOBS_ENDED = 'jobs-ended'
@@ -220,17 +221,16 @@ async function notify(job: JobRecord) {
     machine: job.target.kind === 'ssh' ? job.target.host : '',
     gpus: job.gpus.join(', '),
   }
-  const body = [
+  const end = t('list.end')
+  const body = together(
     // The title is the script unless the user gave the run another.
-    t(job.aim ? 'monitor.runs.script' : 'monitor.runs.place', place) + '.',
+    t(job.aim ? 'monitor.runs.script' : 'monitor.runs.place', place) + end,
     t('monitor.alerts.body', {
       ended: endedText(job, t),
       ran: ranText(job, t),
     }),
-    job.short && `${shortText(job.short, t)}.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
+    job.short && shortText(job.short, t) + end
+  )
   const shown = await commands.notifyJobEnded(job.id, title, body)
   if (shown.status === 'error') {
     logger.error('No notification of an ended job', { error: shown.error })

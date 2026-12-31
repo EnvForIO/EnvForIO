@@ -8,15 +8,25 @@ import { syntaxHighlighting } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
+import { citesToRead } from './cite'
+import { footnotesToRead } from './footnotes'
 import { noteHighlight } from './markdown/highlight'
 import { noteLanguage } from './markdown/language'
+import { defined, noMacros, takeDefinitions } from './math/macros'
+import { macrosAround } from './math/numbers'
 import { blockPreview } from './preview/blocks'
 import { inlinePreview } from './preview/inline'
 import './note-editor.css'
 
 const PICTURES = /!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g
 
-export default function Peek({ text }: { text: string }) {
+export default function Peek({
+  text,
+  definitions,
+}: {
+  text: string
+  definitions: string
+}) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!box.current) return
@@ -32,10 +42,15 @@ export default function Peek({ text }: { text: string }) {
           syntaxHighlighting(noteHighlight),
           inlinePreview,
           blockPreview,
+          citesToRead,
+          macrosAround.of(
+            defined(noMacros, takeDefinitions(definitions).definitions)
+          ),
+          footnotesToRead,
         ],
       }),
     })
     return () => view.destroy()
-  }, [text])
+  }, [text, definitions])
   return <div ref={box} className="note-editor note-peek" />
 }

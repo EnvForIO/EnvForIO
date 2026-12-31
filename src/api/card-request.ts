@@ -78,7 +78,7 @@ async function notify(found: FoundCards) {
     count: cards.length,
     machine: server.kind === 'ssh' ? server.host : '',
   })
-  const body = `${foundText(found, t)}.`
+  const body = foundText(found, t) + t('list.end')
   const shown = await commands.notifyCardsFree(title, body)
   if (shown.status === 'error') {
     logger.error('No notification of free GPUs', { error: shown.error })

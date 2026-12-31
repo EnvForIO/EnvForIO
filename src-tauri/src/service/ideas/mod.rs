@@ -41,7 +41,7 @@ mod tests {
         };
         assert!(query::steps(&conn, id).unwrap().is_empty()); // offered, not given
 
-        let steps = parts::add_usual_steps(&mut conn, id).unwrap();
+        let steps = parts::add_usual_steps(&mut conn, id, &parts::USUAL_STEPS).unwrap();
         assert_eq!(steps.len(), 8);
         assert_eq!(at(&conn), (0, None, None)); // nobody has said where it is
 

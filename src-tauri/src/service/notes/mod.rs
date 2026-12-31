@@ -9,9 +9,13 @@
 //! - `folder.rs`   what is in the folder, kept up to date by looking often
 //! - `desk.rs`     what is being typed, and its drafts
 //! - `editing.rs`  text on its way to a file: saving, conflicts
+//! - `watch.rs`    what we wrote just now, and who missed it
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
+//! - `todo_line.rs` one to-do changed from outside the editor
 //! - `query.rs`    search, links, suggestions
+//! - `sections.rs` links to a heading; `unlinked.rs` notes named without a link
+//! - `tagged.rs`  the tags and properties in use, and searching for a tag
 //! - `heard.rs`    what happens to the texts, for their history
 //! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
@@ -19,16 +23,21 @@
 //! - `run_refs.rs` links to runs; `mentions.rs` links in the notes kept in the
 //!   database
 //! - `images.rs`   pasted and shown images
+//! - `for_export.rs` files as an exported note writes them
+//! - `for_templates.rs` the templates, and the notes about runs and papers
 //! - `config.rs`   the folders used, and drafts, in the app data folder
 //!
 //! Lock order: never hold the database while calling anything here.
 
 mod arrange;
+mod clock;
 mod config;
 mod desk;
 mod editing;
 mod files;
 mod folder;
+mod for_export;
+mod for_templates;
 pub mod graph;
 pub mod heard;
 mod images;
@@ -40,8 +49,13 @@ pub mod refs;
 mod relink;
 pub mod run_refs;
 mod saving;
+mod sections;
 mod signal;
 mod swap;
+mod tagged;
+mod todo_line;
+mod unlinked;
+mod watch;
 
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -55,11 +69,14 @@ use self::folder::Folder;
 use self::heard::Heard;
 use self::saving::To;
 use self::signal::Signal;
+use self::todo_line::TodoLines;
+use self::watch::Watched;
 use crate::entity::note::{NotesFolder, NotesNotice, NotesState};
 use crate::errors::{AppError, AppResult};
 
 pub use self::folder::Body;
 pub use self::images::NoteImage;
+pub use self::todo_line::{At, LineChange, LineEdit, Listed};
 
 const SAFETY: &str = "note-saves"; // in the app data folder
 const SHORTEST_REST: Duration = Duration::from_millis(20);
@@ -97,6 +114,8 @@ struct State {
     sessions: Vec<Session>,
     last_session: u32,
     page_open: bool,
+    watched: Watched,
+    todos: TodoLines,
     look_at: Instant, // when to look at the folder again
 }
 
@@ -123,7 +142,9 @@ impl Notes {
             sessions: Vec::new(),
             last_session: 0,
             page_open: false,
-            look_at: Instant::now(),
+            watched: Watched::default(),
+            todos: TodoLines::default(),
+            look_at: clock::now(),
         };
         Self {
             desk: Desk::new(app_data.clone()),
@@ -204,7 +225,7 @@ impl Notes {
         let mut state = self.state();
         state.page_open = open;
         if open {
-            state.look_at = Instant::now();
+            state.look_at = clock::now();
         }
         drop(state);
         self.wake.give();
@@ -217,21 +238,21 @@ impl Notes {
 
     /// The window was brought to the front: maybe from another editor.
     pub fn look_soon(&self) {
-        self.state().look_at = Instant::now();
+        self.state().look_at = clock::now();
         self.wake.give();
     }
 
     /// One round of the background thread: saves what is due, and looks at
     /// the folder when it is time and `visible`. Then waits for the next.
     pub fn work(&self, visible: bool) {
-        self.save_due(Instant::now());
-        if visible && Instant::now() >= self.state().look_at {
+        self.save_due(clock::now());
+        if visible && clock::now() >= self.state().look_at {
             self.look();
         }
         let state = self.state();
         // Being shown, being typed in and all else that matters wakes it.
         let look = match visible && !state.config.folders.is_empty() {
-            true => state.look_at.saturating_duration_since(Instant::now()),
+            true => state.look_at.saturating_duration_since(clock::now()),
             false => LONGEST_REST,
         };
         let save = state.next_save().unwrap_or(LONGEST_REST);
@@ -267,6 +288,8 @@ impl Notes {
 impl State {
     fn take(&mut self, mut folder: Folder, app_data: &Path, desk: &Desk) {
         self.sessions.clear();
+        self.watched.clear();
+        self.todos.clear();
         desk.clear();
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
@@ -280,11 +303,12 @@ impl State {
         found.into_iter().for_each(|notice| folder.tell(notice));
         folder.mend_all(To::New);
         self.folder = Some(folder);
+        self.find_templates();
         self.recover_drafts(app_data, desk);
         self.finish_move(app_data, desk);
         self.remember(app_data);
         self.problem = None;
-        self.look_at = Instant::now();
+        self.look_at = clock::now();
     }
 
     fn open_folder(&self) -> AppResult<&Folder> {

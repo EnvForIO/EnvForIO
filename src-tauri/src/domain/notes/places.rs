@@ -53,6 +53,11 @@ impl Places {
         exact.or(found.first()).map(String::as_str)
     }
 
+    /// The names of all files, `folded`, notes without `.md`.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.names.keys()
+    }
+
     fn note_or_file_at(&self, path: &str) -> Option<&str> {
         self.at(&format!("{path}.md")).or_else(|| self.at(path))
     }
@@ -95,6 +100,7 @@ impl Places {
             }
             Kind::Wiki if target.starts_with("./") || target.starts_with("../") => return beside(),
             Kind::Wiki => {}
+            Kind::Cite => return None, // a paper
         }
 
         let target = relative("", target)?;
@@ -147,6 +153,7 @@ impl Places {
                     false => target.to_string(),
                 }
             }
+            Kind::Cite => link.target.clone(),
             Kind::Markdown { angle } => {
                 let path = path_between(folder_of(from), to);
                 let path = match without_md(&path) {

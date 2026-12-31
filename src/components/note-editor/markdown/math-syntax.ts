@@ -5,21 +5,26 @@
  * a lookup (`math/context.ts`).
  *
  * Inline `$...$` follows Pandoc: no space just inside the dollars and no digit
- * right after, so "$5 and $6" stays text. A block starts with `$$` at the
- * start of a line and ends at the next `$$` that ends a line. Like a code
- * fence, a block that is never closed runs to the end.
+ * right after, so "$5 and $6" stays text; `\(...\)` is the same. A block
+ * starts with `$$` at the start of a line and ends at the next `$$` that ends a
+ * line. LaTeX as in a paper is one as well, `\begin{align}` to its `\end`: see
+ * `math-lines.ts` and `block-math.ts`. Like a code fence, a `$$` that is never
+ * closed runs to the end; a `\begin` only to the next empty line. Behind the
+ * last `$$` a block can have a label, `{#eq:limit}`, see
+ * `math/numbers.ts`.
+ *
+ * Indented by four spaces a line is code for Markdown. A paper's source often
+ * is, so what begins with `\begin{align}` is a formula there, too.
  */
 import { tags } from '@lezer/highlight'
-import type {
-  BlockContext,
-  InlineContext,
-  Line,
-  MarkdownConfig,
-} from '@lezer/markdown'
+import type { InlineContext, MarkdownConfig } from '@lezer/markdown'
+import { blockMath, fresh } from './block-math'
+import { bracketsAt } from './is-formula'
 
 const DOLLAR = 36
 const BACKSLASH = 92
 const OPEN = 91 // [
+const ROUND = 40 // (
 
 const isSpace = (code: number) => code === 32 || code === 9 || code === 10
 const isDigit = (code: number) => code >= 48 && code <= 57
@@ -37,6 +42,7 @@ function closingDollar(cx: InlineContext, start: number, size: number): number {
     if (code === 10) break
     if (code === BACKSLASH) {
       pos++
+      if (cx.char(pos) === 10) break // the line ends with it
       if (cx.char(pos) === DOLLAR && !isDigit(cx.char(pos + 1))) escaped = pos
     } else if (code === DOLLAR) {
       if (size === 2) return cx.char(pos + 1) === DOLLAR ? pos : -1
@@ -67,6 +73,37 @@ function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
   )
 }
 
+/**
+ * `\(a\)`, and `\[ a = b \]` within a line. One with a command that only the
+ * note can know is a `MaybeMath`: a text as well, until it is drawn.
+ */
+function parseTexMath(cx: InlineContext, next: number, pos: number): number {
+  if (next !== BACKSLASH) return -1
+  const open = cx.char(pos + 1)
+  if (open !== ROUND && open !== OPEN) return -1
+  const start = Math.max(cx.offset, pos - 2)
+  const found = bracketsAt(cx.slice(start, cx.end), pos - start)
+  if (!found || found.reading === 'text') return -1
+  const end = pos + found.length
+  if (found.reading === 'maybe') {
+    const inner = cx.parser.parseInline(cx.slice(pos + 2, end - 2), pos + 2)
+    return cx.addElement(
+      cx.elt('MaybeMath', pos, end, [
+        cx.elt('Escape', pos, pos + 2),
+        ...inner,
+        cx.elt('Escape', end - 2, end),
+      ])
+    )
+  }
+  const mark = open === OPEN ? 'MathMark' : 'TexMark'
+  return cx.addElement(
+    cx.elt('InlineMath', pos, end, [
+      cx.elt(mark, pos, pos + 2),
+      cx.elt(mark, end - 2, end),
+    ])
+  )
+}
+
 function parseWikiLink(cx: InlineContext, next: number, pos: number): number {
   if (next !== OPEN || cx.char(pos + 1) !== OPEN) return -1
   const end = /^\[\[[^[\]\n]+\]\]/.exec(cx.slice(pos, cx.end))?.[0].length
@@ -79,58 +116,28 @@ function parseWikiLink(cx: InlineContext, next: number, pos: number): number {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Blocks
-
-/** `$$` alone, `$$ a`, or `$$ a $$`; not `$$a$$ and more text`. */
-function startsBlock(line: Line): boolean {
-  const text = line.text.slice(line.pos).trimEnd()
-  if (!text.startsWith('$$')) return false
-  const close = text.indexOf('$$', 2)
-  return close < 0 || (close > 2 && close === text.length - 2)
-}
-
-function parseBlockMath(cx: BlockContext, line: Line): boolean {
-  if (!startsBlock(line)) return false
-  const from = cx.lineStart + line.pos
-  const marks = [cx.elt('MathMark', from, from + 2)]
-  // Less than this, and the quote or list around the block has ended.
-  const base = line.basePos
-  let end = line.text.trimEnd().length
-  let closed = end - line.pos > 2 && line.text.slice(0, end).endsWith('$$')
-  let last = cx.lineStart + line.text.length
-  while (!closed && cx.nextLine()) {
-    if (line.basePos < base && line.text.trim() !== '') break
-    end = line.text.trimEnd().length
-    closed = line.text.slice(line.basePos, end).endsWith('$$')
-    last = cx.lineStart + (closed ? end : line.text.length)
-  }
-  if (closed) {
-    marks.push(cx.elt('MathMark', cx.lineStart + end - 2, cx.lineStart + end))
-    last = cx.lineStart + end
-    cx.nextLine()
-  }
-  cx.addElement(cx.elt('BlockMath', from, last, marks))
-  return true
-}
-
 export const mathSyntax: MarkdownConfig = {
   defineNodes: [
     { name: 'InlineMath', style: tags.special(tags.string) },
+    { name: 'MaybeMath' },
     { name: 'BlockMath', block: true, style: tags.special(tags.string) },
+    // A `\begin{align}` without its `\end`.
+    { name: 'OpenMath', block: true, style: tags.special(tags.string) },
+    {
+      name: 'MathDefinitions',
+      block: true,
+      style: tags.special(tags.string),
+    },
     { name: 'MathMark', style: tags.processingInstruction },
+    { name: 'TexMark', style: tags.processingInstruction },
+    { name: 'EquationLabel' },
     { name: 'WikiLink' },
   ],
   parseInline: [
+    { name: 'TexMath', parse: parseTexMath, before: 'Escape' },
     { name: 'InlineMath', parse: parseInlineMath, before: 'Emphasis' },
     { name: 'WikiLink', parse: parseWikiLink, before: 'Link' },
   ],
-  parseBlock: [
-    {
-      name: 'BlockMath',
-      parse: parseBlockMath,
-      endLeaf: (_, line) => startsBlock(line),
-      before: 'FencedCode',
-    },
-  ],
+  parseBlock: [blockMath],
+  wrap: fresh,
 }

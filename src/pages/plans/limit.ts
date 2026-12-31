@@ -18,7 +18,3 @@ export const limitText = (
 
 /** More than this a day cannot be done, whatever time is set (as in Rust). */
 export const DAY_MINUTES = 24 * 60
-
-/** Short bar labels: "45m", "3h", "40h". */
-export const shortMinutes = (minutes: number): string =>
-  minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`

@@ -5,7 +5,7 @@ use tauri::test::{mock_app, MockRuntime};
 use tauri::{App, Manager};
 
 use super::*;
-use crate::api::tasks::{set_task_done, undo};
+use crate::api::tasks::{set_task_done, undo_now};
 use crate::entity::submission::{AuthorPlace, PointState, Step, SubmissionDateKind, VenueKind};
 
 fn app(folder: &tempfile::TempDir) -> App<MockRuntime> {
@@ -75,14 +75,14 @@ fn every_command_answers() {
     let changed = change_submission_date(state(), form, date("Form")).unwrap();
     assert_eq!(changed.name, "Form");
     let change = delete_submission_date(state(), form).unwrap();
-    undo(state(), Some(change)).unwrap();
+    undo_now(&state(), None, Some(change)).unwrap();
     assert_eq!(get_submission(state(), id).unwrap().dates.len(), 1);
     let letter = SubmissionDateInput {
         kind: SubmissionDateKind::Revise,
         ..date("")
     };
     let sent = send_submission_date(state(), id, None, letter, step(Step::RevisionSent));
-    undo(state(), sent.unwrap().undo).unwrap();
+    undo_now(&state(), None, sent.unwrap().undo).unwrap();
     assert_eq!(get_submission(state(), id).unwrap().dates.len(), 1);
     let sent = list_submission_events(state(), id).unwrap().pop().unwrap();
     let moved = change_submission_event(state(), sent.id, "2026-01-08".into(), String::new(), None);
@@ -112,7 +112,7 @@ fn every_command_answers() {
     ];
     assert!(keep_reviews(state(), id, Vec::new(), vec![found(wrong)]).is_err());
     let change = delete_review(state(), second).unwrap();
-    undo(state(), Some(change)).unwrap();
+    undo_now(&state(), None, Some(change)).unwrap();
 
     let new = |title: &str| NewPoint {
         submission_id: id,
@@ -152,7 +152,7 @@ fn every_command_answers() {
         None
     );
     assert_eq!(delete_task_of_point(state(), b).unwrap(), None);
-    undo(state(), None).unwrap();
+    undo_now(&state(), None, None).unwrap();
     assert!(get_reviews(state(), id)
         .unwrap()
         .points
@@ -178,7 +178,7 @@ fn every_command_answers() {
     assert_eq!(take_lost_reviews(state()).unwrap(), None);
     assert!(decline_submission(state(), 9, None).is_err());
     let change = delete_submission(state(), next).unwrap();
-    undo(state(), Some(change)).unwrap();
+    undo_now(&state(), None, Some(change)).unwrap();
     assert_eq!(list_submissions(state()).unwrap().len(), 2);
     assert_eq!(
         get_submission(state(), next).unwrap().previous.unwrap().id,

@@ -31,7 +31,7 @@ import type { Project } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { ExportDialog } from '@/pages/export/ExportDialog'
 import { ProjectHealthBadge } from '@/pages/plans/ProjectHealthBadge'
-import { dateWith, daysTo, fullDate } from '@/pages/tasks/dates'
+import { dateInText, daysTo, fullDate } from '@/pages/tasks/dates'
 import { useUIStore } from '@/store/ui-store'
 import { ProjectPaper } from '@/pages/submissions/around/ProjectPaper'
 import { useIsSent } from '@/pages/submissions/around/use-is-sent'
@@ -67,7 +67,7 @@ export function ProjectHeader({ project }: { project: Project }) {
         </h1>
         <Segmented
           value={view}
-          options={(['list', 'board'] as const).map(v => ({
+          options={(['list', 'board', 'gantt'] as const).map(v => ({
             value: v,
             label: t(`projects.${v}View`),
           }))}
@@ -171,7 +171,10 @@ function Deadline({ project }: { project: Project }) {
       {...tip(fullDate(project.deadline))}
       className={cn('tabular-nums', days < 0 && !isMet && 'text-destructive')}
     >
-      {inRow(dateWith(t, 'due', project.deadline, today), left)}
+      {inRow(
+        t('projects.due', { date: dateInText(project.deadline, today) }),
+        left
+      )}
     </span>
   )
 }

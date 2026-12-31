@@ -4,10 +4,10 @@
  * the month view shows whole weeks (days of the neighbouring months too).
  */
 import i18n from '@/i18n/config'
-import { monthName } from '@/lib/day-label'
+import { monthName, isYearFirst } from '@/lib/day-label'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
 
-export type CalendarMode = 'weeks' | 'month' | 'week'
+export type CalendarMode = 'weeks' | 'month' | 'week' | 'gantt'
 
 const ROLLING_WEEKS = 5
 
@@ -25,6 +25,7 @@ export function calendarRange(
   mode: CalendarMode,
   anchor: string
 ): CalendarRange {
+  if (mode === 'gantt') return calendarRange('month', anchor)
   const day = parseDate(anchor)
   let first: Date
   let last: Date
@@ -55,7 +56,7 @@ export function shiftAnchor(
 ): string {
   const day = parseDate(anchor)
   return formatDate(
-    mode === 'month'
+    mode === 'month' || mode === 'gantt'
       ? new Date(day.getFullYear(), day.getMonth() + step, 1)
       : addDays(day, 7 * step)
   )
@@ -64,6 +65,7 @@ export function shiftAnchor(
 /** The months on screen: "December 2026", and short where there are two:
  *  "Nov to Dec 2026", "Dec 2026 to Jan 2027". */
 export function rangeTitle(mode: CalendarMode, anchor: string): string {
+  if (mode === 'gantt') return i18n.t('calendar.mode.gantt')
   if (mode === 'month') return monthName(parseDate(anchor), 'long', true)
   const range = calendarRange(mode, anchor)
   const from = parseDate(range.from)
@@ -72,8 +74,8 @@ export function rangeTitle(mode: CalendarMode, anchor: string): string {
   if (isOneYear && from.getMonth() === to.getMonth())
     return monthName(to, 'long', true)
   return i18n.t('date.range', {
-    from: monthName(from, 'short', !isOneYear),
-    to: monthName(to, 'short', true),
+    from: monthName(from, 'short', !isOneYear || isYearFirst()),
+    to: monthName(to, 'short', !(isOneYear && isYearFirst())),
   })
 }
 

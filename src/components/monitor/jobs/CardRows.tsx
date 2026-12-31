@@ -23,6 +23,7 @@ import { useSilence } from '../silence-text'
 import { TryAgain } from '../TryAgain'
 import { useMachineLabel } from '../useMachineLabel'
 import { ME, UNKNOWN, type Card, type CardState } from './facts'
+import { inRow, together } from '@/i18n/words'
 
 const LOOK: Record<CardState, string> = {
   mine: 'border-transparent bg-mine text-mine-foreground',
@@ -54,7 +55,7 @@ function CardBlock({
   return (
     <button
       type="button"
-      aria-label={`${gpuTitle(gpu)}, ${t(`monitor.jobs.state.${state}`)}`}
+      aria-label={inRow(gpuTitle(gpu), t(`monitor.jobs.state.${state}`))}
       data-no-tip // the card says it all
       {...props}
       className={cn(
@@ -229,7 +230,7 @@ export function CardRows({
           <div>
             {!row.answered && (
               <p className="py-1 text-xs text-[var(--m-muted)]">
-                {!shared && why(row)} {since(row)}
+                {together(!shared && why(row), since(row))}
               </p>
             )}
             <div className={cn(!row.answered && 'grayscale')}>

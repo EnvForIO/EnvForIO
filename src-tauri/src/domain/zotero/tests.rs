@@ -38,6 +38,7 @@ fn reads_a_journal_article() {
     let item = items(&json).unwrap().remove(0);
     assert_eq!(item.meta.title, "Growth of A. thaliana where CO2 < 400");
     assert_eq!(item.meta.authors, ["Ada Lovelace", "The Leaf Team"]);
+    assert_eq!(item.meta.whole_names, ["The Leaf Team"]);
     assert_eq!(
         (item.meta.year, item.meta.kind.as_str()),
         (Some(2021), "article")

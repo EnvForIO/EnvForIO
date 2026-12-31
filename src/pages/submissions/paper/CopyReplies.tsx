@@ -24,6 +24,7 @@ import {
 } from './replies'
 import { copyBoth, toHtml } from './rich-copy'
 import type { Round } from './rounds'
+import { together } from '@/i18n/words'
 
 const ALL = 'all'
 
@@ -96,10 +97,11 @@ export function CopyReplies({ round, all }: { round: Round; all: Reviews }) {
         <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">
           {groups.length === 0
             ? t('submissions.review.noReplies')
-            : t('submissions.review.copyHint')}
-          {groups.length > 0 && without > 0 && (
-            <> {t('submissions.review.without', { count: without })}</>
-          )}
+            : together(
+                t('submissions.review.copyHint'),
+                without > 0 &&
+                  t('submissions.review.without', { count: without })
+              )}
         </p>
         <span role="status" className="sr-only">
           {copied !== null && t('copy.done')}

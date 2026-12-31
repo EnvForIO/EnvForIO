@@ -1,0 +1,69 @@
+[
+  {
+    "text": "So it is [@rivera2025silence].",
+    "cites": ["[@rivera2025silence]"],
+    "keys": ["rivera2025silence"]
+  },
+  { "text": "[@a; @b, p. 4]", "cites": ["[@a; @b, p. 4]"], "keys": ["a", "b"] },
+  {
+    "text": "[see @a, pp. 3-5; also -@b]",
+    "cites": ["[see @a, pp. 3-5; also -@b]"],
+    "keys": ["a", "b"]
+  },
+  { "text": "[-@a] said", "cites": ["[-@a]"], "keys": ["a"] },
+  {
+    "text": "As @a2020 [p. 4] says",
+    "cites": ["@a2020 [p. 4]"],
+    "keys": ["a2020"]
+  },
+  {
+    "text": "As @a2020, @b2021. Then",
+    "cites": ["@a2020", "@b2021"],
+    "keys": ["a2020", "b2021"]
+  },
+  {
+    "text": "In @eq:limit and [@eq:limit]",
+    "cites": ["@eq:limit", "[@eq:limit]"],
+    "keys": ["eq:limit", "eq:limit"]
+  },
+  {
+    "text": "正如@chen2023指出，见[@陈2023多智能体]。",
+    "cites": ["@chen2023", "[@陈2023多智能体]"],
+    "keys": ["chen2023", "陈2023多智能体"]
+  },
+  {
+    "text": "[@{odd..key}] and @{x--y}",
+    "cites": ["[@{odd..key}]", "@{x--y}"],
+    "keys": ["odd..key", "x--y"]
+  },
+  { "text": "write to bob@lab.org or a.b@c2020", "cites": [], "keys": [] },
+  { "text": "[bob@lab.org]", "cites": [], "keys": [] },
+  { "text": "`[@code]` and $x_{@a}$ and [[note @a]]", "cites": [], "keys": [] },
+  {
+    "text": "[by @a](https://a.b) and https://a.b/@user2020 and <https://a.b/?q=@c>",
+    "cites": [],
+    "keys": []
+  },
+  { "text": "\\@a2020 and @ alone and a@", "cites": [], "keys": [] },
+  { "text": "[@a and more; nothing here]", "cites": ["@a"], "keys": ["a"] },
+  { "text": "- [ ] text @2027-01-03", "cites": [], "keys": [] },
+  {
+    "text": "[@2027-01-03] @{2027-01-03} -@2027-1-3",
+    "cites": [],
+    "keys": []
+  },
+  { "text": "[@a; @2027-01-03]", "cites": ["@a"], "keys": ["a"] },
+  {
+    "text": "@2027-01-03b and @li2027-01-03",
+    "cites": ["@2027-01-03b", "@li2027-01-03"],
+    "keys": ["2027-01-03b", "li2027-01-03"]
+  },
+  { "text": "- [ ] ask @a2020", "cites": ["@a2020"], "keys": ["a2020"] },
+  { "text": "@a2020 [web](x.md)", "cites": ["@a2020"], "keys": ["a2020"] },
+  {
+    "text": "**[@a]** and ==@b2020==",
+    "cites": ["[@a]", "@b2020"],
+    "keys": ["a", "b2020"]
+  },
+  { "text": "```\n[@a]\n```\n\n[@b]", "cites": ["[@b]"], "keys": ["b"] }
+]

@@ -23,6 +23,8 @@ export default defineConfig({
     // runs out of time goes on by itself and spoils those after it.
     testTimeout: 20_000,
     setupFiles: ['./src/test/setup.ts'],
+    // Style sheets are left out, but for a test that reads one as text.
+    css: { include: [/\.css\?raw$/] },
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     exclude: [
       'node_modules',

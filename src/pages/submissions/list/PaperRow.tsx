@@ -111,11 +111,12 @@ export function PaperRow({
           {by === 'venue' ? s.publisher || s.venue : s.venue}
           {s.number !== '' && (
             <span className="@min-[63rem]:hidden">
-              , {t('submissions.list.no', { number: s.number })}
+              {t('list.separator')}
+              {t('submissions.list.no', { number: s.number })}
             </span>
           )}
           <span className="@min-[53rem]:hidden">
-            ,{' '}
+            {t('list.separator')}
             {t('submissions.list.sent', {
               day: dayInText(s.submittedOn, today),
             })}

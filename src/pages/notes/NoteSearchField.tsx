@@ -5,7 +5,7 @@ import { SearchIcon } from 'lucide-react'
 import { XIcon } from '@/components/marks'
 import { isEnter } from '@/lib/keys'
 import { IconButton } from '@/components/IconButton'
-import { RESULTS_ID } from './NoteSearchResults'
+import { RESULTS_ID } from './walk-results'
 
 function toFirstResult(open: boolean): void {
   const first = document.querySelector<HTMLElement>(`#${RESULTS_ID} button`)

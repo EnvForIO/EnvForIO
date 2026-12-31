@@ -266,6 +266,7 @@ async function openHistory() {
       now: {} as never,
       sameAsNow: null,
       problem: null,
+      isOn: true,
     })
   )
   useUIStore.getState().setNotePath('a/x.md')
@@ -277,7 +278,8 @@ async function openHistory() {
   })
   return { text, list }
 }
-const history = () => screen.queryByRole('complementary')
+const history = () =>
+  screen.queryByRole('complementary', { name: 'Version history' })
 
 it('shows the versions over all notes, which stay as they are', async () => {
   const { text, list } = await openHistory()

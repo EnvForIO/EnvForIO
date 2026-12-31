@@ -12,7 +12,7 @@ export function SettingsField({
 }: {
   label: string
   children: ReactNode
-  description?: string
+  description?: ReactNode
 }) {
   return (
     <div

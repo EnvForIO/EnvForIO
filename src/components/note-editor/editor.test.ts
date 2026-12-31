@@ -88,6 +88,49 @@ describe('formulas', () => {
     )
   })
 
+  it('keeps the signs of a quote with Enter', () => {
+    const note = openNote('> |')
+    note.type('$$')
+    note.type('cases')
+    note.type('a')
+    note.press('Tab')
+    note.type('b')
+    note.press('Enter')
+    expect(note.read()).toBe(
+      '> $$\n> \\begin{cases}\n> a & b \\\\\n> | & \n> \\end{cases}\n> $$'
+    )
+    note.press('Enter')
+    expect(note.read()).toBe(
+      '> $$\n> \\begin{cases}\n> a & b\n> \\end{cases}|\n> $$'
+    )
+  })
+
+  it('adds no end that is there, and none in code', () => {
+    const other = openNote('|\na\n\\end{align}')
+    other.type('\\begin{align}')
+    expect(other.read()).toBe('\\begin{align}|\na\n\\end{align}')
+    const code = openNote('```\n|\n```')
+    code.type('\\begin{align}')
+    expect(code.read()).toBe('```\n\\begin{align}|\n```')
+  })
+
+  it('leaves words and comments in a formula alone', () => {
+    for (const text of [
+      '\\begin{align}\na % sum of alpha -> int\n\\end{align}',
+      '\\begin{align}\n\\intertext{for all sum, int}\n\\end{align}',
+      '\\begin{subequations}\nthe sum of (all) int -> x_ij\n\\end{subequations}',
+    ]) {
+      const note = openNote('|')
+      const [first = '', ...rest] = text.split('\n')
+      note.type(first)
+      for (const line of rest) {
+        note.press('Enter')
+        note.type(line)
+      }
+      expect(note.read()).toBe(`${text}|`)
+    }
+  })
+
   it('matches brackets, steps over them and deletes pairs', () => {
     const note = openNote('$a|$')
     note.type('(b)')
@@ -158,7 +201,7 @@ describe('pictures from the web', () => {
 it('follows a link in a drawn table', () => {
   const openLink = vi.fn()
   openNote('text|\n\n a | b \n---|---\n [[Method]] | c ', { openLink })
-  const link = document.querySelector('.note-table .note-link')
+  const link = document.querySelector('.note-cells .note-link')
   for (const type of ['mousedown', 'click'])
     link?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
   expect(openLink).toHaveBeenCalledWith(

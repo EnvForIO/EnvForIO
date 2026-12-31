@@ -1,0 +1,102 @@
+[
+  {
+    "text": "# Plan\n\ntext\n\n## Method ##\n\n### Loss\n\n## Data\n### Loss\n\n#No heading\n    # code\n",
+    "headings": ["# Plan", "## Method", "### Loss", "## Data", "### Loss"],
+    "found": [
+      ["method", 1],
+      [" Method ", 1],
+      ["Loss", 2],
+      ["Method#Loss", 2],
+      ["Data#Loss", 4],
+      ["Plan#Data#Loss", 4],
+      ["Plan#Loss", 2],
+      ["Gone#Data", 3],
+      ["Gone#Loss", null],
+      ["Gone", null],
+      ["#", null],
+      ["", null]
+    ],
+    "links": ["Plan", "Method", "Loss", "Data", "Data#Loss"]
+  },
+  {
+    "text": "---\n# not: a heading\ntitle: x\n---\n```\n# code\n```\n\n$$\n# x\n$$\n\n<!--\n# hidden\n-->\n\nUnder\n===\n\n> ## Quoted\n\n- # In a list\n",
+    "headings": ["## Quoted", "# In a list"],
+    "found": [["Under", null]],
+    "links": ["Quoted", "In a list"]
+  },
+  {
+    "text": "## p(a|b), what is it?\n## C#\n## The [draft]\n## Loss $L_1 \\le x^2$ and `code`\n## As in [@he2016deep, p. 4]\n## It costs $5\n## 数据集：划分\n## Café au lait\n## See [[Other#Part|that]]\n## **Bold** words",
+    "headings": [
+      "## p(a|b), what is it?",
+      "## C#",
+      "## The [draft]",
+      "## Loss $L_1 \\le x^2$ and `code`",
+      "## As in [@he2016deep, p. 4]",
+      "## It costs $5",
+      "## 数据集：划分",
+      "## Café au lait",
+      "## See [[Other#Part|that]]",
+      "## **Bold** words"
+    ],
+    "found": [
+      ["p(a b), what is it?", 0],
+      ["p a b what is it", 0],
+      ["C#", 1],
+      ["C", 1],
+      ["The draft", 2],
+      ["Loss $L_1 \\le x^2$ and `code`", 3],
+      ["数据集：划分", 6],
+      ["café au lait", 7],
+      ["See Other Part that", 8],
+      ["Bold words", 9],
+      ["bold-words", 9],
+      ["the-draft", 2],
+      ["See that", 8]
+    ],
+    "links": [
+      "p(a b), what is it?",
+      "C",
+      "The draft",
+      "Loss $L_1 le x 2$ and code",
+      "As in @he2016deep, p. 4",
+      "It costs 5",
+      "数据集：划分",
+      "Café au lait",
+      "See that",
+      "Bold words"
+    ]
+  },
+  {
+    "text": "# C++\n# C\n# Same\n# Same\n# ###\n# |\n#\n# Of $a*b*c$\n",
+    "headings": ["# C++", "# C", "# Same", "# Same", "# |", "# Of $a*b*c$"],
+    "found": [
+      ["C++", 0],
+      ["C", 1],
+      ["c#", 0],
+      ["Same", 2]
+    ],
+    "links": ["C++", "C", "Same", null, null, "Of $a*b*c$"]
+  },
+  {
+    "text": "## [Data](a.md) $x_1$ snake_case *b*[^1]\n## 1. ==Mark== ~~out~~ \\*x\n## A **b*** c & d\n## _all_ `x_y`",
+    "headings": [
+      "## [Data](a.md) $x_1$ snake_case *b*[^1]",
+      "## 1. ==Mark== ~~out~~ \\*x",
+      "## A **b*** c & d",
+      "## _all_ `x_y`"
+    ],
+    "found": [
+      ["Data $x_1$ snake_case b", 0],
+      ["data a md x_1 snake_case b 1", 0],
+      ["1. Mark out x", 1],
+      ["A b c d", 2],
+      ["all x_y", 3]
+    ],
+    "links": [
+      "Data $x_1$ snake_case b",
+      "1. Mark out *x",
+      "A b* c & d",
+      "all x_y"
+    ]
+  }
+]

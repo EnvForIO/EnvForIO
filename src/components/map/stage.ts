@@ -6,6 +6,7 @@
  * of a second), force-graph (a dot is dragged after 5 px, and the motion
  * runs only as long as needed) and sigma.js (a pan runs on a little).
  */
+import { LOOK_ATTRIBUTES } from '@/lib/palette'
 import {
   isOutside,
   noCaptions,
@@ -335,7 +336,7 @@ export function createStage(
   )
   for (const query of contrast) query.addEventListener('change', readAgain)
   const themes = new MutationObserver(readAgain)
-  themes.observe(document.documentElement, { attributeFilter: ['class'] })
+  themes.observe(document.documentElement, { attributeFilter: LOOK_ATTRIBUTES })
   canvas.style.cursor = 'grab'
   canvas.addEventListener('pointerdown', onDown)
   canvas.addEventListener('pointermove', onMove)

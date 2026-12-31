@@ -4,6 +4,7 @@
 //!
 //! - links to files that are not notes (images, PDFs) are left out
 //! - so are links to an idea, paper, project or run that was deleted
+//! - so are templates: what is in them is said of notes to come
 //! - a note that is not there yet is one dot, whoever links to it
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -14,6 +15,7 @@ use super::query::missing;
 use super::{refs, Notes};
 use crate::domain::notes::links::{Kind, Link};
 use crate::domain::notes::places::folded;
+use crate::domain::notes::templates::is_template;
 use crate::domain::notes::{note_name, without_md};
 use crate::entity::note::{GraphNode, LinkTarget, NotesGraph};
 use crate::errors::AppResult;
@@ -41,6 +43,7 @@ fn note_meant(link: &Link) -> Option<&str> {
         (Some(name), _) => name,
         (None, Kind::Wiki) => &link.target,
         (None, Kind::Markdown { .. }) => return None, // a folder, a file
+        (None, Kind::Cite) => return None,
     };
     let ending = name.rsplit_once('.').map(|(_, end)| end.to_lowercase());
     let is_file = ending.is_some_and(|end| FILES.split(' ').any(|file| file == end));
@@ -57,11 +60,14 @@ impl Notes {
             };
         };
         let places = folder.places();
-        let at: HashMap<&str, usize> = folder.notes.keys().map(String::as_str).zip(0..).collect();
+        let notes = || folder.notes.iter().filter(|(path, _)| !is_template(path));
+        let at: HashMap<&str, usize> = notes().map(|(path, _)| path.as_str()).zip(0..).collect();
         let mut links = Vec::new();
-        for (i, (from, entry)) in folder.notes.iter().enumerate() {
+        for (i, (from, entry)) in notes().enumerate() {
             for link in entry.body.iter().flat_map(|body| &body.links) {
-                if link.kind == Kind::Wiki && refs::is_reference(&link.target) {
+                if link.kind == Kind::Cite {
+                    links.push((i, Goal::Reference(refs::cited(&link.target))));
+                } else if link.kind == Kind::Wiki && refs::is_reference(&link.target) {
                     links.push((i, Goal::Reference(link.target.clone())));
                 } else if let Some(path) = places.resolve(from, link) {
                     // Else a file that is there.
@@ -74,7 +80,7 @@ impl Notes {
             }
         }
         Web {
-            notes: folder.notes.keys().cloned().collect(),
+            notes: notes().map(|(path, _)| path.clone()).collect(),
             links,
         }
     }

@@ -5,6 +5,8 @@ it.each([
   ['# Message budgets\n\nA fixed channel', true],
   ['\n\n# message  budgets #\n', true],
   ['---\ntags: [a]\n---\n# Message budgets', true],
+  ['--- \ntags: [a]\n---\n# Message budgets', true],
+  ['---\nA few words.\n---\n# Message budgets', false],
   ['Message budgets\n===\ntext', true],
   ['## Message budgets', true],
   ['# Budgets\n\n# Message budgets', false],

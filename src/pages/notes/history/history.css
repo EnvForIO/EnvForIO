@@ -28,7 +28,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
   padding: 0 0.5rem 1.5rem;
 }
 @keyframes history-in {
@@ -93,7 +92,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
   padding-block: 1.25rem 4rem;
 }
 

@@ -38,7 +38,14 @@ export function BarChart({
 
   return (
     <div className="relative">
-      <div className={cn('flex', bars.length > 14 ? 'gap-1' : 'gap-2')}>
+      {/* The values may be wider than their columns, but not widen the page:
+          "12时" on each day of a month. */}
+      <div
+        className={cn(
+          'flex contain-inline-size',
+          bars.length > 14 ? 'gap-1' : 'gap-2'
+        )}
+      >
         {bars.map((bar, i) => (
           <div
             key={bar.key}

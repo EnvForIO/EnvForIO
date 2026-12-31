@@ -6,7 +6,9 @@ import { undo } from '@codemirror/commands'
 import { EditorView, runScopeHandlers } from '@codemirror/view'
 import { afterEach } from 'vitest'
 import type { NoteEditorProps } from './host'
+import { inPlace } from './properties/steps'
 import { createState } from './setup'
+import './test-parser'
 
 // jsdom does no layout, and CodeMirror measures its text.
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
@@ -29,7 +31,12 @@ export function openNote(text: string, props: Partial<NoteEditorProps> = {}) {
   }
   const view = new EditorView({
     parent: document.body,
-    state: createState(at < 0 ? text : text.replace('|', ''), () => host),
+    dispatchTransactions: (transactions, view) =>
+      view.update(inPlace(transactions)),
+    state: createState(
+      at < 0 ? text : text.slice(0, at) + text.slice(at + 1),
+      () => host
+    ),
   })
   open.push(view)
   view.dispatch({ selection: { anchor: Math.max(at, 0) } })

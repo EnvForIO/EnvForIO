@@ -13,6 +13,13 @@ import {
   placeholder,
 } from '@codemirror/view'
 import i18n from '@/i18n/config'
+import { citing } from './cite'
+import { diagrams } from './diagrams'
+import { templateFields } from './fields'
+import { find } from './find'
+import { folding } from './folding'
+import { footnotes } from './footnotes'
+import { headings } from './headings'
 import { hostFacet, type NoteEditorProps } from './host'
 import { linkSuggestions } from './link-suggestions'
 import { links } from './links'
@@ -23,10 +30,17 @@ import { mathInput } from './math/input'
 import { formulaTooltip } from './math/tooltip'
 import { imagePasting } from './paste/images'
 import { htmlPasting } from './paste/html'
+import { outline } from './outline/watch'
 import { activeRanges } from './preview/active'
 import { blockPreview } from './preview/blocks'
 import { inlinePreview } from './preview/inline'
 import { roomBelow } from './preview/steady'
+import { properties } from './properties'
+import { selectKeys } from './select-tools/change'
+import { tableEditing } from './table'
+import { tags } from './tags'
+import { wordCount } from './words/watch'
+import { todos } from './todos'
 
 /** A Windows file keeps its line ends; CodeMirror itself only knows \n. */
 function lineEnd(text: string): string {
@@ -65,18 +79,32 @@ export function createState(
       dropCursor(),
       EditorView.lineWrapping,
       noteLanguage,
+      folding, // before what draws the text: it hides that, too
       syntaxHighlighting(noteHighlight),
       activeRanges,
       inlinePreview,
       blockPreview,
       roomBelow,
+      properties,
       links,
+      tags,
+      footnotes,
+      diagrams,
       linkSuggestions,
+      templateFields,
+      headings,
+      citing(getHost().keepsPlace ?? false),
       // Before the general keys: Tab and Enter mean more inside a formula.
       Prec.high(mathInput),
+      Prec.high(tableEditing),
+      todos,
+      selectKeys,
       formulaTooltip,
       imagePasting,
       htmlPasting,
+      find, // behind the previews and the lists of suggestions
+      outline,
+      wordCount,
       keymap.of([...listKeys, ...historyKeymap, ...defaultKeymap]),
     ],
   })

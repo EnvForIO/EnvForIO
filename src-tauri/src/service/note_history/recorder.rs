@@ -2,11 +2,19 @@
 //! changed for a while, one when somebody else goes on with it, and the text
 //! from before its first change. Knows no disk: it only says what to store,
 //! in order.
+//!
+//! When two programs take turns at a note, each second perhaps, only one
+//! version a minute is made of that. The others wait, but only as long as
+//! what they say is in the text that comes next or in a version already.
+//!
+//! Turned off, it still follows the notes, so that the versions that are there
+//! go along with a rename, but makes none.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::domain::notes::holds::holds;
 use crate::domain::notes::is_within;
 use crate::entity::note_history::VersionBy;
 use crate::service::notes::heard::{By, Event, Seen};
@@ -14,11 +22,16 @@ use crate::service::notes::Body;
 
 const PAUSE: i64 = 60_000; // ms without a change
 const AT_LATEST: i64 = 600_000; // ms while typing on
+const TURNS_APART: i64 = 60_000; // ms between versions of a note with two writers
+const MOST_REMEMBERED: usize = 8; // of those, to look for the words of others
 
 /// Something to store, for the notes folder `root`.
 pub struct Job {
     pub root: Arc<str>,
     pub what: What,
+    /// Else only what became of the notes is put down: of a text no more than
+    /// a hash, to know the note again after a rename.
+    pub adds: bool,
 }
 
 pub enum What {
@@ -52,11 +65,13 @@ pub enum What {
         at: i64, // when it was seen
         by: VersionBy,
     },
-    /// The first look at a folder: all notes in it, by path. Without a text
-    /// where that is not known, or known better already.
+    /// All notes in a folder, by path: the first look at it, or versions are
+    /// made again. Without a text where that is not known, or known better
+    /// already. What is not in a version yet became so `by` this.
     Opened {
         notes: Vec<Found>,
         at: i64,
+        by: VersionBy,
     },
 }
 
@@ -71,6 +86,10 @@ struct Note {
     modified: i64, // Unix ms
     change: Option<Change>,
     is_version: bool, // `body` was made one
+    /// When a version was last made because another one took over, and the
+    /// texts of the last few of those.
+    turned_at: Option<i64>,
+    turns: Vec<Arc<Body>>,
 }
 
 /// The text of the note is not in a version yet.
@@ -78,10 +97,15 @@ struct Change {
     by: By,
     first: i64,
     last: i64,
+    is_shared: bool, // others wrote in it, too, and no version was made
+    /// Of the other one's, and in no version: gone with the next change that
+    /// does not have it any more.
+    owes: Option<Arc<Body>>,
 }
 
 #[derive(Default)]
 pub struct Recorder {
+    pub is_off: bool,
     root: Option<Arc<str>>,
     is_looked: bool, // at all of `root`
     notes: HashMap<String, Note>,
@@ -114,8 +138,41 @@ impl Recorder {
     }
 
     fn job(&mut self, what: What) {
+        if self.is_off && matches!(what, What::Saved { .. }) {
+            return;
+        }
         let root = self.root.clone().expect("a folder is open");
-        self.jobs.push(Job { root, what });
+        let adds = !self.is_off;
+        self.jobs.push(Job { root, what, adds });
+    }
+
+    /// Off: what was written up to now still becomes versions. On again: so
+    /// does what the notes with a history have now, whoever wrote it.
+    pub fn turn(&mut self, on: bool, now: i64) {
+        if on != self.is_off {
+            return;
+        }
+        if !on {
+            self.finish_all();
+            self.is_off = true;
+            return;
+        }
+        self.is_off = false;
+        for note in self.notes.values_mut() {
+            note.change = None;
+        }
+        self.forget_versions();
+        if !self.is_looked {
+            return; // the first look does it
+        }
+        let notes = self.notes.iter().map(|(path, note)| Found {
+            path: path.clone(),
+            body: note.body.clone(),
+            modified: note.modified,
+        });
+        let notes = notes.collect();
+        let by = VersionBy::WhileOff;
+        self.job(What::Opened { notes, at: now, by });
     }
 
     pub fn hear(&mut self, root: &str, event: Event, now: i64) {
@@ -124,6 +181,7 @@ impl Recorder {
             *self = Self {
                 root: Some(root.into()),
                 jobs: std::mem::take(&mut self.jobs),
+                is_off: self.is_off,
                 ..Self::default()
             };
         }
@@ -158,6 +216,8 @@ impl Recorder {
             modified,
             change: None,
             is_version: false,
+            turned_at: None,
+            turns: Vec::new(),
         };
         self.notes.insert(path, note);
     }
@@ -209,7 +269,8 @@ impl Recorder {
                     self.know(note.path.clone(), note.body.clone(), modified);
                 }
             }
-            self.job(What::Opened { notes, at: now });
+            let by = VersionBy::WhileClosed;
+            self.job(What::Opened { notes, at: now, by });
         }
 
         // Those that are gone first: a new one may be one of them.
@@ -251,15 +312,23 @@ impl Recorder {
         let is_same = |known: &Arc<Body>| known.text == body.text;
         if !note.body.as_ref().is_some_and(is_same) {
             match &note.change {
-                // The same one goes on.
-                Some(change) if change.by == by => {}
-                _ => self.finish(path),
+                // The same one goes on, but not over words of the other one.
+                Some(change) if change.by == by => {
+                    let is_held = |owed: &Arc<Body>| holds(&body.text, &owed.text);
+                    if !change.owes.as_ref().is_none_or(is_held) {
+                        self.finish_turn(path, now);
+                    }
+                }
+                Some(_) => self.take_turns(path, &body, by, now),
+                None => self.finish(path),
             }
             let note = self.notes.get_mut(path).expect("looked up above");
             let change = note.change.get_or_insert(Change {
                 by,
                 first: now,
                 last: now,
+                is_shared: false,
+                owes: None,
             });
             change.last = now;
             note.is_version = false;
@@ -277,6 +346,39 @@ impl Recorder {
         }
     }
 
+    /// Somebody else goes on with `next`: what was there becomes a version,
+    /// unless the last one of that kind was just made and nothing is lost.
+    fn take_turns(&mut self, path: &str, next: &Body, by: By, now: i64) {
+        let Some(note) = self.notes.get_mut(path) else {
+            return;
+        };
+        let (Some(change), Some(body)) = (&mut note.change, &note.body) else {
+            return self.finish(path);
+        };
+        let is_soon = |at: i64| (0..TURNS_APART).contains(&(now - at));
+        if note.turned_at.is_some_and(is_soon) {
+            let is_kept = note.turns.iter().any(|kept| holds(&kept.text, &body.text));
+            if is_kept || holds(&next.text, &body.text) {
+                change.by = by;
+                change.is_shared = true;
+                change.owes = (!is_kept).then(|| body.clone());
+                return;
+            }
+        }
+        self.finish_turn(path, now);
+    }
+
+    fn finish_turn(&mut self, path: &str, now: i64) {
+        if let Some(note) = self.notes.get_mut(path) {
+            if note.turns.len() == MOST_REMEMBERED {
+                note.turns.remove(0);
+            }
+            note.turns.extend(note.body.clone());
+            note.turned_at = Some(now);
+        }
+        self.finish(path);
+    }
+
     /// Makes a version of what `path` has now, if it is not one yet. Without
     /// a change that is how the note was found.
     pub fn finish(&mut self, path: &str) {
@@ -288,6 +390,7 @@ impl Recorder {
         };
         note.is_version = true;
         let (at, by) = match note.change.take() {
+            Some(change) if change.is_shared => (change.last, VersionBy::Both),
             Some(change) if change.by == By::EnvForIO => (change.last, change.by.into()),
             Some(change) => (note.modified, change.by.into()),
             None => (note.modified, VersionBy::First),
@@ -331,6 +434,8 @@ impl Recorder {
     pub fn forget_versions(&mut self) {
         for note in self.notes.values_mut() {
             note.is_version = false;
+            note.turned_at = None;
+            note.turns.clear();
         }
     }
 

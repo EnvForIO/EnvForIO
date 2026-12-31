@@ -1,6 +1,6 @@
 /**
  * Where the reader was in each note, for as long as EnvForIO runs: how far
- * it was scrolled, and the cursor.
+ * it was scrolled, the cursor, and what was folded.
  */
 import {
   EditorSelection,
@@ -9,12 +9,14 @@ import {
   type Text,
 } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { foldAgain, foldedKeys } from './folding/folds'
 
 interface LastPlace {
   doc: Text
   selection: EditorSelection
   scroll: StateEffect<unknown>
   top: number // the first character in sight
+  folded: string[] // headings
 }
 
 const places = new Map<string, LastPlace>() // by `noteKey`
@@ -27,6 +29,7 @@ export function rememberPlace(noteKey: string, view: EditorView): void {
     selection,
     scroll: view.scrollSnapshot(),
     top: view.lineBlockAtHeight(view.scrollDOM.scrollTop).from,
+    folded: foldedKeys(view.state),
   })
 }
 
@@ -43,6 +46,7 @@ export function lastPlace(noteKey: string, state: EditorState) {
       selection: isSame
         ? last.selection
         : EditorSelection.single(Math.min(anchor, end), Math.min(head, end)),
+      effects: foldAgain(state, last.folded),
     }).state,
     scrollTo: isSame
       ? last.scroll

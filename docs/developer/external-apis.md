@@ -63,7 +63,7 @@ pub async fn download() -> AppResult<String> {
 - **Failures are a status**: Zotero being closed, switched off or too slow comes back as `ZoteroStatus.state`, not as an error.
 - **The `zotero_*` tables are a copy** that can be dropped and read again. The user's own part is in `papers`, matched through `papers.zotero_key`, then the DOI, then the arXiv id. A paper is never deleted by a sync. An item gets a row in `papers` only through `keep_zotero_item`, called before it is linked to an idea or given a status or notes.
 - **Matched papers** take all their details (title, authors, year, venue, kind, DOI, arXiv id, address, abstract) from Zotero at each refresh, so edits to them in EnvForIO do not last. What is empty in Zotero is kept. If the DOI or arXiv id belongs to another paper here, none of the details are taken.
-- **BibTeX** (`bibtex.rs`) uses the item's citation key from Zotero if it has one.
+- **BibTeX** (`bibtex.rs`) uses the key the notes cite the paper by (`service/citations`): the item's own in Zotero if it has one.
 - **Logs** hold no titles and no keys.
 - **Trying it without Zotero**: `node scripts/fake-zotero.js` serves a made-up library. Build with `--features test-zotero` and set `ENVFORIO_TEST_ZOTERO` to its address. Such a build never asks the real Zotero and opens no `zotero://` link; a normal build ignores the variable.
 

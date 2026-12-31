@@ -6,9 +6,14 @@ mod graph;
 mod hammer;
 mod harm;
 mod left;
+mod links;
 mod random;
+mod schedules;
 mod several;
 mod speed;
+mod tagged;
+mod todo_line;
+mod unaware;
 
 use std::collections::BTreeMap;
 use std::fs;

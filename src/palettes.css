@@ -1,0 +1,271 @@
+/*
+ * The other palettes: what each changes of Petrol, which is in
+ * theme-variables.css. Imported right after it, before system-settings.css.
+ * Chosen in Preferences and put on the page as data-palette (lib/theme-class.ts).
+ *
+ * Late, due soon, finished, the Monitor's levels, the maps and what the user
+ * colours are the same in all of them. palettes.test.ts works out that every
+ * text can be read, in light and dark, and that no accent looks like a warning.
+ *
+ * NOTE: every selector here counts as one class, so the order decides: light,
+ * then dark, which has to set again all that light sets. A palette that is only
+ * for dark has no first part (lib/palette.ts).
+ */
+
+/* Cobalt: a clear blue on a cool ground. */
+[data-palette='cobalt'] {
+  --frame: #eaedf2;
+  --foreground: #21252d;
+  --muted: #f2f3f6;
+  --muted-foreground: #595f6b;
+  --border: #e4e6ea;
+  --border-strong: #cdd1d9;
+  --input: #828996;
+  --primary: #2451a9;
+  --selected: #e2e7ef;
+  --selected-text: #2b3d5e;
+  --inverted: #21252d;
+  --inverted-link: #aac5f6;
+  --code-keyword: #5a43a4;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+}
+[data-palette='cobalt']:where(.dark, .dark *:not(.light)) {
+  --frame: #0f1115;
+  --background: #21252b;
+  --foreground: #e0e3e8;
+  --card: #21252b;
+  --popover: #2d323a;
+  --muted: #2b2f37;
+  --muted-foreground: #a3aab5;
+  --border: #353a42;
+  --border-strong: #484d56;
+  --input: #777d89;
+  --primary: #aac5f6;
+  --primary-foreground: #111a2c;
+  --selected: #363c47;
+  --selected-text: #dde9fd;
+  --inverted: #e0e3e8;
+  --inverted-foreground: #21252b;
+  --inverted-link: #2451a9;
+  --code-keyword: #c3baff;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+}
+
+/* Linen: ink blue on a warm ground. */
+[data-palette='linen'] {
+  --frame: #efece7;
+  --foreground: #29251d;
+  --muted: #f5f3f0;
+  --muted-foreground: #645e52;
+  --border: #e8e6e1;
+  --border-strong: #d5d1c9;
+  --input: #8f887b;
+  --primary: #1b4a76;
+  --selected: #e0e7ef;
+  --selected-text: #22405d;
+  --inverted: #29251d;
+  --inverted-link: #aacbee;
+  --code-keyword: #395595;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+}
+[data-palette='linen']:where(.dark, .dark *:not(.light)) {
+  --frame: #13110c;
+  --background: #27241d;
+  --foreground: #e5e2dd;
+  --card: #27241d;
+  --popover: #363129;
+  --muted: #332f27;
+  --muted-foreground: #aea99d;
+  --border: #3e3931;
+  --border-strong: #514c42;
+  --input: #827c70;
+  --primary: #aacbee;
+  --primary-foreground: #0c1c2c;
+  --selected: #343d47;
+  --selected-text: #d9eafc;
+  --inverted: #e5e2dd;
+  --inverted-foreground: #27241d;
+  --inverted-link: #1b4a76;
+  --code-keyword: #aec4f3;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+}
+
+/* Plum: a red violet on a rosy ground. */
+[data-palette='plum'] {
+  --frame: #efebee;
+  --foreground: #292327;
+  --muted: #f5f3f4;
+  --muted-foreground: #655c63;
+  --border: #e8e5e7;
+  --border-strong: #d5cfd3;
+  --input: #8f858d;
+  --primary: #7a2e65;
+  --selected: #ede3e9;
+  --selected-text: #533048;
+  --inverted: #292327;
+  --inverted-link: #e9b5d7;
+  --code-keyword: #85356e;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+}
+[data-palette='plum']:where(.dark, .dark *:not(.light)) {
+  --frame: #131012;
+  --background: #282326;
+  --foreground: #e6e1e4;
+  --card: #282326;
+  --popover: #363034;
+  --muted: #332d32;
+  --muted-foreground: #afa6ad;
+  --border: #3e383c;
+  --border-strong: #524a50;
+  --input: #837a81;
+  --primary: #e9b5d7;
+  --primary-foreground: #261320;
+  --selected: #44383f;
+  --selected-text: #f7e1ee;
+  --inverted: #e6e1e4;
+  --inverted-foreground: #282326;
+  --inverted-link: #7a2e65;
+  --code-keyword: #eaafd5;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+}
+
+/* Cocoa: brown on a warm, rosy ground. */
+[data-palette='cocoa'] {
+  --frame: #f0ece9;
+  --foreground: #2a2320;
+  --muted: #f5f3f2;
+  --muted-foreground: #675c58;
+  --border: #e9e5e3;
+  --border-strong: #d7cfcc;
+  --input: #928681;
+  --primary: #653c29;
+  --selected: #eee4df;
+  --selected-text: #593220;
+  --inverted: #2a2320;
+  --inverted-link: #e2b9af;
+  --code-keyword: #873f3b;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+}
+[data-palette='cocoa']:where(.dark, .dark *:not(.light)) {
+  --frame: #14100e;
+  --background: #292320;
+  --foreground: #e7e2df;
+  --card: #292320;
+  --popover: #38302d;
+  --muted: #352d2a;
+  --muted-foreground: #b1a7a2;
+  --border: #403835;
+  --border-strong: #534b47;
+  --input: #857a76;
+  --primary: #e2b9af;
+  --primary-foreground: #2a140e;
+  --selected: #463835;
+  --selected-text: #fce1db;
+  --inverted: #e7e2df;
+  --inverted-foreground: #292320;
+  --inverted-link: #653c29;
+  --code-keyword: #ecb4af;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+}
+
+/* Graphite: greys only. A link is told by its line (note-editor.css). */
+[data-palette='graphite'] {
+  --frame: #ecedee;
+  --foreground: #242527;
+  --muted: #f3f3f4;
+  --muted-foreground: #5d5f63;
+  --border: #e5e6e7;
+  --border-strong: #d0d1d3;
+  --input: #87898d;
+  --primary: #39404a;
+  --selected: #e4e7ea;
+  --selected-text: #343e4c;
+  --inverted: #242527;
+  --inverted-link: #cbd2da;
+  --code-keyword: #575372;
+  --code-string: #4b6152;
+  --code-number: #725b4b;
+  --code-function: #475e71;
+}
+[data-palette='graphite']:where(.dark, .dark *:not(.light)) {
+  --frame: #101112;
+  --background: #232426;
+  --foreground: #e2e3e4;
+  --card: #232426;
+  --popover: #303234;
+  --muted: #2e2f32;
+  --muted-foreground: #a7a9ad;
+  --border: #383a3c;
+  --border-strong: #4b4d50;
+  --input: #7b7d81;
+  --primary: #cbd2da;
+  --primary-foreground: #151b23;
+  --selected: #393c41;
+  --selected-text: #e2e9f1;
+  --inverted: #e2e3e4;
+  --inverted-foreground: #232426;
+  --inverted-link: #39404a;
+  --code-keyword: #c3c1d8;
+  --code-string: #b3cbba;
+  --code-number: #d8bfac;
+  --code-function: #b6c7d5;
+}
+
+/* Atom One Dark, for dark only: the colours of Atom's "One Dark" (MIT, see
+   THIRD_PARTY_NOTICES.md). The ground is that of its editor, the frame that of
+   its side bar, and code and fields lie deeper, as they do there. Texts of the
+   app have the brighter ink of its interface, notes and code that of its
+   editor. Three are lifted to be read on it: comments from #5c6370, red from
+   #e06c75, quiet text from #9da5b4. */
+[data-palette='onedark']:where(.dark, .dark *:not(.light)) {
+  --frame: #21252b;
+  --background: #282c34;
+  --foreground: #d7dae0;
+  --note-ink: #abb2bf;
+  --card: #282c34;
+  --popover: #2f343d;
+  --muted: #21252b;
+  --muted-foreground: #a0a8b7;
+  --neutral: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --field: color-mix(in srgb, #0d0f12 32%, transparent);
+  --border: #3b4048;
+  --border-strong: #4b5263;
+  --input: #7a828f;
+  --primary: #61afef;
+  --primary-foreground: #1b1e23;
+  --selected: #313d4f;
+  --selected-text: #dbe9f9;
+  --selected-ground: #313d4f; /* the same blue in the sidebar and in lists */
+  --inverted: #d7dae0;
+  --inverted-foreground: #282c34;
+  --inverted-link: #1d4f86;
+  --code-keyword: #c678dd;
+  --code-string: #98c379;
+  --code-number: #d19a66;
+  --code-function: #61afef;
+  --code-property: #e17078;
+  --code-type: #e5c07b;
+  --code-operator: #56b6c2;
+  --code-comment: #8c93a0;
+  /* What a search finds, in the yellow and orange of its code. */
+  --found: #ebcf93;
+  --found-now: #d19a66;
+  --found-text: #21252b;
+  --found-edge: var(--soon);
+}

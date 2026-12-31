@@ -30,6 +30,7 @@ import { NumbersFact } from './NumbersFact'
 import { ReviewText } from './ReviewText'
 import { SavedText } from './SavedText'
 import { Score } from './Scores'
+import { gap } from '@/i18n/words'
 
 export function ReviewCard({
   submissionId,
@@ -198,7 +199,8 @@ export function ReviewCard({
             text === null
               ? 'submissions.review.noText'
               : 'submissions.review.onlyScore'
-          )}{' '}
+          )}
+          {gap()}
           <button
             type="button"
             onClick={() => setIsWriting(true)}

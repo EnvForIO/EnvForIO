@@ -35,6 +35,7 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
     desktop::submissions::start(app);
     desktop::notes::start(app)?;
     desktop::note_history::start(app);
+    desktop::style::start(app)?;
     // Its commands need all that is managed above.
     let windows = app.config().app.windows.clone();
     for window in windows.iter().filter(|w| w.label == "main") {
@@ -54,7 +55,10 @@ fn start(app: &AppHandle, state: config::AppState) -> tauri::Result<()> {
             log::error!("Failed to create the Todo Duo widgets: {e}");
         }
         // Started by "Launch at login": stay in the tray instead of opening the window.
-        if tray.is_ok() && std::env::args().any(|arg| arg == desktop::tray::AUTOSTART_ARG) {
+        // Not when it was started again without the user's CSS: then the page is wanted.
+        let is_back = app.state::<service::style::OwnStyle>().is_without();
+        let is_login = std::env::args().any(|arg| arg == desktop::tray::AUTOSTART_ARG);
+        if tray.is_ok() && is_login && !is_back {
             if let Some(window) = app.get_webview_window("main") {
                 if let Err(e) = window.hide() {
                     log::warn!("Failed to start hidden: {e}");
@@ -215,6 +219,10 @@ pub fn run() {
             desktop::notes::IMAGE_SCHEME,
             desktop::notes::image,
         )
+        .register_uri_scheme_protocol(
+            desktop::diagram_frame::SCHEME,
+            desktop::diagram_frame::answer,
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
@@ -244,7 +252,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(builder.invoke_handler())
+        .invoke_handler(bindings::answer(builder.invoke_handler()))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| match &event {
@@ -318,6 +326,7 @@ pub fn run() {
 
                 desktop::notes::save_before_exit(app_handle);
                 desktop::cards::save_before_exit(app_handle);
+                desktop::style::save_before_exit(app_handle);
 
                 // Hide the quick-pane panel to prevent crashes during teardown
                 #[cfg(target_os = "macos")]

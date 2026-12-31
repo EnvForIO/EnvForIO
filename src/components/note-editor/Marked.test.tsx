@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, expect, it } from 'vitest'
 import type { PagePart } from '@/lib/tauri-bindings'
 import { MarkedNote } from './NoteEditor'
+import './test-parser'
 
 // Loading CodeMirror can take longer than a query waits.
 beforeAll(async () => {
@@ -60,4 +61,19 @@ it('marks cells, and blocks that are new as a whole', async () => {
   expect(texts(box, 'td')).toEqual(['Ours', '69.7 70.8'])
   expect(texts(box, 'td ins strong')).toEqual(['70.8'])
   expect(box.querySelector('ins.note-part-marked')).toHaveTextContent('a = 1')
+})
+
+it('draws a formula of a paper with the commands of another part', async () => {
+  const formula = '\\begin{align}\n\\a \\label{x} \\\\\n\\end{align}'
+  const box = await draw([
+    {
+      type: 'Text',
+      pieces: [{ how: 'Same', text: '\\newcommand{\\a}{q}\n\n\\eqref{x}' }],
+    },
+    { type: 'Block', how: 'Added', text: formula },
+  ])
+  expect(box.querySelector('ins .katex-html')?.textContent).toContain('q')
+  // A part of the note does not know its numbers.
+  expect(box.querySelector('.katex-tag, .eqn-num')).toBeNull()
+  expect(box.querySelector('.note-cited')?.textContent).toBe('x')
 })

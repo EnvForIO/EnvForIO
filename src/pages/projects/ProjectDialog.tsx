@@ -50,6 +50,7 @@ import { PhaseMove } from './PhaseMove'
 import { nextColor } from './colors'
 import { defaultPhases, localDay, movePhases } from './phases'
 import { useTellMoved } from './useTellMoved'
+import { together } from '@/i18n/words'
 
 const blank: ProjectInput = {
   name: '',
@@ -355,7 +356,7 @@ export function ProjectDialog({
           )}
           {error != null && (
             <p className="text-sm text-destructive">
-              {t('projects.saveFailed')} {errorText(error)}
+              {together(t('projects.saveFailed'), errorText(error))}
             </p>
           )}
         </div>

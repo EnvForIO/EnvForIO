@@ -3,20 +3,34 @@
  * in Rust (`Idea.currentStep`): the first open one after the last ticked.
  */
 import type { TFunction } from 'i18next'
+import i18n from '@/i18n/config'
 import type { Idea, IdeaStep } from '@/lib/tauri-bindings'
 
-/** What an idea without steps is offered, as `USUAL_STEPS` in Rust. Older
- *  ideas were given them without asking. */
-export const USUAL_STEPS = [
-  'Literature review',
-  'Hypothesis',
-  'Experiment design',
-  'Implementation',
-  'Analysis',
-  'Writing',
-  'Submission prep',
-  'Wrap-up',
-]
+const USUAL = [
+  'literature',
+  'hypothesis',
+  'design',
+  'implementation',
+  'analysis',
+  'writing',
+  'submission',
+  'wrapUp',
+] as const
+type Usual = (typeof USUAL)[number]
+
+/** What an idea without steps is offered (the workflow of Seedbank). Once
+ *  taken they are the user's words and stay in the language they came in. */
+export const usualSteps = (t: TFunction): string[] =>
+  USUAL.map(step => t(`ideas.step.${step}`))
+
+const ENGLISH = i18n.getFixedT('en')
+
+/** Whether a title is that of a usual step, in the interface's language or in
+ *  English: older ideas were given the English ones without asking. */
+export const isStep = (title: string, step: Usual, t: TFunction): boolean =>
+  [t, ENGLISH].some(
+    of => of(`ideas.step.${step}`).toLowerCase() === title.trim().toLowerCase()
+  )
 
 type Progress = Pick<Idea, 'stepCount' | 'stepsDone' | 'currentStep' | 'stepAt'>
 
@@ -32,7 +46,8 @@ export function stepText(idea: Progress, t: TFunction): string | null {
 }
 
 /** False for no steps, and for the usual ones that nobody touched. */
-export const hasOwnSteps = (steps: IdeaStep[]): boolean =>
+export const hasOwnSteps = (steps: IdeaStep[], t: TFunction): boolean =>
   steps.some(
-    ({ title, doneOn }) => doneOn !== null || !USUAL_STEPS.includes(title)
+    ({ title, doneOn }) =>
+      doneOn !== null || !USUAL.some(step => isStep(title, step, t))
   )

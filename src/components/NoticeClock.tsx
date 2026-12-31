@@ -1,18 +1,21 @@
 /**
  * Holds the clock of the messages (`lib/notice.ts`) while the window is not
  * in front, or the pointer or the focus is on them, and lets Escape dismiss
- * the one that has the focus. Alt+T, which leads to them, is sonner's own.
+ * the one that has the focus. Alt+T, which leads to them, is sonner's own;
+ * the way back is in `lib/notice-focus.ts`.
  * Draws nothing; mounted once beside the `Toaster`.
  */
 import { useEffect } from 'react'
 import { toast, useSonner } from 'sonner'
 import { holdNotices, syncNotices } from '@/lib/notice'
+import {
+  isInNotices as isOn,
+  leaveNotices,
+  LIST,
+  watchNoticeFocus,
+} from '@/lib/notice-focus'
 
-const LIST = '[data-sonner-toaster]'
 const MESSAGE = '[data-sonner-toast]:not([data-removed="true"])'
-
-const isOn = (target: EventTarget | null) =>
-  target instanceof Element && target.closest(LIST) !== null
 
 /** Dismisses the message with the focus, or the newest when the list has it. */
 function dismissFocused(e: KeyboardEvent): void {
@@ -27,7 +30,7 @@ function dismissFocused(e: KeyboardEvent): void {
   )
   const id = toast.getToasts().at(-1 - Math.max(0, index))?.id
   if (id !== undefined) toast.dismiss(id)
-  at.blur() // sonner then gives the focus back to where it was
+  if (!leaveNotices()) at.blur()
 }
 
 export function NoticeClock() {
@@ -39,6 +42,7 @@ export function NoticeClock() {
     const listening = new AbortController()
     const { signal } = listening
     const early = { signal, capture: true, passive: true }
+    watchNoticeFocus(signal)
     window.addEventListener('blur', () => holdNotices('window', true), {
       signal,
     })

@@ -12,6 +12,7 @@ import {
   CalendarPlusIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
 } from 'lucide-react'
 import { useCalendarEvents, useCalendarSync } from '@/api/calendars'
 import { useCalendarTasks, useDayNotes, useDayOverrides } from '@/api/calendar'
@@ -33,6 +34,7 @@ import {
 import { saveMode } from './saved-mode'
 import { DayCell } from './DayCell'
 import { DayDialog } from './DayDialog'
+import { CalendarGantt } from './CalendarGantt'
 import { UnscheduledPanel } from './UnscheduledPanel'
 import { CalendarsDialog } from './CalendarsDialog'
 import { IcsImport } from './import/IcsImport'
@@ -42,7 +44,7 @@ import { useMarks } from '@/pages/submissions/around/use-marks'
 import { ExportDialog } from '@/pages/export/ExportDialog'
 import { WEEK, weekdayName } from '@/lib/day-label'
 
-const MODES: CalendarMode[] = ['week', 'weeks', 'month']
+const MODES: CalendarMode[] = ['week', 'weeks', 'month', 'gantt']
 
 export function CalendarPage() {
   const today = useToday()
@@ -101,40 +103,56 @@ function CalendarBody({ today }: { today: string }) {
         <h1 className="min-w-0 flex-1 truncate type-page">
           {rangeTitle(mode, current)}
         </h1>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setSubscriptions(true)}
-          aria-label={t('calendars.button')}
-          title={t('calendars.button')}
-        >
-          <CalendarPlusIcon className="size-4" />
-          <span className="max-[1150px]:hidden">{t('calendars.button')}</span>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setExporting(true)}>
-          {t('export.button')}
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setAnchor(null)}>
-          {t('calendar.today')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
-          aria-label={t('calendar.previous')}
-          title={t('calendar.previous')}
-        >
-          <ChevronLeftIcon className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
-          aria-label={t('calendar.next')}
-          title={t('calendar.next')}
-        >
-          <ChevronRightIcon className="size-4" />
-        </Button>
+        {/* In a narrow window the months keep the room: they are the title. */}
+        <div className="flex gap-2 max-[900px]:gap-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSubscriptions(true)}
+            aria-label={t('calendars.button')}
+            title={t('calendars.button')}
+          >
+            <CalendarPlusIcon className="size-4" />
+            <span className="max-[1150px]:hidden">{t('calendars.button')}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setExporting(true)}
+            aria-label={t('export.button')}
+            title={t('export.button')}
+          >
+            <DownloadIcon className="size-4 min-[900px]:hidden" />
+            <span className="max-[900px]:hidden">{t('export.button')}</span>
+          </Button>
+        </div>
+        {mode !== 'gantt' && (
+          <>
+            <Button variant="outline" size="sm" onClick={() => setAnchor(null)}>
+              {t('calendar.today')}
+            </Button>
+            <div className="flex gap-2 max-[900px]:gap-0">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
+                aria-label={t('calendar.previous')}
+                title={t('calendar.previous')}
+              >
+                <ChevronLeftIcon className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
+                aria-label={t('calendar.next')}
+                title={t('calendar.next')}
+              >
+                <ChevronRightIcon className="size-4" />
+              </Button>
+            </div>
+          </>
+        )}
         <Segmented
           value={mode}
           options={MODES.map(m => ({
@@ -149,66 +167,75 @@ function CalendarBody({ today }: { today: string }) {
         />
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col ps-(--page-pad)">
-          <div className="grid grid-cols-7 gap-x-2 text-xs text-muted-foreground">
-            {WEEK.map(day => (
-              <div key={day} className="pb-1.5">
-                {weekdayName(day)}
-              </div>
-            ))}
-          </div>
-          {mode === 'week' ? (
-            <WeekGrid
-              days={range.weeks.flat()}
-              today={today}
-              eventsOn={eventsFor}
-              marksOn={marksOn}
-              tasksOn={tasksOn}
-              notes={noteOn}
-              overrides={overrideOn}
-              colors={colors}
-              onOpen={setOpenDay}
-            />
-          ) : (
-            <div
-              className="-ms-2 grid min-h-0 flex-1 grid-cols-7 gap-x-2 overflow-y-auto ps-2"
-              style={{
-                gridTemplateRows: weekRows(
-                  range.weeks.map(week => Math.max(...week.map(countOn)))
-                ),
-              }}
-            >
-              {range.weeks.flat().map(date => (
-                <DayCell
-                  key={date}
-                  date={date}
-                  today={today}
-                  outside={
-                    mode === 'month' && parseDate(date).getMonth() !== month
-                  }
-                  tall={false}
-                  tasks={tasksOn(date)}
-                  events={eventsFor(date)}
-                  marks={marksOn(date)}
-                  note={noteOn.get(date)}
-                  override={overrideOn.get(date)}
-                  colors={colors}
-                  onOpen={setOpenDay}
-                />
+      {mode === 'gantt' ? (
+        <div className="min-h-0 flex-1 px-(--page-pad) pb-4">
+          <CalendarGantt today={today} focusDate={anchor} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col ps-(--page-pad)">
+            <div className="grid grid-cols-7 gap-x-2 text-xs text-muted-foreground">
+              {WEEK.map(day => (
+                <div key={day} className="pb-1.5">
+                  {weekdayName(day)}
+                </div>
               ))}
             </div>
-          )}
+            {mode === 'week' ? (
+              <WeekGrid
+                days={range.weeks.flat()}
+                today={today}
+                eventsOn={eventsFor}
+                marksOn={marksOn}
+                tasksOn={tasksOn}
+                notes={noteOn}
+                overrides={overrideOn}
+                colors={colors}
+                onOpen={setOpenDay}
+              />
+            ) : (
+              <div
+                className="-ms-2 grid min-h-0 flex-1 grid-cols-7 gap-x-2 overflow-y-auto ps-2"
+                style={{
+                  gridTemplateRows: weekRows(
+                    range.weeks.map(week => Math.max(...week.map(countOn)))
+                  ),
+                }}
+              >
+                {range.weeks.flat().map(date => (
+                  <DayCell
+                    key={date}
+                    date={date}
+                    today={today}
+                    outside={
+                      mode === 'month' && parseDate(date).getMonth() !== month
+                    }
+                    tall={false}
+                    tasks={tasksOn(date)}
+                    events={eventsFor(date)}
+                    marks={marksOn(date)}
+                    note={noteOn.get(date)}
+                    override={overrideOn.get(date)}
+                    colors={colors}
+                    onOpen={setOpenDay}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+          <UnscheduledPanel colors={colors} />
         </div>
-        <UnscheduledPanel colors={colors} />
-      </div>
+      )}
       <IcsImport />
       <CalendarsDialog open={subscriptions} onOpenChange={setSubscriptions} />
       <ExportDialog
         scope={
           mode === 'weeks'
             ? { kind: 'Range', from: range.from, to: range.to }
-            : { kind: mode === 'month' ? 'Month' : 'Week', date: current }
+            : {
+                kind: mode === 'month' || mode === 'gantt' ? 'Month' : 'Week',
+                date: current,
+              }
         }
         open={exporting}
         onOpenChange={setExporting}

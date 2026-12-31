@@ -7,7 +7,8 @@ import { matchTexts } from './match-texts'
 import { readNumber } from './numbers'
 import { numberedItems } from './numbered'
 import { passageOf, segmentsOf } from './passages'
-import { replyGroups, toMarkdown } from './replies'
+import { allToMarkdown, replyGroups, toMarkdown } from './replies'
+import { toHtml } from './rich-copy'
 import { movedBy, movedTo, reordered } from './rounds'
 
 const select = (text: string, words: string, nth = 0) => {
@@ -277,12 +278,16 @@ it('copies replies by reviewer, an answer given twice only once to one', () => {
     point(5, { reviewId: null, reply: 'Old venue.' }),
     point(6, { reviewId: null, quote: null, title: 'All', reply: 'Hi.' }),
   ]
-  const t = ((key: string, o?: { name: string }) =>
-    o ? `See ${o.name}` : key) as never
+  // In whatever language the interface is, reviewers read English.
+  const t = ((key: string) => `在屏幕上 ${key}`) as never
   const groups = replyGroups(reviews, points, points, t)
   expect(groups.map(g => g.review)).toEqual([1, 2, null, 'earlier'])
   expect(groups.slice(0, 2).map(toMarkdown)).toEqual([
-    '**Seeds**\n\n> passage 1\n\nFive now.\n\n> passage 2\n\nSee Seeds',
+    '**Seeds**\n\n> passage 1\n\nFive now.\n\n> passage 2\n\nPlease see the reply to “Seeds”.',
     '> two\n> lines\n\nFive now.',
   ])
+  const all = allToMarkdown(groups)
+  expect(all).toContain('## To all reviewers\n')
+  expect(all).toContain('## To an earlier review\n')
+  expect(all + toHtml(groups, true)).not.toContain('在屏幕上')
 })

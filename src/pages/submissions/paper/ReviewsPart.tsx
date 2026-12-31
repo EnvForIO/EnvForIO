@@ -34,6 +34,7 @@ import { Points } from './Points'
 import { ReviewCard } from './ReviewCard'
 import { replyFieldId, roundsOf, type Round } from './rounds'
 import { dropUnsaved, savedReply, unsavedOf } from './unsaved'
+import { gap } from '@/i18n/words'
 
 export function ReviewsPart({
   submission: s,
@@ -152,7 +153,8 @@ export function ReviewsPart({
         </details>
       ))}
       <p className="mt-7 text-xs text-muted-foreground">
-        {t('submissions.review.private')}{' '}
+        {t('submissions.review.private')}
+        {gap()}
         {all.reviews.some(r => r.text) && (
           <button
             type="button"

@@ -4,8 +4,10 @@
  * when the user cancels the dialog.
  */
 import { useQuery } from '@tanstack/react-query'
+import { invoke } from '@tauri-apps/api/core'
 import { save } from '@tauri-apps/plugin-dialog'
-import { toPng } from 'html-to-image'
+import { toBlob } from 'html-to-image'
+import i18n from '@/i18n/config'
 import { commands, unwrapResult, type ExportScope } from '@/lib/tauri-bindings'
 
 export function useExport(scope: ExportScope, enabled: boolean) {
@@ -41,12 +43,32 @@ export async function exportIcs(scope: ExportScope, title: string) {
   return true
 }
 
+/** As bare bytes: a list of numbers would hold the window up for a second. So
+ *  it is not among the typed commands; what it throws is an AppError. */
+const write = (path: string, png: ArrayBuffer) =>
+  invoke<null>('save_image', png, {
+    headers: { path: encodeURIComponent(path) },
+  })
+
+/** Saves a picture as PNG under a name like `name`; the path it went to, or
+ *  null when the user cancels. */
+export async function savePicture(png: Blob, name: string) {
+  const path = await save({
+    // Without the signs Windows takes in no name.
+    defaultPath: `${name.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-')}.png`,
+    filters: [{ name: 'PNG', extensions: ['png'] }],
+  })
+  if (path) await write(path, await png.arrayBuffer())
+  return path
+}
+
 /** Render a DOM node to PNG and save it (the year-review share card). */
 export async function exportPng(node: HTMLElement, title: string) {
   const path = await ask(title, 'png', 'PNG')
   if (!path) return false
-  const dataUrl = await toPng(node, { pixelRatio: 2 })
-  const bytes = new Uint8Array(await (await fetch(dataUrl)).arrayBuffer())
-  unwrapResult(await commands.saveImage(path, Array.from(bytes)))
+  // Not toPng: our policy lets no fetch() read the data: address it gives.
+  const png = await toBlob(node, { pixelRatio: 2 })
+  if (!png) throw new Error(i18n.t('export.notDrawn'))
+  await write(path, await png.arrayBuffer())
   return true
 }

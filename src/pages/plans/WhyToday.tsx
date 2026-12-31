@@ -11,6 +11,7 @@ import { useUIStore } from '@/store/ui-store'
 import { BehindProject } from './BehindProject'
 import { LoadForecast } from './LoadForecast'
 import { useBehind } from './use-behind'
+import { together } from '@/i18n/words'
 
 export function WhyToday({
   leftover,
@@ -24,11 +25,11 @@ export function WhyToday({
   const behind = useBehind()
   const shortfall = checkIns?.shortfall ?? 0
   const streak = checkIns?.streak ?? 0
-  const days = [
+  const days = together(
     shortfall > 0 &&
       t('plans.shortfall', { minutes: formatMinutes(shortfall) }),
-    streak > 0 && t('plans.streak', { count: streak }),
-  ].filter(Boolean)
+    streak > 0 && t('plans.streak', { count: streak })
+  )
   const selectTask = useUIStore(state => state.selectTask)
   return (
     <div className="mt-1 mb-3 flex flex-col gap-3 text-ui">
@@ -61,9 +62,7 @@ export function WhyToday({
           ))}
         </div>
       )}
-      {days.length > 0 && (
-        <p className="text-xs text-muted-foreground">{days.join(' ')}</p>
-      )}
+      {days && <p className="text-xs text-muted-foreground">{days}</p>}
       <div>
         <h3 className="mb-1 text-xs text-muted-foreground">
           {t('plans.next14Days')}

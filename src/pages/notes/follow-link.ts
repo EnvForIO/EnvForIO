@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { createNote, followNoteLink, revealNote } from '@/api/notes'
 import { errorText } from '@/api/papers'
 import i18n from '@/i18n/config'
-import { folderOf, noteName } from '@/lib/note-path'
+import { folderOf, headingOf, noteName } from '@/lib/note-path'
 import { commands, unwrapResult, type LinkTarget } from '@/lib/tauri-bindings'
 import { useJobStore } from '@/store/job-store'
 import type { RowThing } from '@/store/note-row'
@@ -30,24 +30,31 @@ export const openPageOf: Open = (thing, focus) => {
 }
 
 export const followLink = (from: string, link: string): Promise<void> =>
-  go(() => followNoteLink(from, link), openPageOf)
+  go(() => followNoteLink(from, link), openPageOf, headingOf(link))
 
 export const followLinkTo = (
   from: string,
   link: string,
   open: Open
-): Promise<void> => go(() => followNoteLink(from, link), open)
+): Promise<void> => go(() => followNoteLink(from, link), open, headingOf(link))
 
 /** The same when it is known where the link leads. */
 export const openTarget = (target: LinkTarget): Promise<void> =>
   go(() => Promise.resolve(target), openPageOf)
 
-async function go(find: () => Promise<LinkTarget>, open: Open): Promise<void> {
+async function go(
+  find: () => Promise<LinkTarget>,
+  open: Open,
+  heading = ''
+): Promise<void> {
   try {
     const target = await find()
     switch (target.type) {
       case 'Note':
-        return open({ kind: 'note', id: target.path })
+        return open(
+          { kind: 'note', id: target.path },
+          heading === '' ? undefined : { heading: { written: heading } }
+        )
       case 'Idea':
         return open({ kind: 'idea', id: target.id })
       case 'Project':

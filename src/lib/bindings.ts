@@ -18,7 +18,6 @@ async loadPreferences() : Promise<Result<AppPreferences, AppError>> {
 },
 /**
  * Saves user preferences to disk.
- * Uses atomic write (temp file + rename) to prevent corruption.
  */
 async savePreferences(preferences: AppPreferences) : Promise<Result<null, AppError>> {
     try {
@@ -33,6 +32,47 @@ async savePreferences(preferences: AppPreferences) : Promise<Result<null, AppErr
  */
 async getLanguage() : Promise<string> {
     return await TAURI_INVOKE("get_language");
+},
+/**
+ * What the window is to put on top of the app's look. The main window has to
+ * answer with `own_css_works` or `own_css_fails`.
+ */
+async getOwnCss() : Promise<OwnCss> {
+    return await TAURI_INVOKE("get_own_css");
+},
+/**
+ * On, which also tries a sheet again that was turned off; or off.
+ */
+async turnOwnCss(isOn: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("turn_own_css", { isOn }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async ownCssWorks(stamp: string) : Promise<void> {
+    await TAURI_INVOKE("own_css_works", { stamp });
+},
+async ownCssFails(stamp: string, hidden: Hidden) : Promise<void> {
+    await TAURI_INVOKE("own_css_fails", { stamp, hidden });
+},
+/**
+ * The folder with `style.css`, which is made with an example if need be.
+ */
+async openCssFolder() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_css_folder") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The way back when the page is of no use any more (the tray's menu).
+ */
+async startWithoutOwnCss() : Promise<void> {
+    await TAURI_INVOKE("start_without_own_css");
 },
 /**
  * Sends a native system notification.
@@ -660,17 +700,6 @@ async exportCsv(scope: ExportScope, path: string) : Promise<Result<null, AppErro
 async exportIcs(scope: ExportScope, path: string) : Promise<Result<null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("export_ics", { scope, path }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Save bytes the UI produced (a PNG of the preview or the share card).
- */
-async saveImage(path: string, bytes: number[]) : Promise<Result<null, AppError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("save_image", { path, bytes }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1557,9 +1586,9 @@ async addIdeaStep(ideaId: number, title: string) : Promise<Result<IdeaStep[], Ap
     else return { status: "error", error: e  as any };
 }
 },
-async addUsualIdeaSteps(ideaId: number) : Promise<Result<IdeaStep[], AppError>> {
+async addUsualIdeaSteps(ideaId: number, titles: string[]) : Promise<Result<IdeaStep[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("add_usual_idea_steps", { ideaId }) };
+    return { status: "ok", data: await TAURI_INVOKE("add_usual_idea_steps", { ideaId, titles }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1950,6 +1979,51 @@ async libraryBibtex(keys: string[], paperIds: number[]) : Promise<Result<Library
 }
 },
 /**
+ * What to offer after `@`; `used` are the keys the note has already.
+ */
+async suggestCitations(search: string, used: string[]) : Promise<Result<CitationHits, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggest_citations", { search, used }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The papers of the keys in a note, in the same order. Writes nothing.
+ */
+async getCitations(keys: string[]) : Promise<Result<Citation[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_citations", { keys }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * These keys were put into a note: from now on they are their papers' for
+ * ever. Call it for what is written, never for what is only shown.
+ */
+async keepCitationKeys(keys: string[]) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("keep_citation_keys", { keys }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The person picked a paper, by its `reference`, to be cited with this key.
+ */
+async citePaper(key: string, reference: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cite_paper", { key, reference }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Shows an item in Zotero, or opens its PDF there. Starts Zotero if it is
  * closed. `key` is the item's in both cases.
  */
@@ -2184,6 +2258,65 @@ async suggestNoteLinks(from: string, search: string) : Promise<Result<LinkSugges
 }
 },
 /**
+ * What to offer for `[[Name#part` in the note `from`, given without the
+ * brackets. None when the name is none of a note.
+ */
+async suggestNoteHeadings(from: string, search: string) : Promise<HeadingSuggestion[] | null> {
+    return await TAURI_INVOKE("suggest_note_headings", { from, search });
+},
+/**
+ * How many links led to headings of the note at `path` before their words
+ * were changed, and lead there no more.
+ */
+async countHeadingLinks(path: string, change: HeadingChange) : Promise<Result<HeadingLinks, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("count_heading_links", { path, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes those links lead there again.
+ */
+async updateHeadingLinks(path: string, change: HeadingChange) : Promise<Result<UpdatedLinks, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_heading_links", { path, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sentences in other notes that name the note at `path` without a link, at
+ * most `most`.
+ */
+async listUnlinkedMentions(path: string, most: number) : Promise<UnlinkedNotes> {
+    return await TAURI_INVOKE("list_unlinked_mentions", { path, most });
+},
+/**
+ * Makes the words at `place` in the note `other` a link to the note `path`.
+ */
+async linkMention(other: string, place: MentionPlace, path: string) : Promise<Result<LinkedMention, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_mention", { other, place, path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Takes that back.
+ */
+async unlinkMention(linked: LinkedMention) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("unlink_mention", { linked }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The note of the week `offset` weeks after this one, written if there is
  * none. One that is there is never changed by this.
  */
@@ -2237,6 +2370,52 @@ async peekNote(path: string, heading: string | null) : Promise<Result<NotePeek, 
 async saveNoteImage(note: string, file: string, bytes: number[]) : Promise<Result<string, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("save_note_image", { note, file, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every tag in use, those of most notes first.
+ */
+async listNoteTags() : Promise<TagUse[]> {
+    return await TAURI_INVOKE("list_note_tags");
+},
+/**
+ * The properties in use with their values, the most used first.
+ */
+async listNoteProperties() : Promise<PropertyUse[]> {
+    return await TAURI_INVOKE("list_note_properties");
+},
+/**
+ * Those with a day that has come.
+ */
+async listNoteTodos() : Promise<Result<NoteTodos, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_note_todos") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Changes the line in its note, wherever it is by now, if it still says the
+ * same.
+ */
+async changeNoteTodo(place: TodoPlace, change: TodoChange) : Promise<Result<TodoOutcome, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_note_todo", { place, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where the line is by now, to open its note there.
+ */
+async findNoteTodo(place: TodoPlace) : Promise<Result<TodoMark, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_note_todo", { place }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2330,6 +2509,17 @@ async getNoteHistorySize() : Promise<Result<HistorySize, AppError>> {
 }
 },
 /**
+ * Turns the making of versions on or off.
+ */
+async turnNoteHistory(on: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("turn_note_history", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Deletes every version of every note. The notes stay as they are.
  */
 async deleteNoteHistory() : Promise<Result<null, AppError>> {
@@ -2345,6 +2535,147 @@ async deleteNoteHistory() : Promise<Result<null, AppError>> {
  */
 async takeNoteHistoryTrouble() : Promise<HistoryTrouble | null> {
     return await TAURI_INVOKE("take_note_history_trouble");
+},
+/**
+ * The templates in the notes folder, and those EnvForIO offers. Writes
+ * nothing.
+ */
+async listNoteTemplates() : Promise<Result<NoteTemplates, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_note_templates") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes the templates EnvForIO brings along into the notes folder.
+ */
+async writeFirstTemplates() : Promise<Result<NoteTemplates, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("write_first_templates") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The past runs, papers or ideas to fill a template from.
+ */
+async listTemplateChoices(kind: TemplateKind, search: string) : Promise<Result<TemplateChoice[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_template_choices", { kind, search }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How a note from a template would be. Writes nothing.
+ */
+async draftTemplatedNote(wish: TemplatedNote) : Promise<Result<NoteDraft, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("draft_templated_note", { wish }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes a note from a template, or returns the one that is there.
+ */
+async createTemplatedNote(wish: TemplatedNote) : Promise<Result<WrittenNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_templated_note", { wish }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The path of the note about a run, a paper or an idea.
+ */
+async findNoteAbout(about: LinkTarget) : Promise<Result<string | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("find_note_about", { about }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The note about a run, a paper or an idea, written if there is none. One
+ * that is there is not changed; whether the run says more now is told.
+ */
+async writeNoteAbout(about: LinkTarget) : Promise<Result<WrittenNote, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("write_note_about", { about }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds what a run shows now below its note. Returns the note's path.
+ */
+async addResultToNote(about: LinkTarget) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_result_to_note", { about }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What to begin the dialog with for the note at `path`.
+ */
+async startNoteExport(path: string) : Promise<Result<ExportChoices, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_note_export", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The diagrams of a note that LaTeX wants as pictures: their sources.
+ */
+async listNoteDiagrams(text: string) : Promise<string[]> {
+    return await TAURI_INVOKE("list_note_diagrams", { text });
+},
+/**
+ * What exporting would write, and what will be different in it. `text` is
+ * what the editor has, `drawings` are of its diagrams, without the pictures.
+ */
+async previewNoteExport(path: string, text: string, choices: ExportChoices, drawings: DrawnDiagram[]) : Promise<Result<ExportPreview, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_note_export", { path, text, choices, drawings }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes the files, remembers the choices, and returns the files' paths.
+ */
+async exportNote(path: string, text: string, choices: ExportChoices, drawings: DrawnDiagram[]) : Promise<Result<string[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_note", { path, text, choices, drawings }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens an exported file, or shows it in its folder.
+ */
+async openExportedNote(file: string, inFolder: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_exported_note", { file, inFolder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 async getRunningTimer() : Promise<Result<RunningTimer | null, AppError>> {
     try {
@@ -2670,7 +3001,25 @@ start_page?: StartPage;
 /**
  * How large all text is, in every window. Missing in files saved before it existed.
  */
-text_size?: TextSize }
+text_size?: TextSize; 
+/**
+ * A few tools at text selected with the mouse, in notes. On, also for files saved
+ * before it existed.
+ */
+select_tools?: boolean; 
+/**
+ * The colours of every window. Missing in files saved before it existed.
+ */
+palette?: Palette; 
+/**
+ * The colours in dark. None, as in files saved before it existed: `palette`, which is
+ * for light alone once this is set.
+ */
+dark_palette?: Palette | null; 
+/**
+ * The look of the text of notes. Missing in files saved before it existed.
+ */
+note_text?: NoteText }
 /**
  * Where the user's name stands. Corresponding is told apart from it.
  */
@@ -2708,6 +3057,40 @@ export type CheckIns = {
  * Days in a row (up to today) that met their line; days without a line don't break it.
  */
 streak: number; yesterday: DayResult | null; shortfall: number; days: DayResult[] }
+/**
+ * A key as it is written in a note.
+ */
+export type Citation = { key: string; 
+/**
+ * None: no paper in the library has it.
+ */
+paper: CitedPaper | null; 
+/**
+ * It may be meant for another paper: the person has to say.
+ */
+isUnsure: boolean; 
+/**
+ * Those that have the same key in Zotero, or had it.
+ */
+others: CitedPaper[]; 
+/**
+ * A paper had it once, so it is a key and not somebody's name.
+ */
+wasKnown: boolean }
+export type CitationHits = { papers: CitedPaper[]; total: number }
+export type CitedPaper = { 
+/**
+ * The key to cite it with from now on.
+ */
+key: string; 
+/**
+ * What a `[[link]]` to it goes by: "paper:10.1038/nature14539".
+ */
+reference: string; title: string; authors: string[]; 
+/**
+ * Those of them that are one piece, as organisations are.
+ */
+wholeNames: string[]; year: number | null; venue: string }
 export type CompareWith = 
 /**
  * The version before it: what changed then.
@@ -2766,7 +3149,95 @@ export type DeadlineKind = "Idea" | "Project" | "Task" | "Conference"
  */
 export type DeletedNote = { id: number; path: string; deletedAt: number }
 export type DeskCard = "todo" | "month" | "papers" | "gpus"
+export type Difference = { kind: DifferenceKind; count: number; 
+/**
+ * The first few it is about, each once.
+ */
+words: string[]; 
+/**
+ * The first of them in the note.
+ */
+place: Place | null }
+export type DifferenceKind = 
+/**
+ * LaTeX of the note that reads or writes files, or starts programs, when
+ * someone makes the PDF. First, as the note may be someone else's.
+ */
+"FileCommands" | 
+/**
+ * Links to notes become their words.
+ */
+"NoteLinks" | 
+/**
+ * Links to ideas, papers, projects and files do too.
+ */
+"OtherLinks" | 
+/**
+ * Numbers that lead to their run become plain numbers; `words` has them.
+ */
+"RunLinks" | 
+/**
+ * ==Marked== text loses its mark.
+ */
+"Marks" | 
+/**
+ * Diagrams that cannot be drawn stay as their code.
+ */
+"Diagrams" | 
+/**
+ * Large ones, whose words will be small on a page.
+ */
+"SmallDiagrams" | "Html" | 
+/**
+ * A footnote no text refers to.
+ */
+"LostFootnotes" | 
+/**
+ * Those at the top of the note, YAML; counted in lines.
+ */
+"Properties" | 
+/**
+ * A formula with a bracket too many or too few stays as its text.
+ */
+"BadFormulas" | 
+/**
+ * LaTeX in the note that is not complete.
+ */
+"BadLatex" | 
+/**
+ * `\def\be{\begin{equation}}`: LaTeX gives a number to what is written
+ * with it, and the editor does not.
+ */
+"HiddenNumbers" | "WebImages" | "MissingImages" | 
+/**
+ * Of a kind or name LaTeX cannot read.
+ */
+"OddImages" | 
+/**
+ * Not copied: the file points to them where they are.
+ */
+"ImagesStay" | 
+/**
+ * Cited, and not in the library.
+ */
+"MissingPapers" | "MissingEquations" | 
+/**
+ * Signs the usual fonts of LaTeX do not have, such as emoji.
+ */
+"OddSigns"
 export type DiskIoSample = { read: number; written: number }
+/**
+ * A diagram that could be drawn.
+ */
+export type DrawnDiagram = { 
+/**
+ * As `diagrams` gave it.
+ */
+source: string; width: number; height: number; 
+/**
+ * Base64. Not needed to look what an export would do.
+ */
+png: string | null }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
 export type DuoFont = "system" | "serif" | "mono"
 export type DuoMaterial = "translucent" | "acrylic" | "mica" | "solid"
@@ -2789,6 +3260,34 @@ export type EventDetails = { calendar: string; description: string; organizer: s
  */
 export type EventTask = { key: string; title: string; note: string; date: string | null; start: string | null; end: string | null; minutes: number | null; due: string | null }
 export type Export = { title: string; rows: ExportRow[] }
+export type ExportChoices = { format: ExportFormat; 
+/**
+ * LaTeX: a document of its own, not only the text to paste.
+ */
+isWhole: boolean; 
+/**
+ * The whole path of the file, without its extension.
+ */
+to: string }
+export type ExportFile = { name: string; 
+/**
+ * It takes the place of one that is there.
+ */
+replaces: boolean }
+export type ExportFormat = "Latex" | "Markdown"
+/**
+ * What an export would write.
+ */
+export type ExportPreview = { folder: string; 
+/**
+ * The note's own first, then the .bib when it cites papers.
+ */
+files: ExportFile[]; 
+/**
+ * The names of its diagrams, as pictures. They replace only those of an
+ * earlier export.
+ */
+pictures: string[]; differences: Difference[]; needsXelatex: boolean }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Range"; from: string; to: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: AppError | null; unread: number }
@@ -2866,13 +3365,49 @@ processes: GpuProcess[] }
  */
 export type GraphNode = { id: string; name: string; target: LinkTarget }
 /**
+ * A heading by its words, as they are written in the note.
+ */
+export type Heading = { level: number; words: string }
+/**
+ * The headings of a note before and after the user changed the words of some.
+ */
+export type HeadingChange = { before: Heading[]; after: Heading[]; 
+/**
+ * For each of `before` its place in `after`; None when it is gone.
+ */
+now: (number | null)[] }
+/**
+ * Links that lead to a heading by the words it had.
+ */
+export type HeadingLinks = { links: number; headings: number }
+/**
+ * Offered after `[[Note#`; `insert` goes behind the `#`.
+ */
+export type HeadingSuggestion = { words: string; level: number; 
+/**
+ * The heading above it, where the note has two with these words.
+ */
+above: string; insert: string }
+/**
  * Ordered from best to worst, so the worst phase is the max.
  */
 export type Health = "Done" | "Unestimated" | "NoDailyTime" | "OnTrack" | "Tight" | "Behind" | "Overdue"
 /**
- * What the history takes on the disk.
+ * What cannot be seen or used any more with the user's CSS.
  */
-export type HistorySize = { bytes: number; versions: number; notes: number }
+export type Hidden = "Bar" | "Notes" | "Page" | "Settings" | "Sidebar"
+/**
+ * What the history takes on the disk, and whether it goes on.
+ */
+export type HistorySize = { bytes: number; versions: number; notes: number; isOn: boolean; 
+/**
+ * While turned off: how many go when it is turned on, as they are old.
+ */
+expiring: number; 
+/**
+ * Bytes of a damaged one that was moved aside.
+ */
+damaged: number }
 /**
  * Told once, see `NoteHistory::take_trouble`.
  */
@@ -3071,6 +3606,10 @@ export type LinkTarget = { type: "Note"; path: string } | { type: "File"; path: 
  */
 { type: "Gone" }
 /**
+ * A mention that was made a link, to take that back.
+ */
+export type LinkedMention = { path: string; place: MentionPlace; before: string }
+/**
  * A note that links to another one, with the sentence of each link.
  */
 export type LinkingNote = { path: string; sentences: TextPart[][] }
@@ -3103,6 +3642,10 @@ export type MemorySample = { used: number; total: number; swapUsed: number; swap
  */
 export type Mention = { place: MentionIn; id: number; projectId: number | null; title: string; sentences: TextPart[][] }
 export type MentionIn = "Idea" | "Paper" | "Task"
+/**
+ * A place in a note, to find it again after the note was changed.
+ */
+export type MentionPlace = { line: string; at: number; nth: number }
 /**
  * A group of a project's tasks. With an end date it is a phase: the safety
  * line plans its tasks between the previous phase's end and its own.
@@ -3150,6 +3693,19 @@ export type NextVenue = { ideaId: number;
  * One that is there already; else a new one, by what follows.
  */
 projectId: number | null; input: ProjectInput; template: string; phases: PhaseInput[]; round: RoundRef | null }
+export type NoteDraft = { folder: string; 
+/**
+ * None: it has no name yet.
+ */
+path: string | null; 
+/**
+ * A note that is there already, and is opened instead.
+ */
+there: string | null; 
+/**
+ * That one was written about the same thing.
+ */
+isIts: boolean; text: string }
 export type NoteHit = { path: string; name: TextPart[]; 
 /**
  * The line that matches best; empty when only the name does.
@@ -3157,9 +3713,21 @@ export type NoteHit = { path: string; name: TextPart[];
 line: TextPart[] }
 export type NoteHits = { hits: NoteHit[]; total: number }
 /**
+ * How high its lines are.
+ */
+export type NoteLine = "close" | "normal" | "open"
+/**
  * The beginning of a note, for the card on a link to it.
  */
 export type NotePeek = { text: string; 
+/**
+ * The heading it is from; None: from the top, there is no such heading.
+ */
+heading: string | null; 
+/**
+ * What the formulas in it need from above: `\newcommand{\R}{…}`.
+ */
+definitions: string; 
 /**
  * The day it was last changed, 'YYYY-MM-DD'.
  */
@@ -3180,6 +3748,42 @@ path: string; saving: NoteSaving;
  * note again to show it.
  */
 isOutdated: boolean; problem: AppError | null }
+export type NoteTemplate = { path: string; name: string; kind: TemplateKind | null; 
+/**
+ * The name of a note made now, where the template needs no title for it.
+ */
+noteName: string | null; 
+/**
+ * One EnvForIO brings along, which is not in the folder yet.
+ */
+isFirst: boolean }
+export type NoteTemplates = { folder: string; templates: NoteTemplate[] }
+export type NoteText = { 
+/**
+ * The name of a font of `src/lib/note-text`; None: the app's own.
+ */
+font: string | null; size: number; line: NoteLine; width: NoteWidth }
+export type NoteTodo = { place: TodoPlace; title: string; 
+/**
+ * 'YYYY-MM-DD'. None only for one that lost its day while it was shown.
+ */
+day: string | null; isDue: boolean; section: string }
+/**
+ * Those whose day has come.
+ */
+export type NoteTodos = { 
+/**
+ * For today, and those due before it.
+ */
+now: NoteTodo[]; nowCount: number; 
+/**
+ * Planned for a day before today and not done.
+ */
+earlier: NoteTodo[]; earlierCount: number; 
+/**
+ * Ticked in EnvForIO today.
+ */
+done: NoteTodo[] }
 /**
  * All folders and notes, sorted by path.
  */
@@ -3201,7 +3805,15 @@ sameAsNow: number | null;
 /**
  * Why new versions are not kept at the moment.
  */
-problem: Said | null }
+problem: Said | null; 
+/**
+ * The user wants new versions.
+ */
+isOn: boolean }
+/**
+ * How long its lines are.
+ */
+export type NoteWidth = "narrow" | "normal" | "wide" | "full"
 /**
  * `since`: the day it changed, today unless said. `look_on`: when to look
  * again.
@@ -3279,6 +3891,27 @@ export type OtherSubmission = { id: number; venue: string; outcome: VenueOutcome
  * How the user judges a run. EnvForIO cannot tell a success from a crash.
  */
 export type Outcome = "Worked" | "Failed" | "Unclear"
+export type OwnCss = { 
+/**
+ * It is on, and nothing is wrong with it.
+ */
+isOn: boolean; 
+/**
+ * Whole, and without what would load something.
+ */
+css: string | null; 
+/**
+ * Tells one sheet from another.
+ */
+stamp: string | null; 
+/**
+ * The line of the first address that was left out.
+ */
+leftOut: number | null; readAt: number | null; 
+/**
+ * Why it is not used although it was turned on.
+ */
+trouble: Said | null; folder: string }
 /**
  * The page, from top to bottom.
  */
@@ -3295,6 +3928,10 @@ export type PagePart =
  * A table with some cells changed. The first row is its head.
  */
 { type: "Table"; align: Align[]; rows: Piece[][][] }
+/**
+ * The palettes of `src/palettes.css`.
+ */
+export type Palette = "petrol" | "cobalt" | "linen" | "plum" | "cocoa" | "graphite" | "onedark"
 export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus | null; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.
@@ -3329,6 +3966,10 @@ export type PhaseInput = { name: string; endDate: string | null; budget: string 
  * A stretch of text, never cut in the middle of a mark such as `**bold**`.
  */
 export type Piece = { how: How; text: string }
+/**
+ * A part of the note's text, counted as the editor does (UTF-16).
+ */
+export type Place = { from: number; to: number }
 /**
  * A plan that was made.
  */
@@ -3367,6 +4008,12 @@ export type ProjectLine = { projectId: number; name: string; color: string; minu
 export type ProjectRound = { title: string; edition: Edition; stage: number }
 export type ProjectTemplate = { id: string; phases: TemplatePhase[] }
 export type ProjectTime = { projectId: number | null; name: string | null; color: string | null; minutes: number; done: number }
+export type PropertyKind = "Text" | "Number" | "Date" | "Checkbox" | "List"
+export type PropertyUse = { name: string; 
+/**
+ * None while none has a value.
+ */
+kind: PropertyKind | null; values: string[] }
 export type ReadingStatus = "ToRead" | "Reading" | "Read"
 /**
  * Error types for recovery operations (typed for frontend matching)
@@ -3639,6 +4286,11 @@ export type SubmissionStage = "Submitted" | "WithEditor" | "InReview" | "Reviews
  */
 export type Summary = { wordsAdded: number; wordsRemoved: number; cells: number; rows: number; columnsAdded: number; columnsRemoved: number; tablesAdded: number; tablesRemoved: number; formulas: number; code: number }
 export type Tag = { id: number; name: string; color: string }
+export type TagUse = { 
+/**
+ * Without the `#`, as it is written most.
+ */
+name: string; count: number }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
 /**
  * 'YYYY-MM-DD': the day the task is planned for. "In My Day" means this is today.
@@ -3677,7 +4329,28 @@ export type TaskUpdate = { title: string; note: string; isImportant: boolean; is
  * The built-in lists in the sidebar.
  */
 export type TaskView = "MyDay" | "Important" | "Tasks"
+/**
+ * Something to fill a template from.
+ */
+export type TemplateChoice = { target: LinkTarget; title: string; about: string }
+/**
+ * What a template can be filled from.
+ */
+export type TemplateKind = "run" | "paper" | "idea"
 export type TemplatePhase = { name: string; daysBefore: number | null }
+/**
+ * A note as it is asked for.
+ */
+export type TemplatedNote = { template: string; 
+/**
+ * The title, or the whole name where the template needs none; "" for
+ * that of `about`.
+ */
+title: string; about: LinkTarget | null; 
+/**
+ * Where it goes when the template does not say.
+ */
+folder: string }
 /**
  * A piece of text; `hit` when it is what was looked for.
  */
@@ -3693,6 +4366,48 @@ minutes: number; doneMinutes: number; tasks: HoursTask[]; unestimated: HoursTask
  */
 tooMuch: number; leftover: Leftover | null; stays: Stays; nextDay: string }
 export type TodayLine = { date: string; minutes: number; doneMinutes: number; hours: TodayHours; capacity: number | null; meetings: number; projects: ProjectLine[] }
+export type TodoChange = { type: "Tick" } | { type: "Untick" } | 
+/**
+ * Another day, 'YYYY-MM-DD'.
+ */
+{ type: "Move"; day: string } | 
+/**
+ * A task is made of it. The line stays, without its day.
+ */
+{ type: "MakeTask" }
+/**
+ * Where a to-do is, to open its note there.
+ */
+export type TodoMark = { path: string; 
+/**
+ * The text up to it, to find the place; None when the line is gone.
+ */
+mark: string | null }
+/**
+ * What became of a change.
+ */
+export type TodoOutcome = { type: "Changed"; undo: number } | 
+/**
+ * Nothing was changed: another program wrote other words there. `now` is
+ * what it says, and can be asked for again.
+ */
+{ type: "Reworded"; now: NoteTodo } | 
+/**
+ * It was ticked, or not ticked any more, already.
+ */
+{ type: "Already" } | 
+/**
+ * The line is not in the note any more. Nothing was changed.
+ */
+{ type: "Gone" }
+/**
+ * A line of a note, to be found again when something is to be done with it.
+ */
+export type TodoPlace = { path: string; 
+/**
+ * The text it was read in. (A string: JavaScript's numbers are too short.)
+ */
+version: string; line: number; words: string; isDone: boolean }
 /**
  * What became of what the change was about.
  */
@@ -3701,6 +4416,12 @@ export type UndoOutcome = "Changed" | "Gone" | "Back"
  * What an undo did, for its message.
  */
 export type Undone = { what: string; outcome: UndoOutcome; titles: string[]; note: Said | null; isRedo: boolean; undid: number; back: number }
+/**
+ * A sentence that names a note without a link to it.
+ */
+export type UnlinkedMention = { sentence: TextPart[]; place: MentionPlace }
+export type UnlinkedNote = { path: string; mentions: UnlinkedMention[] }
+export type UnlinkedNotes = { notes: UnlinkedNote[]; hasMore: boolean }
 export type UpdateCheck = { 
 /**
  * The running version, e.g. "0.1.0".
@@ -3719,6 +4440,14 @@ newer: boolean;
  */
 url: string }
 /**
+ * After the links to headings were updated.
+ */
+export type UpdatedLinks = { links: number; 
+/**
+ * Notes that may still have a link to the old words.
+ */
+notRelinked: string[] }
+/**
  * What can be told from a venue's name.
  */
 export type VenueGuess = { kind: VenueKind | null; publisher: string; site: string }
@@ -3733,9 +4462,17 @@ export type VersionBy =
  */
 "First" | "EnvForIO" | "OtherProgram" | 
 /**
+ * EnvForIO and another program took turns, too quickly for a version each.
+ */
+"Both" | 
+/**
  * Found at a start: changed while EnvForIO was closed.
  */
 "WhileClosed" | 
+/**
+ * Found when versions were turned on again.
+ */
+"WhileOff" | 
 /**
  * The text that a restored version took the place of.
  */
@@ -3761,6 +4498,18 @@ path: string | null; week: string;
  * How much there is that the note does not have; 0 when it was just made.
  */
 news: number }
+/**
+ * A note that was made, or was there.
+ */
+export type WrittenNote = { path: string; isNew: boolean; template: string; 
+/**
+ * The text up to the first empty part of a new one.
+ */
+after: string | null; 
+/**
+ * What the run showed was changed since, and is not in the note.
+ */
+hasNews: boolean }
 export type ZoteroCollection = { key: string; library: number; name: string; parent: string | null; itemCount: number }
 export type ZoteroItem = { 
 /**

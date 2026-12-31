@@ -5,6 +5,7 @@
  */
 
 const ROW = '[data-task-row]'
+const ANY_ROW = `${ROW}, [data-todo-row]` // those of the notes, too
 
 export const rowOf = (id: number) =>
   document.querySelector<HTMLElement>(`[data-task-row="${id}"]`)
@@ -17,7 +18,7 @@ export const shownIds = (): string[] =>
 
 /** On to the row below (1) or above (-1), also into the page's next list. */
 export function moveFocus(from: HTMLElement, step: 1 | -1): void {
-  const rows = [...document.querySelectorAll<HTMLElement>(ROW)]
+  const rows = [...document.querySelectorAll<HTMLElement>(ANY_ROW)]
   rows[rows.indexOf(from) + step]?.focus()
 }
 

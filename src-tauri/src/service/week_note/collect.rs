@@ -108,7 +108,7 @@ fn on(job: &JobRecord) -> String {
 
 /// How long it ran, as Monitor writes it (`ranText`): at least so long when
 /// nobody saw the end.
-fn ran(job: &JobRecord) -> String {
+pub fn ran(job: &JobRecord) -> String {
     let seen = job.ended_at.filter(|end| end - job.last_seen_at <= SURE_MS);
     let length = |until: i64| duration((until - job.started_at) / 1000);
     match seen {

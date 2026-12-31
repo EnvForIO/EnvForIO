@@ -23,7 +23,7 @@ const inWord = (rest: string) => /[a-zA-Z\\]$/.test(rest)
 
 /** Commands whose braces hold words or names, not mathematics. */
 const TEXT_COMMAND =
-  /\\(?:text\w*|mathrm|mathsf|mathtt|operatorname\*?|mbox|begin|end|tag|label|ref|color)\s*$/
+  /\\(?:text\w*|(?:short)?intertext|mathrm|mathsf|mathtt|operatorname\*?|mbox|begin|end|tag|label|(?:eq)?ref|color)\s*$/
 
 /** Whether the cursor is in the braces of \text{...} and the like. */
 export function inTextCommand(before: string): boolean {

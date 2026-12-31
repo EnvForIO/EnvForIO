@@ -1,0 +1,242 @@
+[
+  {
+    "text": "Text\n\\begin{align}\na &= b \\\\\n\nc &= d\n\\end{align}\nmore",
+    "formulas": ["\\begin{align}\na &= b \\\\\n\nc &= d\n\\end{align}"]
+  },
+  {
+    "text": "Text\n\n    \\begin{align}\n    a\n\n    b\n    \\end{align}\n\n    code",
+    "formulas": ["\\begin{align}\n    a\n\n    b\n    \\end{align}"]
+  },
+  {
+    "text": "Text\n    \\begin{equation}\n    a\n    \\end{equation}",
+    "formulas": ["\\begin{equation}\n    a\n    \\end{equation}"]
+  },
+  {
+    "text": "    code\n    \\begin{equation}\n    a\n    \\end{equation}",
+    "formulas": []
+  },
+  {
+    "text": "\t\\begin{equation}\n\ta\n\t\\end{equation}",
+    "formulas": ["\\begin{equation}\n\ta\n\t\\end{equation}"]
+  },
+  {
+    "text": "    $$\n    a\n    $$",
+    "formulas": []
+  },
+  {
+    "text": "- one\n  \\begin{gather*}\n  a\n  \\end{gather*}\n- two",
+    "formulas": ["\\begin{gather*}\n  a\n  \\end{gather*}"]
+  },
+  {
+    "text": "- $$\n\ta\n\t$$\n- b",
+    "formulas": ["$$\n\ta\n\t$$"]
+  },
+  {
+    "text": "> \\[\n>a\n> \\]\n\nend",
+    "formulas": ["\\[\n>a\n> \\]"]
+  },
+  {
+    "text": "1. > \\begin{align}\n   > a\n   > \\end{align}",
+    "formulas": ["\\begin{align}\n   > a\n   > \\end{align}"]
+  },
+  {
+    "text": "> \\begin{align}\n> a\n\nend\n\n\\begin{align}\nb\n\\end{align}",
+    "formulas": ["\\begin{align}\nb\n\\end{align}"]
+  },
+  {
+    "text": "- \\begin{align}\n  a\n\nend\n\n$$ b $$",
+    "formulas": ["$$ b $$"]
+  },
+  {
+    "text": "\\begin{align} is for more rows.\n\n\\begin{align} and \\end{align} name it.\n\n\\begin{align}, \\begin{gather} and others\n\n\\begin{align} 用于对齐 & 符号\n\n$$ a $$",
+    "formulas": ["$$ a $$"]
+  },
+  {
+    "text": "\\begin{align} a &= b \\end{align} where $x$ is\nmore",
+    "formulas": ["\\begin{align} a &= b \\end{align}"]
+  },
+  {
+    "text": "\\begin{equation}\na\n\\end{equation}, and\n\\begin{equation}\nb\n\\end{equation} % why\n",
+    "formulas": [
+      "\\begin{equation}\na\n\\end{equation}",
+      "\\begin{equation}\nb\n\\end{equation} % why"
+    ]
+  },
+  {
+    "text": "\\begin{align}\na % \\end{align}\n\\\\\\end{align}",
+    "formulas": ["\\begin{align}\na % \\end{align}\n\\\\\\end{align}"]
+  },
+  {
+    "text": "\\[\nx\n\\]\n\n\\[ a = b \\]\n\n\\[a\n+ b\\]",
+    "formulas": ["\\[\nx\n\\]", "\\[ a = b \\]", "\\[a\n+ b\\]"]
+  },
+  {
+    "text": "\\[ a = b\n+ c \\], so",
+    "formulas": ["\\[ a = b\n+ c \\]"]
+  },
+  {
+    "text": "\\[1\\]\n\n\\[note\\]\n\n\\[^1]: a\n\n\\[my\\_var\\]\n\n\\[ \\] to do\n\n\\[a = b] c\n\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "\\[ a = b\n\nno end\n\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\be}{%\n\\begin{equation}}\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "\\newcommand{\\a}{\n\\begin{equation} x \\end{equation}\n}\n\n\\def\\b{y} $$ no $$\n\n$$ z $$",
+    "formulas": ["$$ z $$"]
+  },
+  {
+    "text": "```\n\\begin{align}\n```\n\n\\begin{align}\na\n\\end{align}",
+    "formulas": ["\\begin{align}\na\n\\end{align}"]
+  },
+  {
+    "text": "<div>\n\\begin{align} a \\end{align}\n</div>\n\n$$ b $$",
+    "formulas": ["$$ b $$"]
+  },
+  {
+    "text": "$$\na $$ {#eq:x}\n$$$$\n\n$$a$$ b\n\n$$ c $$",
+    "formulas": ["$$\na $$ {#eq:x}", "$$ c $$"]
+  },
+  {
+    "text": "$$\n\\begin{align} a \\end{align}\n$$\n\\begin{align}\nopen $$ b $$",
+    "formulas": ["$$\n\\begin{align} a \\end{align}\n$$"]
+  },
+  {
+    "text": "\\begin{theorem}\n\\begin{equation} a \\end{equation}\n\\end{theorem}",
+    "formulas": ["\\begin{equation} a \\end{equation}"]
+  },
+  {
+    "text": "\\begin{subequations}\n\\begin{align}\na\n\\end{align}\n\\end{subequations}",
+    "formulas": [
+      "\\begin{subequations}\n\\begin{align}\na\n\\end{align}\n\\end{subequations}"
+    ]
+  },
+  {
+    "text": "- a\n    - b\n\n      \\begin{align}\n      a\n      \\end{align}\n\n    \\begin{align}\n    c\n    \\end{align}",
+    "formulas": [
+      "\\begin{align}\n      a\n      \\end{align}",
+      "\\begin{align}\n    c\n    \\end{align}"
+    ]
+  },
+  {
+    "text": "[^1]: \\begin{align}\n    a\n    \\end{align}\n\n[^2]: b\n\n    $$ c $$",
+    "formulas": ["\\begin{align}\n    a\n    \\end{align}", "$$ c $$"]
+  },
+  {
+    "text": "\n\\begin{align}\na\n\\end{align}\n",
+    "formulas": ["\\begin{align}\na\n\\end{align}"]
+  },
+  {
+    "text": "Text\n    $$\n    a\n    $$\n\n$$ b $$",
+    "formulas": ["$$ b $$"]
+  },
+  {
+    "text": "\\[n = 20\\] people came\n\nfound \\[F(1, 20) = 4.2, p = .03\\] in both\n\ntool \\[--name=VALUE\\] file\n\nsee \\[https://a.b/?x=1\\] now\n\n- [ ] \\[urgent=yes\\] call\n\n\\[a-z_]+\\] and \\[my_file\\]",
+    "formulas": []
+  },
+  {
+    "text": "\\[1\\]\n\n\\[x\\]\n\n\\[2024-01-01\\]\n\n\\[--name=VALUE\\]\n\n\\[https://a.b/?x=1\\]\n\n\\[urgent=yes\\]\n\n\\[my_file\\]\n\n\\[Note: see a\\_b = 3\\]\n\n\\[me@mail.org = x\\]\n\n\\[说明 = x\\]\n\n\\[ x \\]",
+    "formulas": []
+  },
+  {
+    "text": "Tel \\(030\\) 1234, \\(+49\\) 30, a regex \\(\\d+\\)\\s, \\(foo_bar\\), \\(see below\\), \\(ii\\), \\(x86\\), \\(1, 2\\)\n\nC:\\Program Files\\(x86\\)\\app and f\\(x\\) and \\\\(x\\\\) and \\\\\\(x\\)",
+    "formulas": [],
+    "within": ["?\\(\\d+\\)"]
+  },
+  {
+    "text": "so \\(x\\), \\(n = 20\\), \\(p < .05\\), \\(x_{max}\\), \\(f(x)\\), \\(2n\\), \\(\\alpha\\), \\(ab\\cdot c\\) hold; 设\\(x\\)为",
+    "formulas": [],
+    "within": [
+      "\\(x\\)",
+      "\\(n = 20\\)",
+      "\\(p < .05\\)",
+      "\\(x_{max}\\)",
+      "\\(f(x)\\)",
+      "\\(2n\\)",
+      "\\(\\alpha\\)",
+      "\\(ab\\cdot c\\)",
+      "\\(x\\)"
+    ]
+  },
+  {
+    "text": "we have \\[ \\sum_i x_i = 1 \\] here, `\\(x\\)` and \\(\\own{x}\\) or \\[ \\own \\] too",
+    "formulas": [],
+    "within": ["\\[ \\sum_i x_i = 1 \\]", "?\\(\\own{x}\\)", "?\\[ \\own \\]"]
+  },
+  {
+    "text": "Text\n\\[ x = 3 \\].\n\n\\[ \\alpha \\]\n\n1. \\[ x + y \\]\n\n| a |\n| - |\n| \\[ x = 1 \\] |",
+    "formulas": ["\\[ x = 3 \\]", "\\[ \\alpha \\]", "\\[ x + y \\]"]
+  },
+  {
+    "text": "\\[\nfoo bar baz\n\\]\n\n\\[\nloss = a + b\n\\]\n\n\\[\n1 + 1 = 2\n\\]\n\n\\[\na\n\n\\]\n\n\\[\na\n# Head\n\\]\n\n\\[ a = b\nfrom here on\n\nend",
+    "formulas": ["\\[\nloss = a + b\n\\]", "\\[\n1 + 1 = 2\n\\]"]
+  },
+  {
+    "text": "a\\[1\\]\\[2\\] \\[x\\] done \\[ \\] todo > \\[!NOTE\\]",
+    "formulas": []
+  },
+  {
+    "text": "\\begin{align}\na &= b\nmore\n\n# Rest\n\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "\\begin{align}\na\n# Rest\n\n\\begin{align}\nb\n\n\\end{align}",
+    "formulas": ["\\begin{align}\nb\n\n\\end{align}"]
+  },
+  {
+    "text": "\\begin{align} a \\end{align*}\n\n# Head\n\ntext $$ no $$\n\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "- \\begin{align}\n  a\n\n  b\n- \\begin{align}\n  c\n\n  \\end{align}",
+    "formulas": ["\\begin{align}\n  c\n\n  \\end{align}"]
+  },
+  {
+    "text": "\\begin{align}\n\n# in it, closed\n\n\\end{align}",
+    "formulas": ["\\begin{align}\n\n# in it, closed\n\n\\end{align}"]
+  },
+  {
+    "text": "The loss \\begin{equation} L = 1 \\end{equation} is here.",
+    "formulas": ["\\begin{equation} L = 1 \\end{equation}"]
+  },
+  {
+    "text": "We have\nso \\begin{equation}\na\n\\end{equation} and\nmore",
+    "formulas": ["\\begin{equation}\na\n\\end{equation}"]
+  },
+  {
+    "text": "We have \\begin{equation}\na\n\n\\end{equation}\n\nThe command \\begin{align} in a line, `x \\begin{align}`, $\\begin{align} a \\end{align}$ and \\\\begin{align} a \\end{align}",
+    "formulas": []
+  },
+  {
+    "text": "Use \\begin{align} and \\end{align} for it, or \\begin{align} loss \\end{align} here\n\n\\begin{equation} loss \\end{equation} text\n\n\\begin{equation} loss \\end{equation}",
+    "formulas": ["\\begin{equation} loss \\end{equation}"]
+  },
+  {
+    "text": "| a \\begin{equation} b \\end{equation} |\n| - |\n| \\begin{equation} b \\end{equation} |\n\n# H \\begin{equation} b \\end{equation}\n\n- word \\begin{equation} b \\end{equation}\n\n> word \\begin{equation}\n> c\n> \\end{equation}",
+    "formulas": [
+      "\\begin{equation} b \\end{equation}",
+      "\\begin{equation}\n> c\n> \\end{equation}"
+    ]
+  },
+  {
+    "text": "[[a \\begin{equation} b]] `a` ``b ` c`` \\begin{equation} b \\end{equation}",
+    "formulas": ["\\begin{equation} b \\end{equation}"]
+  },
+  {
+    "text": "\\begin{equation} last \\label{eq:late} \\end{equation} and words",
+    "formulas": ["\\begin{equation} last \\label{eq:late} \\end{equation}"]
+  },
+  {
+    "text": "\\begin{align}\n```py\na\n```\n\n$$ x $$",
+    "formulas": ["$$ x $$"]
+  },
+  {
+    "text": "\\begin{align}\na\n~~~\n\\begin{align} b \\end{align}\n~~~\n\n\\begin{align}\n```\n\\end{align}",
+    "formulas": ["\\begin{align}\n```\n\\end{align}"]
+  }
+]

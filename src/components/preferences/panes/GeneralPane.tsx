@@ -3,6 +3,7 @@ import { BugIcon, FolderOpenIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { openLogFolder, reportProblem } from '@/lib/feedback'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
+import { LanguageChoice } from './LanguageChoice'
 import { LaunchAtLogin } from './LaunchAtLogin'
 import { StartPageSelect } from './StartPageSelect'
 import { UpdateSettings } from './UpdateSettings'
@@ -12,6 +13,10 @@ export function GeneralPane() {
 
   return (
     <div className="flex flex-col gap-8">
+      <SettingsSection>
+        <LanguageChoice />
+      </SettingsSection>
+
       <SettingsSection title={t('preferences.general.startup')}>
         <SettingsField label={t('preferences.general.startPage')}>
           <StartPageSelect />

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { heatmapGrid } from '@/pages/duo/heatmap-range'
 import {
-  barTime,
   completionLevel,
   isToCome,
   labelledColumns,
@@ -104,9 +103,5 @@ describe('what is to come', () => {
     expect(shown(some)).toEqual([2, 3, 4])
     expect(shown(weekdaysPassed('2026-12-26', '2026-12-28'))).toEqual([0, 5, 6])
     expect(shown(weekdaysPassed('2026-12-01', '2026-12-31'))).toHaveLength(7)
-  })
-
-  it('writes a time short enough for a bar', () => {
-    expect([45, 96, 600, 750].map(barTime)).toEqual(['45m', '2h', '10h', '13h'])
   })
 })

@@ -117,6 +117,7 @@ export function Sidebar() {
             aria-label={isOpen ? undefined : t('titlebar.settings')}
             {...tip(isOpen ? undefined : t('titlebar.settings'))}
             onClick={openPreferences}
+            data-way="settings" // lib/own-css/check.ts
           >
             <SettingsIcon className="nav-icon" />
             <span className="nav-label">{t('titlebar.settings')}</span>

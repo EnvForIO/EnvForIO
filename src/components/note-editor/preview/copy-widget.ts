@@ -1,49 +1,38 @@
 /**
- * "Copy" at the end of a code block's first line, while the block is pointed
- * at or the button has the focus. It answers in its place, like the app's
- * `CopyButton`, which React draws.
+ * "Save as picture" and "Copy" at the end of a code block's first line, while
+ * the block is pointed at or a button has the focus. "Copy" answers in its
+ * place, like the app's `CopyButton`, which React draws.
  */
 import type { EditorState } from '@codemirror/state'
-import { WidgetType } from '@codemirror/view'
+import { type EditorView, WidgetType } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import i18n from '@/i18n/config'
 import { COPIED_FOR, copyText } from '@/lib/copy'
+import { codeRanges } from '../code/coloured'
+import { askPicture } from '../code/open'
+import { button as plainButton } from '../diagrams/tools'
 
 /** The code between the fences, without the marks of a quote around it. */
-export function codeOf(state: EditorState, block: SyntaxNode): string {
-  const { doc } = state
-  const [open, close] = block.getChildren('CodeMark')
-  const texts = block.getChildren('CodeText')
-  const first = doc.lineAt(open?.from ?? block.from).number + 1
-  const last = doc.lineAt(close?.from ?? block.to).number - (close ? 1 : 0)
-  const lines: string[] = []
-  for (let n = first; n <= last; n++) {
-    const line = doc.line(n)
-    lines.push(
-      texts
-        .filter(text => text.to >= line.from && text.from <= line.to)
-        .map(text =>
-          doc.sliceString(
-            Math.max(text.from, line.from),
-            Math.min(text.to, line.to)
-          )
-        )
-        .join('')
+export const codeOf = (state: EditorState, block: SyntaxNode): string =>
+  codeRanges(state, block)
+    .map(({ pieces }) =>
+      pieces.map(({ from, to }) => state.doc.sliceString(from, to)).join('')
     )
-  }
-  return lines.join('\n')
-}
+    .join('\n')
 
 export class CopyWidget extends WidgetType {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly hasPicture: boolean
+  ) {
     super()
   }
 
   override eq(other: CopyWidget): boolean {
-    return other.code === this.code
+    return other.code === this.code && other.hasPicture === this.hasPicture
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'note-copy'
@@ -64,7 +53,17 @@ export class CopyWidget extends WidgetType {
         }, COPIED_FOR)
       })
     })
-    return button
+    const tools = document.createElement('span')
+    tools.className = 'note-code-tools'
+    if (this.hasPicture)
+      tools.append(
+        plainButton(i18n.t('code.picture.open'), () =>
+          // Where the block is by now.
+          askPicture(view, view.state, view.posAtDOM(tools))
+        )
+      )
+    tools.append(button)
+    return tools
   }
 
   override ignoreEvent(): boolean {

@@ -79,6 +79,20 @@ describe('readTitle in Chinese and Japanese', () => {
     expect(read('画图 2h 明天')).toMatchObject({ ...both, estimate: '2h' })
   })
 
+  it.each([
+    ['読む 金曜まで 2時間', '読む', '2027-01-01', '2時間'],
+    ['読む 2時間 金曜まで', '読む', '2027-01-01', '2時間'],
+    ['読む 1月15日までに 1時間半', '読む', '2027-01-15', '1時間半'],
+    ['読む 〆切 金曜 2h', '読む', '2027-01-01', '2h'],
+    ['交报告 周五前 2小时', '交报告', '2027-01-01', '2小时'],
+    ['交报告 2小时 周五前', '交报告', '2027-01-01', '2小时'],
+    ['交报告 截止周五 2小时', '交报告', '2027-01-01', '2小时'],
+    ['交報告 週五前 2小時', '交報告', '2027-01-01', '2小時'],
+    ['交報告 週五之前 45分鐘', '交報告', '2027-01-01', '45分鐘'],
+  ])('reads until when and how long in %s', (text, title, due, estimate) => {
+    expect(read(text)).toMatchObject({ title, due, estimate, doOn: null })
+  })
+
   it('takes "30分" for minutes only in Japanese', async () => {
     expect(read('英语考试 30分').estimate).toBeNull()
     await i18n.changeLanguage('ja')
@@ -144,6 +158,9 @@ describe('readTitle in Chinese and Japanese', () => {
     '今日 から始める',
     '材料 金',
     '毎日 2時間',
+    '読書は 金曜まで 2時間',
+    '会場は5時まで 2時間',
+    '第3章まで 2時間',
     '2時間ドラマの分析',
     // English
     'read 明日 paper group',

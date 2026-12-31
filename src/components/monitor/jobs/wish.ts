@@ -16,6 +16,7 @@ import { bytes } from '../format'
 import { gpuName, targetId } from '../machine'
 import type { MachineReading } from '../readings'
 import type { Card } from './facts'
+import { named } from '@/i18n/words'
 
 export const isWaiting = (request: CardRequest) =>
   request.found === null && !request.expired
@@ -115,7 +116,7 @@ export function foundText({ cards }: FoundCards, t: TFunction): string {
     name,
     free: bytes(Math.min(...cards.map(c => c.memoryFree))),
   })
-  return `${numbers(cards)}: ${what}`
+  return named(numbers(cards), what)
 }
 
 // ---------------------------------------------------------------------------

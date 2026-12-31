@@ -1,10 +1,12 @@
+use tauri::ipc::Invoke;
 use tauri_specta::{collect_commands, Builder};
 
 pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
-        backups, calendar, calendars, card_request, conferences, day_start, export, feedback,
-        feeds, find, ideas, jobs, library_map, monitor, note_history, notes, papers, plans,
-        projects, research, stats, submissions, tasks, timer, week_note, windows, zotero,
+        backups, calendar, calendars, card_request, citations, conferences, day_start, export,
+        feedback, feeds, find, ideas, jobs, library_map, monitor, note_export, note_history,
+        note_links, note_tags, note_templates, note_todos, notes, papers, plans, projects,
+        research, stats, style, submissions, tasks, timer, week_note, windows, zotero,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
@@ -12,6 +14,12 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         preferences::load_preferences,
         preferences::save_preferences,
         preferences::get_language,
+        style::get_own_css,
+        style::turn_own_css,
+        style::own_css_works,
+        style::own_css_fails,
+        style::open_css_folder,
+        style::start_without_own_css,
         notifications::send_native_notification,
         recovery::save_emergency_data,
         recovery::load_emergency_data,
@@ -79,7 +87,6 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         export::get_export,
         export::export_csv,
         export::export_ics,
-        export::save_image,
         export::export_research_json,
         research::get_research_overview,
         monitor::monitor_watch,
@@ -218,6 +225,10 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         zotero::list_zotero_collections,
         zotero::keep_zotero_item,
         zotero::library_bibtex,
+        citations::suggest_citations,
+        citations::get_citations,
+        citations::keep_citation_keys,
+        citations::cite_paper,
         zotero::open_in_zotero,
         find::find_sentences,
         find::open_pdf_at,
@@ -243,11 +254,22 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::list_linking_notes,
         notes::get_notes_graph,
         notes::suggest_note_links,
+        note_links::suggest_note_headings,
+        note_links::count_heading_links,
+        note_links::update_heading_links,
+        note_links::list_unlinked_mentions,
+        note_links::link_mention,
+        note_links::unlink_mention,
         week_note::open_week_note,
         week_note::add_to_week_note,
         notes::follow_note_link,
         notes::peek_note,
         notes::save_note_image,
+        note_tags::list_note_tags,
+        note_tags::list_note_properties,
+        note_todos::list_note_todos,
+        note_todos::change_note_todo,
+        note_todos::find_note_todo,
         note_history::list_note_versions,
         note_history::get_note_version,
         note_history::keep_note_version,
@@ -256,8 +278,22 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         note_history::list_deleted_notes,
         note_history::bring_back_note,
         note_history::get_note_history_size,
+        note_history::turn_note_history,
         note_history::delete_note_history,
         note_history::take_note_history_trouble,
+        note_templates::list_note_templates,
+        note_templates::write_first_templates,
+        note_templates::list_template_choices,
+        note_templates::draft_templated_note,
+        note_templates::create_templated_note,
+        note_templates::find_note_about,
+        note_templates::write_note_about,
+        note_templates::add_result_to_note,
+        note_export::start_note_export,
+        note_export::list_note_diagrams,
+        note_export::preview_note_export,
+        note_export::export_note,
+        note_export::open_exported_note,
         timer::get_running_timer,
         timer::start_timer,
         timer::stop_timer,
@@ -288,6 +324,22 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         papers::get_last_paper,
         notes::get_last_note,
     ])
+}
+
+/// Takes bare bytes, for which tauri-specta has no type.
+fn bare() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![crate::api::export::save_image]
+}
+
+/// Answers every command, the `typed` ones and that one.
+pub fn answer(
+    typed: impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
+) -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    let bare = bare();
+    move |invoke| match invoke.message.command() {
+        "save_image" => bare(invoke),
+        _ => typed(invoke),
+    }
 }
 
 /// Export TypeScript bindings to the frontend.

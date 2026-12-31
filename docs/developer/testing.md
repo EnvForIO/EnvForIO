@@ -36,3 +36,7 @@ import { render, screen } from '@/test/test-utils'
 Unit tests are `#[cfg(test)] mod tests` blocks, mostly in `src-tauri/src/domain/` (pure functions) and `src-tauri/src/service/` (against a database). `db::open_in_memory()` (`src-tauri/src/db/mod.rs`, test-only) gives an in-memory SQLite connection with every migration applied.
 
 There are no Rust dev-dependencies (no async test runtime, no `tempfile`), so keep logic that needs tests out of async and file-system code.
+
+## The Markdown Parser
+
+CodeMirror gives its parser 20 ms for a change and reads on later, so a test on a busy computer could see a half-read note. `src/components/note-editor/test-parser.ts` lets it finish whatever it is asked for; `openNote` and `findNoteEditor` bring it along, and a test that mounts an editor in another way imports it. Never wait longer instead. Its `starve()` does the opposite: `starved.test.ts` has what must hold when the parser has read only the beginning.

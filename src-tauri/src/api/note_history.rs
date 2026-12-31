@@ -98,6 +98,13 @@ pub async fn get_note_history_size(app: AppHandle) -> AppResult<HistorySize> {
     waiting(app, |history, _| history.size()).await
 }
 
+/// Turns the making of versions on or off.
+#[tauri::command]
+#[specta::specta]
+pub async fn turn_note_history(app: AppHandle, on: bool) -> AppResult<()> {
+    waiting(app, move |history, _| history.turn(on)).await
+}
+
 /// Deletes every version of every note. The notes stay as they are.
 #[tauri::command]
 #[specta::specta]

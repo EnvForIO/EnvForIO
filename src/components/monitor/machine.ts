@@ -4,6 +4,7 @@
  */
 import type { GpuSample, MonitorTarget, Sample } from '@/lib/tauri-bindings'
 import { LEVEL_COLOR, share, tempLevel, type Level } from './format'
+import { inRow } from '@/i18n/words'
 
 export type Status =
   'connecting' | 'unreachable' | 'normal' | 'busy' | 'attention'
@@ -78,7 +79,7 @@ export const gpuName = (name: string) =>
 
 /** "GPU 3, RTX 4090" */
 export const gpuTitle = (gpu: GpuSample) =>
-  `GPU ${gpu.index}, ${gpuName(gpu.name)}`
+  inRow(`GPU ${gpu.index}`, gpuName(gpu.name))
 
 /** "8 × A100-SXM4-80GB", or "2 × RTX 4090 + RTX 3090" for mixed cards. */
 export function gpuSummary(gpus: GpuSample[]): string {

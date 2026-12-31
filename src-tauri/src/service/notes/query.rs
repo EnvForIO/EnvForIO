@@ -4,12 +4,13 @@ use std::cmp::Reverse;
 
 use chrono::{DateTime, Local};
 
-use super::{Notes, State};
+use super::{refs, Notes, State};
 use crate::domain::notes::context::sentence;
 use crate::domain::notes::links::Link;
-use crate::domain::notes::peek::beginning;
+use crate::domain::notes::peek::{beginning, definitions};
 use crate::domain::notes::places::{folded, Places};
 use crate::domain::notes::search::Query;
+use crate::domain::notes::templates::is_template;
 use crate::domain::notes::{file_name, folder_of, join, note_name, without_md};
 use crate::entity::note::{
     LinkKind, LinkSuggestion, LinkTarget, LinkingNote, NoteHit, NoteHits, NotePeek, NoteTree,
@@ -43,8 +44,14 @@ impl Notes {
             .as_ref()
             .ok_or_else(|| AppError::refused("error.notes.unreadable"))?;
         let changed = entry.stat.modified.map(DateTime::<Local>::from);
+        // A heading just typed is not in the file yet.
+        let typed = heading.and_then(|_| self.desk.unsaved_at(path));
+        let whole = typed.as_ref().unwrap_or(&body.text);
+        let (text, heading) = beginning(whole, heading);
         Ok(NotePeek {
-            text: beginning(&body.text, heading),
+            definitions: definitions(whole, &text),
+            text,
+            heading,
             changed_on: changed.map(|at| at.format("%Y-%m-%d").to_string()),
         })
     }
@@ -56,6 +63,7 @@ impl Notes {
             let state = self.state();
             let folder = state.folder.iter().flat_map(|f| &f.notes);
             folder
+                .filter(|(path, _)| !is_template(path))
                 .filter_map(|(path, entry)| {
                     Some((entry.stat.modified, path.clone(), entry.body.clone()?))
                 })
@@ -69,29 +77,37 @@ impl Notes {
             .collect()
     }
 
-    /// Notes that have every word: first those with all in the name, then
-    /// the others, last changed first.
+    /// Notes that have every word and every `#tag`: first those with all words
+    /// in the name, then the others, last changed first.
     pub fn search(&self, search: &str) -> NoteHits {
         let state = self.state();
-        let (Some(folder), Some(query)) = (&state.folder, Query::new(search)) else {
+        // What is shown of a note may have a tag in it, too.
+        let (Some(folder), Some(shown)) = (&state.folder, Query::new(search)) else {
             return NoteHits {
                 hits: Vec::new(),
                 total: 0,
             };
         };
+        let asked = state.asked(search);
+        let query = Query::new(&asked.words);
         let text = |entry: &'_ super::folder::Entry| entry.body.clone();
         let mut found: Vec<_> = folder
             .notes
             .iter()
             .map(|(path, entry)| (path, entry.stat.modified, text(entry)))
             .filter(|(path, _, body)| {
+                let tags = body.as_ref().map_or(&[][..], |b| &b.tags);
+                !asked.has_tags() || (asked.is_in(tags) && !is_template(path))
+            })
+            .filter(|(path, _, body)| {
                 let text = body.as_ref().map_or("", |b| b.readable());
-                query.matches(note_name(path), text)
+                query
+                    .as_ref()
+                    .is_none_or(|q| q.matches(note_name(path), text))
             })
             .collect();
-        found.sort_by_cached_key(|(path, modified, _)| {
-            (!query.in_name(note_name(path)), Reverse(*modified))
-        });
+        let in_name = |path: &str| query.as_ref().is_some_and(|q| q.in_name(note_name(path)));
+        found.sort_by_cached_key(|(path, modified, _)| (!in_name(path), Reverse(*modified)));
         NoteHits {
             total: u32::try_from(found.len()).unwrap_or(u32::MAX),
             hits: found
@@ -99,8 +115,8 @@ impl Notes {
                 .take(MOST_HITS)
                 .map(|(path, _, body)| NoteHit {
                     path: path.clone(),
-                    name: query.marked(note_name(path)),
-                    line: body.map_or(Vec::new(), |b| query.line(b.readable())),
+                    name: shown.marked(note_name(path)),
+                    line: body.map_or(Vec::new(), |b| shown.line(b.readable())),
                 })
                 .collect(),
         }
@@ -122,7 +138,7 @@ impl Notes {
     /// The notes with a reference (see `refs`) that `leads` to one thing,
     /// last changed first.
     pub fn referring(&self, leads: impl Fn(&str) -> bool) -> Vec<LinkingNote> {
-        self.linking(|_, _, link| leads(&link.target))
+        self.linking(|_, _, link| leads(&refs::reference_of(link)))
     }
 
     fn linking(&self, leads: impl Fn(&Places, &str, &Link) -> bool) -> Vec<LinkingNote> {
@@ -132,7 +148,7 @@ impl Notes {
         };
         let places = folder.places();
         let mut linking = Vec::new();
-        for (other, entry) in &folder.notes {
+        for (other, entry) in folder.notes.iter().filter(|(path, _)| !is_template(path)) {
             let Some(body) = &entry.body else {
                 continue;
             };
@@ -167,7 +183,7 @@ impl Notes {
         let mut found: Vec<_> = folder
             .notes
             .iter()
-            .filter(|(path, _)| *path != from)
+            .filter(|(path, _)| *path != from && !is_template(path))
             .filter(|(path, _)| {
                 query
                     .as_ref()
@@ -229,7 +245,7 @@ pub(super) fn missing(from: &str, target: &str) -> String {
 }
 
 impl State {
-    fn is_note(&self, path: &str) -> bool {
+    pub(super) fn is_note(&self, path: &str) -> bool {
         self.folder
             .as_ref()
             .is_some_and(|f| f.notes.contains_key(path))

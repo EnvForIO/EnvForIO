@@ -11,7 +11,6 @@
  * - of what the venue asks for and the dates the user added, the sooner one
  *   is said
  */
-import i18n from '@/i18n/config'
 import { inRow, startSmall } from '@/i18n/words'
 import type { TFunction } from 'i18next'
 import {
@@ -30,6 +29,7 @@ import type {
   VenueKind,
 } from '@/lib/tauri-bindings'
 import { calledOf, DECISIONS, openDates, type Called } from './dates'
+import { isEventName } from './event-names'
 
 const QUIET_AFTER = 90 // days
 const LETTER_RESTS = 30 // days a letter to the editor is given
@@ -185,17 +185,6 @@ const DAY = 86_400_000 // ms
 /** When a date of the user's own is over: at its hour, else with its day. */
 const endOf = ({ day, dueAt }: SubmissionDate): number =>
   dueAt ?? addDays(parseDate(day), 1).getTime() - 1
-
-/** Names of what happens on a day, not of what has to be ready by then. */
-const EVENTS =
-  /^(reviews?|decisions?|notification|presentation|talk|poster|conference)\b/i
-/** The first two are offered in the form in the interface's language. */
-const isEventName = (name: string): boolean =>
-  EVENTS.test(name) ||
-  [
-    i18n.t('submissions.paper.date.reviews'),
-    i18n.t('submissions.paper.date.presentation'),
-  ].includes(name)
 
 /** The open ones, the first first. What only happens on its day needs no
  *  tick: it is over with it. */

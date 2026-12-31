@@ -527,3 +527,65 @@ fn a_draft_that_cannot_be_read_now_is_not_lost() {
     bench.rest();
     assert!(holds(&bench, "old and first"), "{:?}", bench.files().keys());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_copy_that_cannot_be_written_yet_is_not_given_up() {
+    use std::os::unix::fs::PermissionsExt;
+    let bench = Bench::new(&[("n.md", "one\n")]);
+    bench.type_in("n.md", "one mine\n");
+    save_there(&bench, "n.md", "one theirs\n");
+    let allow = |mode| fs::set_permissions(bench.root(), fs::Permissions::from_mode(mode));
+    allow(0o555).unwrap();
+    let mut rests = Vec::new();
+    for _ in 0..5 {
+        bench.rest();
+        let next = bench.notes.state().next_save().unwrap();
+        rests.push(next.as_secs_f32().round() as u32);
+    }
+    assert_eq!(rests, [0, 1, 5, 30, 30]);
+    allow(0o755).unwrap();
+    bench.rest();
+    assert!(holds(&bench, "one mine\n") && holds(&bench, "one theirs\n"));
+    assert_eq!(bench.notes.overview().notices.len(), 1);
+}
+
+#[test]
+fn text_added_or_typed_is_kept_when_it_is_written_over() {
+    let start = "# A\n\none\n";
+    for theirs in [start, "# A\n\none\n\ntheirs\n", "# A\n\none more\n"] {
+        for is_added in [true, false] {
+            let bench = Bench::new(&[("n.md", start)]);
+            if is_added {
+                bench.notes.append("n.md", "mine\n").unwrap();
+            } else {
+                bench.type_in("n.md", "# A\n\none\n\nmine\n");
+            }
+            bench.put("n.md", theirs.as_bytes());
+            bench.rest();
+            assert_eq!(bench.read("n.md"), theirs);
+            assert!(
+                holds(&bench, "# A\n\none\n\nmine\n"),
+                "{is_added} {theirs:?}"
+            );
+            assert_eq!(bench.notes.overview().notices.len(), 1);
+        }
+    }
+}
+
+#[test]
+fn a_clock_that_is_wrong_hides_nothing() {
+    for (behind, ahead) in [(3600, 0), (0, 3), (0, 3600)] {
+        let bench = Bench::new(&[("n.md", "one\n\ntwo\n")]);
+        bench.type_in("n.md", "one mine\n\ntwo\n");
+        bench.put("n.md", b"one\n\ntwo theirs\n");
+        let time = std::time::SystemTime::now() + Duration::from_secs(ahead);
+        let file = fs::File::options()
+            .write(true)
+            .open(bench.root().join("n.md"));
+        let time = time - Duration::from_secs(behind);
+        file.unwrap().set_modified(time).unwrap();
+        bench.rest();
+        assert_eq!(bench.read("n.md"), "one mine\n\ntwo theirs\n");
+    }
+}

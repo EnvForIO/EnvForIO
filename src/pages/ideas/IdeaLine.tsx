@@ -15,7 +15,7 @@ export function IdeaLine({ idea, around }: { idea: Idea; around: Around }) {
           {when.text}
         </span>
       )}
-      {when && news && ', '}
+      {when && news && t('list.separator')}
       {news}
     </span>
   )

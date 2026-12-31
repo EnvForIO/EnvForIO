@@ -13,12 +13,14 @@ export function TaskCheck({
   done,
   onChange,
   isLarge = false,
+  isSquare = false,
   tabIndex,
 }: {
   title: string
   done: boolean
   onChange: (done: boolean) => void
   isLarge?: boolean // the first level of a list
+  isSquare?: boolean // a to-do of a note
   tabIndex?: number
 }) {
   return (
@@ -33,8 +35,10 @@ export function TaskCheck({
         onChange={e => onChange(e.target.checked)}
         aria-label={title}
         className={cn(
-          'peer appearance-none rounded-full border-[1.5px] border-input transition-colors checked:border-primary checked:bg-primary hover:border-primary',
-          isLarge ? 'size-[18px]' : 'size-4'
+          'peer appearance-none border-[1.5px] border-input transition-colors checked:border-primary checked:bg-primary hover:border-primary',
+          isSquare
+            ? 'size-[15px] rounded-[4px]'
+            : cn('rounded-full', isLarge ? 'size-[18px]' : 'size-4')
         )}
       />
       <CheckIcon

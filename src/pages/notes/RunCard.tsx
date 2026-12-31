@@ -7,6 +7,7 @@ import { OUTCOME_COLOR } from '@/components/monitor/jobs/outcome'
 import { codeText } from '@/components/monitor/jobs/run-code'
 import { runTitle } from '@/components/monitor/jobs/run-title'
 import { useMachineLabel } from '@/components/monitor/useMachineLabel'
+import { named } from '@/i18n/words'
 
 export function RunCard({ id }: { id: number }) {
   const { t } = useTranslation()
@@ -30,8 +31,9 @@ export function RunCard({ id }: { id: number }) {
                 className="me-1.5 inline-block size-2 rounded-full"
                 style={{ background: OUTCOME_COLOR[outcome] }}
               />
-              {t(`monitor.runs.outcome.${outcome}`)}
-              {run.result !== '' && ': '}
+              {run.result === ''
+                ? t(`monitor.runs.outcome.${outcome}`)
+                : named(t(`monitor.runs.outcome.${outcome}`), '')}
             </span>
           )}
           {run.result}

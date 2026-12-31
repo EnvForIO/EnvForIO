@@ -273,7 +273,7 @@ fn peeking_opens_nothing_and_touches_no_file() {
         .notes
         .peek("Reading/Paper.md", Some("Method"))
         .unwrap();
-    assert_eq!(peek.text, "# Method\nhow");
+    assert_eq!(peek.text, "how");
     assert!(peek.changed_on.is_some());
     assert!(bench.notes.peek("Reading/None.md", None).is_err());
     assert_eq!(bench.notes.state().last_session, sessions);

@@ -1,0 +1,60 @@
+/* The day of a to-do in a note. */
+
+.note-editor :is(.todo-day, .todo-chip, .todo-loose) {
+  border-radius: 0.25rem;
+  white-space: nowrap;
+}
+.note-editor :is(.todo-day, .todo-chip) {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.note-editor .todo-day {
+  margin-inline-start: 0.375rem;
+  padding-inline: 0.25rem;
+  color: var(--muted-foreground);
+}
+.note-editor button.todo-day {
+  cursor: pointer;
+}
+.note-editor button.todo-day:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.note-editor .todo-late {
+  color: var(--destructive);
+}
+/* Only at the line that is pointed at, and with no width of its own: a line
+   never breaks because of it. */
+.note-editor .todo-no-day {
+  position: absolute;
+  margin-block-start: 0.25rem; /* to the middle of its line */
+  color: var(--link);
+  opacity: 0;
+}
+.note-editor .cm-line:hover .todo-no-day {
+  opacity: 1;
+}
+.note-editor .todo-loose {
+  cursor: pointer;
+  text-decoration: underline dotted var(--soon);
+  text-underline-offset: 4px;
+}
+.note-editor .todo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: 0.5rem;
+  padding-inline: 0.5rem;
+  vertical-align: 1px;
+  color: var(--selected-text);
+  background: var(--selected);
+}
+.note-editor button.todo-chip {
+  cursor: pointer;
+}
+.note-editor .todo-chip svg {
+  width: 0.625rem;
+  height: 0.625rem;
+  fill: currentColor;
+}

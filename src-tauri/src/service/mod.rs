@@ -2,6 +2,7 @@
 
 pub mod calendars;
 pub mod capacity;
+pub mod citations;
 pub mod conferences;
 pub mod day_start;
 pub mod days;
@@ -13,7 +14,10 @@ pub mod library_map;
 pub mod machines;
 pub mod month;
 pub mod net;
+pub mod note_export;
 pub mod note_history;
+pub mod note_templates;
+pub mod note_todos;
 pub mod notes;
 pub mod papers;
 pub mod plans;
@@ -21,6 +25,7 @@ pub mod projects;
 pub mod research;
 pub mod settings;
 pub mod stats;
+pub mod style;
 pub mod submissions;
 pub mod tasks;
 pub mod timer;

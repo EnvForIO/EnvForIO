@@ -7,6 +7,8 @@ use specta::Type;
 use crate::errors::AppError;
 
 use crate::domain::notes::context::TextPart;
+use crate::domain::notes::headings::Heading;
+use crate::domain::notes::unlinked::MentionPlace;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -78,8 +80,75 @@ pub struct OpenNote {
 #[serde(rename_all = "camelCase")]
 pub struct NotePeek {
     pub text: String,
+    /// The heading it is from; None: from the top, there is no such heading.
+    pub heading: Option<String>,
+    /// What the formulas in it need from above: `\newcommand{\R}{…}`.
+    pub definitions: String,
     /// The day it was last changed, 'YYYY-MM-DD'.
     pub changed_on: Option<String>,
+}
+
+/// Offered after `[[Note#`; `insert` goes behind the `#`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct HeadingSuggestion {
+    pub words: String,
+    pub level: u8,
+    /// The heading above it, where the note has two with these words.
+    pub above: String,
+    pub insert: String,
+}
+
+/// The headings of a note before and after the user changed the words of some.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+pub struct HeadingChange {
+    pub before: Vec<Heading>,
+    pub after: Vec<Heading>,
+    /// For each of `before` its place in `after`; None when it is gone.
+    pub now: Vec<Option<u32>>,
+}
+
+/// Links that lead to a heading by the words it had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub struct HeadingLinks {
+    pub links: u32,
+    pub headings: u32, // they lead to
+}
+
+/// After the links to headings were updated.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatedLinks {
+    pub links: u32,
+    /// Notes that may still have a link to the old words.
+    pub not_relinked: Vec<String>,
+}
+
+/// A sentence that names a note without a link to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct UnlinkedMention {
+    pub sentence: Vec<TextPart>,
+    pub place: MentionPlace,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct UnlinkedNote {
+    pub path: String,
+    pub mentions: Vec<UnlinkedMention>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnlinkedNotes {
+    pub notes: Vec<UnlinkedNote>, // last changed first
+    pub has_more: bool,
+}
+
+/// A mention that was made a link, to take that back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct LinkedMention {
+    pub path: String,
+    pub place: MentionPlace, // as it is with the link
+    pub before: String,      // the line without it
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]

@@ -10,10 +10,15 @@ import ReactDOM from 'react-dom/client'
 import { startLanguage } from './i18n/start'
 import { disableBrowserMenu } from './lib/browser-menu'
 import { quietWhileComposing } from './lib/keys'
+import { startNoteText } from './lib/note-text'
+import { startOwnCss } from './lib/own-css'
+import { startColours } from './lib/palette'
 import { startTextSize } from './lib/text-size'
 
 disableBrowserMenu()
 startTextSize()
+startColours()
+startNoteText()
 quietWhileComposing()
 
 const windowName =
@@ -31,7 +36,12 @@ async function mount(): Promise<void> {
     const { installBrowserMock } = await import('./dev/browser-mock')
     installBrowserMock()
   }
-  const language = startLanguage() // beside the window's code, not after it
+  // Beside the window's code, not after it. The tray's menu goes without the
+  // user's CSS: it has the way back from it.
+  const language = Promise.all([
+    startLanguage(),
+    windowName !== 'tray-menu' && startOwnCss(),
+  ])
   if (/^(duo|card)-/.test(windowName)) {
     const { renderDuo } = await import('./windows/duo')
     await language

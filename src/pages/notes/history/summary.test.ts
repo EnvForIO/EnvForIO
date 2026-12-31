@@ -23,5 +23,5 @@ it('says what changed in a line', () => {
     '12 words added, 3 words taken out, 2 table cells changed'
   )
   expect(say({ tablesRemoved: 1 })).toBe('1 table taken out')
-  expect(say({})).toBe('Only marks or spaces changed')
+  expect(say({})).toBe('Only punctuation, formatting or spaces changed')
 })

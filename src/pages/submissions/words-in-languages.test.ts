@@ -14,6 +14,13 @@ it('knows what is due by its kind, not by the English word', async () => {
     saysDue: true,
   })
   expect(of('Slides due')).toMatchObject({ bare: 'Slides', saysDue: true })
+  for (const name of [
+    '版权表截止',
+    '版权表 截止日期',
+    '版权表到期',
+    '版权表〆切',
+  ])
+    expect(of(name)).toMatchObject({ bare: '版权表', saysDue: true })
   expect(of('版权表')).toMatchObject({ bare: '版权表', saysDue: false })
   await showLanguage('en-XA') // no " due" at its end
   expect(of('').saysDue).toBe(true)

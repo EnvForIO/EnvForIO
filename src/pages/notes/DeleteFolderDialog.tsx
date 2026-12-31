@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { noteName } from '@/lib/note-path'
 import type { TreeActions } from './useTreeActions'
+import { together } from '@/i18n/words'
 
 export function DeleteFolderDialog({ actions }: { actions: TreeActions }) {
   const { t } = useTranslation()
@@ -31,9 +32,11 @@ export function DeleteFolderDialog({ actions }: { actions: TreeActions }) {
               {t('notes.deleteFolder', { name: noteName(folder.path) })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('notes.deleteFolderNotes', { count: folder.notes })}{' '}
-              {folder.others > 0 &&
-                t('notes.deleteFolderOthers', { count: folder.others })}
+              {together(
+                t('notes.deleteFolderNotes', { count: folder.notes }),
+                folder.others > 0 &&
+                  t('notes.deleteFolderOthers', { count: folder.others })
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

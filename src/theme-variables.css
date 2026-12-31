@@ -4,7 +4,8 @@
  *
  * Radii, control sizes and shadows follow Astryx, Meta's design system (MIT).
  * The colours are our own, "Petrol": one accent, a cool ground, and the same
- * family for states and data. They are all in the two blocks below.
+ * family for states and data. They are all in the two blocks below; what the
+ * other palettes change of them is in palettes.css.
  *
  * Sizes are in rem, and the text size chosen in Preferences is the size of
  * the root: type, rows, spacing and icons follow it together.
@@ -16,11 +17,15 @@
   /* Windows 11's own faces. Titles take the cut that is drawn for large
      sizes. What they lack, Chinese and Japanese, comes from --han. */
   --font-sans:
-    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
+    var(--marks), 'Segoe UI Variable Text', 'Segoe UI', -apple-system,
+    var(--han), sans-serif;
   --font-title:
-    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
-    sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
+    var(--marks), 'Segoe UI Variable Display', 'Segoe UI', -apple-system,
+    var(--han), sans-serif;
+  /* Hack where it is installed, under any of the names it goes by. */
+  --font-mono:
+    'Hack Nerd Font Mono', 'Hack Nerd Font', 'Hack NFM', 'Hack NF', Hack,
+    ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
   --color-frame: var(--frame);
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
@@ -125,21 +130,81 @@
 /* The same sign is drawn differently in China, Taiwan and Japan, so the faces
    go by the language of the interface (`lang`, set in i18n/config.ts). */
 :root {
+  --marks: 'Segoe UI Variable Text'; /* what quotation marks are drawn with */
+  /* The app's faces without the marks of Chinese, for the text of notes: that
+     may be in any language. */
+  --note-sans:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
+  --note-display:
+    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
+    sans-serif;
   --han:
     'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC';
   --han-serif: SimSun, 'Noto Serif CJK SC'; /* for mini mode's cards */
+  /* Behind a serif in notes. SimSun is too thin to read long in: without a
+     better one the face of the app. */
+  --han-reading:
+    'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC',
+    var(--han);
+}
+/* “ and ” are as wide as a sign in Chinese, but Segoe UI has them too and
+   draws narrow ones, and so do YaHei UI and JhengHei UI, which take their
+   Latin from it: only the faces without "UI" have the wide ones. ‘ and ’ stay
+   with Segoe: "Alzheimer’s". */
+@font-face {
+  font-family: 'Marks zh-Hans';
+  src: local('Microsoft YaHei'), local('PingFang SC');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hans';
+  font-weight: 600 700;
+  src: local('Microsoft YaHei Bold'), local('PingFang SC Semibold');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hant';
+  src: local('Microsoft JhengHei'), local('PingFang TC');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hant';
+  font-weight: 600 700;
+  src: local('Microsoft JhengHei Bold'), local('PingFang TC Semibold');
+  unicode-range: U+201C-201D;
+}
+:root:lang(zh-Hans) {
+  --marks: 'Marks zh-Hans';
+}
+/* A little room between Chinese or Japanese and Latin words or numbers, as in
+   print, and no sign alone on the last line, as a line can end after any. Not
+   in an editor: there what is typed is what is seen, and lines stay. */
+:root:is(:lang(zh), :lang(ja)) {
+  text-autospace: normal;
+  text-wrap-style: pretty;
+}
+:is(.cm-editor, textarea, input) {
+  text-autospace: no-autospace;
+  text-wrap-style: auto;
 }
 :root:lang(zh-Hant) {
+  --marks: 'Marks zh-Hant';
   --han:
     'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC',
     'Noto Sans CJK TC', 'Microsoft YaHei UI';
   --han-serif: PMingLiU, 'Noto Serif CJK TC';
+  --han-reading:
+    'Source Han Serif TC', 'Noto Serif TC', 'Noto Serif CJK TC', 'Songti TC',
+    var(--han);
 }
 :root:lang(ja) {
   --han:
     'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP',
     'Microsoft YaHei UI';
   --han-serif: 'Yu Mincho', 'Noto Serif CJK JP';
+  --han-reading:
+    'Source Han Serif JP', 'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN',
+    'Noto Serif CJK JP', var(--han);
 }
 /* Lines end between words, not in one, as far as the browser knows them. */
 :root:lang(ja) {
@@ -159,8 +224,12 @@
 
 /* White blocks on a cool ground, one petrol for what can be done, what is
    chosen and what is the user's own. Late, due soon and finished also serve
-   the Monitor; a word always stands beside them. */
-:root {
+   the Monitor; a word always stands beside them. An element with data-palette
+   has all of them anew: a sample of a palette, and what the user's own CSS must
+   not change (lib/own-css). With the class light or dark it is that, whatever
+   the page is. */
+:root,
+[data-palette] {
   --radius: 0.5rem;
   /* Motion, see envforio-design.md: small things arrive and leave, a row of notes slides. */
   --move-in: 160ms;
@@ -213,6 +282,12 @@
   --level-idle: #e3f4e6;
   --level-ok-fill: #5dad70;
   --level-warn-fill: #dea645;
+  /* What a search in a note finds: with an ink of its own, the same on every
+     ground. The edge is around what cannot be marked itself. */
+  --found: #fdf0a6;
+  --found-now: #dea645;
+  --found-text: #1e2729;
+  --found-edge: var(--soon);
   --level-bad-fill: #d24c49;
 
   /* Notices: a pale fill under text in the page's own ink. */
@@ -246,11 +321,24 @@
   --map-3: #3d6aa6;
   --map-4: #0e3d7e;
   --map-unknown: #b3bbc0;
-  --map-centre: #1e2729;
+  --map-centre: var(--foreground);
   --map-lines: 0; /* how strong its lines and names are at least, 0..1 */
+
+  /* Code, and a pen's mark in a note. */
+  --code-keyword: #6c3c9a;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+  --code-property: var(--code-function);
+  --code-type: var(--note-ink);
+  --code-operator: var(--note-ink);
+  --code-comment: var(--muted-foreground);
+  --note-ink: var(--foreground); /* what one reads long in: notes, code */
+  --note-marker: #fdf0a6;
 }
 
-.dark {
+.dark,
+:where(.dark) [data-palette]:where(:not(.light)) {
   --frame: #0d1213;
   --background: #1e2628;
   --foreground: #dee4e6;
@@ -301,7 +389,12 @@
   --map-3: #90b4e3;
   --map-4: #cce3fd;
   --map-unknown: #59636a;
-  --map-centre: #dee4e6;
+
+  --code-keyword: #d3b4f7;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+  --note-marker: #5c4c12;
 }
 
 /* Scrollbars without arrows; they are quiet until used. */

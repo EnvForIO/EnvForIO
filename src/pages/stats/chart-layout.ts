@@ -64,7 +64,3 @@ export function weekdaysPassed(from: string, to: string): boolean[] {
   const monday = (first.getDay() + 6) % 7
   return Array.from({ length: 7 }, (_, i) => (i - monday + 7) % 7 < days)
 }
-
-/** A time that fits on the narrow bar of a month: '45m', '2h', '12h'. */
-export const barTime = (minutes: number): string =>
-  minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`

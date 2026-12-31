@@ -11,14 +11,15 @@
  * is its own step in the history, so one Ctrl+Z brings back exactly what was
  * typed. While an input method is composing, nothing here runs.
  */
-import type { Extension, TransactionSpec } from '@codemirror/state'
+import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { insertPair, insertTemplate, moveTo, step } from './apply'
 import { closing, overtype } from './brackets'
-import { formulaAt, inCode, type Formula } from './context'
-import { closingDollars } from './dollars'
+import { formulaAt, inCode, inQuote, type Formula } from './context'
+import { closingDollars, isLeftOver } from './dollars'
 import { expand, inTextCommand } from './expand'
 import { mathKeys } from './keys'
+import { addEnd, inComment, openEnvironment, own } from './own'
 import { memory, remember } from './places'
 import { growScript, shrinkScript, startsScript } from './scripts'
 
@@ -102,6 +103,13 @@ function typeScript(
   return true
 }
 
+/** In a comment, and in the words of `subequations`, nothing is a shortcut. */
+function isPlain(state: EditorState, formula: Formula, at: number): boolean {
+  if (!formula.block) return false
+  const before = state.sliceDoc(formula.from, at)
+  return inComment(before) || openEnvironment(before) === 'subequations'
+}
+
 function typeInFormula(
   view: EditorView,
   formula: Formula,
@@ -114,8 +122,10 @@ function typeInFormula(
   const after = state.sliceDoc(to, formula.end)
 
   if (from === to) {
-    if (text === '$' && !before.endsWith('\\') && after.trim() === '')
-      return closeFormula(view, formula)
+    const hasDollars = state.sliceDoc(formula.from, formula.from + 1) === '$'
+    const isEnd = hasDollars && !before.endsWith('\\') && after.trim() === ''
+    if (text === '$' && isEnd) return closeFormula(view, formula)
+    if (isPlain(state, formula, from)) return false
     if (retyped(view, before, after, text)) return true
     const over = overtype(before, after, text)
     if (over) {
@@ -131,7 +141,12 @@ function typeInFormula(
     if (typeScript(view, before, text, insert)) return true
   }
 
-  const close = inTextCommand(before) ? '' : closing(before, text)
+  // Nothing is completed here: with its bracket it ends or begins a formula,
+  // and what comes next would be typed into another one.
+  const isEnding = formula.isOwn
+    ? /\\(?:begin|end)$/.test(before)
+    : /\\end$/.test(before) && after.includes('\\end{')
+  const close = isEnding || inTextCommand(before) ? '' : closing(before, text)
   // Before a term, the bracket is meant to go around it.
   if (close && (from !== to || !/^(?:\w|\\[a-zA-Z])/.test(after)))
     return insertPair(view, text, close)
@@ -154,7 +169,7 @@ function typeInFormula(
   if (found) {
     const head = from + typed.length
     const template = formula.block
-      ? found.insert
+      ? inQuote(view.state, head, found.insert)
       : found.insert.replaceAll('\n', ' ')
     insertTemplate(view, head - found.eat, head, template)
   }
@@ -177,11 +192,28 @@ function typeInText(
   const line = state.doc.lineAt(from)
   const before = line.text.slice(0, from - line.from)
   const after = line.text.slice(to - line.from)
+  if (text === '$' && from === to && after.startsWith('$')) {
+    const above: string[] = []
+    for (let n = line.number - 1; n > 0; n--) {
+      const { text } = state.doc.line(n)
+      if (/^[\s>]*$/.test(text)) break
+      above.unshift(text)
+    }
+    if (isLeftOver(above, before, after) && !inCode(state, from))
+      return moveTo(view, from + 1)
+  }
   // $$ on a line of its own opens a formula with its own lines.
   if (text === '$' && /^[\s>]*\$$/.test(before) && after.trim() === '') {
     if (inCode(state, from)) return false
     const prefix = before.slice(0, -1)
     insertTemplate(view, from - 1, line.to, `$$\n${prefix}□\n${prefix}$$`)
+    return true
+  }
+
+  // Behind \begin{align} comes its \end.
+  if (text === '}' && after.trim() === '' && before.includes('\\begin{')) {
+    view.dispatch(insert())
+    addEnd(view)
     return true
   }
 
@@ -200,7 +232,13 @@ function typeInText(
 const typing = EditorView.inputHandler.of((view, from, to, text, insert) => {
   const { state } = view
   const { main, ranges } = state.selection
-  if (view.composing || text.length !== 1 || ranges.length > 1) return false
+  if (view.composing || ranges.length > 1) return false
+  if (text.length > 1 && text.endsWith('}') && from === main.from) {
+    view.dispatch(insert()) // an input method that gives it at once
+    addEnd(view)
+    return true
+  }
+  if (text.length !== 1) return false
   if (from !== main.from || to !== main.to) return false
   const formula = formulaAt(state, main.head)
   return formula
@@ -208,4 +246,4 @@ const typing = EditorView.inputHandler.of((view, from, to, text, insert) => {
     : typeInText(view, text, insert)
 })
 
-export const mathInput: Extension = [memory, typing, mathKeys]
+export const mathInput: Extension = [memory, typing, own, mathKeys]

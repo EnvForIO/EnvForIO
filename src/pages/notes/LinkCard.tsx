@@ -14,7 +14,7 @@ import { usePaper } from '@/api/papers'
 import { useProjects } from '@/api/projects'
 import { useZoteroItem } from '@/api/zotero'
 import { NotePeek } from '@/components/note-editor'
-import { folderOf, noteName } from '@/lib/note-path'
+import { folderOf, headingOf, noteName } from '@/lib/note-path'
 import type { LinkTarget, Paper, ZoteroItem } from '@/lib/tauri-bindings'
 import { dateInText, shortDate } from '@/pages/tasks/dates'
 import { saysItsName } from './own-title'
@@ -44,10 +44,12 @@ function About({
   title,
   facts,
   text = '',
+  definitions,
 }: {
   title: string
   facts: (string | number | null | false | undefined)[]
   text?: string
+  definitions?: string | undefined
 }) {
   const line = inRow(...facts)
   return (
@@ -56,7 +58,7 @@ function About({
       {line && <Quiet>{line}</Quiet>}
       {text.trim() && (
         <div className="mt-2">
-          <NotePeek text={text} />
+          <NotePeek text={text} definitions={definitions} />
         </div>
       )}
     </div>
@@ -77,7 +79,7 @@ function Behind({ from, target }: { from: string; target: string }) {
   const { data: link, error } = useLinkBehind(from, target)
   if (error) return <Quiet>{t('linkCard.unreadable')}</Quiet>
   if (!link) return <Reading />
-  return <AboutTarget link={link} heading={/#(.+)/.exec(target)?.[1]} />
+  return <AboutTarget link={link} heading={headingOf(target)} />
 }
 
 /** What a link leads to, in short. Also on the graph of the notes. */
@@ -131,9 +133,27 @@ function Note({
 }) {
   const { t } = useTranslation()
   const today = useToday()
-  const { data: note, error } = useNotePeek(path, heading ?? null)
+  const { data: note, error } = useNotePeek(path, heading || null)
   if (error) return <Quiet>{t('linkCard.unreadable')}</Quiet>
   if (!note) return <Reading />
+  if (note.heading !== null)
+    return (
+      <About
+        title={note.heading}
+        facts={[
+          t('links.inNote', { note: noteName(path) }),
+          note.changedOn && shortDate(note.changedOn, today),
+        ]}
+        text={note.text}
+      />
+    )
+  if (heading)
+    return (
+      <About
+        title={noteName(path)}
+        facts={[t('links.noSuchHeading', { heading })]}
+      />
+    )
   const isTwice = isNamedOnce && saysItsName(note.text, noteName(path))
   return (
     <About
@@ -143,6 +163,7 @@ function Note({
         note.changedOn && shortDate(note.changedOn, today),
       ]}
       text={isTwice ? note.text.replace(/^\s*#+[ \t].*\n?/, '') : note.text}
+      definitions={note.definitions}
     />
   )
 }

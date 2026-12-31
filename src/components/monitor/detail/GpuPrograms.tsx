@@ -14,6 +14,7 @@ import type { GpuProcess } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { bytes, duration } from '../format'
 import { ME, UNKNOWN, ownerOf } from '../jobs/facts'
+import { named } from '@/i18n/words'
 
 export function GpuPrograms({ processes }: { processes: GpuProcess[] }) {
   const { t } = useTranslation()
@@ -34,9 +35,11 @@ export function GpuPrograms({ processes }: { processes: GpuProcess[] }) {
             <CopyButton
               value={String(p.pid)}
               // The name in full, too: a tile is narrow.
-              label={[script || p.user, t('copy.pid')]
-                .filter(Boolean)
-                .join(': ')}
+              label={
+                script || p.user
+                  ? named(script || p.user, t('copy.pid'))
+                  : t('copy.pid')
+              }
               className="min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start *:max-w-full"
             >
               <span className="flex min-w-0 gap-2">

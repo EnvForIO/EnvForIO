@@ -1,5 +1,5 @@
 /**
- * The versions of the notes: how much they take, a way to delete them all, as
+ * The versions of the notes: whether they are made, how much they take, a way to delete them all, as
  * they are a second place with the user's texts, and the deleted notes that
  * can still be brought back.
  */
@@ -11,6 +11,7 @@ import {
   useBringBackNote,
   useDeleteVersions,
   useKeptVersions,
+  useTurnVersions,
 } from '@/api/note-history'
 import { bytes } from '@/components/monitor/format'
 import {
@@ -24,6 +25,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { inSentences } from '@/i18n/words'
 import { dayAndTime, fullMoment, inText } from '@/lib/day-label'
 import { noteName } from '@/lib/note-path'
 import type { DeletedNote } from '@/lib/tauri-bindings'
@@ -36,11 +39,40 @@ export function NoteVersions() {
   const { t } = useTranslation()
   const { data, error } = useKeptVersions()
   const deleteAll = useDeleteVersions()
+  const turn = useTurnVersions()
   const [isAsking, setIsAsking] = useState(false)
   const count = data?.size.versions ?? 0
+  const isOn = data?.size.isOn ?? true
+  const expiring = data?.size.expiring ?? 0
+  const damaged = data?.size.damaged ?? 0
+  const amount = { count, size: bytes(data?.size.bytes ?? 0) }
 
   return (
     <SettingsSection title={t('backups.versions')}>
+      <SettingsField
+        label={t('backups.versionsKeep')}
+        description={
+          <>
+            {t(isOn ? 'backups.versionsOn' : 'backups.versionsOff')}
+            {expiring > 0 && (
+              <span className="block">
+                {t('backups.versionsExpire', { count: expiring })}
+              </span>
+            )}
+          </>
+        }
+      >
+        <Switch
+          aria-label={t('backups.versionsKeep')}
+          checked={isOn}
+          disabled={!data || turn.isPending}
+          onCheckedChange={next =>
+            turn.mutate(next, {
+              onError: error => toast.error(errorText(error)),
+            })
+          }
+        />
+      </SettingsField>
       <SettingsField
         label={
           error
@@ -49,15 +81,21 @@ export function NoteVersions() {
               ? ''
               : count === 0
                 ? t('backups.versionsNone')
-                : t('backups.versionsSize', {
-                    count,
-                    size: bytes(data.size.bytes),
-                  })
+                : t('backups.versionsSize', amount)
         }
-        description={t('backups.versionsAbout')}
+        description={
+          <>
+            {t('backups.versionsAbout')}
+            {damaged > 0 && (
+              <span className="block">
+                {t('backups.versionsDamaged', { size: bytes(damaged) })}
+              </span>
+            )}
+          </>
+        }
       >
         {/* Also when the file cannot be read: it still holds texts. */}
-        {(count > 0 || error) && (
+        {(count > 0 || damaged > 0 || error) && (
           <Button
             variant="outline"
             size="sm"
@@ -77,7 +115,13 @@ export function NoteVersions() {
               {t('backups.deleteVersionsTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('backups.deleteVersionsConfirm')}
+              {/* No amount when the file cannot be read. */}
+              {inSentences(
+                count > 0 && t('backups.deleteVersionsAmount', amount),
+                damaged > 0 &&
+                  t('backups.deleteDamagedAmount', { size: bytes(damaged) }),
+                t('backups.deleteVersionsConfirm')
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

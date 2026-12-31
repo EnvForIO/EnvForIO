@@ -27,6 +27,10 @@ function editor(text: string) {
   const it = {
     now: text,
     text: () => it.now,
+    show: vi.fn(),
+    insert: vi.fn(),
+    cite: vi.fn(),
+    addEquation: vi.fn(),
     put: vi.fn((next: string) => {
       it.now = next
       return true

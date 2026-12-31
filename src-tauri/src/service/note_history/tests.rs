@@ -91,7 +91,7 @@ impl Past {
     }
 }
 
-use VersionBy::{BeforeRestore, EnvForIO, First, OtherProgram, WhileClosed};
+use VersionBy::{BeforeRestore, Both, EnvForIO, First, OtherProgram, WhileClosed, WhileOff};
 
 fn version(text: &str, by: VersionBy) -> (String, VersionBy) {
     (text.to_string(), by)
@@ -135,8 +135,8 @@ fn what_another_program_writes_is_a_version_of_its_own() {
         [
             version("one\n\ntwo\n\nthree\n", First),
             version("ONE\n\ntwo\n\nthree\n", EnvForIO), // not lost to Git
-            version("git\n", OtherProgram),
-            version("git, mine\n", EnvForIO),
+            // "git" alone is in it, and the last turn was just now.
+            version("git, mine\n", Both),
         ]
     );
 }
@@ -241,6 +241,330 @@ fn files_that_are_no_text_have_none() {
     past.others_write("large.md", &(large + "x"));
     past.wait(MINUTE);
     assert!(past.versions("large.md").is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Two programs take turns
+
+#[test]
+fn turns_make_at_most_one_version_a_minute() {
+    let mut past = Past::new(&[("a.md", "top\n")]);
+    let mut text = "top\n".to_string();
+    for n in 0..90 {
+        text += &format!("mine {n}\n");
+        past.bench.type_in("a.md", &text);
+        past.wait(1000);
+        text += &format!("theirs {n}\n");
+        past.others_write("a.md", &text);
+        past.wait(1000);
+    }
+    past.wait(MINUTE);
+    let versions = past.versions("a.md");
+    // The first text, one in each of the three minutes, and the last text.
+    assert_eq!(versions.len(), 5, "{versions:?}");
+    assert_eq!(versions[4], version(&text, Both));
+}
+
+#[test]
+fn no_turn_takes_the_only_text_with_some_words() {
+    let mut past = Past::new(&[("a.md", "top\n")]);
+    let mut written = Vec::new();
+    for n in 0..20 {
+        // Each writes over what the other one said.
+        let mine = format!("top\nmine {}\n", n / 3);
+        past.bench.type_in("a.md", &mine);
+        past.wait(500);
+        let theirs = format!("top\ntheirs {}\n", n / 4);
+        past.others_write("a.md", &theirs);
+        past.wait(500);
+        written.extend([mine, theirs]);
+    }
+    past.wait(MINUTE);
+    let texts = past.texts("a.md");
+    for text in written {
+        assert!(texts.contains(&text), "{text}");
+    }
+    // Yet not one for each turn: they only said the same things again.
+    assert!(texts.len() < 20, "{texts:?}");
+}
+
+#[test]
+fn a_text_that_waits_is_kept_before_its_words_go() {
+    let mut past = Past::new(&[("a.md", "top\n")]);
+    past.bench.type_in("a.md", "top\nmine\n");
+    past.others_write("a.md", "theirs\n"); // the turn of this minute
+    past.bench.type_in("a.md", "theirs\nonly here\n");
+    past.others_write("a.md", "theirs\nonly here\nmore\n"); // so ours can wait
+    past.others_write("a.md", "theirs\nmore\n"); // not any more
+    past.wait(MINUTE);
+    let texts = past.texts("a.md");
+    assert!(
+        texts.iter().any(|text| text.contains("only here")),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn a_value_or_a_sign_that_was_changed_is_in_a_version() {
+    for (mine, theirs) in [
+        ("lr 1 is best", "lr 10 is best"),
+        ("lr 0.1", "lr 0.15"),
+        ("it is not", "it is note"),
+        ("👍 → ✗", "more"),
+    ] {
+        let mut past = Past::new(&[("a.md", "top\n")]);
+        past.bench.type_in("a.md", "top\nmine\n");
+        past.others_write("a.md", "top\nmine\ntheirs\n");
+        past.wait(5000);
+        past.bench
+            .type_in("a.md", &format!("top\nmine\ntheirs\n{mine}\n"));
+        past.wait(50_000);
+        past.others_write("a.md", &format!("top\nmine\ntheirs\n{theirs}\n"));
+        past.wait(10 * MINUTE);
+        let texts = past.texts("a.md");
+        let is_kept = |text: &String| text.lines().any(|line| line == mine);
+        assert!(texts.iter().any(is_kept), "{mine}: {texts:?}");
+    }
+}
+
+/// Made-up turns: every line that was there when the other one took over is in
+/// a version.
+#[test]
+fn random_turns_lose_no_line() {
+    let mut seed = 7u64;
+    let mut roll = |sides: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) as usize % sides
+    };
+    for round in 0..10 {
+        let mut past = Past::new(&[("a.md", "x00\n")]);
+        let mut lines = vec!["x00".to_string()];
+        let mut owed: Vec<String> = Vec::new();
+        let mut is_ours = true;
+        for n in 1..40 {
+            let is_next_ours = roll(2) == 0;
+            if is_next_ours != is_ours {
+                owed.extend(lines.clone());
+            }
+            is_ours = is_next_ours;
+            let at = roll(lines.len());
+            match roll(3) {
+                0 if lines.len() > 1 => drop(lines.remove(at)),
+                1 => lines[at] = format!("x{n:02}"),
+                _ => lines.insert(at, format!("x{n:02}")),
+            }
+            let text = lines.join("\n") + "\n";
+            if is_ours {
+                past.bench.type_in("a.md", &text);
+            } else {
+                past.others_write("a.md", &text);
+            }
+            past.wait([500, 5_000, MINUTE][roll(3)]);
+        }
+        past.wait(MINUTE);
+        let kept = past.texts("a.md").join("\n");
+        let kept: Vec<&str> = kept.lines().collect();
+        for line in owed {
+            assert!(kept.contains(&line.as_str()), "round {round}: {line}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Turned off
+
+#[test]
+fn turned_off_no_text_is_kept_and_what_is_there_stays() {
+    let mut past = Past::new(&[("a.md", "one"), ("b.md", "b")]);
+    past.bench.type_in("a.md", "two"); // no pause yet
+    past.history.turn(false).unwrap();
+    assert!(!past.history.size().unwrap().is_on);
+    let before = [version("one", First), version("two", EnvForIO)];
+    assert_eq!(past.versions("a.md"), before);
+
+    past.bench.type_in("a.md", "a secret");
+    past.wait(MINUTE);
+    past.others_write("a.md", "a secret of theirs");
+    past.bench.type_in("b.md", "b, another secret");
+    past.wait(DAY);
+    past.restart(|bench| bench.put("a.md", b"a secret while closed"));
+    past.wait(400 * DAY); // nor does age take what is there
+    assert_eq!(past.versions("a.md"), before);
+    assert!(past.versions("b.md").is_empty());
+    let list = past.history.list("a.md", "x").unwrap();
+    assert!(!list.is_on && list.problem.is_none());
+
+    // It still follows renames, and a deleted note can be brought back.
+    past.bench.notes.rename("a.md", "c").unwrap();
+    past.wait(0);
+    assert_eq!(past.versions("c.md"), before);
+    past.bench.notes.delete("c.md").unwrap();
+    past.wait(0);
+    let gone = past.history.deleted().unwrap();
+    assert_eq!(gone.len(), 1);
+    past.history
+        .bring_back(&past.bench.notes, gone[0].id)
+        .unwrap();
+    past.wait(MINUTE);
+    assert_eq!(past.bench.read("c.md"), "two");
+    assert_eq!(past.versions("c.md"), before);
+    let file = fs::read(past.bench.data.path().join("note-history.db")).unwrap();
+    assert!(file.len() > 1000);
+}
+
+#[test]
+fn turned_on_again_it_goes_on_from_the_text_of_now() {
+    let mut past = Past::new(&[("a.md", "one"), ("b.md", "b")]);
+    past.bench.type_in("a.md", "two");
+    past.wait(MINUTE);
+    past.history.turn(false).unwrap();
+    past.bench.type_in("a.md", "three");
+    past.bench.type_in("b.md", "bb");
+    past.wait(MINUTE);
+    past.bench.type_in("a.md", "four");
+    past.history.turn(true).unwrap();
+    past.history.turn(true).unwrap();
+    past.bench.type_in("a.md", "five");
+    past.bench.type_in("b.md", "bbb");
+    past.wait(MINUTE);
+    assert_eq!(
+        past.versions("a.md"),
+        [
+            version("one", First),
+            version("two", EnvForIO),
+            version("four", WhileOff),
+            version("five", EnvForIO),
+        ]
+    );
+    let of_b = [version("bb", First), version("bbb", EnvForIO)];
+    assert_eq!(past.versions("b.md"), of_b);
+    past.restart(|_| {});
+    assert!(past.history.size().unwrap().is_on);
+}
+
+#[test]
+fn turned_off_text_is_as_safe_as_before() {
+    let mut past = Past::new(&[("a.md", "one\n")]);
+    past.bench.type_in("a.md", "two\n");
+    past.wait(MINUTE);
+    past.history.turn(false).unwrap();
+    // Both write in the same place: a note beside it has our text.
+    let open = past.bench.notes.open("a.md").unwrap();
+    past.bench
+        .notes
+        .edit(open.session, "mine\n".into())
+        .unwrap();
+    past.bench.put("a.md", b"theirs\n");
+    past.bench.rest();
+    assert_eq!(past.bench.read("a.md"), "theirs\n");
+    let files = past.bench.files();
+    assert!(files.iter().any(|(_, bytes)| bytes == b"mine\n"));
+    past.bench.look();
+    past.wait(0);
+
+    // A restored version takes no text away.
+    past.restore("a.md", 0);
+    past.bench.rest();
+    past.wait(MINUTE);
+    assert_eq!(past.bench.read("a.md"), "one\n");
+    let last = past.versions("a.md").pop();
+    assert_eq!(last, Some(version("theirs\n", BeforeRestore)));
+}
+
+#[test]
+fn turned_off_all_can_be_deleted_and_none_come_back() {
+    let mut past = Past::new(&[("a.md", "one")]);
+    past.bench.type_in("a.md", "two");
+    past.wait(MINUTE);
+    past.history.turn(false).unwrap();
+    past.history.delete_all().unwrap();
+    past.bench.type_in("a.md", "three");
+    past.wait(MINUTE);
+    let size = past.history.size().unwrap();
+    assert_eq!((size.versions, size.is_on), (0, false));
+}
+
+#[test]
+fn turned_off_a_note_is_known_after_a_rename_by_another_program() {
+    let mut past = Past::new(&[("a.md", "one")]);
+    past.bench.type_in("a.md", "two");
+    past.wait(MINUTE);
+    past.history.turn(false).unwrap();
+    past.bench.type_in("a.md", "not kept");
+    past.wait(MINUTE);
+    let rename = |bench: &Bench, from: &str, to: &str| {
+        fs::rename(bench.root().join(from), bench.root().join(to)).unwrap();
+    };
+    rename(&past.bench, "a.md", "b.md");
+    past.bench.look();
+    past.wait(MINUTE);
+    assert_eq!(past.texts("b.md"), ["one", "two"]);
+    // At once after typing, and while EnvForIO is closed.
+    past.bench.type_in("b.md", "nor this");
+    rename(&past.bench, "b.md", "c.md");
+    past.bench.look();
+    past.wait(0);
+    past.bench.type_in("c.md", "nor that");
+    past.restart(|bench| rename(bench, "c.md", "d.md"));
+    assert_eq!(past.texts("d.md"), ["one", "two"]);
+    assert!(past.history.deleted().unwrap().is_empty());
+    past.history.turn(true).unwrap();
+    past.wait(0);
+    assert_eq!(past.texts("d.md"), ["one", "two", "nor that"]);
+}
+
+#[test]
+fn turned_off_it_says_what_goes_when_it_is_turned_on() {
+    let mut past = Past::new(&[("a.md", "one")]);
+    past.now = now() - 500 * DAY;
+    past.bench.type_in("a.md", "two");
+    past.wait(MINUTE);
+    past.bench.type_in("a.md", "three");
+    past.wait(MINUTE);
+    past.history.turn(false).unwrap();
+    let before = past.texts("a.md");
+    past.now = now() + DAY;
+    past.wait(0);
+    let size = past.history.size().unwrap();
+    assert_eq!((size.versions, past.texts("a.md")), (3, before));
+    assert!(size.expiring > 0);
+    past.history.turn(true).unwrap();
+    past.now += DAY;
+    past.wait(0);
+    let left = past.history.size().unwrap();
+    assert_eq!(left.versions, size.versions - size.expiring);
+    assert_eq!(left.expiring, 0);
+}
+
+#[test]
+fn turned_off_a_restore_deletes_no_old_version() {
+    let past = Past::new(&[("a.md", "one")]);
+    past.history.keep("a.md", "one").unwrap();
+    past.history.turn(false).unwrap();
+    let set = |size: i64| {
+        let mut inner = past.history.inner();
+        let sql = format!("UPDATE versions SET size = {size}");
+        let path = past.history.path.clone();
+        inner.with(&path, |conn| conn.execute_batch(&sql)).unwrap();
+    };
+    set(store::MOST);
+    past.history.keep("a.md", "two").unwrap();
+    assert_eq!(past.texts("a.md"), ["one", "two"]);
+    past.history.turn(true).unwrap();
+    set(store::MOST);
+    past.history.keep("a.md", "three").unwrap();
+    assert_eq!(past.texts("a.md"), ["three"]);
+}
+
+#[test]
+fn a_damaged_history_is_told_apart_from_versions() {
+    let past = Past::new(&[("a.md", "one")]);
+    let old = past.bench.data.path().join("note-history_old.db");
+    fs::write(&old, "damaged").unwrap();
+    let size = past.history.size().unwrap();
+    assert_eq!((size.versions, size.damaged), (0, 7));
+    past.history.delete_all().unwrap();
+    assert_eq!(past.history.size().unwrap().damaged, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -730,7 +1054,7 @@ fn note_history_measured() {
     );
     println!(
         "before the last tidying: {} MB",
-        file::size(&path) / 1_000_000
+        file::sizes(&path).0 / 1_000_000
     );
     let began = std::time::Instant::now();
     store::tidy(&conn, now()).unwrap();
@@ -738,7 +1062,7 @@ fn note_history_measured() {
     let (versions, of) = store::count(&conn).unwrap();
     println!(
         "left: {versions} versions of {of} notes, {:.1} MB",
-        file::size(&path) as f64 / 1e6
+        file::sizes(&path).0 as f64 / 1e6
     );
     println!("storing one: {:?}, at most {longest:?}", spent / made);
     let note = store::note_at(&conn, "r", "6.md").unwrap().unwrap();

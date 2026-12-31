@@ -1,56 +1,61 @@
 //! The beginning of a note, for the card that shows where a link leads.
 //!
 //! Notable rules:
-//! - a link to a heading begins there; when there is no such heading, at the top
+//! - a link to a heading shows what is below it, up to the next one that is
+//!   not; when there is no such heading, the note from the top
 //! - the properties some editors keep between `---` at the top are left out
-//! - cut where a paragraph ends, or a line or word, and never inside `$$`
+//! - cut where a paragraph ends, or a line or word, and never inside `$$` or
+//!   `\begin{align}`
+
+use super::equations;
+use super::formulas::{self, telling::commands, Block};
+use super::headings::{find, read, section, Heading};
+use super::links::Areas;
+use super::properties;
 
 const LONGEST: usize = 600; // characters
 
-pub fn beginning(text: &str, heading: Option<&str>) -> String {
-    let text = heading
-        .and_then(|heading| from_heading(text, heading))
-        .unwrap_or_else(|| without_properties(text));
-    cut(text.trim_start_matches(['\r', '\n']))
+/// The text, and the words of the heading it is from.
+pub fn beginning(text: &str, heading: Option<&str>) -> (String, Option<String>) {
+    let found = heading.and_then(|heading| {
+        let all = read(text);
+        let words: Vec<Heading> = all.iter().map(|(heading, _)| heading.clone()).collect();
+        let index = find(&words, heading)?;
+        Some((section(text, &all, index), words[index].words.clone()))
+    });
+    let (text, heading) = match found {
+        Some((text, heading)) => (text, Some(heading)),
+        None => (without_properties(text), None),
+    };
+    (cut(text.trim_start_matches(['\r', '\n'])), heading)
 }
 
-/// From the line of a heading on. `heading` as in a link, "Method#Loss" for
-/// one below another: the last one counts.
-fn from_heading<'a>(text: &'a str, heading: &str) -> Option<&'a str> {
-    let wanted = heading.rsplit('#').next()?.trim().to_lowercase();
-    let mut in_code = false;
-    let mut at = 0;
-    for line in text.split_inclusive('\n') {
-        let start = line.trim_start();
-        if start.starts_with("```") || start.starts_with("~~~") {
-            in_code = !in_code;
-        }
-        let name = line.trim_start_matches('#');
-        let is_heading = name.len() < line.len() && name.starts_with([' ', '\t']);
-        if !in_code
-            && is_heading
-            && name.trim().trim_end_matches('#').trim().to_lowercase() == wanted
-        {
-            return Some(&text[at..]);
-        }
-        at += line.len();
+/// The commands that `shown`, a part of the note, needs from above it.
+pub fn definitions(text: &str, shown: &str) -> String {
+    let mut found: Vec<String> = Vec::new();
+    if !shown.contains('\\') {
+        return String::new();
     }
-    None
+    let above = text.find(shown).unwrap_or(0);
+    let mut used: Vec<String> = commands(shown).into_iter().map(str::to_string).collect();
+    let all = equations::definitions(&text[..above]);
+    // From the last one up: one can need another that stands before it.
+    for definition in all.iter().rev() {
+        let names = commands(definition);
+        if names
+            .get(1)
+            .is_some_and(|name| used.iter().any(|u| u == name))
+        {
+            used.extend(names.into_iter().skip(2).map(str::to_string));
+            found.push(definition.clone());
+        }
+    }
+    found.reverse();
+    found.join("\n")
 }
 
 fn without_properties(text: &str) -> &str {
-    let mut lines = text.split_inclusive('\n');
-    if lines.next().map(str::trim_end) != Some("---") {
-        return text;
-    }
-    let mut at = text.find('\n').map_or(text.len(), |end| end + 1);
-    for line in lines {
-        at += line.len();
-        if line.trim_end() == "---" {
-            return &text[at..];
-        }
-    }
-    text
+    &text[properties::end(text)..]
 }
 
 fn cut(text: &str) -> String {
@@ -70,6 +75,12 @@ fn cut(text: &str) -> String {
         1 => &start[..start.rfind("$$").unwrap_or(end)],
         _ => start,
     };
+    let formulas = formulas::find(text, &Areas::of(text).without_formulas);
+    let is_cut = |f: &&Block| f.whole.contains(&(start.len().saturating_sub(1)));
+    let cut = formulas
+        .iter()
+        .find(|f| f.whole.end > start.len() && is_cut(f));
+    let start = cut.map_or(start, |formula| &start[..formula.whole.start]);
     start.trim_end().to_string()
 }
 
@@ -77,29 +88,47 @@ fn cut(text: &str) -> String {
 mod tests {
     use super::*;
 
+    fn top(text: &str) -> String {
+        beginning(text, None).0
+    }
+
     #[test]
     fn begins_at_the_heading() {
         let note = "top\n```\n# Method\n```\n## Method ##\nhere\n### Loss\nbelow\n";
-        let here = "## Method ##\nhere\n### Loss\nbelow";
-        assert_eq!(beginning(note, Some("method")), here);
-        assert_eq!(beginning(note, Some("Method#Loss")), "### Loss\nbelow");
-        assert_eq!(beginning(note, Some("Nowhere")), note.trim_end());
+        let at = |heading: &str| beginning(note, Some(heading));
+        let found = |text: &str, words: &str| (text.to_string(), Some(words.to_string()));
+        assert_eq!(at("method"), found("here\n### Loss\nbelow", "Method"));
+        assert_eq!(at("Method#Loss"), found("below", "Loss"));
+        assert_eq!(at("Nowhere"), (note.trim_end().to_string(), None));
+    }
+
+    #[test]
+    fn what_a_part_needs_from_above() {
+        let text = "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\RR}{\\R^2}\n\\def\\no{x}\n\n$\\def\\y{y}$\n\n# Two\n\n$\\RR \\y$";
+        let (shown, _) = beginning(text, Some("Two"));
+        assert_eq!(
+            definitions(text, &shown),
+            "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\RR}{\\R^2}\n\\def\\y{y}"
+        );
+        assert_eq!(definitions(text, "word"), "");
     }
 
     #[test]
     fn leaves_out_the_properties() {
-        assert_eq!(beginning("---\ntags: a\n---\n\nText", None), "Text");
-        assert_eq!(beginning("---\nno end", None), "---\nno end");
+        assert_eq!(top("---\ntags: a\n---\n\nText"), "Text");
+        assert_eq!(top("---\nno end"), "---\nno end");
     }
 
     #[test]
     fn cuts_where_it_reads_well() {
         let paragraph = "词 word ".repeat(70); // 490 characters
         let note = format!("{paragraph}\n\n{paragraph}");
-        assert_eq!(beginning(&note, None), paragraph.trim_end());
+        assert_eq!(top(&note), paragraph.trim_end());
         let formula = format!("{paragraph}\n\n$$\n{}\n$$", "x + ".repeat(100));
-        assert_eq!(beginning(&formula, None), paragraph.trim_end());
+        assert_eq!(top(&formula), paragraph.trim_end());
         let open = format!("a $$ {}", "x+ ".repeat(400));
-        assert_eq!(beginning(&open, None), "a");
+        assert_eq!(top(&open), "a");
+        let open = format!("a\n\n\\begin{{align}}\n{}", "x+ ".repeat(400));
+        assert_eq!(top(&open), "a");
     }
 }

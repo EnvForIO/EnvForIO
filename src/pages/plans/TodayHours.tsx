@@ -21,6 +21,7 @@ import { dateInText } from '@/pages/tasks/dates'
 import { useBehind } from './use-behind'
 import { WhyToday } from './WhyToday'
 import { tip } from '@/lib/tip'
+import { gap } from '@/i18n/words'
 
 export function TodayHours() {
   const { t } = useTranslation()
@@ -72,7 +73,8 @@ export function TodayHours() {
             <p className="text-xs text-muted-foreground">
               <span className="text-destructive">
                 {t('plans.tooMuch', { minutes: formatMinutes(hours.tooMuch) })}
-              </span>{' '}
+              </span>
+              {gap()}
               {hours.leftover ? (
                 <Trans
                   i18nKey={

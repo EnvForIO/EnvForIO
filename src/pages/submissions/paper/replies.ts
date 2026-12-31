@@ -1,6 +1,8 @@
 /**
  * The replies as they go to the reviewers: by reviewer, each passage quoted
  * and the reply under it, in Markdown. Points without a reply are left out.
+ * What EnvForIO adds itself is English in every language of the interface:
+ * reviewers read it.
  */
 import type { TFunction } from 'i18next'
 import type { Review, ReviewPoint } from '@/lib/tauri-bindings'
@@ -18,19 +20,22 @@ export interface ReplyGroup {
   /** null: to no reviewer in particular; "earlier": about a review that is
    *  not here, as of the venue before. */
   review: number | null | 'earlier'
-  reviewer: string
+  reviewer: string // on the screen
+  heading: string // in what is copied
   replies: Reply[]
 }
 
-/** What a point is called where only a line of it fits. Its passage may have
- *  been deleted. */
-export const pointName = (point: ReviewPoint, t: TFunction): string =>
+const ownName = (point: ReviewPoint): string =>
   withoutNumber(point.title) ||
   withoutNumber(point.quote ?? '')
     .trim()
     .replace(/\s+/g, ' ') ||
-  firstWords(point.reply) ||
-  t('submissions.point.unnamed')
+  firstWords(point.reply)
+
+/** What a point is called where only a line of it fits. Its passage may have
+ *  been deleted. */
+export const pointName = (point: ReviewPoint, t: TFunction): string =>
+  ownName(point) || t('submissions.point.unnamed')
 
 /** The point whose reply this one has; itself, when it has its own. */
 export function answeredBy(
@@ -64,19 +69,20 @@ export function replyGroups(
     point.reviewId ?? (point.from || point.quote ? 'earlier' : null)
   const groupOf = (
     review: ReplyGroup['review'],
-    reviewer: string
+    reviewer: string,
+    heading = reviewer
   ): ReplyGroup => {
     const to = own.filter(p => placeOf(p) === review && hasReply(p, points))
     const replies = to.map(point => {
       const by = answeredBy(point, points)
-      const name = pointName(by, t)
+      const name = ownName(by)
       const short =
         name.length > NAME ? `${name.slice(0, NAME).trimEnd()}…` : name
       // Said once to a reviewer; another one gets it in full, as they may
       // not read each other's replies.
       const text =
         by.id !== point.id && to.includes(by)
-          ? t('submissions.review.seeReply', { name: short })
+          ? `Please see the reply to ${short ? `“${short}”` : 'your other point'}.`
           : by.reply.trim()
       return {
         id: point.id,
@@ -85,12 +91,16 @@ export function replyGroups(
         text,
       }
     })
-    return { review, reviewer, replies }
+    return { review, reviewer, heading, replies }
   }
   return [
     ...reviews.map(r => groupOf(r.id, r.reviewer)),
-    groupOf(null, t('submissions.review.toAll')),
-    groupOf('earlier', t('submissions.review.toEarlier')),
+    groupOf(null, t('submissions.review.toAll'), 'To all reviewers'),
+    groupOf(
+      'earlier',
+      t('submissions.review.toEarlier'),
+      'To an earlier review'
+    ),
   ].filter(group => group.replies.length > 0)
 }
 
@@ -112,4 +122,4 @@ export const toMarkdown = ({ replies }: ReplyGroup): string =>
 
 /** To all of them, each under their name. */
 export const allToMarkdown = (groups: ReplyGroup[]): string =>
-  groups.map(g => `## ${g.reviewer}\n\n${toMarkdown(g)}`).join('\n\n')
+  groups.map(g => `## ${g.heading}\n\n${toMarkdown(g)}`).join('\n\n')

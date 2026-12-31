@@ -4,7 +4,7 @@
  * task, or another point with the same answer. It is dragged by its line, or
  * moved with Alt and the arrows.
  */
-import { inRow } from '@/i18n/words'
+import { inRow, gap } from '@/i18n/words'
 import { useTranslation } from 'react-i18next'
 import {
   CopyCheckIcon,
@@ -201,7 +201,8 @@ function Open({
                   !review.text
                     ? 'submissions.point.noPassage'
                     : 'submissions.point.unmarked'
-                )}{' '}
+                )}
+            {gap()}
             {review.text && (
               <button
                 type="button"

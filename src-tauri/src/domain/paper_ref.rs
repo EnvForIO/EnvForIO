@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::find::words::plain;
+
 /// What the user pasted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PaperRef {
@@ -48,6 +50,8 @@ pub fn parse_ref(input: &str) -> Option<PaperRef> {
 pub struct PaperMeta {
     pub title: String,
     pub authors: Vec<String>, // "Given Family"
+    /// Those of them that are one piece: an organisation, or 陈晓明 in one field.
+    pub whole_names: Vec<String>,
     pub year: Option<i64>,
     pub venue: String,
     pub kind: String, // BibTeX entry type
@@ -77,31 +81,28 @@ pub fn plain_text(text: &str) -> String {
 const SMALL_WORDS: [&str; 8] = ["a", "an", "the", "on", "of", "in", "for", "to"];
 
 /// `vaswani2017attention`: first author's family name, year, first real title word.
-pub fn bibtex_key(meta: &PaperMeta) -> String {
+/// Only letters every BibTeX takes: "Müller" is "muller", and a paper by
+/// 陈晓明 with a Chinese title is "paper2023".
+pub fn bibtex_key(author: &str, year: Option<i64>, title: &str) -> String {
     let ascii = |s: &str| -> String {
-        s.chars()
+        plain(s)
+            .chars()
             .filter(char::is_ascii_alphanumeric)
-            .collect::<String>()
-            .to_lowercase()
+            .collect()
     };
-    let family = meta
-        .authors
-        .first()
-        .and_then(|a| a.split_whitespace().last())
-        .map(ascii)
-        .unwrap_or_default();
-    let word = meta
-        .title
+    let family = author.split_whitespace().last().map(ascii);
+    let family = family.unwrap_or_default();
+    let word = title
         .split_whitespace()
         .map(ascii)
         .find(|w| !w.is_empty() && !SMALL_WORDS.contains(&w.as_str()))
         .unwrap_or_default();
-    let year = meta.year.map(|y| y.to_string()).unwrap_or_default();
+    let year = year.map(|y| y.to_string()).unwrap_or_default();
     let key = format!("{family}{year}{word}");
-    if key.is_empty() {
-        "paper".into()
-    } else {
-        key
+    // "@2023" in a sentence would not look like a key.
+    match key.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        true => key,
+        false => format!("paper{key}"),
     }
 }
 
@@ -122,7 +123,15 @@ pub fn bibtex_as(meta: &PaperMeta, key: &str) -> String {
     };
     let mut fields: Vec<(&str, String)> = vec![("title", format!("{{{}}}", escape(&meta.title)))];
     if !meta.authors.is_empty() {
-        fields.push(("author", escape(&meta.authors.join(" and "))));
+        // Braces keep BibTeX from taking "Organization" for a family name.
+        let written = meta
+            .authors
+            .iter()
+            .map(|name| match meta.whole_names.contains(name) {
+                true => format!("{{{}}}", escape(name)),
+                false => escape(name),
+            });
+        fields.push(("author", written.collect::<Vec<_>>().join(" and ")));
     }
     if !meta.venue.is_empty() && kind != "misc" {
         let name = if kind == "article" {
@@ -190,6 +199,10 @@ mod tests {
 
     #[test]
     fn bibtex_uses_the_entry_type_and_a_readable_key() {
+        let key_of = |meta: &PaperMeta| {
+            let first = meta.authors.first().map_or("", String::as_str);
+            bibtex_key(first, meta.year, &meta.title)
+        };
         let meta = PaperMeta {
             title: "Attention Is All You Need".into(),
             authors: vec!["Ashish Vaswani".into(), "Noam Shazeer".into()],
@@ -199,7 +212,7 @@ mod tests {
             arxiv_id: Some("1706.03762".into()),
             ..PaperMeta::default()
         };
-        let entry = bibtex_as(&meta, &bibtex_key(&meta));
+        let entry = bibtex_as(&meta, &key_of(&meta));
         assert!(entry.starts_with("@inproceedings{vaswani2017attention,\n"));
         assert!(entry.contains("  title = {{Attention Is All You Need}},\n"));
         assert!(entry.contains("  author = {Ashish Vaswani and Noam Shazeer},\n"));
@@ -212,7 +225,35 @@ mod tests {
             kind: "posted-content".into(),
             ..PaperMeta::default()
         };
-        assert!(bibtex_as(&bare, &bibtex_key(&bare))
-            .starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}"));
+        assert!(
+            bibtex_as(&bare, &key_of(&bare)).starts_with("@misc{rd,\n  title = {{R\\&D at 50\\%}}")
+        );
+    }
+
+    #[test]
+    fn an_organisation_keeps_its_name_whole() {
+        let meta = PaperMeta {
+            title: "Report".into(),
+            authors: vec![
+                "Food and Agriculture Organization".into(),
+                "Ada Lovelace".into(),
+            ],
+            whole_names: vec!["Food and Agriculture Organization".into()],
+            ..PaperMeta::default()
+        };
+        assert!(bibtex_as(&meta, "a")
+            .contains("  author = {{Food and Agriculture Organization} and Ada Lovelace}"));
+    }
+
+    #[test]
+    fn a_key_has_only_plain_letters() {
+        let key = |author, title| bibtex_key(author, Some(2023), title);
+        assert_eq!(key("Jörg Müller", "Über Wurzeln"), "muller2023uber");
+        assert_eq!(
+            key("陈晓明", "基于Transformer的协作"),
+            "paper2023transformer"
+        );
+        assert_eq!(key("陈晓明", "多智能体协作"), "paper2023");
+        assert_eq!(bibtex_key("", None, ""), "paper");
     }
 }

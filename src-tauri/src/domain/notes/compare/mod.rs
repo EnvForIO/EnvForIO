@@ -9,7 +9,7 @@
 
 mod lines;
 mod page;
-mod runs;
+pub mod runs;
 mod table;
 mod tokens;
 mod units;

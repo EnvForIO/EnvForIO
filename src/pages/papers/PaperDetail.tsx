@@ -16,9 +16,10 @@ import { MarkdownNotes } from '@/components/MarkdownNotes'
 import { QUIET_CONTROL } from '@/components/quiet-control'
 import { Button } from '@/components/ui/button'
 import { useDeleteAndOfferUndo } from '@/hooks/use-undo-toast'
-import type { ZoteroItemDetail } from '@/lib/tauri-bindings'
+import type { LinkTarget, ZoteroItemDetail } from '@/lib/tauri-bindings'
 import { cn } from '@/lib/utils'
 import { LinkedFromPart } from '@/pages/notes/LinkingNotes'
+import { WriteNote } from '@/pages/notes/templates'
 import { useUIStore } from '@/store/ui-store'
 import { PaperMapButton } from './map/PaperMapButton'
 import { PaperActions } from './PaperActions'
@@ -34,6 +35,7 @@ import { StatusSelect } from './StatusSelect'
 import { shownItem, type ShownPaper } from './shown'
 import { focusList, NOTES_ID, useHasKeys } from './use-paper-keys'
 import { tip } from '@/lib/tip'
+import { inSentences } from '@/i18n/words'
 
 export function PaperDetail({
   id,
@@ -84,6 +86,10 @@ function Page({
   const fromZotero = zoteroKey !== null
   const isFile = found !== undefined && found.item.fileType !== null
   const title = paper.title || t('library.untitled')
+  const target: LinkTarget =
+    id === null
+      ? { type: 'ZoteroItem', key: zoteroKey ?? '' }
+      : { type: 'Paper', id }
 
   return (
     // Capped, so lines stay readable in a wide window.
@@ -101,7 +107,7 @@ function Page({
       {fromZotero ? (
         isFile ? (
           <p className="-mt-1.5 py-1 text-sm text-muted-foreground">
-            {t('library.noDetails')}. {t('library.addDetails')}
+            {inSentences(t('library.noDetails'), t('library.addDetails'))}
           </p>
         ) : (
           <ZoteroByline paper={paper} />
@@ -114,6 +120,7 @@ function Page({
       )}
       <PaperActions paper={ref} title={title}>
         <PaperMapButton paper={{ id: zoteroKey ?? `paper-${id}`, title }} />
+        {!isFile && <WriteNote about={target} />}
       </PaperActions>
       <section className="mt-2 flex flex-col">
         <div className="flex items-center justify-between gap-3">
@@ -139,13 +146,7 @@ function Page({
       </section>
       {paper.summary !== '' && <Abstract text={paper.summary} />}
       {id !== null && <UsedIn paperId={id} />}
-      <LinkedFromPart
-        to={
-          id === null
-            ? { type: 'ZoteroItem', key: zoteroKey ?? '' }
-            : { type: 'Paper', id }
-        }
-      />
+      <LinkedFromPart to={target} />
       <PaperProperties paper={paper} found={found} />
     </div>
   )

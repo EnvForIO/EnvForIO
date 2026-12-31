@@ -11,7 +11,12 @@
  * - a weekday is the next one after today
  */
 import { MONTHS, NTH, readDay, WEEKDAYS } from '@/lib/read-day'
-import { HAN_BOUND, hanEstimateAtEnd, takeHanDay } from './read-han-title'
+import {
+  endsWithDue,
+  HAN_BOUND,
+  hanEstimateAtEnd,
+  takeHanDay,
+} from './read-han-title'
 
 export interface ReadTitle {
   title: string
@@ -81,7 +86,7 @@ export function readTitle(
       estimate &&
       !read.estimate &&
       !keep.includes(estimate) &&
-      !isBound(rest)
+      (!isBound(rest) || endsWithDue(rest, today))
     ) {
       read.estimate = estimate
       read.title = rest

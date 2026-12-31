@@ -31,7 +31,8 @@ impl Move {
 pub struct Relinked {
     /// Its new text; None when it stays as it is.
     pub text: Option<String>,
-    /// Each target that was replaced, as written before and now.
+    /// Each target that was replaced, as written before and now. With its
+    /// heading where that is what changed: "Plan#Method".
     pub swaps: Vec<(String, String)>,
     /// Something in it may be a link that leads nowhere now.
     pub is_unsure: bool,
@@ -97,15 +98,37 @@ pub fn relink(
 /// Makes the same swaps in another state of the same text: one that was
 /// typed before the window heard of them.
 pub fn swap_targets(text: &str, swaps: &[(String, String)]) -> String {
+    let swapped = |written: &str| {
+        let swap = swaps.iter().find(|(before, _)| before == written);
+        swap.map(|(_, now)| now.clone())
+    };
     let mut out = String::new();
     let mut done = 0;
     for link in find(text).links {
-        let written = &text[link.at.clone()];
-        let swap = swaps.iter().find(|(before, _)| before == written);
-        if let Some((_, now)) = swap.filter(|_| link.at.start >= done) {
-            out.push_str(&text[done..link.at.start]);
-            out.push_str(now);
-            done = link.at.end;
+        let goal = link.goal();
+        if goal.start < done {
+            continue;
+        }
+        let now = match &link.heading {
+            None => swapped(&text[goal.clone()]),
+            Some(heading) => {
+                // The note may have got its name before or after the heading.
+                let written = &text[goal.clone()];
+                let titled = swapped(written);
+                let so_far = titled.as_deref().unwrap_or(written);
+                let sign = so_far.find('#').unwrap_or(so_far.len());
+                let target = text[link.at.start..heading.start].trim_end_matches('#');
+                let target = swapped(target.trim_end()).filter(|_| !link.at.is_empty());
+                match target.map(|target| format!("{target}{}", &so_far[sign..])) {
+                    Some(named) if titled.is_none() => Some(swapped(&named).unwrap_or(named)),
+                    named => named.or(titled),
+                }
+            }
+        };
+        if let Some(now) = now {
+            out.push_str(&text[done..goal.start]);
+            out.push_str(&now);
+            done = goal.end;
         }
     }
     out + &text[done..]
@@ -142,9 +165,11 @@ mod tests {
                 "Old.md",
                 "New name.md",
                 "a/x.md",
-                "[[Old]] [[old#Part|label]] ![[Old.md]] [m](../Old.md#p) [[Other]] `[[Old]]`"
+                "[[Old]] [[old#Part|label]] ![[Old.md]] [m](../Old.md#p) [[Other]] `[[Old]]` \
+                 [[Old#The $x$ and `y`#C]]"
             ),
-            "[[New name]] [[New name#Part|label]] ![[New name.md]] [m](../New%20name.md#p) [[Other]] `[[Old]]`"
+            "[[New name]] [[New name#Part|label]] ![[New name.md]] [m](../New%20name.md#p) [[Other]] \
+             `[[Old]]` [[New name#The $x$ and `y`#C]]"
         );
     }
 
@@ -242,6 +267,24 @@ mod tests {
         assert_eq!(
             swap_targets("typed [[Old|a]] `[[Old]]` [[Older]]", &swaps),
             "typed [[New|a]] `[[Old]]` [[Older]]"
+        );
+    }
+
+    #[test]
+    fn swaps_of_a_note_and_of_a_heading_go_together() {
+        let swap = |before: &str, now: &str| (before.to_string(), now.to_string());
+        let text = "[[Old#A]] [[Old#B]] [[Old]] [[#A]]";
+        let heading_first = [swap("Old#A", "Old#Z"), swap("Old", "New")];
+        let note_first = [swap("Old", "New"), swap("New#A", "New#Z")];
+        for swaps in [heading_first, note_first] {
+            assert_eq!(
+                swap_targets(text, &swaps),
+                "[[New#Z]] [[New#B]] [[New]] [[#A]]"
+            );
+        }
+        assert_eq!(
+            swap_targets(text, &[swap("#A", "#Z")]),
+            "[[Old#A]] [[Old#B]] [[Old]] [[#Z]]"
         );
     }
 }

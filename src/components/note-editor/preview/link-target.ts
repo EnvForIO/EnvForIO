@@ -1,5 +1,6 @@
 /** What a link node points to and which part of it is its visible text. */
 import type { SyntaxNode } from '@lezer/common'
+import { sectionPath } from '@/lib/note-path'
 
 export interface LinkTarget {
   target: string
@@ -7,6 +8,15 @@ export interface LinkTarget {
   from: number
   to: number
 }
+
+/** How `Note#Part#Below` reads in a link without words of its own: "Note ›
+ *  Part › Below". */
+export const spoken = (target: string): string =>
+  sectionPath(...target.split('#'))
+
+/** Whether a link shows its target, for want of other words. */
+export const showsTarget = ({ from }: LinkTarget, node: SyntaxNode): boolean =>
+  node.name === 'WikiLink' && from === node.from + 2
 
 /** [text](address), <address>, a bare address, or [[note|text]]; else null. */
 export function linkTarget(

@@ -214,6 +214,7 @@ mod tests {
     fn texts_fall_back_to_english_and_keep_what_is_put_in() {
         let values = Values::from([("m".into(), "{{m}}".into())]);
         assert_eq!(text("zh-Hans", "duration.minutes", &values), "{{m}}分钟");
-        assert_eq!(text("ja", "menu.view", &Values::new()), "View");
+        // No file has it: the made-up language, or a key not translated yet.
+        assert_eq!(text(PSEUDO, "menu.view", &Values::new()), "View");
     }
 }

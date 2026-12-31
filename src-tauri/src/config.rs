@@ -19,6 +19,7 @@ use crate::db::rescue::Rescued;
 use crate::db::trouble::{Kind, Trouble};
 use crate::entity::task::Task;
 use crate::errors::{AppError, AppResult};
+use crate::service::citations::Cache;
 use crate::service::find::index::{self, Index};
 use crate::service::settings;
 use crate::service::submissions::texts::{self, Texts};
@@ -35,6 +36,7 @@ pub struct AppState {
     pub sentences: Index,
     /// The words of reviews, in a file that no backup has.
     pub reviews: Texts,
+    pub citations: Cache, // the papers to cite, as last read
     db: Mutex<Connection>,
     db_holder: Mutex<Option<ThreadId>>,
     undo: Mutex<UndoStack>,
@@ -114,6 +116,7 @@ impl AppState {
             reviews,
             database: path,
             zotero_disconnects: AtomicU64::new(0),
+            citations: Cache::default(),
             db: Mutex::new(conn),
             db_holder: Mutex::new(None),
             undo: Mutex::new(UndoStack::default()),

@@ -1,0 +1,292 @@
+/* The properties of a note: a name and a value in a row, by space and type
+   alone. Sizes are shares of the note's text, 17px at first (--note-text). */
+
+.note-editor .note-properties {
+  --row: calc(var(--note-text, 1.0625rem) * 30 / 17);
+  font-family: var(--font-sans);
+  font-size: calc(var(--note-text, 1.0625rem) * 14 / 17);
+  line-height: calc(var(--note-text, 1.0625rem) * 20 / 17);
+  cursor: default;
+  user-select: none;
+  container-type: inline-size;
+}
+.note-editor .note-property {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: start;
+}
+@container (width < 26rem) {
+  .note-editor .note-property {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+}
+.note-editor .note-property-name,
+.note-editor .note-property-naming {
+  justify-self: start;
+  max-width: calc(100% + 0.5rem);
+  min-height: var(--row);
+  margin-inline-start: -0.5rem;
+  padding: calc((var(--row) - 1lh) / 2) 0.5rem;
+  border-radius: var(--radius-md);
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+}
+.note-editor .note-property-naming {
+  padding: 0;
+}
+.note-editor .note-property-name:is(:hover, [data-state='open']) {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.note-editor .note-property-value {
+  display: flex;
+  min-width: 0;
+  min-height: var(--row);
+}
+
+/* A field is text until one points at it or writes in it. */
+.note-editor .note-property-input {
+  field-sizing: content;
+  display: block;
+  width: 100%;
+  min-height: var(--row);
+  max-height: 12rem;
+  padding: calc((var(--row) - 1lh) / 2) 0.5rem;
+  border-radius: var(--radius-md);
+  outline: none;
+  resize: none;
+  color: var(--foreground);
+  background: transparent;
+  cursor: text;
+  user-select: text;
+}
+.note-editor .note-property-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+.note-editor .note-property-input:hover {
+  background: var(--accent);
+}
+.note-editor .note-property-input:focus {
+  background: var(--field);
+}
+.note-editor .note-property-day,
+.note-editor .note-property-source {
+  min-height: var(--row);
+  padding: calc((var(--row) - 1lh) / 2) 0.5rem;
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+.note-editor :is(.note-property-day, .note-property-source):hover,
+.note-editor .note-property-day[data-state='open'] {
+  background: var(--accent);
+}
+.note-editor .note-property-source {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--muted-foreground);
+}
+
+.note-editor .note-property-linked,
+.note-editor .note-property-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  padding-inline-start: 0.5rem;
+}
+/* As high as the field that comes in its place: the lines break alike, for
+   the pencil takes no room of its own. */
+.note-editor .note-property-linked {
+  flex-wrap: nowrap;
+  padding-inline-end: 0.5rem;
+}
+.note-editor .note-property-linked .note-link {
+  padding-block: calc((var(--row) - 1lh) / 2);
+}
+.note-editor .note-property-linked .note-property-edit {
+  flex: none;
+  margin-inline-end: -1.625rem;
+}
+.note-editor .note-property-list {
+  column-gap: 0.5rem;
+  cursor: text;
+}
+.note-editor .note-property-tags {
+  column-gap: 0.75rem;
+}
+.note-editor .note-property :is(.note-link, .note-tag) {
+  max-width: 100%;
+  border-radius: 2px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--link);
+  cursor: pointer;
+}
+.note-editor .note-property-edit,
+.note-editor .note-property-remove {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.note-editor .note-property-edit {
+  margin-inline-start: 0.375rem;
+}
+.note-editor .note-property-edit svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.note-editor .note-property:hover .note-property-edit,
+.note-editor .note-property-entry:hover .note-property-remove,
+.note-editor :is(.note-property-edit, .note-property-remove):focus-visible {
+  opacity: 1;
+}
+.note-editor :is(.note-property-edit, .note-property-remove):hover {
+  color: var(--foreground);
+}
+.note-editor .note-property-entry {
+  position: relative;
+  padding-block: calc((var(--row) - 1lh) / 2);
+  max-width: 100%;
+  user-select: text;
+}
+.note-editor
+  .note-property-list:not(.note-property-tags)
+  .note-property-entry:not(:nth-last-child(2))::after {
+  content: '·';
+  margin-inline-start: 0.5rem;
+  color: var(--muted-foreground);
+}
+/* Over the end of its value, so nothing moves when it comes. */
+.note-editor .note-property-remove {
+  position: absolute;
+  inset-block-start: calc((var(--row) - 1.25rem) / 2);
+  inset-inline-end: -0.25rem;
+  background: var(--background);
+}
+.note-editor .note-property-no-tag {
+  text-decoration: underline dotted var(--soon);
+  text-underline-offset: 3px;
+}
+.note-editor .note-property-list .note-property-input {
+  flex: 1;
+  width: auto;
+  min-width: 5rem;
+  margin-inline-start: -0.5rem;
+}
+/* Not a line of its own until one writes in it. */
+.note-editor
+  .note-property-list
+  .note-property-more:not(.note-property-writing) {
+  min-width: 1rem;
+}
+.note-editor .note-property-more::placeholder {
+  color: transparent;
+}
+.note-editor .note-property-list:hover .note-property-more::placeholder,
+.note-editor .note-property-more:focus::placeholder {
+  color: var(--muted-foreground);
+}
+
+.note-editor .note-property-new {
+  grid-template-columns: minmax(0, 18rem);
+}
+.note-editor .note-property-new .note-property-input {
+  width: calc(100% + 0.5rem);
+  margin-inline-start: -0.5rem;
+}
+
+/* The space between the rows and the text, and what can be done with them. */
+.note-editor .note-properties-more {
+  display: flex;
+  gap: 1rem;
+  height: calc(var(--row) + 0.375rem);
+  padding-top: 0.25rem;
+  font-size: calc(var(--note-text, 1.0625rem) * 13 / 17);
+}
+.note-editor .note-properties-more button {
+  align-self: start;
+  border-radius: 2px;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.note-editor
+  .note-properties:is(:hover, :focus-within)
+  .note-properties-more
+  button {
+  opacity: 1;
+}
+.note-editor .note-properties-more button:hover {
+  color: var(--foreground);
+}
+
+.note-property-offers {
+  overflow: hidden auto;
+  min-width: 12rem;
+  max-width: 24rem;
+  max-height: 18rem;
+  padding: 4px;
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  box-shadow: var(--float);
+  font-size: 0.875rem;
+  color: var(--popover-foreground);
+}
+.note-property-offers [role='option'] {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 5px 8px;
+  border-radius: var(--radius-md);
+  cursor: default;
+}
+.note-property-offers [role='option'] > span {
+  flex: 1;
+}
+.note-property-offers [role='option'] small {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-property-offers [role='option']:hover {
+  background: var(--accent);
+}
+.note-property-offers [role='option'][aria-selected='true'] {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+
+/* As text: quiet, and nothing in it is drawn. */
+.note-editor .note-property-line {
+  font-family: var(--font-mono);
+  font-size: var(--note-small);
+  color: var(--muted-foreground);
+}
+.note-editor .note-properties-as-text {
+  margin-inline-start: 1rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-editor button.note-properties-as-text {
+  color: var(--link);
+  cursor: pointer;
+}
+.note-editor button.note-properties-as-text:hover {
+  text-decoration: underline;
+}
+
+@media print {
+  .note-editor .note-properties-more {
+    display: none;
+  }
+}

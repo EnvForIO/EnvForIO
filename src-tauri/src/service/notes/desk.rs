@@ -11,8 +11,9 @@ use std::collections::HashMap;
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use super::clock;
 use super::config::Draft;
 use super::signal::Signal;
 use crate::domain::notes::moves::swap_targets;
@@ -87,7 +88,7 @@ impl Desk {
     pub fn new(app_data: PathBuf) -> Self {
         Self {
             app_data,
-            start: SystemTime::now()
+            start: clock::time()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |time| time.as_nanos()),
             notes: Mutex::default(),
@@ -126,7 +127,7 @@ impl Desk {
         if note.unsaved.is_none() && text == note.saved {
             return Ok(());
         }
-        let now = Instant::now();
+        let now = clock::now();
         note.unsaved = Some(text);
         note.behind.get_or_insert(now);
         note.fresh = Some(Fresh {
@@ -138,9 +139,17 @@ impl Desk {
         Ok(())
     }
 
+    /// What is typed in the note at `path` and not saved yet.
+    pub fn unsaved_at(&self, path: &str) -> Option<String> {
+        let notes = self.notes();
+        let typed = notes.iter().filter(|(_, note)| note.path == path);
+        let last = typed.filter(|(_, note)| note.unsaved.is_some());
+        last.max_by_key(|(session, _)| **session)?.1.unsaved.clone()
+    }
+
     /// Text from a draft of last time.
     pub fn recovered(&self, session: u32, file: String, text: String, common: Option<String>) {
-        let now = Instant::now();
+        let now = clock::now();
         if let Some(note) = self.notes().get_mut(&session) {
             note.drafts.push(file);
             note.unsaved = Some(text);
@@ -178,7 +187,7 @@ impl Desk {
             note.behind = None;
             note.forget_drafts(&self.app_data);
         } else if note.unsaved.is_some() {
-            note.behind = Some(Instant::now()); // typed on meanwhile
+            note.behind = Some(clock::now()); // typed on meanwhile
         }
     }
 
@@ -187,7 +196,7 @@ impl Desk {
         let _writing = self.writing();
         if let Some(note) = self.notes().get_mut(&session) {
             note.path = path.into();
-            note.behind = note.unsaved.as_ref().map(|_| Instant::now());
+            note.behind = note.unsaved.as_ref().map(|_| clock::now());
         }
     }
 
@@ -207,8 +216,8 @@ impl Desk {
             note.swaps.extend_from_slice(swaps);
             if let Some(unsaved) = &mut note.unsaved {
                 *unsaved = swap_targets(unsaved, swaps);
-                note.behind = Some(Instant::now());
-                let now = Instant::now();
+                note.behind = Some(clock::now());
+                let now = clock::now();
                 note.fresh.get_or_insert(Fresh {
                     first: now,
                     last: now,
@@ -266,9 +275,9 @@ impl Desk {
         let behind = self.notes().values().filter_map(|n| n.behind).min();
         match behind {
             Some(since) => {
-                let rest = (since + DRAFT_AFTER).saturating_duration_since(Instant::now());
+                let rest = (since + DRAFT_AFTER).saturating_duration_since(clock::now());
                 std::thread::sleep(rest);
-                self.draft_due(Instant::now());
+                self.draft_due(clock::now());
             }
             None => self.drafts_due.wait(Duration::from_secs(60)),
         }
