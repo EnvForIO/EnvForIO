@@ -63,8 +63,8 @@ interface UIState {
   /** The day the calendar shows, or its week or month; null follows today. */
   calendarDate: string | null
   calendarMode: CalendarMode
-  /** How a project page shows its tasks: grouped by module, or as a board. */
-  projectView: 'list' | 'board'
+  /** How a project page shows its tasks: grouped by module, as a board, or on a Gantt chart. */
+  projectView: 'list' | 'board' | 'gantt'
 
   toggleLeftSidebar: () => void
   setLeftSidebarVisible: (visible: boolean) => void
@@ -120,7 +120,7 @@ interface UIState {
   followNotes: (from: string, to: string) => void
   dropNotes: (path: string) => void
   clearNoteFound: () => void
-  setProjectView: (view: 'list' | 'board') => void
+  setProjectView: (view: 'list' | 'board' | 'gantt') => void
   openCalendarAt: (date: string) => void
   setCalendar: (
     change: Partial<Pick<UIState, 'calendarDate' | 'calendarMode'>>

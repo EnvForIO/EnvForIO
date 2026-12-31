@@ -67,7 +67,7 @@ export function ProjectHeader({ project }: { project: Project }) {
         </h1>
         <Segmented
           value={view}
-          options={(['list', 'board'] as const).map(v => ({
+          options={(['list', 'board', 'gantt'] as const).map(v => ({
             value: v,
             label: t(`projects.${v}View`),
           }))}

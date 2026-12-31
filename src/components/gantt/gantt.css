@@ -1,0 +1,433 @@
+/*
+ * Gantt timeline styles: white card surface on tinted ground, hairline grid
+ * lines, theme-aware tokens for Light/Dark and all palettes, and CSS logical
+ * properties for RTL safety.
+ */
+
+.gantt-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  overflow: hidden;
+}
+
+.gantt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-inline: 0.875rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  background: var(--card);
+}
+
+.gantt-pill-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+  border-radius: 9999px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  transition:
+    background-color 140ms var(--ease-move),
+    color 140ms var(--ease-move);
+  cursor: pointer;
+  user-select: none;
+}
+
+.gantt-pill-toggle:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.gantt-pill-toggle[aria-pressed='true'] {
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+/* Single outer scroll container: sticky top header + sticky inline-start tree
+   column guarantee zero vertical misalignment across rows. */
+.gantt-scroll {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  background: var(--card);
+}
+
+.gantt-canvas {
+  position: relative;
+  min-width: max-content;
+}
+
+.gantt-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  background: var(--card);
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.gantt-corner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 30;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  padding-inline: 0.875rem;
+  padding-block-end: 0.375rem;
+  background: var(--card);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.gantt-timeline-header {
+  position: relative;
+  flex-shrink: 0;
+  height: 3.25rem;
+  overflow: hidden;
+  user-select: none;
+}
+
+.gantt-header-tier-top {
+  position: relative;
+  height: 1.5rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.gantt-header-tier-bottom {
+  position: relative;
+  height: 1.75rem;
+}
+
+.gantt-tick-top {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  padding-inline-start: 0.5rem;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+  border-inline-start: 1px solid
+    color-mix(in srgb, var(--border) 55%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-tick-bottom {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  border-inline-start: 1px solid
+    color-mix(in srgb, var(--border) 40%, transparent);
+}
+
+.gantt-tick-bottom[data-weekend='true'] {
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+}
+
+.gantt-tick-bottom[data-today='true'] {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.gantt-body {
+  position: relative;
+}
+
+/* Full-height background grid layer inside the timeline body */
+.gantt-grid-layer {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.gantt-grid-line {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.gantt-weekend-band {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.gantt-today-layer {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.gantt-today-line {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--primary);
+  pointer-events: none;
+}
+
+.gantt-today-dot {
+  position: absolute;
+  inset-block-end: 0;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: -4px;
+  border-radius: 9999px;
+  background: var(--primary);
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Rows */
+.gantt-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 2.375rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.gantt-row[data-kind='project'] {
+  min-height: 2.625rem;
+}
+
+.gantt-row-label {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline-end: 0.625rem;
+  background: var(--card);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--border) 60%, transparent);
+  transition: background-color 140ms var(--ease-move);
+}
+
+.gantt-row:hover .gantt-row-label {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--card));
+}
+
+.gantt-row[data-selected='true'] .gantt-row-label {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+
+.gantt-row[data-selected='true'] .gantt-row-track {
+  background: color-mix(in srgb, var(--selected) 35%, transparent);
+}
+
+.gantt-row-track {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.gantt-undated-pill {
+  flex-shrink: 0;
+  padding-inline: 0.375rem;
+  padding-block: 0.0625rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+/* Bars */
+.gantt-bar-project {
+  position: absolute;
+  inset-block-start: 50%;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--gantt-color) 18%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--gantt-color) 42%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.gantt-bar-project-progress {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: color-mix(in oklab, var(--gantt-color) 72%, transparent);
+  border-radius: 0.25rem;
+  transition: width 180ms var(--ease-move);
+}
+
+.gantt-bar-buffer {
+  position: absolute;
+  inset-block-start: 50%;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  border-radius: 0.25rem;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--gantt-color) 28%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+  border: 1px dashed color-mix(in oklab, var(--gantt-color) 55%, transparent);
+}
+
+.gantt-bar-phase {
+  position: absolute;
+  inset-block-start: 50%;
+  height: 1rem;
+  transform: translateY(-50%);
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--gantt-color) 24%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--gantt-color) 48%, transparent);
+  display: flex;
+  align-items: center;
+  padding-inline: 0.375rem;
+  user-select: none;
+}
+
+.gantt-bar-task {
+  position: absolute;
+  inset-block-start: 50%;
+  height: 1.375rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--gantt-color) 22%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--gantt-color) 52%, transparent);
+  color: var(--foreground);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  user-select: none;
+  cursor: grab;
+  transition:
+    box-shadow 140ms var(--ease-move),
+    background-color 140ms var(--ease-move);
+}
+
+.gantt-bar-task:hover {
+  background: color-mix(in oklab, var(--gantt-color) 30%, var(--card));
+}
+
+.gantt-bar-task[data-done='true'] {
+  background: var(--muted);
+  border-color: color-mix(in srgb, var(--border-strong) 75%, transparent);
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.gantt-bar-task[data-overdue='true'] {
+  background: var(--error-muted);
+  border-color: color-mix(in oklab, var(--destructive) 65%, transparent);
+  color: var(--destructive);
+}
+
+.gantt-bar-task[data-selected='true'] {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.gantt-bar-dragging {
+  cursor: grabbing !important;
+  box-shadow: var(--float);
+  z-index: 25;
+  opacity: 0.92;
+}
+
+.gantt-bar-submission {
+  position: absolute;
+  inset-block-start: 50%;
+  height: 0.375rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--gantt-color) 38%, transparent);
+  cursor: pointer;
+}
+
+/* Diamond markers for deadlines & submission milestones */
+.gantt-diamond {
+  position: absolute;
+  inset-block-start: 50%;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-start: -0.3125rem;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 0.125rem;
+  background: var(--gantt-color);
+  border: 1.5px solid var(--card);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--gantt-color) 55%, transparent);
+  z-index: 8;
+}
+
+.gantt-diamond-deadline {
+  background: var(--destructive);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--destructive) 55%, transparent);
+}
+
+/* Resize handles */
+.gantt-resize-handle {
+  position: absolute;
+  inset-block: 0;
+  width: 0.5rem;
+  cursor: ew-resize;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gantt-resize-handle-start {
+  inset-inline-start: -0.125rem;
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+}
+
+.gantt-resize-handle-end {
+  inset-inline-end: -0.125rem;
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.gantt-resize-handle::after {
+  content: '';
+  width: 2px;
+  height: 55%;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-move);
+}
+
+.gantt-bar-task:hover .gantt-resize-handle::after,
+.gantt-bar-phase:hover .gantt-resize-handle::after,
+.gantt-resize-handle:hover::after {
+  opacity: 0.55;
+}

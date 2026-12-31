@@ -22,6 +22,7 @@ import { useHasMany } from '@/store/picked-tasks-store'
 import { useUIStore } from '@/store/ui-store'
 import { ModuleSection } from './ModuleSection'
 import { ProjectBoard } from './ProjectBoard'
+import { ProjectGantt } from './ProjectGantt'
 import { ProjectHeader } from './ProjectHeader'
 
 export function ProjectPage({ projectId }: { projectId: number }) {
@@ -65,6 +66,10 @@ function ProjectView({ project }: { project: Project }) {
             />
           </div>
         </FitScrollArea>
+      ) : view === 'gantt' ? (
+        <div className="min-h-0 flex-1 px-(--page-pad) pb-4">
+          <ProjectGantt project={project} modules={modules} tasks={tasks} />
+        </div>
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col">
           <FitScrollArea className="min-h-0 flex-1">
