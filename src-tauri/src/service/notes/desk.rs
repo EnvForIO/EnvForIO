@@ -138,6 +138,14 @@ impl Desk {
         Ok(())
     }
 
+    /// What is typed in the note at `path` and not saved yet.
+    pub fn unsaved_at(&self, path: &str) -> Option<String> {
+        let notes = self.notes();
+        let typed = notes.iter().filter(|(_, note)| note.path == path);
+        let last = typed.filter(|(_, note)| note.unsaved.is_some());
+        last.max_by_key(|(session, _)| **session)?.1.unsaved.clone()
+    }
+
     /// Text from a draft of last time.
     pub fn recovered(&self, session: u32, file: String, text: String, common: Option<String>) {
         let now = Instant::now();

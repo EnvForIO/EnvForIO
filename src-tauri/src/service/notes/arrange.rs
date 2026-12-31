@@ -25,7 +25,10 @@ const UNTITLED: &str = "Untitled";
 
 impl Notes {
     /// Runs `change` on the folder as it is now, with nothing left to save.
-    fn arrange<T>(&self, change: impl FnOnce(&mut State) -> AppResult<T>) -> AppResult<T> {
+    pub(super) fn arrange<T>(
+        &self,
+        change: impl FnOnce(&mut State) -> AppResult<T>,
+    ) -> AppResult<T> {
         let mut state = self.state();
         // One that cannot be saved (read-only, say) is kept and tried again;
         // it must not stand in the way of all others.

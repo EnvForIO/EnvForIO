@@ -8,6 +8,7 @@
 import type { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { formulaAt } from '../math/context'
+import { scrollsTo } from '../folding/folds'
 import { blocksOf } from './blocks'
 
 /** Room kept below the cursor when it is scrolled into view. */
@@ -40,7 +41,8 @@ export function keepCursorInPlace(
   const last = transactions.at(-1)
   const moves =
     last !== undefined &&
-    !transactions.some(tr => tr.docChanged) &&
+    // One that says itself where to go is left to it.
+    !transactions.some(tr => tr.docChanged || scrollsTo(tr).length > 0) &&
     blocksOf(last.state) !== blocksOf(view.state)
   if (!moves) {
     view.update(transactions)

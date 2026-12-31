@@ -22,6 +22,7 @@ use crate::domain::notes::context::readable;
 use crate::domain::notes::links::{self, Found, Link};
 use crate::domain::notes::places::Places;
 use crate::domain::notes::text::{decode, form, version};
+use crate::domain::notes::todos::{self, Todo};
 use crate::entity::note::NotesNotice;
 use crate::errors::AppResult;
 
@@ -32,6 +33,7 @@ pub const LARGEST: u64 = 5_000_000; // bytes; more is not a note someone wrote
 const EMPTY: u64 = 0xcbf2_9ce4_8422_2325; // the version of a file without a byte
 const READERS: usize = 8; // most of the time goes to waiting for the disk
 
+#[derive(Debug)]
 pub struct Body {
     pub version: u64,
     pub text: String,
@@ -39,6 +41,7 @@ pub struct Body {
     readable: Option<String>, // None: no link in it, the same as `text`
     pub links: Vec<Link>,
     pub unsure: Vec<Link>, // see `Found`
+    pub todos: Vec<Todo>,  // open, and with a day
 }
 
 impl Body {
@@ -52,6 +55,7 @@ impl Body {
             readable: (!links.is_empty()).then(|| readable(&text, &links)),
             links,
             unsure,
+            todos: todos::planned(&text),
             text,
         })
     }
@@ -84,7 +88,7 @@ pub struct Folder {
     /// Goes up with every change EnvForIO makes, so a look that began before
     /// it is not taken for the news.
     pub revision: u64,
-    places: OnceLock<Places>,
+    places: OnceLock<Arc<Places>>,
     /// What the user must know and has not dismissed.
     pub notices: Vec<NotesNotice>,
     /// Where typing stopped, until it is in the config.
@@ -200,9 +204,10 @@ impl Folder {
         }
     }
 
-    pub fn places(&self) -> &Places {
+    /// Shared: whoever looks through all notes need not keep others waiting.
+    pub fn places(&self) -> &Arc<Places> {
         self.places
-            .get_or_init(|| Places::new(self.notes.keys(), self.files.iter()))
+            .get_or_init(|| Arc::new(Places::new(self.notes.keys(), self.files.iter())))
     }
 
     /// Looks at the folder now, for a change that must know all of it.

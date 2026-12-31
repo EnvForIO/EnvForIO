@@ -88,7 +88,6 @@ export function offerUndo(view: EditorView, text: string): void {
       onClick: () => {
         if (!isLast()) return void toast(i18n.t('noteTable.undoLater'))
         undo(view)
-        view.focus()
       },
     },
   })

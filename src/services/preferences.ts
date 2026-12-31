@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 import { errorText } from '@/api/error-text'
 import i18n from '@/i18n/config'
 import { logger } from '@/lib/logger'
+import { NORMAL, rememberNoteText } from '@/lib/note-text'
+import { rememberPalette } from '@/lib/palette'
 import { rememberStartPage } from '@/lib/sidebar-pages'
 import { rememberTextSize } from '@/lib/text-size'
 import { commands, type AppPreferences } from '@/lib/tauri-bindings'
@@ -56,6 +58,8 @@ export function usePreferences() {
           start_page: 'myDay',
           text_size: 'default',
           select_tools: true,
+          palette: 'petrol',
+          note_text: NORMAL,
         }
       }
 
@@ -64,6 +68,13 @@ export function usePreferences() {
       })
       rememberStartPage(result.data.start_page ?? 'myDay')
       rememberTextSize(result.data.text_size ?? 'default')
+      // Only the main window, which changes them. Another one reads them a
+      // moment after a change, and would put an older look back over a newer
+      // one; it follows the main window by the copies in localStorage.
+      if (!new URLSearchParams(location.search).has('window')) {
+        rememberPalette(result.data.palette ?? 'petrol')
+        rememberNoteText(result.data.note_text ?? NORMAL)
+      }
       return result.data
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
@@ -75,6 +86,8 @@ export function useSavePreferences() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    // One after the other: each writes the whole file.
+    scope: { id: 'preferences' },
     mutationFn: async (preferences: AppPreferences) => {
       logger.debug('Saving preferences to backend', { preferences })
       const result = await commands.savePreferences(preferences)
@@ -90,6 +103,8 @@ export function useSavePreferences() {
 
       rememberStartPage(preferences.start_page ?? 'myDay')
       rememberTextSize(preferences.text_size ?? 'default')
+      rememberPalette(preferences.palette ?? 'petrol')
+      rememberNoteText(preferences.note_text ?? NORMAL)
       logger.info('Preferences saved successfully')
     },
     onSuccess: (_, preferences) => {

@@ -17,6 +17,8 @@
         let over = false
 
         const showMessage = () => {
+          // The user's own CSS (src/lib/own-css) must not hide this.
+          document.adoptedStyleSheets = []
           const root = document.getElementById('root')
           const text = document.createElement('p')
           text.textContent = 'EnvForIO could not open this window.'

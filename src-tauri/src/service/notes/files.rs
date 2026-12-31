@@ -224,9 +224,7 @@ pub fn read_settled(path: &Path) -> io::Result<Vec<u8>> {
         });
         let is_settled = match &read {
             Ok(_) => age.is_none_or(|age| age > quiet),
-            Err(e) if e.kind() == io::ErrorKind::NotFound || is_busy(e) => {
-                started.elapsed() > Duration::from_millis(400)
-            }
+            Err(e) if is_passing(e) => started.elapsed() > Duration::from_millis(400),
             Err(_) => true,
         };
         if is_settled || started.elapsed() > Duration::from_secs(1) {
@@ -234,6 +232,12 @@ pub fn read_settled(path: &Path) -> io::Result<Vec<u8>> {
         }
         thread::sleep(Duration::from_millis(40));
     }
+}
+
+/// Whether it may be over in a moment: a program is replacing the file, or
+/// has it for itself.
+pub fn is_passing(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::NotFound || is_busy(e)
 }
 
 // ---------------------------------------------------------------------------

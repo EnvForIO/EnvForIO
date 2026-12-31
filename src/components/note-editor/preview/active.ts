@@ -23,36 +23,52 @@ interface Active {
   /** The right-click menu has the focus for a moment. */
   menu: boolean
   pressed: boolean
+  /** Where the cursor or a selection is. */
+  own: readonly Range[]
+  /** What the search shows, also without the focus. */
+  found: Range | null
+  /** Both. */
   ranges: readonly Range[]
 }
 
 const focus = StateEffect.define<boolean>()
 const press = StateEffect.define<boolean>()
 export const menuOpen = StateEffect.define<boolean>()
+/** Opens the source around what was found; null when that is over. */
+export const showFound = StateEffect.define<Range | null>()
 
 const active = StateField.define<Active>({
   create: () => ({
     focused: false,
     menu: false,
     pressed: false,
+    own: [],
+    found: null,
     ranges: [],
   }),
   update(value, tr) {
-    let { focused, menu, pressed } = value
+    let { focused, menu, pressed, own, found } = value
+    if (found && tr.docChanged) {
+      const from = tr.changes.mapPos(found.from, 1)
+      const to = tr.changes.mapPos(found.to, -1)
+      found = from < to ? { from, to } : null
+    }
     for (const effect of tr.effects) {
       if (effect.is(focus)) focused = effect.value
       if (effect.is(menuOpen)) menu = effect.value
       if (effect.is(press)) pressed = effect.value
+      if (effect.is(showFound)) found = effect.value
     }
     const now = focused || menu
     const changed =
       now !== (value.focused || value.menu) || pressed !== value.pressed
-    let ranges = value.ranges
     if (changed || tr.docChanged || tr.selection) {
-      if (!now) ranges = []
-      else if (!pressed || tr.docChanged) ranges = tr.state.selection.ranges
+      if (!now) own = []
+      else if (!pressed || tr.docChanged) own = tr.state.selection.ranges
     }
-    return { focused, menu, pressed, ranges }
+    const isSame = own === value.own && found === value.found
+    const ranges = isSame ? value.ranges : found ? [...own, found] : own
+    return { focused, menu, pressed, own, found, ranges }
   },
 })
 
@@ -85,6 +101,10 @@ export const activeRanges: Extension = [
 /** Compare this between two states to see whether the previews must change. */
 export const activeOf = (state: EditorState) => state.field(active).ranges
 
+/** Whether somebody writes here: not when only the search shows something. */
+export const hasCursor = (state: EditorState) =>
+  state.field(active).own.length > 0
+
 /** True while whole table cells are selected: no mark in them is being edited. */
 export const wholeCells = Facet.define<boolean, boolean>({
   combine: values => values.includes(true),
@@ -92,6 +112,8 @@ export const wholeCells = Facet.define<boolean, boolean>({
 
 /** Whether a selection touches from..to, its ends included. */
 export function isActive(state: EditorState, from: number, to: number) {
-  if (state.facet(wholeCells)) return false
-  return activeOf(state).some(r => r.from <= to && r.to >= from)
+  const { found, ranges } = state.field(active)
+  if (state.facet(wholeCells))
+    return found !== null && found.from <= to && found.to >= from
+  return ranges.some(r => r.from <= to && r.to >= from)
 }

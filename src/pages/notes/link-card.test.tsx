@@ -91,7 +91,11 @@ beforeEach(() => {
   follow.mockReset()
   peek.mockReset().mockResolvedValue({
     status: 'ok',
-    data: { text: '<b>bold</b> and $x^2$', changedOn: '2026-12-01' },
+    data: {
+      text: '<b>bold</b> and $x^2$',
+      heading: 'Loss',
+      changedOn: '2026-12-01',
+    },
   })
 })
 
@@ -103,14 +107,25 @@ it('shows the beginning of a note, with HTML as text', async () => {
   expect(card()).toBeNull()
   await wait(400)
   expect(peek).toHaveBeenCalledWith('Reading/Method.md', 'Loss')
-  expect(card()).toHaveTextContent('Method')
-  expect(card()).toHaveTextContent(/Reading, Dec 1/)
+  expect(card()).toHaveTextContent(/^LossIn Method, Dec 1/)
   await vi.waitFor(() => expect(card()).toHaveTextContent('<b>bold</b>'))
   expect(card()?.querySelector('b')).toBeNull()
   expect(card()?.querySelector('.katex')).not.toBeNull()
   fireEvent.pointerOver(document.querySelector('.cm-line') as Element)
   await wait(250)
   expect(card()).toBeNull()
+})
+
+it('says that a heading is not there any more', async () => {
+  leadsTo({ type: 'Note', path: 'Reading/Method.md' })
+  peek.mockResolvedValue({
+    status: 'ok',
+    data: { text: 'The top', heading: null, changedOn: null },
+  })
+  await show('see [[Method#Gone]]')
+  fireEvent.pointerOver(link())
+  await wait(700)
+  expect(card()).toHaveTextContent('MethodNo section “Gone” any more')
 })
 
 it('makes no note that is missing, and keeps nothing from Zotero', async () => {

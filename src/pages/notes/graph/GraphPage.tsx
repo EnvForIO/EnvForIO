@@ -10,10 +10,10 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  setNotesPageOpen,
   startNote,
   useNotesGraph,
   useNotesState,
+  watchNotes,
 } from '@/api/notes'
 import { errorText } from '@/api/papers'
 import { BarCrumbs } from '@/components/layout/BarCrumbs'
@@ -37,10 +37,7 @@ import { useGraph } from './use-graph'
 export function GraphPage() {
   const { data: state } = useNotesState()
   // Looks at the folder as often as on the Notes page.
-  useEffect(() => {
-    void setNotesPageOpen(true)
-    return () => void setNotesPageOpen(false)
-  }, [])
+  useEffect(() => watchNotes(), [])
   if (state === undefined) return null
   if (state.folder === null) return <NotesWelcome recent={state.recent} />
   return <Workspace isReading={state.reading} problem={state.problem} />

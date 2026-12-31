@@ -50,6 +50,12 @@ pub struct AppPreferences {
     /// before it existed.
     #[serde(default = "on")]
     pub select_tools: bool,
+    /// The colours of every window. Missing in files saved before it existed.
+    #[serde(default)]
+    pub palette: Palette,
+    /// The look of the text of notes. Missing in files saved before it existed.
+    #[serde(default)]
+    pub note_text: NoteText,
 }
 
 fn on() -> bool {
@@ -63,6 +69,61 @@ pub enum TextSize {
     #[default]
     Default,
     Large,
+}
+
+/// The palettes of `src/palettes.css`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Palette {
+    #[default]
+    Petrol,
+    Cobalt,
+    Linen,
+    Plum,
+    Cocoa,
+    Graphite,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(default)]
+pub struct NoteText {
+    /// The name of a font of `src/lib/note-text`; None: the app's own.
+    pub font: Option<String>,
+    pub size: u8, // px, at the default text size
+    pub line: NoteLine,
+    pub width: NoteWidth,
+}
+
+impl Default for NoteText {
+    fn default() -> Self {
+        Self {
+            font: None,
+            size: 17,
+            line: NoteLine::Normal,
+            width: NoteWidth::Normal,
+        }
+    }
+}
+
+/// How high its lines are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteLine {
+    Close,
+    #[default]
+    Normal,
+    Open,
+}
+
+/// How long its lines are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteWidth {
+    Narrow,
+    #[default]
+    Normal,
+    Wide,
+    Full,
 }
 
 /// The sidebar's pages, any of which EnvForIO can open on.
@@ -131,6 +192,8 @@ impl Default for AppPreferences {
             start_page: StartPage::default(),
             text_size: TextSize::default(),
             select_tools: true,
+            palette: Palette::default(),
+            note_text: NoteText::default(),
         }
     }
 }
@@ -214,6 +277,14 @@ mod tests {
         assert_eq!(prefs.start_page, StartPage::MyDay);
         assert_eq!(prefs.text_size, TextSize::Default);
         assert!(prefs.select_tools);
+        assert_eq!(prefs.palette, Palette::Petrol);
+        assert_eq!(prefs.note_text, NoteText::default());
+    }
+
+    #[test]
+    fn a_look_of_notes_with_only_a_part_of_it_loads() {
+        let look: NoteText = serde_json::from_str(r#"{"size":19}"#).unwrap();
+        assert_eq!((look.size, look.line), (19, NoteLine::Normal));
     }
 
     #[test]

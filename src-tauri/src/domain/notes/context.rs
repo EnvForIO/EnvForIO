@@ -1,12 +1,13 @@
 //! The sentence around a link, and lines with the search words marked, as
 //! plain text cut into marked and unmarked parts.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use serde::Serialize;
 use specta::Type;
 
-use super::links::Link;
+use super::links::{Kind, Link};
 
 /// A piece of text; `hit` when it is what was looked for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -20,30 +21,47 @@ const LONGEST_SIDE: usize = 140; // characters shown before and after a link
 /// The sentence `links[index]` is in. Links show their label only.
 pub fn sentence(text: &str, links: &[Link], index: usize) -> Vec<TextPart> {
     let link = &links[index];
-    let line = line_around(text, link.whole.start);
-    let start = sentence_start(&text[line.start..link.whole.start], line.start);
-    // A link can go on to the next line.
-    let line_end = line_around(text, link.whole.end).end;
-    let end = sentence_end(&text[link.whole.end..line_end], link.whole.end);
-
-    let before = plain(text, links, start..link.whole.start);
-    let after = plain(text, links, link.whole.end..end);
+    let range = sentence_around(text, &link.whole);
+    let before = plain(text, links, range.start..link.whole.start);
+    let after = plain(text, links, link.whole.end..range.end);
     let parts = [
         (last_chars(&before, LONGEST_SIDE), false),
-        (shown(text, link).to_string(), true),
+        (shown(text, link).into_owned(), true),
         (first_chars(&after, LONGEST_SIDE), false),
     ];
     let parts = parts.into_iter().filter(|(text, _)| !text.is_empty());
     parts.map(|(text, hit)| TextPart { text, hit }).collect()
 }
 
-/// What a reader sees of a link: its label, else the target's last part.
-fn shown<'a>(text: &'a str, link: &Link) -> &'a str {
+/// The sentence that `whole`, a part of `text`, is in.
+pub fn sentence_around(text: &str, whole: &Range<usize>) -> Range<usize> {
+    let line = line_around(text, whole.start);
+    let start = sentence_start(&text[line.start..whole.start], line.start);
+    // A link can go on to the next line.
+    let line_end = line_around(text, whole.end).end;
+    start..sentence_end(&text[whole.end..line_end], whole.end)
+}
+
+/// What a reader sees of a link: its label, else the target's last part, and
+/// the heading: "Plan, Method".
+fn shown<'a>(text: &'a str, link: &Link) -> Cow<'a, str> {
     let label = &text[link.label.clone()];
-    match link.label == link.at {
-        true => label.rsplit('/').next().unwrap_or(label),
-        false => label,
+    if link.label != link.at {
+        return label.into();
     }
+    let name = label.rsplit('/').next().unwrap_or(label);
+    match link.section(text).filter(|_| link.kind == Kind::Wiki) {
+        Some(section) => with_section(name, &section).into(),
+        None => name.into(),
+    }
+}
+
+/// How a link to a heading reads that has no words of its own. The editor
+/// does the same (`preview/link-target.ts`).
+pub fn with_section(name: &str, section: &str) -> String {
+    let parts = std::iter::once(name).chain(section.split('#'));
+    let parts: Vec<&str> = parts.map(str::trim).filter(|p| !p.is_empty()).collect();
+    parts.join(", ")
 }
 
 /// `text` as a reader sees it: `links`, all of its links, by their label.
@@ -57,7 +75,7 @@ fn plain(text: &str, links: &[Link], range: Range<usize>) -> String {
     for link in links {
         if link.whole.start >= at && link.whole.end <= range.end {
             out.push_str(&text[at..link.whole.start]);
-            out.push_str(shown(text, link));
+            out.push_str(&shown(text, link));
             at = link.whole.end;
         }
     }
@@ -178,6 +196,10 @@ mod tests {
             "参见<注意力>的推导。"
         );
         assert_eq!(around("## 2. [[Plan]]", 0), "<Plan>");
+        assert_eq!(
+            around("As [[a/Plan#Method#Loss]] and [[#Data]] say", 0),
+            "As <Plan, Method, Loss> and Data say"
+        );
     }
 
     #[test]

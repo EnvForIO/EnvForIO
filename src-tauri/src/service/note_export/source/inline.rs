@@ -11,6 +11,7 @@ use regex::Regex;
 
 use super::cite::Cited;
 use super::{options, Found, Tell, Thing};
+use crate::domain::notes::context::with_section;
 use crate::domain::notes::{links, without_md};
 use crate::service::note_export::differences::DifferenceKind;
 use crate::service::note_export::tex;
@@ -219,9 +220,12 @@ fn link(written: &str, tell: &mut dyn FnMut(DifferenceKind, &str)) -> Thing {
         Some(("idea" | "paper" | "project", _)) => DifferenceKind::OtherLinks,
         _ => DifferenceKind::NoteLinks,
     };
-    let words = without_md(words).unwrap_or(words).trim_start_matches('#');
-    tell(kind, words);
-    Thing::Words(words.to_string())
+    let words = match words.split_once('#').filter(|_| words == target) {
+        Some((name, section)) => with_section(without_md(name).unwrap_or(name), section),
+        None => without_md(words).unwrap_or(words).to_string(),
+    };
+    tell(kind, &words);
+    Thing::Words(words)
 }
 
 /// How much of `text` is an address, by the rules of GitHub: signs that end a

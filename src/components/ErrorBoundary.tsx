@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import i18n from '@/i18n/config'
 import { saveCrashState } from '@/lib/recovery'
 import { logger } from '@/lib/logger'
+import { takeOffSheet } from '@/lib/own-css/sheet'
 
 interface Props {
   children: ReactNode
@@ -34,6 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    takeOffSheet() // the message below must be seen
     logger.error('Application crashed', {
       error: error.message,
       stack: error.stack,

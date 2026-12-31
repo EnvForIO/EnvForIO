@@ -20,6 +20,7 @@ import {
   type DecorationSet,
 } from '@codemirror/view'
 import type { Tree } from '@lezer/common'
+import { hiddenBy } from '../folding/folds'
 import { diagramOf, DiagramPreview, DiagramWidget } from '../diagrams'
 import { formulaOf, formulaTex } from '../math/context'
 import { equationNumbers, numberAt } from '../math/numbers'
@@ -164,10 +165,11 @@ function enterBlock(view: EditorView, forward: boolean): boolean {
   const { main } = view.state.selection
   if (!main.empty) return false
   const target = view.moveVertically(main, forward).head
-  const over = blocksOf(view.state).filter(b =>
-    forward
-      ? b.from > main.head && b.from <= target
-      : b.to < main.head && b.to >= target
+  const over = blocksOf(view.state).filter(
+    b =>
+      (forward
+        ? b.from > main.head && b.from <= target
+        : b.to < main.head && b.to >= target) && !hiddenBy(view.state, b.from)
   )
   const block = forward ? over[0] : over.at(-1)
   if (!block) return false

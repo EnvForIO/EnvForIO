@@ -15,6 +15,7 @@ import {
   type EditorView,
   ViewPlugin,
   type ViewUpdate,
+  WidgetType,
 } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
 import { formulaOf, formulaTex } from '../math/context'
@@ -22,7 +23,7 @@ import { activeOf, activeRanges, isActive } from './active'
 import { CheckboxWidget } from './checkbox-widget'
 import { CopyWidget, codeOf } from './copy-widget'
 import { LinePrefixes } from './line-prefix'
-import { linkTarget } from './link-target'
+import { linkTarget, showsTarget } from './link-target'
 import { tableAt } from '../table/tables'
 import { FormulaWidget } from './math-widget'
 
@@ -45,6 +46,19 @@ const codeLine = line('note-code-line')
 const texLine = line('note-tex-line')
 const tableLine = line('note-table-line')
 const ruleLine = line('note-rule')
+
+/** Between a note and its heading, in place of the `#`. */
+class Comma extends WidgetType {
+  override eq(): boolean {
+    return true
+  }
+  toDOM(): HTMLElement {
+    const element = document.createElement('span')
+    element.textContent = ', '
+    return element
+  }
+}
+const comma = Decoration.replace({ widget: new Comma() })
 
 class Builder {
   readonly found: Range<Decoration>[] = []
@@ -204,7 +218,18 @@ class Builder {
     if (isActive(state, from, to)) return false
     this.add(hidden, from, found.from)
     this.add(hidden, found.to, to)
+    if (showsTarget(found, node.node)) this.headingSigns(found.from, found.to)
     return false
+  }
+
+  /** "Note#Part" reads "Note, Part", and "#Part" is "Part" (`spoken`). */
+  headingSigns(from: number, to: number): void {
+    const words = this.state.sliceDoc(from, to)
+    for (const { 0: sign, index } of words.matchAll(/\s*#[\s#]*/g)) {
+      const end = index + sign.length
+      const isBetween = index > 0 && end < words.length
+      this.add(isBetween ? comma : hidden, from + index, from + end)
+    }
   }
 
   image(node: SyntaxNodeRef): void {

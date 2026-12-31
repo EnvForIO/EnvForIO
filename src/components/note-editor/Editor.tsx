@@ -6,19 +6,28 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
+import { aroundNoteText } from '@/lib/note-text'
 import { CitePreview } from './cite/CitePreview'
+import { openFind, stepOrAsk } from './find'
+import { openWith } from './find/actions'
+import { FindField } from './find/FindField'
+import { goToHeading } from './headings/go'
 import type { NoteEditorProps } from './host'
 import { lastPlace, placeAfter, rememberPlace } from './last-place'
 import { LinkPreview } from './LinkPreview'
 import { NoteMenu } from './NoteMenu'
 import { addEditor } from './open-editors'
+import { outlineOf } from './outline/watch'
 import { applyOutside } from './outside'
 import { openEditor } from './replace'
 import { createState } from './setup'
 import { SelectTools } from './select-tools/SelectTools'
 import { TableTools } from './table/TableTools'
+import { dayBegan, writeTypedDays } from './todos'
+import { DayMenu } from './todos/DayMenu'
 import { keepCursorInPlace } from './preview/steady'
 import { widthKeeper } from './preview/width'
+import { wordsOf } from './words/watch'
 import './note-editor.css'
 
 export default function Editor(props: NoteEditorProps) {
@@ -73,21 +82,37 @@ export default function Editor(props: NoteEditorProps) {
     // Back in a note (Alt+Left): the typing goes on, unless in another field.
     const isBack = last !== null && document.activeElement === document.body
     if (latest.current.autoFocus || startAfter != null || isBack) editor.focus()
+    const keepInSight = widthKeeper(editor)
+    const leave = aroundNoteText(change => keepInSight(change, null))
     latest.current.onReady?.({
-      keepInSight: widthKeeper(editor),
+      keepInSight,
       focus: toWrite => {
         if (toWrite) editor.focus()
         else editor.scrollDOM.focus({ preventScroll: true })
       },
+      ...outlineOf(editor),
+      words: wordsOf(editor),
+      find: replaces => void openFind(editor, replaces),
+      findNext: by => void stepOrAsk(editor, by),
     })
     return () => {
+      writeTypedDays(editor, true)
       state.current = editor.state
       view.current = null
       setDrawn(null)
       if (forget) forget()
+      leave()
       editor.destroy()
     }
   }, [])
+
+  // A note became a template, or what is one was not known before.
+  const { fields } = props
+  useEffect(() => view.current?.dispatch({}), [fields])
+  const { today } = props
+  useEffect(() => {
+    view.current?.dispatch({ effects: dayBegan.of(null) })
+  }, [today])
 
   // Asked for another place in the note that is open already.
   const { startAfter } = props
@@ -102,8 +127,22 @@ export default function Editor(props: NoteEditorProps) {
     editor.focus()
   }, [startAfter])
 
+  const { find } = props
+  useEffect(() => {
+    if (find && drawn) openWith(drawn, find.text)
+  }, [find, drawn])
+
+  // After the effect that makes the editor, so also in a note just opened.
+  const { heading } = props
+  useEffect(() => {
+    if (!view.current || !heading) return
+    const isThere = goToHeading(view.current, heading.written)
+    latest.current.onHeadingShown?.(heading.written, isThere)
+  }, [heading])
+
   return (
     <LinkPreview view={view} preview={props.previewLink}>
+      {drawn && <FindField view={drawn} />}
       <CitePreview view={view}>
         <NoteMenu view={view}>
           <div ref={box} className="note-editor h-full" />
@@ -111,6 +150,7 @@ export default function Editor(props: NoteEditorProps) {
       </CitePreview>
       {drawn && <TableTools view={drawn} />}
       {drawn && <SelectTools view={drawn} />}
+      {drawn && <DayMenu view={drawn} />}
     </LinkPreview>
   )
 }

@@ -84,6 +84,7 @@ const editor = {
   text: () => editor.now,
   put: vi.fn(),
   show: vi.fn(),
+  insert: vi.fn(),
   cite: vi.fn(),
   addEquation: vi.fn(),
 }

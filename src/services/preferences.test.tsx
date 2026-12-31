@@ -28,3 +28,21 @@ it('remembers the start page once it is saved', async () => {
   await result.current.mutateAsync({ start_page: 'reader' } as AppPreferences)
   expect(remembered()).toBe('reader')
 })
+
+it('leaves the look to the main window, which may be ahead', async () => {
+  const load = async () => {
+    vi.mocked(commands.loadPreferences).mockResolvedValueOnce({
+      status: 'ok',
+      data: { theme: 'light', palette: 'plum' } as AppPreferences,
+    })
+    const { result } = renderHook(() => usePreferences(), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  }
+  localStorage.setItem('palette', 'linen')
+  history.replaceState(null, '', '/?window=duo-card')
+  await load()
+  expect(localStorage.getItem('palette')).toBe('linen')
+  history.replaceState(null, '', '/')
+  await load()
+  expect(localStorage.getItem('palette')).toBe('plum')
+})

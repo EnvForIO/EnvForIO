@@ -6,7 +6,7 @@
  */
 import type { EditorState } from '@codemirror/state'
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
-import { activeOf } from '../preview/active'
+import { activeOf, hasCursor } from '../preview/active'
 import { cursorPlace, selectedCells } from './cursor'
 import type { PlaceInTable } from './kept'
 import type { Align } from './rows'
@@ -183,7 +183,7 @@ class TableToolsPlugin {
     const page = view.scrollDOM.getBoundingClientRect()
     const x = (value: number) => value - page.left + view.scrollDOM.scrollLeft
     const y = (value: number) => value - page.top + view.scrollDOM.scrollTop
-    const isActive = activeOf(state).length > 0
+    const isActive = hasCursor(state)
     const cursor = isActive ? cursorPlace(state) : null
     const pointed = this.pointedAt()
     const gripped = pointed ?? cursor
@@ -256,29 +256,29 @@ class TableToolsPlugin {
 export const tableTools = ViewPlugin.fromClass(TableToolsPlugin)
 export type TableToolsHost = TableToolsPlugin
 
-/** A table wider than its box: the cell with the cursor is brought in sight. */
+/** How far a table wider than its box has to go for this cell to be seen. */
+export function awayInTable(cell: Element | null | undefined) {
+  const box = cell?.closest<HTMLElement>('.note-cells-scroll')
+  if (!cell || !box || box.scrollWidth <= box.clientWidth) return null
+  const one = cell.getBoundingClientRect()
+  const all = box.getBoundingClientRect()
+  const first = cell.parentElement?.querySelector('.note-cell')
+  const isWide = box.classList.contains('note-cells-wide')
+  // The first column of a wide table stays, and covers what is under it.
+  const cover =
+    isWide && first && first !== cell ? first.getBoundingClientRect().width : 0
+  const start = one.left - all.left - cover
+  const end = one.right - all.right
+  return { box, by: start < 0 ? start : end > 0 ? Math.min(end, start) : 0 }
+}
+
+/** The cell with the cursor is brought in sight. */
 export const sideways = EditorView.updateListener.of(update => {
   const { view, state, selectionSet, docChanged } = update
   if ((!selectionSet && !docChanged) || !cursorPlace(state)) return
   view.requestMeasure({
     key: 'note-cells-sideways',
-    read: () => {
-      const cell = view.contentDOM.querySelector<HTMLElement>('.note-cell-on')
-      const box = cell?.closest<HTMLElement>('.note-cells-scroll')
-      if (!cell || !box || box.scrollWidth <= box.clientWidth) return null
-      const one = cell.getBoundingClientRect()
-      const all = box.getBoundingClientRect()
-      const first = cell.parentElement?.querySelector('.note-cell')
-      const isWide = box.classList.contains('note-cells-wide')
-      // The first column of a wide table stays, and covers what is under it.
-      const cover =
-        isWide && first && first !== cell
-          ? first.getBoundingClientRect().width
-          : 0
-      const start = one.left - all.left - cover
-      const end = one.right - all.right
-      return { box, by: start < 0 ? start : end > 0 ? Math.min(end, start) : 0 }
-    },
+    read: () => awayInTable(view.contentDOM.querySelector('.note-cell-on')),
     write: found => {
       if (found?.by) found.box.scrollLeft += found.by
     },

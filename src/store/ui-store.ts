@@ -111,6 +111,8 @@ interface UIState {
     thing: RowThing,
     how?: { via?: string; inPlace?: boolean; focus?: NoteFocus }
   ) => void
+  /** A note about `of`, beside the card of that; or where it is open. */
+  openNoteOf: (of: RowThing, path: string, focus?: NoteFocus) => void
   /** Uses another of the row. `shown`: who is whole now. */
   goInRow: (at: number, shown?: { from: number; to: number }) => void
   closeInRow: (thing: RowThing) => void
@@ -131,8 +133,13 @@ export type IdeaSection =
   'progress' | 'todos' | 'notes' | 'problems' | 'papers' | 'log'
 
 /** A new note starts with its name, today's with its text, one to go on with
- *  after the words written last. */
-export type NoteFocus = 'title' | 'text' | { after: string }
+ *  after the words written last, one from a search shows what was looked for. */
+export type NoteFocus =
+  | 'title'
+  | 'text'
+  | { after: string; find?: undefined }
+  | { find: { text: string }; after?: undefined }
+  | { heading: { written: string }; after?: undefined; find?: undefined }
 
 export type PreferencePane =
   'general' | 'shortcuts' | 'planning' | 'appearance' | 'backups'
@@ -412,11 +419,22 @@ export const useUIStore = create<UIState>()(
             ...inRowOr(state.noteRow, thing, () =>
               openedFrom(state.noteRow, from, thing, how)
             ),
+            // To a heading: that is lit up, so not all of the note.
+            ...(typeof how.focus === 'object' && { noteFound: null }),
             noteFocus: how.focus ?? null,
           }),
           undefined,
           'openBeside'
         ),
+
+      openNoteOf: (of, path, focus) => {
+        const note = { kind: 'note', id: path } as const
+        const isNew = indexIn(get().noteRow, note) < 0
+        if (isNew)
+          set(inRow(openedFrom(rowOf(of), of, note)), undefined, 'openNoteOf')
+        get().openNote(path, focus)
+        if (isNew) get().clearNoteFound() // it was not there before
+      },
 
       goInRow: (at, shown) =>
         set(

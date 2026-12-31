@@ -11,8 +11,14 @@ import { useThemeChoice } from '@/hooks/use-theme-choice'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
 import { offered } from '@/i18n'
+import { NoteTextSettings } from '../look/NoteTextSettings'
+import { OwnCssSettings } from '../look/OwnCssSettings'
+import { PaletteChoice } from '../look/PaletteChoice'
 import { DuoStyleSettings } from './DuoStyleSettings'
 import { TextSizeChoice } from './TextSizeChoice'
+
+/** Then the system's own colours are shown (system-settings.css). */
+const isContrastTheme = () => matchMedia('(forced-colors: active)').matches
 
 export function AppearancePane() {
   const { t } = useTranslation()
@@ -85,6 +91,17 @@ export function AppearancePane() {
         >
           <TextSizeChoice />
         </SettingsField>
+      </SettingsSection>
+
+      <SettingsSection title={t('look.colors')}>
+        <p className="text-xs text-muted-foreground">
+          {t(isContrastTheme() ? 'look.contrastTheme' : 'look.colorsAbout')}
+        </p>
+        <PaletteChoice />
+      </SettingsSection>
+
+      <section>
+        <NoteTextSettings />
         <SettingsField
           label={t('selectTools.setting')}
           description={t('selectTools.settingAbout')}
@@ -99,9 +116,10 @@ export function AppearancePane() {
             }
           />
         </SettingsField>
-      </SettingsSection>
+      </section>
 
       <DuoStyleSettings />
+      <OwnCssSettings />
     </div>
   )
 }

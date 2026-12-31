@@ -1,6 +1,6 @@
 /**
- * One note of the row (`row/NoteRow.tsx`): its title, the text, and who links
- * to it. The title is left out when the text begins with the same words
+ * One note of the row (`row/NoteRow.tsx`): its title, the text, and at its
+ * side the outline and who links to it (`NoteSide.tsx`). The title is left out when the text begins with the same words
  * (`own-title.ts`); the name in the bar, the menu or F2 brings it back to be
  * changed. The bar has the place of the note in use. The text is handed to
  * Rust with every change and saved there; this only says how that went.
@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
+import { PanelRightIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   closeEditor,
   editNote,
@@ -21,7 +23,12 @@ import {
   type ShownNote,
 } from '@/api/notes'
 import { errorText } from '@/api/papers'
-import { NoteEditor, type EditorHandle } from '@/components/note-editor'
+import {
+  NoteEditor,
+  type EditorHandle,
+  type TemplateField,
+} from '@/components/note-editor'
+import { useToday } from '@/api/tasks'
 import { folderOf, noteName } from '@/lib/note-path'
 import { cn } from '@/lib/utils'
 import { BarSlot } from '@/components/layout/BarSlot'
@@ -31,9 +38,16 @@ import { WIDTHS } from '@/store/layout-store'
 import type { RowThing } from '@/store/note-row'
 import { useNotesStore } from '@/store/notes-store'
 import { useUIStore } from '@/store/ui-store'
-import { LinkedFrom } from './LinkedFrom'
+import { Button } from '@/components/ui/button'
+import { NoteSide } from './NoteSide'
+import { headingChanged } from './heading-changed'
 import { NoteTitle } from './NoteTitle'
 import { NoteTools } from './NoteTools'
+import { focusSide } from './outline/focus-side'
+import { useLongNoteKeys } from './outline/use-long-note-keys'
+import { useNoteSide } from './outline/use-note-side'
+import { WordCount } from './outline/WordCount'
+import { TemplateSays, useFieldsFor } from './templates'
 import { saysItsName } from './own-title'
 import { LinkCard } from './LinkCard'
 import { followFrom } from './row/open-in-row'
@@ -66,8 +80,12 @@ export function NoteView({
 }) {
   const { data: note, error, isPlaceholderData } = useOpenNote(path)
   const text = useRef<HTMLDivElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const [editor, setEditor] = useState<EditorHandle | null>(null)
+  const side = useNoteSide(pane)
   const linked = useWidth('linkedFrom')
   const linkedFirst = useScaled(WIDTHS.linkedFrom.first)
+  const { t } = useTranslation()
   // Only what was typed in can be news as "Saved".
   const [typedIn, setTypedIn] = useState<number | null>(null) // a session
   const isNew = useUIStore(state => state.noteFocus === 'title') && isInUse
@@ -78,6 +96,7 @@ export function NoteView({
   const isSaid = note && saysItsName(note.text, noteName(note.path))
   const showsTitle = isNew || isRenaming || !!error || isSaid === false
   const isUnreadable = !!error
+  const fields = useFieldsFor(path)
   useEffect(() => {
     if (isUnreadable) onReady()
     // Only once: what it does is the same each time.
@@ -96,19 +115,33 @@ export function NoteView({
   }
   const toText = () => editorRef.current?.focus(true)
 
+  // By key: there and, from there, back to the text.
+  useLongNoteKeys(isInUse, editorRef, () => {
+    const place = pane.current?.querySelector('.note-side')
+    if (!side.isShown) {
+      flushSync(() => side.set(true))
+      focusSide(place)
+    } else if (place?.contains(document.activeElement)) {
+      if (side.isOver) side.set(false)
+      toText()
+    } else focusSide(place)
+  })
+
   // Only the text scrolls, so the wheel does that beside it too, except over
-  // links that need it themselves.
+  // what needs it itself.
   const onWheel = (e: React.WheelEvent) => {
     const scroller = text.current?.querySelector('.cm-scroller')
     const at = e.target as Element
     if (!scroller || scroller.contains(at)) return
-    const links = at.closest('.linked-from')
-    if (links && links.scrollHeight > links.clientHeight) return
+    const list = at.closest('.linked-from, .outline-list')
+    if (list && list.scrollHeight > list.clientHeight) return
     scroller.scrollTop += e.deltaY
   }
 
   return (
     <div
+      ref={pane}
+      data-side={side.look}
       className="note-pane @container flex min-h-0 flex-1 flex-col"
       style={
         {
@@ -130,6 +163,26 @@ export function NoteView({
               <SavedSign session={note.session} />
             )}
           </Place>
+        </BarSlot>
+      )}
+      {isInUse && (
+        <BarSlot>
+          <div className="order-2 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <WordCount editor={editor} />
+            <Button
+              data-side-button
+              size="icon-sm"
+              variant="ghost"
+              className="app-bar-button"
+              aria-label={t('outline.side')}
+              aria-pressed={side.isShown}
+              title={t('outline.side')}
+              keys="CmdOrCtrl+Shift+O"
+              onClick={() => side.set(!side.isShown)}
+            >
+              <PanelRightIcon />
+            </Button>
+          </div>
         </BarSlot>
       )}
       <PanelHead
@@ -157,10 +210,11 @@ export function NoteView({
           </div>
         )}
       </PanelHead>
-      <div className="relative flex min-h-0 flex-1 flex-col @3xl:flex-row">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {note && (
             <div className={COLUMN}>
+              {fields && <TemplateSays path={path} />}
               <Troubles session={note.session} />
             </div>
           )}
@@ -170,9 +224,9 @@ export function NoteView({
             onScrollCapture={e => {
               const box = e.target as Element
               if (box.classList.contains('cm-scroller'))
-                setIsScrolled(box.scrollTop > 0)
+                setIsScrolled(box.scrollTop > roomIn(box))
             }}
-            className="min-h-0 flex-1 [&_.cm-scroller]:[scrollbar-width:thin]"
+            className="flex min-h-0 flex-1 flex-col *:min-h-0 [&_.cm-scroller]:[scrollbar-width:thin]"
           >
             {error ? (
               <p className={cn(COLUMN, 'text-sm text-muted-foreground')}>
@@ -185,9 +239,11 @@ export function NoteView({
                   path={path}
                   isInUse={isInUse}
                   isComing={isPlaceholderData}
+                  fields={fields}
                   onTyped={() => setTypedIn(note.session)}
                   onReady={handle => {
                     editorRef.current = handle
+                    setEditor(handle)
                     onReady()
                   }}
                 />
@@ -195,11 +251,24 @@ export function NoteView({
             )}
           </div>
         </div>
-        <LinkedFrom path={path} next={next} />
+        <NoteSide
+          path={path}
+          next={next}
+          editor={editor}
+          isOver={side.isOver}
+          onClose={isToText => {
+            side.set(false)
+            if (isToText) toText()
+          }}
+        />
       </div>
     </div>
   )
 }
+
+/** What is above the text while something is looked for in a wide note. */
+const roomIn = (scroller: Element): number =>
+  Number(scroller.closest<HTMLElement>('[data-room]')?.dataset['room'] ?? 0)
 
 /** In the bar: the folder and the name, a click on which renames. */
 function Place({
@@ -244,6 +313,7 @@ function Text({
   path,
   isInUse,
   isComing,
+  fields,
   onTyped,
   onReady,
 }: {
@@ -251,13 +321,17 @@ function Text({
   path: string
   isInUse: boolean
   isComing: boolean // `note` is still under the path before
+  fields: TemplateField[] | undefined // of a template
   onTyped: () => void
   onReady: (editor: EditorHandle) => void
 }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { data: status } = useNoteStatus(note.session)
+  const today = useToday()
   const asked = useUIStore(state => state.noteFocus)
-  const focus = isInUse ? asked : null
+  // `note` may still be the one before: what is asked for is not in that.
+  const focus = isInUse && !isComing ? asked : null
   const self: RowThing = { kind: 'note', id: path }
   const { key } = note
   useEffect(() => () => closeEditor(key), [key])
@@ -276,6 +350,7 @@ function Text({
     <NoteEditor
       noteKey={note.key}
       keepsPlace
+      today={fields ? undefined : today}
       initialText={note.text}
       outside={note.outside}
       onChange={text => {
@@ -290,7 +365,23 @@ function Text({
       imageUrl={image => noteImageUrl(path, image)}
       autoFocus={focus === 'text'}
       startAfter={typeof focus === 'object' ? focus?.after : null}
+      find={typeof focus === 'object' ? focus?.find : null}
+      heading={
+        typeof focus === 'object' && focus && 'heading' in focus
+          ? focus.heading
+          : null
+      }
+      onHeadingShown={(written, isThere) => {
+        // Gone there once: back in this note, one is where one was.
+        useUIStore.setState({ noteFocus: null })
+        if (!isThere)
+          toast(
+            t('links.headingGone', { note: noteName(path), heading: written })
+          )
+      }}
+      onHeadingChanged={change => void headingChanged(path, change)}
       onReady={onReady}
+      fields={fields}
     />
   )
 }

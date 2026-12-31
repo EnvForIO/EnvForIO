@@ -5,6 +5,8 @@
  */
 import { Facet, type EditorState } from '@codemirror/state'
 import type { ReactNode } from 'react'
+import type { Watching } from './watched'
+import type { HeadingChange } from '@/lib/tauri-bindings'
 
 export interface LinkSuggestion {
   label: string
@@ -12,7 +14,9 @@ export interface LinkSuggestion {
   about?: string
   /** Goes between the brackets: [[insert]]. */
   insert: string
-  kind: 'note' | 'paper' | 'idea' | 'project' | 'run'
+  kind: 'note' | 'paper' | 'idea' | 'project' | 'run' | 'heading'
+  /** Of a heading, from 1. */
+  level?: number
 }
 
 export interface OutsideChange {
@@ -28,6 +32,28 @@ export interface LinkOpening {
   element?: HTMLElement
 }
 
+export interface OutlineHeading {
+  /** Tells it from others with the same words. */
+  key: string
+  text: string
+  depth: number // 0 for the highest there is
+  todos: number // open ones before the next heading
+  isAway: boolean // in a folded section
+}
+
+export interface NoteOutline {
+  /** Without the title. Empty for fewer than two. */
+  headings: readonly OutlineHeading[]
+  /** The one the reader is at. */
+  here: string | null
+  canFold: boolean // some section is open
+}
+
+export interface WordCount {
+  all: number
+  selected: number
+}
+
 /** What the page can ask of an editor that is there. */
 export interface EditorHandle {
   /** Runs `change`, which gives the text another width. What the reader looks
@@ -36,6 +62,20 @@ export interface EditorHandle {
   keepInSight(change: () => void, link: HTMLElement | null): void
   /** `toWrite`: with the cursor; else only so that the keys scroll. */
   focus(toWrite: boolean): void
+  outline?: Watching<NoteOutline> | undefined
+  /** False when there is no such heading any more. */
+  goToSection?(key: string): boolean
+  linkToSection?(key: string): string | null
+  foldAll?(on: boolean): void
+  words?: Watching<WordCount | null> | undefined
+  find?(replaces: boolean): void
+  findNext?(by: 1 | -1): void
+}
+
+/** A `{{name}}` of a template, filled in when a note is made from it. */
+export interface TemplateField {
+  name: string
+  about: string
 }
 
 export interface NoteEditorProps {
@@ -71,10 +111,23 @@ export interface NoteEditorProps {
   /** Start with the cursor after this text, in sight; at the end when it is
    *  not there any more. Goes before the place the reader was at last. */
   startAfter?: string | null
+  /** Words that were searched for among the notes: shown where they stand
+   *  here. A new object asks again. */
+  find?: { text: string } | null
+  /** Bring this heading into sight, `written` as in a link. Another object
+   *  asks again. Then `onHeadingShown` says whether there is one. */
+  heading?: { written: string } | null
+  onHeadingShown?(written: string, isThere: boolean): void
+  /** The user has changed the words of a heading, and has left it. */
+  onHeadingChanged?(change: HeadingChange): void
+  /** Which day it is, where to-dos with a day come into My Day. */
+  today?: string
   /** Called when the text is drawn. */
   onReady?(handle: EditorHandle): void
   /** Shown while there is no text; read once per `noteKey`. */
   placeholder?: string
+  /** This note is a template with these fields. */
+  fields?: TemplateField[] | undefined
 }
 
 export const hostFacet = Facet.define<

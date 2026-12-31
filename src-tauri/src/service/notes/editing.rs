@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use chrono::Local;
 
@@ -26,7 +26,9 @@ use super::config::{self, Draft};
 use super::desk::{Desk, OnDesk};
 use super::files::{self, inside};
 use super::folder::{Folder, LARGEST};
+use super::last_save::{Foreign, Saves};
 use super::swap::{self, Swapped};
+use super::todo_line::{goes_back, TodoLines};
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::last_words::mark;
 use crate::domain::notes::merge::merge;
@@ -55,30 +57,6 @@ pub(super) struct Session {
     pending: Option<Pending>,
     is_outdated: bool,   // the file has something the window does not show yet
     has_old_links: bool, // the window does, since a rename; see `relinked`
-    last_save: Option<LastSave>,
-}
-
-/// VS Code looks at a file, empties it and writes it, one after the other.
-/// If our save falls in between, it is overwritten without a trace, and the
-/// file seems to have changed after it. So this is kept for a moment, by the
-/// session that last wrote the file or read it since: only one of a note.
-struct LastSave {
-    before: String,  // what the file held
-    written: String, // what we put there: maybe more than the window shows
-    at: Instant,
-    time: SystemTime,
-}
-
-const RACE: Duration = Duration::from_secs(1);
-
-impl LastSave {
-    /// Whether `now` was written without knowing of the save.
-    fn was_overwritten(&self, now: &str, modified: Option<SystemTime>) -> bool {
-        let soon = modified.is_some_and(|at| at < self.time + RACE);
-        // If it is just as before, someone took the change back: that is meant.
-        soon && now != self.before
-            && merge(&self.before, &self.written, now).as_deref() != Some(now)
-    }
 }
 
 struct Pending {
@@ -94,9 +72,7 @@ impl Session {
     }
 
     fn save_at(&self) -> Option<Instant> {
-        let Some(pending) = &self.pending else {
-            return Some(self.last_save.as_ref()?.at + RACE + SAVE_AFTER);
-        };
+        let pending = self.pending.as_ref()?;
         Some(match &pending.failed {
             Some((at, _)) => *at + TRY_AGAIN_AFTER,
             None => (pending.last + SAVE_AFTER).min(pending.first + SAVE_AT_LATEST),
@@ -159,31 +135,41 @@ impl Notes {
     /// As if a while had passed since the last saves.
     #[cfg(test)]
     pub(super) fn forget_last_saves(&self) {
-        for session in &mut self.state().sessions {
-            session.last_save = None;
-        }
+        self.state().saves.clear();
     }
 
     /// Writes the notes whose time has come.
     pub(super) fn save_due(&self, now: Instant) {
         let mut state = self.state();
         state.collect(&self.desk);
-        let State {
-            sessions, folder, ..
-        } = &mut *state;
-        let Some(folder) = folder else { return };
+        if state.folder.is_none() {
+            return;
+        }
         let mut saved = false;
-        for session in sessions {
-            if session.save_at().is_some_and(|at| at <= now) {
-                if let Err(e) = session.save(folder, &self.desk) {
+        for i in 0..state.sessions.len() {
+            if state.sessions[i].save_at().is_some_and(|at| at <= now) {
+                if let Err(e) = state.save_session(i, &self.desk) {
                     log::warn!("a note could not be saved, trying again: {e}");
                 }
                 saved = true;
             }
         }
-        state.forget_older_saves();
+        for path in state.saves.due(now) {
+            saved |= state.check(&path);
+            match state.save_pending(&path, &self.desk) {
+                Ok(()) => state.saves.forget(&path), // all is well
+                Err(e) => {
+                    log::warn!("a note could not be saved, trying again: {e}");
+                    state.saves.look_later(&path);
+                }
+            }
+        }
+        let repeated = state.look_at_lines(&self.desk, now);
         state.remember(&self.app_data);
         drop(state);
+        if repeated {
+            (self.tell)(News::Changed);
+        }
         if saved {
             (self.tell)(News::Saved);
         }
@@ -223,12 +209,13 @@ impl State {
             // its own.
             let folder = self.folder.as_mut().ok_or_else(no_folder)?;
             folder.mend(path)?;
-            for session in self.sessions.iter_mut().filter(|s| s.path == path) {
-                session.check_last_save(folder);
-                if session.save(folder, desk).is_err() {
-                    // Held just now: tried again soon.
-                    let held = session.opened();
-                    return Ok(shown_one(self).unwrap_or(held));
+            self.check(path);
+            if self.save_pending(path, desk).is_err() {
+                // Held just now: tried again soon.
+                let mut held = self.sessions.iter().filter(of_path);
+                let held = held.find(|s| s.is_pending()).map(Session::opened);
+                if let Some(opened) = shown_one(self).or(held) {
+                    return Ok(opened);
                 }
             }
             let size = match fs::metadata(&full) {
@@ -250,11 +237,7 @@ impl State {
             bytes = files::read_settled(&full).map_err(fail)?;
             let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
             let text = decode(&bytes).unwrap_or_default();
-            let is_ours_lost = |s: &Session| {
-                let last = s.last_save.as_ref();
-                last.is_some_and(|last| last.was_overwritten(&text, modified))
-            };
-            if !self.sessions.iter().filter(of_path).any(is_ours_lost) {
+            if self.saves.foreign(path, &text, modified) == Foreign::Knew {
                 break;
             }
         }
@@ -275,20 +258,87 @@ impl State {
         Ok(self.start(desk, path, base, text).opened())
     }
 
-    /// After saving: of the saves of one note, only the last one counts.
-    fn forget_older_saves(&mut self) {
+    /// Whether a program that did not know of our last steps has written over
+    /// them. What is certain is put right; else the text of the one who typed
+    /// waits to be saved again, and goes to a note of its own. Returns whether
+    /// there was something.
+    pub(super) fn check(&mut self, path: &str) -> bool {
+        let of_path = |s: &Session| s.path == path;
+        if self.sessions.iter().any(|s| of_path(s) && s.is_pending()) {
+            return false; // `write` looks itself
+        }
+        for _ in 0..4 {
+            let Some(folder) = &mut self.folder else {
+                return false;
+            };
+            let Ok(full) = inside(&folder.root, path) else {
+                return false;
+            };
+            let there = fs::read(&full).ok().and_then(|bytes| decode(&bytes));
+            if there.is_none_or(|text| self.saves.is_left(path, &text)) {
+                return false;
+            }
+            let Ok(bytes) = files::read_settled(&full) else {
+                return false;
+            };
+            let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
+            let now = decode(&bytes).unwrap_or_default();
+            match self.saves.foreign(path, &now, modified) {
+                Foreign::Knew => return false,
+                Foreign::Missed(Some(both)) => {
+                    log::info!("a save was overwritten, making it again");
+                    match overwrite(folder, path, &bytes, &now, &both) {
+                        Ok(true) => {}
+                        Ok(false) => continue,
+                        Err(e) => {
+                            log::warn!("a save was overwritten and could not be made again: {e}");
+                            return false;
+                        }
+                    }
+                    self.saves.renew(path, &now, &both);
+                    for session in self.sessions.iter_mut().filter(|s| s.path == path) {
+                        session.is_outdated = true;
+                    }
+                }
+                Foreign::Missed(None) | Foreign::Doubt => {
+                    let by = self.saves.by(path);
+                    let mut sessions = self.sessions.iter_mut();
+                    match sessions.find(|s| s.path == path && Some(s.id) == by) {
+                        Some(session) => session.is_typed_again(),
+                        // Ticks and links only: no reason for a second note.
+                        None => {
+                            self.saves.forget(path);
+                            self.todos.lost(path);
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    /// We wrote the file for something else than what is typed: a line that was
+    /// ticked, a link. What was typed just before can still be lost.
+    pub(super) fn wrote(&mut self, path: &str, before: &str, now: &str) {
+        if !self.saves.wrote(path, before, now) {
+            self.todos.known(path);
+        }
+    }
+
+    fn save_session(&mut self, i: usize, desk: &Desk) -> AppResult<()> {
+        let folder = self.folder.as_mut().ok_or_else(no_folder)?;
+        self.sessions[i].save(folder, desk, &mut self.saves, &mut self.todos)
+    }
+
+    /// What is typed in this note goes to its file now.
+    pub(super) fn save_pending(&mut self, path: &str, desk: &Desk) -> AppResult<()> {
         for i in 0..self.sessions.len() {
-            let Some(at) = self.sessions[i].last_save.as_ref().map(|last| last.at) else {
-                continue;
-            };
-            let path = &self.sessions[i].path;
-            let is_later = |s: &Session| {
-                s.path == *path && s.last_save.as_ref().is_some_and(|last| last.at > at)
-            };
-            if self.sessions.iter().any(is_later) {
-                self.sessions[i].last_save = None;
+            if self.sessions[i].path == path {
+                self.save_session(i, desk)?;
             }
         }
+        Ok(())
     }
 
     /// Takes over what was typed since the last time.
@@ -334,12 +384,8 @@ impl State {
             keep
         });
         self.last_session += 1;
-        // The last save goes to the session that has its text now. If there
-        // was another change since, and it was followed, it is history.
-        let mut last_save = None;
-        for session in self.sessions.iter_mut().filter(|s| s.path == path) {
-            let last = session.last_save.take();
-            last_save = last.filter(|last| last.written == saved).or(last_save);
+        if self.saves.is_left(path, &saved) {
+            self.saves.is_by(path, self.last_session);
         }
         let root = self.root.as_str();
         desk.put(
@@ -355,7 +401,6 @@ impl State {
             pending: None,
             is_outdated: false,
             has_old_links: false,
-            last_save,
         });
         self.sessions.last_mut().expect("just added")
     }
@@ -363,17 +408,18 @@ impl State {
     /// Everything typed, now. Stops at nothing; what fails stays pending.
     pub(super) fn save_all(&mut self, desk: &Desk) {
         self.collect(desk);
-        let Some(folder) = &mut self.folder else {
+        if self.folder.is_none() {
             return;
-        };
-        for session in &mut self.sessions {
-            // Nobody may look again after this: EnvForIO ends, or the folder goes.
-            session.check_last_save(folder);
-            if let Err(e) = session.save(folder, desk) {
+        }
+        // Nobody may look again after this: EnvForIO ends, or the folder goes.
+        for path in self.saves.paths() {
+            self.check(&path);
+        }
+        for i in 0..self.sessions.len() {
+            if let Err(e) = self.save_session(i, desk) {
                 log::warn!("a note could not be saved: {e}");
             }
         }
-        self.forget_older_saves();
     }
 
     /// Adds `text` at the end of a note's file, below what it has. The window
@@ -391,19 +437,70 @@ impl State {
         let old = Old {
             base: Some(version(&bytes)),
             common: Some(&before),
-            last_save: None,
         };
-        let written = write(folder, path, old, &both)?;
-        // The file was written since their last saves, and by us: not to be
-        // taken for a program that did not know of them.
-        for session in self.sessions.iter_mut().filter(|s| s.path == path) {
-            session.last_save = None;
+        // By itself: what it holds just now is not looked into.
+        let written = write(folder, path, old, &Saves::default(), &both)?;
+        if let Some((before, now)) = &written.swapped {
+            self.wrote(path, before, now);
         }
         Ok(written.path)
     }
 
+    /// Changes one place in a note that may be open in the window, too, and in
+    /// another program: `change` gets the text as it is in the file right
+    /// then, with all that is typed, and looks for the place itself. The
+    /// window follows, as when another program writes.
+    pub(super) fn change(
+        &mut self,
+        path: &str,
+        desk: &Desk,
+        change: impl Fn(&str) -> AppResult<String>,
+    ) -> AppResult<()> {
+        self.collect(desk);
+        self.check(path);
+        if self.save_pending(path, desk).is_err() {
+            return Err(AppError::refused("error.notes.unsaved").with("path", path));
+        }
+        let folder = self.folder.as_mut().ok_or_else(no_folder)?;
+        folder.mend(path)?;
+        let full = inside(&folder.root, path)?;
+        let fail = |e| files::failed(files::Doing::Save, path, &e);
+        for _ in 0..4 {
+            let now = files::read_settled(&full).map_err(fail)?;
+            let before = decode(&now).ok_or_else(|| AppError::refused("error.notes.saveAsUtf8"))?;
+            let mut text = change(&before)?;
+            if text == before {
+                return Ok(());
+            }
+            let mut bytes = encode(&now, &text);
+            match swap::replace(&full, &now, &bytes, &folder.safety).map_err(fail)? {
+                Swapped::Changed => continue, // look for the place again
+                Swapped::Done => {}
+                Swapped::Displaced(name) => {
+                    let other = join(folder_of(path), &name);
+                    match take_back(folder, path, &before, &bytes, &other) {
+                        Some(both) => {
+                            text = decode(&both).unwrap_or(text);
+                            bytes = both;
+                        }
+                        None => folder.tell(NotesNotice::OtherVersion { path: other }),
+                    }
+                }
+            }
+            folder.wrote(path, &bytes);
+            folder.heard.saved(folder, path, &bytes, Some(&before));
+            self.wrote(path, &before, &text);
+            for session in self.sessions.iter_mut().filter(|s| s.path == path) {
+                session.is_outdated = true;
+            }
+            return Ok(());
+        }
+        Err(AppError::refused("error.notes.changing").with("path", path))
+    }
+
     /// Forgets the texts of notes that are deleted, `path` or in it.
     pub(super) fn drop_sessions(&mut self, path: &str, desk: &Desk) {
+        self.saves.drop_in(path);
         self.sessions.retain(|s| {
             let keep = !is_within(&s.path, path);
             if !keep {
@@ -435,7 +532,11 @@ impl State {
     }
 
     pub(super) fn next_save(&self) -> Option<Duration> {
-        let first = self.sessions.iter().filter_map(Session::save_at).min()?;
+        let saves = self.sessions.iter().filter_map(Session::save_at);
+        let first = saves
+            .chain(self.saves.next())
+            .chain(self.todos.next())
+            .min()?;
         Some(first.saturating_duration_since(Instant::now()))
     }
 }
@@ -450,23 +551,21 @@ impl Session {
         }
     }
 
-    fn save(&mut self, folder: &mut Folder, desk: &Desk) -> AppResult<()> {
-        let is_time = |last: &LastSave| last.at.elapsed() > RACE;
-        if self.pending.is_none() && self.last_save.as_ref().is_some_and(is_time) {
-            self.check_last_save(folder);
-            if self.pending.is_none() {
-                self.last_save = None; // all is well
-            }
-        }
+    fn save(
+        &mut self,
+        folder: &mut Folder,
+        desk: &Desk,
+        saves: &mut Saves,
+        todos: &mut TodoLines,
+    ) -> AppResult<()> {
         let Some(pending) = &mut self.pending else {
             return Ok(());
         };
         let old = Old {
             base: self.base,
             common: self.common.as_deref(),
-            last_save: self.last_save.as_ref(),
         };
-        match write(folder, &self.path, old, &pending.text) {
+        match write(folder, &self.path, old, saves, &pending.text) {
             Ok(written) => {
                 if pending.text != self.saved {
                     folder.written = Some(config::Written {
@@ -479,12 +578,21 @@ impl Session {
                 desk.is_saved(self.id, &written.path, written.version, &self.saved);
                 self.base = Some(written.version);
                 self.is_outdated = written.has_more || self.has_old_links;
-                self.last_save = written.swapped.map(|(before, written)| LastSave {
-                    before,
-                    written,
-                    at: Instant::now(),
-                    time: SystemTime::now(),
-                });
+                if written.path != self.path {
+                    // The file is theirs, ticks made just now too.
+                    saves.forget(&self.path);
+                    todos.lost(&self.path);
+                }
+                if let Some((before, now)) = &written.swapped {
+                    // With what was lost, if anything was.
+                    if !saves.is_left(&written.path, before) {
+                        saves.renew(&written.path, before, now);
+                        todos.known(&written.path);
+                    } else if !saves.wrote(&written.path, before, now) {
+                        todos.known(&written.path);
+                    }
+                    saves.is_by(&written.path, self.id);
+                }
                 self.path = written.path;
                 Ok(())
             }
@@ -495,34 +603,15 @@ impl Session {
         }
     }
 
-    /// After a save: was it overwritten by a program that did not know of it?
-    /// Then what was saved is typed text again.
-    fn check_last_save(&mut self, folder: &Folder) {
-        let Some(last) = self.last_save.as_ref().filter(|_| self.pending.is_none()) else {
-            return;
-        };
-        let Ok(full) = inside(&folder.root, &self.path) else {
-            return;
-        };
-        let bytes = fs::read(&full).ok();
-        if bytes.is_none_or(|bytes| Some(version(&bytes)) == self.base) {
-            return;
-        }
-        let Ok(bytes) = files::read_settled(&full) else {
-            return;
-        };
-        let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
-        let now = decode(&bytes).unwrap_or_default();
-        if last.was_overwritten(&now, modified) {
-            log::info!("a save was overwritten, saving it again");
-            let at = Instant::now();
-            self.pending = Some(Pending {
-                text: self.saved.clone(),
-                first: at,
-                last: at,
-                failed: None,
-            });
-        }
+    /// What was saved last was overwritten, and is to be saved again.
+    fn is_typed_again(&mut self) {
+        let at = Instant::now();
+        self.pending = Some(Pending {
+            text: self.saved.clone(),
+            first: at,
+            last: at,
+            failed: None,
+        });
     }
 
     /// The file has other links now, by a rename. The window still shows the
@@ -535,7 +624,6 @@ impl Session {
         text: &str,
         swaps: &[(String, String)],
     ) {
-        self.last_save = None; // the file was written since
         if self.base != Some(before) {
             return;
         }
@@ -564,13 +652,18 @@ struct Written {
 struct Old<'a> {
     base: Option<u64>,
     common: Option<&'a str>,
-    last_save: Option<&'a LastSave>,
 }
 
 /// Puts `text` in the note at `path`, together with what another program
 /// wrote there meanwhile. If both changed the same place, both are kept: the
 /// text goes to a new note beside it.
-fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Written> {
+fn write(
+    folder: &mut Folder,
+    path: &str,
+    old: Old,
+    saves: &Saves,
+    text: &str,
+) -> AppResult<Written> {
     let fail = |e| files::failed(files::Doing::Save, path, &e);
     if !folder.root.is_dir() {
         return Err(AppError::refused("error.notes.unreachable"));
@@ -621,16 +714,12 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
         }
         let is_known = Some(version(&now)) == old.base;
         let modified = fs::metadata(&full).and_then(|meta| meta.modified()).ok();
-        // What the file would hold if they had known of our last save.
-        let last = old
-            .last_save
-            .filter(|last| !is_known && last.was_overwritten(&theirs, modified));
-        let both = match last {
-            Some(last) => match merge(&last.before, &last.written, &theirs) {
-                Some(both) => both,
-                None => break,
-            },
-            None => theirs.clone(),
+        // What the file would hold if they had known of our last saves.
+        let both = match saves.foreign(path, &theirs, modified) {
+            _ if is_known => theirs.clone(),
+            Foreign::Knew => theirs.clone(),
+            Foreign::Missed(Some(both)) => both,
+            Foreign::Missed(None) | Foreign::Doubt => break,
         };
         let common = old.common.or(is_known.then_some(theirs.as_str()));
         let Some(merged) = common.and_then(|common| merge(common, text, &both)) else {
@@ -685,6 +774,35 @@ fn write(folder: &mut Folder, path: &str, old: Old, text: &str) -> AppResult<Wri
         }
     }
     Err(fail(last.expect("both were tried")))
+}
+
+/// `text` in place of `before`. False when the file holds something else by
+/// now.
+fn overwrite(
+    folder: &mut Folder,
+    path: &str,
+    old: &[u8],
+    before: &str,
+    text: &str,
+) -> AppResult<bool> {
+    let full = inside(&folder.root, path)?;
+    let bytes = encode(old, text);
+    let swapped = swap::replace(&full, old, &bytes, &folder.safety);
+    match swapped.map_err(|e| files::failed(files::Doing::Save, path, &e))? {
+        Swapped::Changed => return Ok(false),
+        Swapped::Done => {}
+        Swapped::Displaced(name) => {
+            let other = join(folder_of(path), &name);
+            if !goes_back(folder, &full, &bytes, &other)? {
+                folder.tell(NotesNotice::OtherVersion { path: other });
+            }
+            return Ok(false);
+        }
+    }
+    folder.wrote(path, &bytes);
+    let before = before.to_string();
+    folder.heard.saved(folder, path, &bytes, Some(&before));
+    Ok(true)
 }
 
 /// Another program wrote in the moment of a swap, and its text went to the

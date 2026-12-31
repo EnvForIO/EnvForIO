@@ -24,8 +24,8 @@ pub fn markdown(note: &str, papers: &Papers, picture: &dyn Fn(&str) -> Picture) 
     let mut differences = Differences::default();
     let mut edits: Vec<(Range<usize>, String)> = cites(note, papers);
     for link in links::find(note).links {
-        if !note[link.whole.clone()].starts_with('!') {
-            continue;
+        if !note[link.whole.clone()].starts_with('!') || link.target.is_empty() {
+            continue; // `![[#Heading]]` is a part of the note itself
         }
         let (from, to) = (link.whole.start, link.whole.end);
         let Picture::At(path) = picture(&link.target) else {

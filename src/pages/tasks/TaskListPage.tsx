@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
+import { useNoteTodos } from '@/api/note-todos'
 import { useFilteredTasks, useTasks, useToday } from '@/api/tasks'
 import { FitScrollArea } from '@/components/FitScrollArea'
 import { useGlide } from '@/hooks/use-glide'
@@ -19,6 +20,7 @@ import { useHasMany } from '@/store/picked-tasks-store'
 import { useUIStore } from '@/store/ui-store'
 import { fullDate, parseDate } from './dates'
 import { DayStart } from './day-start/DayStart'
+import { FromNotes, TodoList } from './from-notes/FromNotes'
 import { SortableTasks } from './SortableTasks'
 import { POOL, type TaskFilter } from './filter'
 import { flatten, nest } from './nest'
@@ -40,6 +42,8 @@ export function TaskListPage() {
   const filtering = view === 'Tasks'
   const listed = useTasks(view, !filtering)
   const filtered = useFilteredTasks(filter.status, filter.project, filtering)
+  const noteTodos = useNoteTodos(view === 'MyDay')
+  const doneTodos = (view === 'MyDay' && noteTodos?.done) || []
   const { data: tasks = [], isLoading, error } = filtering ? filtered : listed
   const [showCompleted, setShowCompleted] = useState(false)
   const list = useGlide<HTMLDivElement>([view, filter, isLoading])
@@ -149,7 +153,11 @@ export function TaskListPage() {
                 />
               )}
 
-              {done.length > 0 && (
+              {view === 'MyDay' && today && noteTodos && (
+                <FromNotes todos={noteTodos} today={today} />
+              )}
+
+              {done.length + doneTodos.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -162,7 +170,9 @@ export function TaskListPage() {
                     ) : (
                       <ChevronRightIcon className="size-4" />
                     )}
-                    {t('tasks.completed', { count: done.length })}
+                    {t('tasks.completed', {
+                      count: done.length + doneTodos.length,
+                    })}
                   </button>
                   {showCompleted && (
                     <SortableTasks
@@ -171,6 +181,9 @@ export function TaskListPage() {
                       sortable={false}
                       showProject={showProject}
                     />
+                  )}
+                  {showCompleted && today && (
+                    <TodoList todos={doneTodos} today={today} />
                   )}
                 </>
               )}

@@ -22,6 +22,7 @@ export const WIDTHS: Record<
 }
 
 const KEY = 'column-widths'
+const SIDE_KEY = 'note-side'
 
 function saved(): Partial<Record<Column, number>> {
   try {
@@ -33,14 +34,34 @@ function saved(): Partial<Record<Column, number>> {
   }
 }
 
+function savedSide(): boolean {
+  try {
+    return localStorage.getItem(SIDE_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
 interface LayoutState {
   widths: Partial<Record<Column, number>>
   /** null: back to the first width. */
   setWidth: (column: Column, px: number | null) => void
+  /** The outline and "Linked from" beside a note with room for them. */
+  showsNoteSide: boolean
+  setShowsNoteSide: (shows: boolean) => void
 }
 
 export const useLayoutStore = create<LayoutState>()(set => ({
   widths: saved(),
+  showsNoteSide: savedSide(),
+  setShowsNoteSide: showsNoteSide => {
+    try {
+      localStorage.setItem(SIDE_KEY, showsNoteSide ? 'on' : 'off')
+    } catch {
+      // Beside the notes again next time.
+    }
+    set({ showsNoteSide })
+  },
   setWidth: (column, px) =>
     set(state => {
       const [least, most] = WIDTHS[column].limits

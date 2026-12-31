@@ -34,14 +34,36 @@ pub struct Link {
     /// Where it leads as written, without a heading, percent signs decoded.
     pub target: String,
     /// The bytes of the target in the text, to write another one there.
+    /// None of them for `[[#Heading]]`, a link within its note.
     pub at: Range<usize>,
+    /// The bytes behind the `#`: a heading, or a way to it, `Method#Loss`.
+    pub heading: Option<Range<usize>>,
     /// The bytes of the whole link, and of the part a reader sees.
     pub whole: Range<usize>,
     pub label: Range<usize>,
 }
 
+impl Link {
+    /// The bytes of the target and of the heading in it.
+    pub fn goal(&self) -> Range<usize> {
+        let end = self.heading.as_ref().map_or(self.at.end, |h| h.end);
+        self.at.start..end
+    }
+
+    /// The heading it leads to, as a person writes it.
+    pub fn section(&self, text: &str) -> Option<String> {
+        let written = &text[self.heading.clone()?];
+        Some(match self.kind {
+            Kind::Markdown { .. } => percent_encoding::percent_decode_str(written)
+                .decode_utf8_lossy()
+                .into_owned(),
+            _ => written.to_string(),
+        })
+    }
+}
+
 static WIKI: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"!?\[\[([^\[\]\n|#^]+)(?:[#^][^\[\]\n|]*)?(?:\|([^\[\]\n]*))?\]\]").unwrap()
+    Regex::new(r"!?\[\[([^\[\]\n|#^]*)(?:([#^])([^\[\]\n|]*))?(?:\|([^\[\]\n]*))?\]\]").unwrap()
 });
 // From the `](` on: what is before it may hold brackets of its own.
 static MARKDOWN: LazyLock<Regex> = LazyLock::new(|| {
@@ -95,6 +117,7 @@ fn cited(cite: Cite) -> impl Iterator<Item = Link> {
         label: part.at.clone(),
         whole: part.at,
         target: part.key,
+        heading: None,
     })
 }
 
@@ -110,7 +133,14 @@ fn read(text: &str) -> (Found, Vec<Cite>) {
         if areas.hidden.iter().any(|area| covers(area, &link.whole)) {
             return;
         }
-        match is_link && !areas.hidden.iter().any(|area| touches(area, &link.whole)) {
+        // A formula or code in the heading or the words of a [[link]] is part
+        // of it: whoever begins first wins, as in the editor.
+        let words = match link.kind {
+            Kind::Wiki => link.at.end..link.whole.end,
+            _ => 0..0,
+        };
+        let cuts = |area: &Range<usize>| touches(area, &link.whole) && !covers(&words, area);
+        match is_link && !areas.hidden.iter().any(cuts) {
             true => found.links.push(link),
             false => found.unsure.push(link),
         }
@@ -123,13 +153,20 @@ fn read(text: &str) -> (Found, Vec<Cite>) {
             continue;
         }
         let mut at = match_.get(1).unwrap().range();
-        let label = match_.get(2).map(|m| m.range());
+        let is_heading = match_.get(2).is_some_and(|sign| sign.as_str() == "#");
+        let mut heading = match_.get(3).map(|m| m.range());
+        let label = match_.get(4).map(|m| m.range());
         // In a table the bar is escaped: [[Note\|label]].
-        if label.is_some() && text[at.clone()].ends_with('\\') {
-            at.end -= 1;
+        let last = heading.as_mut().unwrap_or(&mut at);
+        if label.is_some() && text[last.clone()].ends_with('\\') {
+            last.end -= 1;
         }
         at = trimmed(text, at);
-        if at.is_empty() {
+        // `#^a1b2c3` is Obsidian's way to a paragraph.
+        let heading = heading
+            .map(|heading| trimmed(text, heading))
+            .filter(|h| is_heading && !h.is_empty() && !text[h.clone()].starts_with('^'));
+        if at.is_empty() && heading.is_none() {
             continue;
         }
         // Obsidian reads `up: "[[Note]]"` in the properties at the top.
@@ -141,6 +178,7 @@ fn read(text: &str) -> (Found, Vec<Cite>) {
             target: text[at.clone()].to_string(),
             label: label.filter(|l| !l.is_empty()).unwrap_or(at.clone()),
             at,
+            heading,
             whole,
         };
         add(link, is_link);
@@ -195,8 +233,12 @@ pub(super) struct Areas {
     doubtful: Vec<Range<usize>>,
     top: Option<Range<usize>>,     // the properties between --- lines
     inline: HashMap<usize, usize>, // [text](path) by where it ends: its start
-    definitions: Vec<Range<usize>>,
+    pub definitions: Vec<Range<usize>>,
     addresses: Vec<Range<usize>>, // <https://a.b>, and [text](address) with its text
+    pub links: Vec<Range<usize>>, // of every kind Markdown has, and images
+    pub tables: Vec<Range<usize>>,
+    /// Those that begin with `#`: the others are none to the editor.
+    pub headings: Vec<(u8, Range<usize>)>,
 }
 
 impl Areas {
@@ -213,6 +255,9 @@ impl Areas {
         areas.definitions = definitions.map(|(_, def)| def.span.clone()).collect();
         let mut code: Option<usize> = None; // where a <code> began
         for (event, range) in parser.into_offset_iter() {
+            if let Event::Start(Tag::Link { .. } | Tag::Image { .. }) = event {
+                areas.links.push(range.clone());
+            }
             match event {
                 Event::Start(Tag::CodeBlock(_)) => {
                     areas.code.push(range.clone());
@@ -242,6 +287,12 @@ impl Areas {
                     areas.html.extend(code.take().map(|start| start..range.end));
                 }
                 Event::Start(Tag::MetadataBlock(_)) => areas.top = Some(range),
+                Event::Start(Tag::Table(_)) => areas.tables.push(range),
+                Event::Start(Tag::Heading { level, .. })
+                    if text[range.clone()].starts_with('#') =>
+                {
+                    areas.headings.push((level as u8, range));
+                }
                 Event::Start(
                     Tag::Link {
                         link_type: LinkType::Inline,
@@ -267,7 +318,7 @@ impl Areas {
     }
 
     /// Neither code, a formula, HTML nor an address.
-    fn is_text(&self, at: &Range<usize>) -> bool {
+    pub(super) fn is_text(&self, at: &Range<usize>) -> bool {
         let mut others = self.hidden.iter().chain(&self.addresses).chain(&self.top);
         !self.is_doubtful(at) && !others.any(|area| touches(area, at))
     }
@@ -308,8 +359,11 @@ fn path_link(
         }
         at = at.start + 1..at.end - 1;
     }
+    let mut heading = None;
     if let Some(end) = text[at.clone()].find(['#', '?']) {
-        at.end = at.start + end;
+        let sign = at.start + end;
+        heading = Some(sign + 1..at.end).filter(|h| text[sign..].starts_with('#') && !h.is_empty());
+        at.end = sign;
     }
     let written = &text[at.clone()];
     if written.is_empty() || written.starts_with(['/', '\\']) || SCHEME.is_match(written) {
@@ -323,6 +377,7 @@ fn path_link(
         kind: Kind::Markdown { angle },
         target,
         at,
+        heading,
         whole,
         label,
     })
@@ -392,7 +447,37 @@ mod tests {
                     [web](https://a.b/c.md) [mail](mailto:x) [top](#top) [abs](/etc/x) [[#here]]\n\
                     $[[1,2],[3,4]]$ a[i][j](x)\n\
                     [[last]]\n```\n[[never closed]]";
-        assert_eq!(targets(text), ["real", "x", "last"]);
+        // A heading of the note itself: a link that leads to no other one.
+        assert_eq!(targets(text), ["real", "", "x", "last"]);
+    }
+
+    #[test]
+    fn the_heading_a_link_leads_to() {
+        let text = "[[A#One]] [[#Two|x]] [[A#One#Two ]] [a](b.md#A%20b) [[A^c]] [[A#^c]] [[A#]] \
+                    [[A#The $x$ and `y` of [@k]] [[A#The $x$ and `y`]] [[A|$x$]] $[[A]]$\n\n\
+                    | [[A#One\\|x]] |\n| --- |\n";
+        let found = find(text);
+        let sections: Vec<_> = found.links.iter().map(|l| l.section(text)).collect();
+        let some = |section: &str| Some(section.to_string());
+        assert_eq!(
+            sections,
+            [
+                some("One"),
+                some("Two"),
+                some("One#Two"),
+                some("A b"),
+                None,
+                None,
+                None,
+                None, // the citation
+                some("The $x$ and `y`"),
+                None,
+                some("One"),
+            ]
+        );
+        assert_eq!(&text[found.links[2].goal()], "A#One#Two");
+        assert_eq!(&text[found.links[1].goal()], "#Two");
+        assert!(found.unsure.is_empty(), "{:?}", found.unsure);
     }
 
     #[test]

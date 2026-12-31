@@ -24,7 +24,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view'
-import { activeOf } from '../preview/active'
+import { activeOf, hasCursor } from '../preview/active'
 import { unwritten } from './below'
 import { type Block, cursorPlace, selectedCells } from './cursor'
 import type { Align } from './rows'
@@ -192,7 +192,7 @@ function build(view: EditorView): Shown {
     found.push(mark.range(from, to))
     atoms.push(hidden.range(from, to))
   }
-  const isActive = activeOf(state).length > 0
+  const isActive = hasCursor(state)
   const cursor = isActive ? cursorPlace(state) : null
   const cursorAt = state.selection.main.head
   const block = isActive ? selectedCells(state) : null

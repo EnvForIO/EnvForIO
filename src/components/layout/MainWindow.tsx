@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/ui-store'
 import { useHistoryKeys } from '@/hooks/use-history-keys'
 import { useMainWindowEventListeners } from '@/hooks/useMainWindowEventListeners'
+import { useOwnCssGuard } from '@/hooks/use-own-css-guard'
 import { useRescuedNotice } from '@/hooks/use-rescued-notice'
 import { useUndoShortcut } from '@/hooks/use-undo-shortcut'
 
@@ -30,6 +31,7 @@ export function MainWindow() {
   useUndoShortcut()
   useHistoryKeys()
   useRescuedNotice()
+  useOwnCssGuard()
 
   return (
     <div className="app-window">

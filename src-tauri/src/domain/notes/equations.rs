@@ -35,8 +35,24 @@ pub fn numbered(text: &str) -> Vec<Equation> {
     if !text.contains("{#eq:") {
         return Vec::new();
     }
-    let code = Areas::of(text).code;
     let mut all: Vec<Equation> = Vec::new();
+    for (whole, label) in blocks(text, &Areas::of(text).code) {
+        let Some(label) = label.filter(|label| all.iter().all(|e| e.label != *label)) else {
+            continue;
+        };
+        all.push(Equation {
+            number: u32::try_from(all.len() + 1).unwrap_or(u32::MAX),
+            label,
+            whole,
+        });
+    }
+    all
+}
+
+/// The formulas on lines of their own, each with its label if it has one.
+/// `code`: the blocks of code. One that is never closed goes to the end.
+pub(super) fn blocks(text: &str, code: &[Range<usize>]) -> Vec<(Range<usize>, Option<String>)> {
+    let mut all = Vec::new();
     let mut open: Option<usize> = None; // where its first $$ is
     let mut at = 0;
     for line in text.split_inclusive('\n') {
@@ -58,17 +74,10 @@ pub fn numbered(text: &str) -> Vec<Equation> {
             continue;
         };
         let from = open.take().unwrap_or(start);
-        let Some(label) = close.get(1) else { continue };
-        let label = label.as_str().to_string();
-        if all.iter().any(|e| e.label == label) {
-            continue;
-        }
-        all.push(Equation {
-            number: u32::try_from(all.len() + 1).unwrap_or(u32::MAX),
-            label,
-            whole: from..start + line.trim_end().len(),
-        });
+        let label = close.get(1).map(|label| label.as_str().to_string());
+        all.push((from..start + line.trim_end().len(), label));
     }
+    all.extend(open.map(|from| (from..text.len(), None)));
     all
 }
 

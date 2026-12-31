@@ -7,7 +7,7 @@ import { citeBox } from '../cite/draw'
 import { noteLanguage } from '../markdown/language'
 import { renderMath } from '../math/render'
 import { drawMark } from '../footnotes/draw-mark'
-import { linkTarget } from './link-target'
+import { linkTarget, showsTarget, spoken } from './link-target'
 
 const ELEMENT: Record<string, string> = {
   StrongEmphasis: 'strong',
@@ -57,7 +57,8 @@ function drawNode(into: Node, node: SyntaxNode, text: string): void {
     span.className = 'note-link'
     span.dataset['target'] = link.target
     span.dataset['to'] = link.target
-    span.textContent = text.slice(link.from, link.to)
+    const words = text.slice(link.from, link.to)
+    span.textContent = showsTarget(link, node) ? spoken(words) : words
     into.appendChild(span)
   }
 }

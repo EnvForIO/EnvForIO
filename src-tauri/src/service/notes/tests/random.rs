@@ -288,6 +288,7 @@ fn run(seed: u64, rounds: usize) {
                     }
                 }
                 assert_eq!(rewritten, result.relinked, "{context}");
+                bench.notes.forget_last_saves();
                 files = now;
                 folders = folders.iter().map(|p| moved.apply(p)).collect();
             }
@@ -321,8 +322,12 @@ fn no_operation_touches_what_it_is_not_about() {
 #[test]
 fn no_text_is_too_odd() {
     use crate::domain::notes::context::sentence;
+    use crate::domain::notes::heading_links::{retitle, Retitled};
+    use crate::domain::notes::headings::{self, link_to, Heading};
+    use crate::domain::notes::moves::swap_targets;
     use crate::domain::notes::search::Query;
     use crate::domain::notes::text::encode;
+    use crate::domain::notes::unlinked::{mentions, with_link, MentionPlace, Name};
     let parts = [
         "[[",
         "]]",
@@ -376,7 +381,11 @@ fn no_text_is_too_odd() {
         "https://",
         "\u{202e}",
         "\u{0}",
+        "# ",
+        "\n## ",
+        "[[x#",
     ];
+    let names = ["Old注", "xxOld", "注é注"].map(|name| Name::of(name).unwrap());
     let moved = Move {
         from: "Old.md".into(),
         to: "a/Neu İ.md".into(),
@@ -395,6 +404,50 @@ fn no_text_is_too_odd() {
         }
         let relinked = relink(&moved, &old, &new, "x.md", &text, &found);
         encode(text.as_bytes(), &relinked.text.unwrap_or_default());
+
+        let all = headings::read(&text);
+        let words: Vec<Heading> = all.iter().map(|(heading, _)| heading.clone()).collect();
+        for i in 0..all.len() {
+            headings::section(&text, &all, i);
+            // What is written for a heading leads to it.
+            if let Some(link) = link_to(&words, i) {
+                assert_eq!(
+                    headings::find(&words, &link),
+                    Some(i),
+                    "{link:?} in {text:?}"
+                );
+            }
+            let mut after = words.clone();
+            after[i].words = "Neu | x".into();
+            let change = Retitled {
+                before: &words,
+                after: &after,
+                now: (0..words.len()).map(Some).collect(),
+            };
+            let made = retitle(&change, &text, &found, |_| true);
+            swap_targets(&text, &made.swaps);
+        }
+        for name in &names {
+            let found = mentions(
+                &text,
+                &found.links,
+                &found.unsure,
+                name,
+                &["注old注"],
+                |_| true,
+            );
+            for at in found {
+                let Some(linked) = with_link(&text, &at, "x") else {
+                    continue;
+                };
+                // Only these words change, and the line can be put back.
+                let place = MentionPlace::of(&linked, &(at.start..at.start));
+                let line = place.line_in(&linked).unwrap();
+                let before = MentionPlace::of(&text, &at).line;
+                let back = format!("{}{before}{}", &linked[..line.start], &linked[line.end..]);
+                assert_eq!(back, text);
+            }
+        }
         let query = Query::new(dice.pick(&parts).unwrap());
         query.map(|query| {
             (

@@ -8,6 +8,19 @@ export interface LinkTarget {
   to: number
 }
 
+/** How `Note#Part#Below` reads in a link without words of its own: "Note,
+ *  Part, Below", as `with_section` in `domain/notes/context.rs` says it. */
+export const spoken = (target: string): string =>
+  target
+    .split('#')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .join(', ')
+
+/** Whether a link shows its target, for want of other words. */
+export const showsTarget = ({ from }: LinkTarget, node: SyntaxNode): boolean =>
+  node.name === 'WikiLink' && from === node.from + 2
+
 /** [text](address), <address>, a bare address, or [[note|text]]; else null. */
 export function linkTarget(
   node: SyntaxNode,

@@ -10,6 +10,7 @@ use crate::domain::notes::links::Link;
 use crate::domain::notes::peek::beginning;
 use crate::domain::notes::places::{folded, Places};
 use crate::domain::notes::search::Query;
+use crate::domain::notes::templates::is_template;
 use crate::domain::notes::{file_name, folder_of, join, note_name, without_md};
 use crate::entity::note::{
     LinkKind, LinkSuggestion, LinkTarget, LinkingNote, NoteHit, NoteHits, NotePeek, NoteTree,
@@ -43,8 +44,12 @@ impl Notes {
             .as_ref()
             .ok_or_else(|| AppError::refused("error.notes.unreadable"))?;
         let changed = entry.stat.modified.map(DateTime::<Local>::from);
+        // A heading just typed is not in the file yet.
+        let typed = heading.and_then(|_| self.desk.unsaved_at(path));
+        let (text, heading) = beginning(typed.as_ref().unwrap_or(&body.text), heading);
         Ok(NotePeek {
-            text: beginning(&body.text, heading),
+            text,
+            heading,
             changed_on: changed.map(|at| at.format("%Y-%m-%d").to_string()),
         })
     }
@@ -132,7 +137,7 @@ impl Notes {
         };
         let places = folder.places();
         let mut linking = Vec::new();
-        for (other, entry) in &folder.notes {
+        for (other, entry) in folder.notes.iter().filter(|(path, _)| !is_template(path)) {
             let Some(body) = &entry.body else {
                 continue;
             };
@@ -167,7 +172,7 @@ impl Notes {
         let mut found: Vec<_> = folder
             .notes
             .iter()
-            .filter(|(path, _)| *path != from)
+            .filter(|(path, _)| *path != from && !is_template(path))
             .filter(|(path, _)| {
                 query
                     .as_ref()

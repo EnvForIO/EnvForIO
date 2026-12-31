@@ -4,8 +4,8 @@
  * screen that offers to.
  *
  * In a smaller window the list is folded, and lies over the notes when it is
- * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+F search,
- * Ctrl+Shift+E export.
+ * asked for. Keys on this page: Ctrl+N a new note, Ctrl+Shift+N one from a
+ * template, Ctrl+Shift+F search, Ctrl+Shift+E export.
  */
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -13,10 +13,10 @@ import { useTranslation } from 'react-i18next'
 import { ListTreeIcon, SquarePenIcon, WaypointsIcon } from 'lucide-react'
 import {
   keepOpenNotes,
-  setNotesPageOpen,
   showLastNotes,
   startNote,
   useNotesState,
+  watchNotes,
 } from '@/api/notes'
 import { Button } from '@/components/ui/button'
 import { folderOf } from '@/lib/note-path'
@@ -41,6 +41,7 @@ import { NotesWelcome } from './NotesWelcome'
 import { focusInUse } from './row/focus'
 import { keyOf } from './row/keys'
 import { NoteRow } from './row/NoteRow'
+import { TemplateDialog, TemplateMenu, useTemplateStore } from './templates'
 import { useTreeActions } from './useTreeActions'
 import { Banner } from '@/components/ui/banner'
 import { EmptyState } from '@/components/ui/empty'
@@ -49,10 +50,7 @@ const ROOM_FOR_LIST = 1150 // px of the window; a narrower one folds the list
 
 export function NotesPage() {
   const { data: state } = useNotesState()
-  useEffect(() => {
-    void setNotesPageOpen(true)
-    return () => void setNotesPageOpen(false)
-  }, [])
+  useEffect(() => watchNotes(), [])
 
   // The notes of last time, unless one was opened since.
   useEffect(() => {
@@ -185,6 +183,9 @@ function Workspace({
       if (key === 'n' && !e.shiftKey) {
         e.preventDefault()
         void startNote(folderOf(useUIStore.getState().notePath ?? ''))
+      } else if (key === 'n') {
+        e.preventDefault()
+        useTemplateStore.getState().setMenuOpen(true)
       } else if (key === 'e' && e.shiftKey) {
         e.preventDefault()
         const { exportOf, setExportOf } = useNotesStore.getState()
@@ -211,7 +212,7 @@ function Workspace({
       <BarSlot>
         <div
           data-tauri-drag-region
-          className="flex shrink-0 items-center gap-1 pe-1.5 ps-2"
+          className="flex shrink-0 items-center gap-0.5 pe-1.5 ps-2"
           // Its edge is that of the column below: less the arrows before it.
           style={showsColumn ? { width: `calc(${width}px - 4rem)` } : undefined}
         >
@@ -237,6 +238,7 @@ function Workspace({
           >
             <SquarePenIcon />
           </Button>
+          <TemplateMenu onNew={newNote} />
           <Button
             size="icon-sm"
             variant="ghost"
@@ -297,6 +299,7 @@ function Workspace({
         ) : (
           <NotesPlace />
         )}
+        <TemplateDialog />
         {exportOf !== null && (
           <ExportDialog
             key={exportOf}

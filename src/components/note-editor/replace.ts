@@ -45,6 +45,15 @@ export const openEditor = (
     })
     view.focus()
   },
+  insert(text) {
+    if (!isThere()) return
+    view.dispatch({
+      ...view.state.replaceSelection(text),
+      scrollIntoView: true,
+      userEvent: 'input',
+    })
+    view.focus()
+  },
   cite: () => isThere() && startCiting(view),
   addEquation: () => isThere() && addEquation(view),
 })

@@ -29,17 +29,18 @@ import {
   type NoteStatus,
   type OpenNote,
 } from '@/lib/tauri-bindings'
-import type { OutsideChange } from '@/components/note-editor'
+import type { LinkSuggestion, OutsideChange } from '@/components/note-editor'
 import { editorOf } from '@/components/note-editor/open-editors'
 import { movedPath, noteName } from '@/lib/note-path'
 import { notesIn } from '@/store/note-row'
 import { useUIStore } from '@/store/ui-store'
+import { suggestHeadings } from './note-links'
 import { errorText } from './papers'
 import { inRow } from '@/i18n/words'
 
 type UI = ReturnType<typeof useUIStore.getState>
 
-const noteKeys = {
+export const noteKeys = {
   all: ['notes'] as const,
   state: ['notes', 'state'] as const,
   tree: ['notes', 'tree'] as const,
@@ -49,13 +50,18 @@ const noteKeys = {
   status: (session: number) => ['notes', 'written', 'status', session] as const,
   linking: (to: LinkTarget) => ['notes', 'written', 'linking', to] as const,
   last: ['notes', 'written', 'last'] as const,
+  todos: ['notes', 'written', 'todos'] as const,
   graph: ['notes', 'written', 'graph'] as const,
   search: (search: string) => ['notes', 'written', 'search', search] as const,
   behind: (from: string, target: string) =>
     ['notes', 'written', 'behind', from, target] as const,
+  unlinked: (path: string, most: number) =>
+    ['notes', 'written', 'unlinked', path, most] as const,
   peek: (path: string, heading: string | null) =>
     ['notes', 'written', 'peek', path, heading] as const,
 }
+
+export const unlinkedKey = noteKeys.unlinked
 
 /** Reads again what Rust says has changed. Call once, in the main window. */
 export function useNotesSync(): void {
@@ -334,8 +340,16 @@ export function noteImageUrl(note: string, path: string): string {
   return `${convertFileSrc(path, 'note-image')}?from=${encodeURIComponent(note)}`
 }
 
-export const suggestNoteLinks = async (from: string, search: string) =>
-  unwrapResult(await commands.suggestNoteLinks(from, search))
+/** After `[[`: what to link to, and after `[[Name#` its headings. */
+export async function suggestNoteLinks(
+  from: string,
+  search: string
+): Promise<LinkSuggestion[]> {
+  const headings = search.includes('#')
+    ? await suggestHeadings(from, search)
+    : null
+  return headings ?? unwrapResult(await commands.suggestNoteLinks(from, search))
+}
 
 export const followNoteLink = async (from: string, target: string) =>
   unwrapResult(await commands.followNoteLink(from, target))
@@ -398,8 +412,19 @@ export async function saveNoteImage(note: string, file: File): Promise<string> {
 export const dismissNoteNotices = (seen: NotesNotice[]) =>
   commands.dismissNoteNotices(seen)
 
-export const setNotesPageOpen = (open: boolean) =>
-  commands.setNotesPageOpen(open)
+let watching = 0
+
+/** While something on screen shows the notes, what other programs change is
+ *  looked for every few seconds. Returns what ends it. */
+export function watchNotes(): () => void {
+  if (++watching === 1) void commands.setNotesPageOpen(true)
+  return () => {
+    // One page may take the place of another: that is no end.
+    setTimeout(() => {
+      if (--watching === 0) void commands.setNotesPageOpen(false)
+    })
+  }
+}
 
 /** Opens today's note, or the Notes page when there is no folder yet. A new
  *  one starts with the line My Day has for today. */

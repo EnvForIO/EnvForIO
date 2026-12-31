@@ -1,4 +1,5 @@
 /** The "..." of a note: what is done with the file, not with the text. */
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EllipsisIcon,
@@ -8,11 +9,13 @@ import {
   PencilIcon,
   QuoteIcon,
   SigmaIcon,
+  TypeIcon,
   WaypointsIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { editorAt, revealNote } from '@/api/notes'
 import { errorText } from '@/api/papers'
+import { LookPopover } from '@/components/note-look/LookPopover'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -36,7 +39,8 @@ export function NoteTools({
   onHistory: () => void
 }) {
   const { t } = useTranslation()
-  return (
+  const [isLooking, setIsLooking] = useState(false)
+  const menu = (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
@@ -87,6 +91,10 @@ export function NoteTools({
           <HistoryIcon />
           {t('notes.history')}
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setTimeout(() => setIsLooking(true))}>
+          <TypeIcon />
+          {t('look.textMenu')}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openGraphAround(path)}>
           <WaypointsIcon />
           {t('noteGraph.showIn')}
@@ -103,5 +111,10 @@ export function NoteTools({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+  return (
+    <LookPopover isOpen={isLooking} onClose={() => setIsLooking(false)}>
+      {menu}
+    </LookPopover>
   )
 }

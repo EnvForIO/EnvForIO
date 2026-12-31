@@ -53,6 +53,11 @@ impl Places {
         exact.or(found.first()).map(String::as_str)
     }
 
+    /// The names of all files, `folded`, notes without `.md`.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.names.keys()
+    }
+
     fn note_or_file_at(&self, path: &str) -> Option<&str> {
         self.at(&format!("{path}.md")).or_else(|| self.at(path))
     }

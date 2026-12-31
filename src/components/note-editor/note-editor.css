@@ -3,20 +3,14 @@
  * so nothing moves while the cursor does. Loaded with the editor.
  */
 .note-editor {
-  --note-line: 1.8125rem;
+  /* As chosen in Preferences (lib/note-text.ts). The numbers below are those
+     at a text of 17px: a share of it, so all of a note goes with its size. */
+  --note-text: var(--note-size, 1.0625rem);
+  --note-line: var(--note-line-height, 1.8125rem);
+  --note-small: calc(
+    var(--note-text) * 14 / 17
+  ); /* code, and what is like it */
   --note-step: 1.6em; /* one level of a list or quote */
-  --note-keyword: #7c3aa8;
-  --note-string: #1a7f4b;
-  --note-number: #a4520a;
-  --note-function: #0b61a4;
-  --note-marker: #fdf0a6;
-}
-.dark .note-editor {
-  --note-keyword: #c9a2ec;
-  --note-string: #8fd0a4;
-  --note-number: #e6b17a;
-  --note-function: #82bdf5;
-  --note-marker: #5c4c12;
 }
 
 .note-editor .cm-editor {
@@ -24,13 +18,13 @@
   outline: none;
 }
 .note-editor .cm-scroller {
-  font-family: var(--font-sans);
-  font-size: 1.0625rem;
+  font-family: var(--note-font, var(--font-sans));
+  font-size: var(--note-text);
   line-height: var(--note-line);
   overflow-x: hidden;
 }
 .note-editor .cm-content {
-  /* About 72 characters; the sides leave room for the hanging # marks. */
+  /* As many characters as chosen; the sides leave room for the hanging # marks. */
   max-width: var(--note-width, 44rem);
   margin-inline: auto;
   padding: 0.5rem var(--page-pad, 3rem) 40vh;
@@ -78,17 +72,17 @@
   letter-spacing: -0.01em;
 }
 .note-editor .note-h1 {
-  font-size: 1.5rem;
-  line-height: 2.25rem;
+  font-size: var(--note-h1, 1.5rem);
+  line-height: var(--note-h1-line, 2.25rem);
   padding-top: 12px;
 }
 .note-editor .note-h2 {
-  font-size: 1.25rem;
-  line-height: 1.875rem;
+  font-size: var(--note-h2, 1.25rem);
+  line-height: var(--note-h2-line, 1.875rem);
   padding-top: 9px;
 }
 .note-editor .note-h3 {
-  font-size: 1.0625rem;
+  font-size: var(--note-text);
   padding-top: 3px;
 }
 .note-editor .cm-line.note-heading:first-child {
@@ -97,7 +91,17 @@
 .note-editor .note-hanging,
 .note-editor .note-h1 .note-hanging,
 .note-editor .note-h2 .note-hanging {
-  font-size: 1rem;
+  font-size: calc(var(--note-text) * 16 / 17);
+}
+
+/* The app's face has no italic of its own: then one from its family. Only
+   signs that have one are slanted (App.css). */
+:is(.note-editor, .note-float) :is(.note-em, em) {
+  font-family: var(--note-italic, 'Segoe UI', var(--font-sans));
+  font-style: italic;
+}
+.note-editor .note-strong {
+  font-weight: 600;
 }
 
 /* Lists and quotes: see preview/line-prefix.ts. */
@@ -171,6 +175,13 @@
   text-underline-offset: 3px;
 }
 
+/* Greys only: a link is known by its line, not by its colour. */
+[data-palette='graphite'] .note-editor .note-link:not(:hover) {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
 /* As a pen marks it; the height of the line stays. */
 .note-editor .note-marked,
 .note-editor .note-table mark {
@@ -193,7 +204,7 @@
 }
 .note-editor .note-code-line {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--note-small);
   background: var(--muted);
 }
 .note-editor .note-code-line:not(.note-indented) {
@@ -261,7 +272,7 @@
 .note-editor .note-tex-line,
 .note-editor .note-table-line {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--note-small);
 }
 .note-editor .note-tex {
   border-radius: 4px;
@@ -280,7 +291,7 @@
 }
 .note-editor .note-formula-broken {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--note-small);
   white-space: pre-wrap;
   text-align: start;
   text-decoration: underline dotted var(--destructive);
@@ -337,7 +348,7 @@
 .note-editor .note-table th,
 .note-editor .note-table td {
   padding: 0 24px 0 0;
-  font-size: 1rem;
+  font-size: calc(var(--note-text) * 16 / 17);
   line-height: var(--note-line);
   white-space: nowrap;
 }
@@ -427,7 +438,7 @@
   /* A column is as wide as its longest word; then the table scrolls. */
   overflow-wrap: break-word;
   word-break: normal;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums; /* Sitka has old ones */
 }
 .note-editor .note-cells-head .note-cell {
   font-weight: 600;
@@ -721,6 +732,26 @@
   font-style: normal;
   color: var(--muted-foreground);
 }
+/* A heading a link has led to, for a moment (headings/go.ts). The line below
+   it is in the accent: the tint alone is faint in some palettes. */
+.note-editor .note-heading .note-lit {
+  box-shadow: 0 0.125em 0 var(--primary);
+  color: var(--selected-text);
+}
+/* Below notes: what a `#` after the name does (headings/suggest.ts). */
+.note-editor .cm-tooltip.note-suggestions.has-headings::after {
+  content: var(--note-heading-hint);
+  display: block;
+  padding: 7px 12px 8px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.note-editor .note-suggestion-step {
+  flex: none;
+  margin-inline-end: -16px; /* the gap of the row */
+}
 .note-editor .note-suggestion-about {
   flex: 0 100 auto; /* gives way before the label */
   min-width: 25%;
@@ -739,10 +770,8 @@
   margin-inline: calc(var(--edge) * -1);
 }
 .note-embedded .note-editor {
-  --note-line: 1.625rem;
-}
-.note-embedded .cm-scroller {
-  font-size: 0.9375rem;
+  --note-text: calc(var(--note-size, 1.0625rem) * 15 / 17);
+  --note-line: calc(var(--note-line-height, 1.8125rem) * 26 / 29);
 }
 .note-embedded .cm-content {
   max-width: none;
@@ -771,7 +800,8 @@
   display: block;
   max-width: var(--note-width, 44rem);
   padding-inline: var(--page-pad, 3rem);
-  font-size: 1.0625rem;
+  font-family: var(--note-font, var(--font-sans));
+  font-size: var(--note-text);
   line-height: var(--note-line);
 }
 .note-reading .note-part .cm-content {
@@ -806,4 +836,16 @@
 .note-reading del.note-part-marked > div {
   background: var(--error-muted);
   box-shadow: inset 3px 0 var(--destructive);
+}
+
+/* The {{fields}} of a template: see fields/index.ts. */
+.note-editor .note-field {
+  border-radius: 0.25rem;
+  background: var(--selected);
+  padding-block: 0.125rem;
+  color: var(--selected-text);
+}
+.note-editor .note-field-wrong {
+  text-decoration: underline dotted var(--destructive);
+  text-underline-offset: 0.25rem;
 }

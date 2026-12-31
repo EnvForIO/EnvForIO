@@ -28,7 +28,7 @@ Enter opens the place: the PDF in Zotero at its page, or the note at the words. 
 
 The button at the top of the sidebar folds it to a row of icons. Drag the gap beside the sidebar, or between two columns in Ideas, Library and Notes, to make them wider or narrower; a double click there brings the first width back. EnvForIO remembers the widths on this PC.
 
-Settings → Appearance has the theme and the **Text size**: Small, Default or Large, for all windows.
+Settings → Appearance has the theme, the **Text size** (Small, Default or Large, for all windows), the **Colors**, the text of notes and your own CSS, see [Settings](#settings).
 
 Clicking a task opens its details on the right: beside the list in a window about 1200 px wide or wider (on My Day in the place of Today's hours), over the page in a smaller one. Closing the window hides EnvForIO to the tray; to quit, use the tray menu's **Quit EnvForIO**. Right-click the tray icon for the tray menu: the running timer with a stop button, **My Day** with its open tasks, **Quick add**, **Show EnvForIO**, **Mini mode**, **Show cards** (if a card of mini mode has its own window) and **Quit EnvForIO**. Settings → General → **Start at sign-in** starts EnvForIO hidden in the tray when you sign in to your computer, and **Start page** picks the page it opens with (My Day unless you change it).
 
@@ -58,6 +58,10 @@ Right-clicking empty space does nothing. In text boxes, or on selected text, rig
 ## Tasks
 
 - **My Day**: what you are doing today. It holds the tasks planned for today, the tasks due today, overdue tasks that are still open, and what you finished today (under **Done**). The sidebar, the tray menu, mini mode and today on the calendar show this same list with the same number; a subtask counts with its task. At the top is a line of note for the day. The calendar shows that line on the day too, and if you use Notes, a new **Today's note** starts with it. At the bottom are the open tasks with no day to do them on, soonest due first, each with **Today** and **Tomorrow**: **Planned earlier, not done** (with **Move all to today**) and, folded, **To plan**.
+- **From notes**, below the tasks of My Day: the to-dos of your notes, lines such as `- [ ] rerun seed 3`, that have a day at their end when that day has come. See [Notes](#notes) for how to write one. Those with `due` stay until they are done, late ones in red; others from an earlier day are folded under **Earlier, not done**. Five show at first.
+  - Tick the square and the line in the note is ticked. **Tomorrow** changes its day in the note. **Make it a task** adds a task to My Day with a link to the note, and the line stays there without its day. Click the row to open the note at that line. Ctrl+Z undoes each.
+  - If another program changed the line meanwhile, EnvForIO shows what it says now and asks first. If the line is gone, nothing is changed.
+  - They have no estimate, so they are not in **Today** or **Today's hours**, and the number in the sidebar and mini mode do not have them.
 - **Since Friday 18:20**, above the tasks: what happened since you last worked in EnvForIO. It shows runs that ended and wait for an answer, each on one line that opens to be answered when you click it, and conference deadlines that moved, with **Use the new deadline**. The last time you worked is your last click, key or scroll in the main window before a break of at least four hours that went into another day; a break on the same day changes nothing, and nothing older than a week is shown. Of more than two runs the others are behind **3 more**. **Clear** takes all of it off My Day; the runs still wait for their answer in Monitor. Beside it is a line about your servers, if you added any (runs to answer, runs in progress, GPUs free, GPUs you wait for, and when that was last read); click it to open Monitor. With nothing new, only that line is there.
 - **Where you stopped**: the note and the paper's reading notes you last wrote in before today, with the last words. A click opens them there. Notes changed by another program, Obsidian for example, count too and open at their end. It is gone once you opened them today, wrote in another one, or a week has passed.
 - **Today**: one number for the day, for example **4h 35m of 6h**. It counts each project's share of the safety line and every other task in My Day with an estimate or a time, finished ones too. When it is more than your available time, it says by how much and offers to move what can wait to your next work day, for example **Move 2 tasks (5h) to tomorrow**, starting from the end of the list. Which tasks these are shows when you point at it, and under **Why?**. It never offers an important task, one that is due by that day or one with a time of day, and nothing moves until you click; **Undo** brings it back.
@@ -288,6 +292,15 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 
 - **The tree** shows folders and notes. Click a note to open it. Right-click for a new note or folder, renaming, deleting and showing it in the file manager. Drag to move. Other files are not shown, and neither are folders named `assets`.
 - **Saving** is automatic, when you pause. "Saved" shows at the top right of the note. If a file cannot be saved (its drive was pulled out, it is read-only), EnvForIO says so, keeps your text, also after closing, and tries again.
+- **Templates**: the arrow beside **New note** (Ctrl+Shift+N) makes a note from a template. EnvForIO brings four along: Experiment, Paper, Idea and Group meeting. They are put into the folder `Templates` when you make the first note from one, or with **Change the templates**.
+  - A template is a note like any other in that folder, so change it as you like, or add your own. An Obsidian vault with a folder for templates keeps that one.
+  - Two lines at the top, `Name: {{date}} Group meeting` and `Folder: Meetings/{{year}}`, say what a new note is called and where it goes. They are not copied into it. Without them it has the title you type and goes beside the note you have open.
+  - **Fields** such as `{{title}}`, `{{date}}`, `{{run result}}` or `{{citation key}}` are filled in. Type `{{` in a template to see them all, or click **Add a field**. A field with a wrong name is underlined and stays as text. The names are English in every language. `{{date:DD.MM.YYYY}}` and `{{time:HH:mm}}` work as in Obsidian.
+  - A to-do that ends in "tomorrow" or "Friday" gets that day when the note is made.
+  - Links and to-dos in templates count nowhere: not in **Linked from**, not in the graph.
+- **Write a note** on a past run, on a paper in the Library and on an idea fills in the note and opens it beside the run, the paper or the idea, with the cursor in the first empty part. It uses the template Experiment, Paper or Idea. The message that says so has **Undo**.
+  - Afterwards the button says **Open its note**. EnvForIO knows the note by the link near its top, as in `- Run: [[run:...]]`: the first one that stands alone behind a word and a colon, above the second heading. You can rename and move the note. Without that line it is no longer the run's note.
+  - A note that is there is opened as it is. If you changed what the run showed since, a message offers to **Add it at the end**.
 - **Other programs** can have the same files open, such as VS Code, Obsidian, Git or a cloud drive. Their changes appear after a few seconds, and the cursor stays where it is. If you write in both at once, both changes end up in the note. Only when both changed the same place does your text go on in a new note named "... (your version ...)", while the other version stays where it was. A message above the notes names both, until you dismiss it.
 - **Side by side**: a click on a link opens its note at the right of the one you read. The link you clicked stays at its height and is tinted, so the row reads as the path you took. Every open note can be typed in and saves by itself.
   - When there is no room for all, the others become strips with their title at the edges; a click on one brings it back. A strip with **+2** stands for two more. A window with room for one shows that one, and the bar at the top has the path.
@@ -297,7 +310,10 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
   - The cross closes one; what you opened from it stays. Escape closes the last one, if no menu, suggestion or input method needs the key. A click in the tree starts a new row.
   - Back and Forward bring a row back, each note where you were in it. After a restart the notes are open again; runs, papers and ideas are not.
 - **The list** of folders and notes folds with the button at the left of the bar. In a window under 1150 px it is folded, and the button opens it over the notes.
-- **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to open it beside the note (see **Side by side**); a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, choose **Rename** in the note's **...** menu, or press F2 to rename it. Beside the text, or below it when there is less room, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+- **Links**: type `[[` and pick a note, idea, paper, project or past run. Click a link to open it beside the note (see **Side by side**); a link to a note that does not exist yet creates it. Rest the pointer on a link, or press Ctrl+Shift+Space with the cursor in it, to see the beginning of the note, or what the paper, idea, project or run is, without leaving the text; this creates nothing. A note that begins with its name as a heading shows it once. Click the name in the bar at the top, choose **Rename** in the note's **...** menu, or press F2 to rename it. **Look of the text** in the same menu changes the font, size, line height and line width of all notes while you look at this one. Beside the text, below the outline, **Linked from** lists the notes that link to this one. Renaming or moving a note or folder updates the links to it in other notes (not those in the notes of an idea, paper or task) and the paths of its images. Text that only may be a link, such as in HTML or a comment, is left as it is, and EnvForIO names the notes to look at. If EnvForIO is ended in the middle of a rename, it updates the remaining links at the next start.
+  - **To a section**: type `#` after the name, `[[Plan#`, and pick one of the note's headings; `[[#` offers those of the note you are in. A click opens the note at that heading and lights it up for a moment, and the card shows that section. In the text the link reads "Plan, Method"; write `[[Plan#Method|words]]` for words of your own. Of two headings with the same words, the second is offered with the one above it, `[[Plan#Data#Loss]]`. Signs that a link cannot hold, such as `|` or `#`, are left out of it.
+  - **When you change the words of a heading** that links lead to, a message says how many there are once you leave the line. **Update them** makes them lead there again; nothing is changed without it. If you change a heading in another program, its links open the note and say that the section is not there any more.
+  - **Unlinked mentions**, below **Linked from**, are sentences in other notes that say this note's name without a link. **Link** beside one makes those words a link, and **Undo** in the message takes that back. Names of less than four letters (two Chinese characters), dates, and notes in the Templates folder are left out, as are code, formulas and web addresses.
 - **Cite a paper**: type `@` and words of its title, an author, the year or its key. Papers of your Zotero library (as last synced) and those only in EnvForIO are offered.
   - Enter cites it, `;` adds another paper, `,` adds a page, and Shift+Enter makes it a part of the sentence. In the text it reads "(Rivera et al., 2025, p. 4)" or "Rivera et al. (2025)"; the file has Pandoc's `[@rivera2025silence, p. 4]`. Names in Chinese characters read "陈晓明等 (2023)" and "陈晓明和李华 (2023)", Japanese ones have と and ほか. Click it to change it: `[-@key]` leaves the names out, `[see @key]` adds words. Enter goes on behind the brackets.
   - Rest the pointer on a citation to see the paper and to open it beside the note; Ctrl+click opens it in place.
@@ -346,8 +362,19 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
   - Click a dot to see shortly what it is, with **Open note** (or idea, paper, project, run) and **Center here**. Point at a dot to light up what it is linked to. Drag, zoom and move as on a paper map.
   - The words below the graph say what the colors mean. Click one to hide or show that kind, or the notes without links.
   - The list on the left has the same things, with their number of links, and around a note what it links to and what links to it. The search looks in names and fades the rest of the picture; Enter picks the first one found, Down goes on in the list. Of notes with the same name the folder is shown too.
-- **Search** above the tree looks through all notes as you type and shows the notes; Ctrl+K shows the sentences. A note must have every word, in any order. A link counts as the text you see, not the address behind it.
+- **Outline**: a note with two or more headings has them beside the text, above **Linked from**. The one you are at is marked, while you scroll and while you type; a click goes there. The number beside a heading counts its open to-dos. Point at a heading for **Copy a link to this section**. A first line `# Title` names the note and is not in the list. In a narrow note, or with several side by side, the button in the bar or Ctrl+Shift+O opens both as a panel; in a wide one it hides them.
+- **Folding**: point at a heading and click the arrow before it, or press Ctrl+Shift+[ with the cursor in the section, and Ctrl+Shift+] to open it. The button above the outline folds or opens all. Folding changes nothing in the file, and a note keeps its folds until EnvForIO closes. A fold opens by itself when a search, a link, the outline, Ctrl+Z or a change from another program goes into it, and before something hidden in it would be deleted: then the first press only shows it. A selection with words both before the folded heading and behind the fold, or of the whole note, is deleted at once. Copying a folded part copies all of it. Footnotes at the end of the note stay in sight.
+- **Find and replace**: Ctrl+F looks in the note, Ctrl+H replaces, too. Enter or F3 goes to the next match, Shift+Enter or Shift+F3 to the one before; F3 also works with the field closed. **Aa** tells capitals apart, **ab** finds whole words. Chinese and Japanese have no spaces between words, so there **ab** makes no difference. It also finds what is not seen at first, such as the source of a formula, the address of a link, a citation key or something in a fold, and shows it when you come to it. It does not look in the list of references, or in the names a citation is shown with, as neither is in the file.
+  - **Replace all** is one step for Ctrl+Z. It leaves the names of linked notes, addresses, citation keys, tags, fields of a template, and labels of footnotes and equations as they are, so that no link breaks, and says how many. **Replace** changes them one by one.
+  - It works in the notes on ideas and papers as well.
+- **Words**: the bar says how many words the note has, or the part you selected. Chinese and Japanese are counted in characters, with their full-width signs, as Word does. Blocks of code, formulas, citations, addresses and the properties at the top do not count.
+- **Search** above the tree looks through all notes as you type and shows the notes; click one to see the words marked in it. Ctrl+K shows the sentences. A note must have every word, in any order. A link counts as the text you see, not the address behind it.
 - **Daily note**: Ctrl+J, or **Today's note** on My Day, opens the note of today and makes it if needed, as `Daily/2026-12-27.md`. A new or empty one starts with your line for today from My Day; one that has a text is never changed, and the line stays on My Day. In an Obsidian vault with daily notes set up, it goes where Obsidian puts it.
+- **To-dos with a day**: `- [ ] rerun seed 3 2027-01-02` comes into My Day on that day, and `- [ ] send the form due 2027-01-02` stays there until it is done. A to-do without a day stays in its note only, also in a daily note.
+  - Type the day in words at the end, for example `fri`, `due jan 15`, `明天` or `周五前`. A chip shows which day was read, and when you leave the line it is written out, as "fri" would be another day next week. The cross in the chip keeps your words. Ctrl+Z also brings them back.
+  - A day in words that comes from another program, or was pasted, is only underlined. Click it to write it out.
+  - Point at a to-do and click its day, or **Add a day**, to choose another one.
+  - To-dos in code, in comments and in the folder `Templates` do not count.
 - **The week's note**: **Draft this week's note** or **Draft last week's note** in Ctrl+K, or **Draft week note** on Stats for the week shown there, writes a note for the group meeting as `Weekly/2026-W53.md` (Monday to Sunday, by ISO week). It has the week's runs with what they showed by idea, those not answered yet, finished tasks by project or idea, papers you marked as read or took notes on, open questions, and what is due in the two weeks after. Tasks that belong to no project or idea stay out. Parts with nothing in them are left out, and days start when yours do. It is a plain note to edit. If there is one already it is opened as it is; when something is new since, a message offers to add it at the end.
 - **Version history** has the earlier texts of a note. Open it from the note's menu.
   - **When a version is made**: when you have not typed for a minute, and when another program, such as VS Code, Git or a cloud drive, changed the file. How the note was before its first change is kept too. All versions of the last 30 days stay, then the last one of each day for a year. All together take 200 MB at most; when they would take more, the note that takes the most loses its oldest version first.
@@ -369,8 +396,17 @@ Your notes are Markdown files (`.md`) in a folder you choose, like a folder open
 | F2                | Rename                         |
 | Delete            | Move to the recycle bin        |
 | Ctrl+N            | New note, anywhere on the page |
+| Ctrl+Shift+N      | New note from a template       |
 | Ctrl+Shift+F      | Search, anywhere on the page   |
 | Ctrl+Shift+E      | Export the note in use         |
+
+| In a note                   | Action                                 |
+| --------------------------- | -------------------------------------- |
+| Ctrl+F                      | Find                                   |
+| Ctrl+H                      | Find and replace                       |
+| F3, Shift+F3                | Next match, or the one before          |
+| Ctrl+Shift+O                | Outline and links; again: back to text |
+| Ctrl+Shift+[ , Ctrl+Shift+] | Fold or open the section               |
 
 | With notes side by side | Action                               |
 | ----------------------- | ------------------------------------ |
@@ -465,8 +501,11 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - **Report a problem** opens a bug report on GitHub in your browser, with EnvForIO's version, your Windows version and where the log file is already filled in. Nothing is sent until you submit it yourself; the app has no telemetry.
   - **Open the log folder** shows `%LOCALAPPDATA%\io.github.envforio\logs`. If you attach `EnvForIO.log` to a report, look through it first.
   - All three are also in the search (Ctrl+K).
-- **Appearance**: language; Light, Dark or System theme; text size; the tools at selected text; the look of mini mode.
-  EnvForIO follows what your system asks for, in every window and at once: on Windows a contrast theme, **Transparency effects** off and **Animation effects** off (Settings → Accessibility); on a Mac **Increase contrast** and **Reduce motion**. With a contrast theme, light or dark is the system's choice.
+- **Appearance**: language; Light, Dark or System theme; text size; colors; the text of notes; the tools at selected text; the look of mini mode; your own CSS.
+  - **Colors**: Petrol, Cobalt, Linen, Plum, Cocoa or Graphite, each for light and dark. They are for everything: all windows, notes, code, diagrams and charts. Red for late, amber for due soon, the green, yellow and red of Monitor and the colors you gave to projects and calendars stay the same in all of them.
+  - **Text of notes**: the font (only those on this computer are offered), the size, the line height and the line width. The sample below shows it, and so does the note itself with **Look of the text** in its **...** menu. **Back to normal** undoes all of it.
+  - **Your own CSS**: see below.
+    EnvForIO follows what your system asks for, in every window and at once: on Windows a contrast theme, **Transparency effects** off and **Animation effects** off (Settings → Accessibility); on a Mac **Increase contrast** and **Reduce motion**. With a contrast theme, light or dark is the system's choice.
 - **Planning**: available time per weekday, day start, even out the days, earliest deadline first.
 - **Backups**: EnvForIO copies its database to `%APPDATA%\io.github.envforio\backups` once a day and keeps the last 14 copies. It also makes one before an update changes the database, and one before a restore (the last 5 of each are kept).
   - **Restore** puts all data back to how it was then: tasks, projects, ideas, papers, submissions and the other data in the database. Notes are not touched. Your current data is saved first, so a restore can be taken back. A timer that was running when the backup was made is stopped at that time.
@@ -476,3 +515,47 @@ The switch at the top right picks one of two views; EnvForIO remembers the last 
   - Theme, language, shortcuts, the look of mini mode and the places of its cards are kept in other files and are not part of it.
   - The words of the reviews you pasted are not part of it either (see Submissions).
   - **Versions of your notes**: how much the version history takes, **Delete all versions**, and the deleted notes you can bring back (see Notes).
+
+### Your own CSS
+
+For what Settings does not offer, EnvForIO can add a style sheet of yours to its look. In Settings → Appearance → **Your own CSS**, **Open folder** shows the folder with `style.css`; the first time it is made, with a few examples in it. Turn on **Use style.css**, and every time you save the file the change shows at once, in all windows but the tray menu; if Settings is open, as soon as you close it.
+
+- **A mistake** in the file, such as a missing `}`, turns your CSS off, and a message says what is wrong and in which line. Save the file again and it is tried again. A property or value that does not exist does nothing, and is not a mistake.
+- **Nothing is loaded** from the web or from other files. An address in `url()`, `@import` or `@font-face` is left out, and Settings says in which line; pictures written into the file (`data:`) and fonts of this computer (`local()`) work.
+- **If something is hidden**: EnvForIO looks a moment after a change, when you open another page, and every few seconds. When it finds that your CSS hides the sidebar, the way to Settings, the bar at the top, the page or all the text of a note, it turns your CSS off and says so. It does the same when it does not get to a page at all. It cannot notice everything, such as a single button that is gone, or a page behind a picture that is written into the file. You can always go back by yourself:
+  - Press Ctrl+, to open Settings and turn it off there. That works even when the whole window is blank. While Settings is open your CSS is not used at all, so nothing in the file can change or hide it. The page behind it shows EnvForIO's own look for as long.
+  - Right-click EnvForIO in the tray and choose **Start without your CSS**. It starts again without it, once.
+  - On Windows, hold Shift while EnvForIO starts.
+
+These names stay from version to version. Others may change.
+
+| Name                                                                                    | What it is                                                                   |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `--frame` `--background`                                                                | The window behind the blocks; a block                                        |
+| `--foreground` `--muted-foreground`                                                     | Text; quiet text                                                             |
+| `--muted` `--border`                                                                    | A pale fill, as behind code; a line                                          |
+| `--primary` `--link`                                                                    | The accent; links                                                            |
+| `--selected` `--selected-text`                                                          | What is chosen, and the text on it                                           |
+| `--code-keyword` `--code-string` `--code-number` `--code-function`                      | Code in notes                                                                |
+| `--note-font` `--note-size` `--note-line-height` `--note-measure`                       | The text of notes: font, size, height and longest length of a line           |
+| `--note-marker`                                                                         | The color of `==marked==` text                                               |
+| `.app-sidebar` `.app-bar` `.app-page`                                                   | The sidebar, the bar at the top, the page                                    |
+| `.pane` `.nav-item`                                                                     | A block; a row of the sidebar                                                |
+| `.note-pane` `.note-editor` `.cm-line`                                                  | A note with its title, its text, a paragraph of it                           |
+| `.note-heading` `.note-h1` `.note-h2` `.note-h3`                                        | Headings, all or of one level                                                |
+| `.note-strong` `.note-em` `.note-marked` `.note-link` `.note-cited`                     | Bold, italic, marked, a link, a citation                                     |
+| `.note-quote` `.note-code` `.note-code-line` `.note-cells` `.note-foot` `.note-diagram` | A quote, code in a line, a line of code, a table, a footnote sign, a diagram |
+
+Put colors for light in `:root` and those for dark in `.dark`:
+
+```css
+:root {
+  --primary: #7a2e65;
+}
+.dark {
+  --primary: #e9b5d7;
+}
+.note-editor .note-heading {
+  color: var(--link);
+}
+```

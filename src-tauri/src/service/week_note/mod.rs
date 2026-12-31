@@ -8,6 +8,8 @@
 
 mod collect;
 
+pub use collect::ran;
+
 use std::collections::HashSet;
 
 use chrono::NaiveDate;

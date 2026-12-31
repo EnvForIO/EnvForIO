@@ -1,4 +1,5 @@
 /** The colours of the page as a drawing takes them, and when they change. */
+import { LOOK_ATTRIBUTES } from '@/lib/palette'
 import type { DiagramTheme } from './drawing'
 
 const DATA = [
@@ -59,7 +60,7 @@ function start(): () => void {
   const changed = new MutationObserver(look)
   changed.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'lang'],
+    attributeFilter: [...LOOK_ATTRIBUTES, 'lang'],
   })
   const contrast = window.matchMedia('(prefers-contrast: more)')
   contrast.addEventListener('change', look)
@@ -69,7 +70,7 @@ function start(): () => void {
   }
 }
 
-/** Light, dark or more contrast. Returns how to stop. */
+/** Another palette, light, dark or more contrast. Returns how to stop. */
 export function onTheme(listener: () => void): () => void {
   listeners.add(listener)
   watch ??= start()

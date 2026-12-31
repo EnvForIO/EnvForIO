@@ -1,12 +1,15 @@
 //! Task commands the frontend can call. Each one takes the lock, works out
 //! "today", and hands over to `service::tasks`; no logic lives here.
 
-use tauri::State;
+use tauri::async_runtime::spawn_blocking;
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::AppState;
 use crate::domain::day::today;
 use crate::entity::task::Task;
 use crate::errors::AppResult;
+use crate::service::note_todos;
+use crate::service::notes::Notes;
 use crate::service::tasks::add::{self, NewTask};
 use crate::service::tasks::items::{self, ItemStatus};
 use crate::service::tasks::many::{self, TaskChange};
@@ -14,6 +17,7 @@ use crate::service::tasks::mutation::{self, TaskStage, TaskUpdate};
 use crate::service::tasks::query::{self, DayCompletion, TaskView};
 use crate::service::undo::Undone;
 
+use super::note_todos::this_day;
 use super::submissions::forget_unused;
 
 /// Today as EnvForIO counts it (from the day start, midnight by default), 'YYYY-MM-DD'.
@@ -181,14 +185,22 @@ pub fn list_items(
 /// there is nothing to undo.
 #[tauri::command]
 #[specta::specta]
-pub fn undo(state: State<'_, AppState>, change: Option<i64>) -> AppResult<Option<Undone>> {
-    let mut db = state.db();
-    let mut stack = state.undo_stack();
-    let undone = match change {
-        Some(id) => stack.undo_one(&mut db, id).map(Some),
-        None => stack.undo(&mut db),
-    }?;
-    forget_unused(&state, &db);
+pub async fn undo(app: AppHandle, change: Option<i64>) -> AppResult<Option<Undone>> {
+    // It can wait for the notes drive.
+    let done = spawn_blocking(move || {
+        let notes = app.try_state::<Notes>();
+        undo_now(&app.state::<AppState>(), notes.as_deref(), change)
+    });
+    done.await.expect("undo does not panic")
+}
+
+pub(super) fn undo_now(
+    state: &AppState,
+    notes: Option<&Notes>,
+    change: Option<i64>,
+) -> AppResult<Option<Undone>> {
+    let undone = note_todos::undo::undo(state, notes, change, this_day()?)?;
+    forget_unused(state, &state.db());
     Ok(undone)
 }
 

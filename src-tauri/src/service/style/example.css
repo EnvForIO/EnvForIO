@@ -1,0 +1,31 @@
+/*
+ * Your own look for EnvForIO, on top of the one in Settings. Save this file
+ * and the change shows at once, in every window.
+ *
+ * What you can count on is listed in the user guide, under "Your own CSS".
+ * Nothing is loaded from the web: an address is left out.
+ *
+ * If something goes wrong: right-click EnvForIO in the tray and choose
+ * "Start without your CSS", or hold Shift while EnvForIO starts.
+ *
+ * Everything below is only an example. Take the signs around a rule away to
+ * try it.
+ */
+
+/* Another accent, for links and what can be done.
+:root {
+  --primary: #7a2e65;
+}
+*/
+
+/* Headings in notes in the accent.
+.note-editor .note-heading {
+  color: var(--link);
+}
+*/
+
+/* Even lines in notes.
+.note-editor .cm-line {
+  text-align: justify;
+}
+*/

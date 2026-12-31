@@ -43,17 +43,19 @@ const lit = StateField.define<Lit>({
 
 const timers = new WeakMap<EditorView, ReturnType<typeof setTimeout>>()
 
-function show(
+/** Also for other places than footnotes, a heading for example. */
+export function showPlace(
   view: EditorView,
   at: { from: number; to: number },
   cursor: number | null,
-  effects: StateEffect<unknown>[] = []
+  effects: StateEffect<unknown>[] = [],
+  y: 'center' | 'start' = 'center'
 ): void {
   view.dispatch({
     effects: [
       ...effects,
       light.of(at),
-      EditorView.scrollIntoView(at.from, { y: 'center' }),
+      EditorView.scrollIntoView(at.from, { y }),
     ],
     selection: cursor === null ? undefined : { anchor: cursor },
     userEvent: 'select',
@@ -77,7 +79,9 @@ export function goToText(
   const text = footnotesOf(view.state).texts.get(key)
   if (!text || text.to <= text.start) return false
   const range = { from: text.start, to: text.to }
-  show(view, range, withCursor ? text.start : null, [leave.of({ key, pos })])
+  showPlace(view, range, withCursor ? text.start : null, [
+    leave.of({ key, pos }),
+  ])
   return true
 }
 
@@ -95,7 +99,7 @@ export function goBack(
   const came = view.state.field(lit).from
   const mark = markToGoBackTo(footnotesOf(view.state), key, came)
   if (!mark) return false
-  show(view, mark, withCursor ? mark.to : null)
+  showPlace(view, mark, withCursor ? mark.to : null)
   return true
 }
 

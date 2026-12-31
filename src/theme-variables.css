@@ -4,7 +4,8 @@
  *
  * Radii, control sizes and shadows follow Astryx, Meta's design system (MIT).
  * The colours are our own, "Petrol": one accent, a cool ground, and the same
- * family for states and data. They are all in the two blocks below.
+ * family for states and data. They are all in the two blocks below; what the
+ * other palettes change of them is in palettes.css.
  *
  * Sizes are in rem, and the text size chosen in Preferences is the size of
  * the root: type, rows, spacing and icons follow it together.
@@ -128,18 +129,29 @@
   --han:
     'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC';
   --han-serif: SimSun, 'Noto Serif CJK SC'; /* for mini mode's cards */
+  /* Behind a serif in notes. SimSun is too thin to read long in: without a
+     better one the face of the app. */
+  --han-reading:
+    'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC',
+    var(--han);
 }
 :root:lang(zh-Hant) {
   --han:
     'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC',
     'Noto Sans CJK TC', 'Microsoft YaHei UI';
   --han-serif: PMingLiU, 'Noto Serif CJK TC';
+  --han-reading:
+    'Source Han Serif TC', 'Noto Serif TC', 'Noto Serif CJK TC', 'Songti TC',
+    var(--han);
 }
 :root:lang(ja) {
   --han:
     'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP',
     'Microsoft YaHei UI';
   --han-serif: 'Yu Mincho', 'Noto Serif CJK JP';
+  --han-reading:
+    'Source Han Serif JP', 'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN',
+    'Noto Serif CJK JP', var(--han);
 }
 /* Lines end between words, not in one, as far as the browser knows them. */
 :root:lang(ja) {
@@ -159,8 +171,11 @@
 
 /* White blocks on a cool ground, one petrol for what can be done, what is
    chosen and what is the user's own. Late, due soon and finished also serve
-   the Monitor; a word always stands beside them. */
-:root {
+   the Monitor; a word always stands beside them. An element with data-palette
+   has all of them anew: a sample of a palette, and what the user's own CSS must
+   not change (lib/own-css). */
+:root,
+[data-palette] {
   --radius: 0.5rem;
   /* Motion, see envforio-design.md: small things arrive and leave, a row of notes slides. */
   --move-in: 160ms;
@@ -213,6 +228,12 @@
   --level-idle: #e3f4e6;
   --level-ok-fill: #5dad70;
   --level-warn-fill: #dea645;
+  /* What a search in a note finds: with an ink of its own, the same on every
+     ground. The edge is around what cannot be marked itself. */
+  --found: #fdf0a6;
+  --found-now: #dea645;
+  --found-text: #1e2729;
+  --found-edge: var(--soon);
   --level-bad-fill: #d24c49;
 
   /* Notices: a pale fill under text in the page's own ink. */
@@ -246,11 +267,19 @@
   --map-3: #3d6aa6;
   --map-4: #0e3d7e;
   --map-unknown: #b3bbc0;
-  --map-centre: #1e2729;
+  --map-centre: var(--foreground);
   --map-lines: 0; /* how strong its lines and names are at least, 0..1 */
+
+  /* Code, and a pen's mark in a note. */
+  --code-keyword: #6c3c9a;
+  --code-string: #1f6b41;
+  --code-number: #8d4e10;
+  --code-function: #015f98;
+  --note-marker: #fdf0a6;
 }
 
-.dark {
+.dark,
+:where(.dark) [data-palette] {
   --frame: #0d1213;
   --background: #1e2628;
   --foreground: #dee4e6;
@@ -301,7 +330,12 @@
   --map-3: #90b4e3;
   --map-4: #cce3fd;
   --map-unknown: #59636a;
-  --map-centre: #dee4e6;
+
+  --code-keyword: #d3b4f7;
+  --code-string: #8ed8a8;
+  --code-number: #fab27b;
+  --code-function: #98caf5;
+  --note-marker: #5c4c12;
 }
 
 /* Scrollbars without arrows; they are quiet until used. */

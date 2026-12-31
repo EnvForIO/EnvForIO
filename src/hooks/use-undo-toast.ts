@@ -22,8 +22,9 @@ function inPlaceOfLast(change: number): string {
   return shown
 }
 
-/** The id of the message that offers to undo this change. */
-const offerOf = (change: number) => `offer ${change}`
+/** The id of the message that offers to undo this change. Not one id for all:
+ *  sonner drops a new message with the id of one that is just going. */
+export const offerOf = (change: number) => `offer ${change}`
 
 /** What happened, by name: it may be on another page, or long ago. */
 function told(undone: Undone, t: TFunction): string {

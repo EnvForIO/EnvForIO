@@ -1,0 +1,64 @@
+/* Sizes are shares of the note's text, 17px at first (--note-text). */
+
+/* The chevron of a heading, in the margin, and what is behind a folded one. */
+.note-editor .cm-line .note-fold {
+  position: absolute;
+  inset-inline-end: 100%;
+  bottom: calc((1lh - var(--high)) / 2);
+  --high: calc(var(--note-text, 1.0625rem) * 20 / 17);
+  display: grid;
+  place-items: center;
+  width: calc(var(--note-text, 1.0625rem) * 22 / 17);
+  height: var(--high);
+  border-radius: 0.25rem;
+  color: var(--muted-foreground);
+  opacity: 0;
+  cursor: pointer;
+}
+.note-editor .cm-line .note-fold * {
+  cursor: pointer;
+}
+.note-fold svg {
+  width: calc(var(--note-text, 1.0625rem) * 14 / 17);
+  height: calc(var(--note-text, 1.0625rem) * 14 / 17);
+  transition: transform var(--move-in) var(--ease-move);
+}
+.note-fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.note-editor .cm-line .note-fold:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.note-editor .cm-line:hover > .note-fold,
+.note-editor .note-fold[aria-expanded='false'] {
+  opacity: 1;
+}
+/* While its line is edited the signs of the heading stand there, and there is
+   no room for both. */
+.note-editor .cm-line:has(> .note-hanging) > .note-fold {
+  display: none;
+}
+.note-editor .cm-line .note-folded {
+  margin-inline-start: 0.375rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.25rem;
+  vertical-align: 0.125em;
+  font-family: var(--font-sans);
+  font-size: calc(var(--note-text, 1.0625rem) * 13 / 17);
+  font-weight: 400;
+  line-height: calc(var(--note-text, 1.0625rem) * 20 / 17);
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  background: var(--field);
+  cursor: pointer;
+}
+.note-editor .cm-line .note-folded:hover {
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-fold svg {
+    transition: none;
+  }
+}

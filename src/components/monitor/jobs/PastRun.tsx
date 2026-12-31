@@ -17,11 +17,12 @@ import { shortCommit } from './run-code'
 import { RunIdea } from './RunIdea'
 import { CopyRunLink } from './CopyRunLink'
 import { RunLink } from './RunLink'
-import { OutcomePicker } from './RunMarks'
+import { OutcomePicker, QUIET_BUTTON } from './RunMarks'
 import { RunMentions } from './RunMentions'
 import { RunText } from './RunText'
 import { runTitle, shortText } from './run-title'
 import { tip } from '@/lib/tip'
+import { WriteNote } from '@/pages/notes/templates'
 
 export function PastRun({
   id,
@@ -158,6 +159,10 @@ function Said({ run }: { run: JobRecord }) {
         </div>
         <RunLink job={run} />
         <CopyRunLink id={run.id} />
+        <WriteNote
+          about={{ type: 'Run', id: run.id }}
+          className={cn(QUIET_BUTTON, 'flex items-center gap-1.5')}
+        />
       </div>
       <RunCode run={run} />
       <RunMentions id={run.id} />

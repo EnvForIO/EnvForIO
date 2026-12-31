@@ -9,9 +9,12 @@
 //! - `folder.rs`   what is in the folder, kept up to date by looking often
 //! - `desk.rs`     what is being typed, and its drafts
 //! - `editing.rs`  text on its way to a file: saving, conflicts
+//! - `last_save.rs` what we wrote just now, and who did not know of it
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
+//! - `todo_line.rs` one to-do changed from outside the editor
 //! - `query.rs`    search, links, suggestions
+//! - `sections.rs` links to a heading; `unlinked.rs` notes named without a link
 //! - `heard.rs`    what happens to the texts, for their history
 //! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
@@ -20,6 +23,7 @@
 //!   database
 //! - `images.rs`   pasted and shown images
 //! - `for_export.rs` files as an exported note writes them
+//! - `for_templates.rs` the templates, and the notes about runs and papers
 //! - `config.rs`   the folders used, and drafts, in the app data folder
 //!
 //! Lock order: never hold the database while calling anything here.
@@ -31,9 +35,11 @@ mod editing;
 mod files;
 mod folder;
 mod for_export;
+mod for_templates;
 pub mod graph;
 pub mod heard;
 mod images;
+mod last_save;
 mod left;
 pub mod mentions;
 mod query;
@@ -42,8 +48,11 @@ pub mod refs;
 mod relink;
 pub mod run_refs;
 mod saving;
+mod sections;
 mod signal;
 mod swap;
+mod todo_line;
+mod unlinked;
 
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -55,13 +64,16 @@ use self::desk::Desk;
 use self::editing::Session;
 use self::folder::Folder;
 use self::heard::Heard;
+use self::last_save::Saves;
 use self::saving::To;
 use self::signal::Signal;
+use self::todo_line::TodoLines;
 use crate::entity::note::{NotesFolder, NotesNotice, NotesState};
 use crate::errors::{AppError, AppResult};
 
 pub use self::folder::Body;
 pub use self::images::NoteImage;
+pub use self::todo_line::{At, LineChange, LineEdit, Listed};
 
 const SAFETY: &str = "note-saves"; // in the app data folder
 const SHORTEST_REST: Duration = Duration::from_millis(20);
@@ -99,6 +111,8 @@ struct State {
     sessions: Vec<Session>,
     last_session: u32,
     page_open: bool,
+    saves: Saves,
+    todos: TodoLines,
     look_at: Instant, // when to look at the folder again
 }
 
@@ -125,6 +139,8 @@ impl Notes {
             sessions: Vec::new(),
             last_session: 0,
             page_open: false,
+            saves: Saves::default(),
+            todos: TodoLines::default(),
             look_at: Instant::now(),
         };
         Self {
@@ -269,6 +285,8 @@ impl Notes {
 impl State {
     fn take(&mut self, mut folder: Folder, app_data: &Path, desk: &Desk) {
         self.sessions.clear();
+        self.saves.clear();
+        self.todos.clear();
         desk.clear();
         self.root = folder.shown.clone();
         folder.safety = app_data.join(SAFETY);
@@ -282,6 +300,7 @@ impl State {
         found.into_iter().for_each(|notice| folder.tell(notice));
         folder.mend_all(To::New);
         self.folder = Some(folder);
+        self.find_templates();
         self.recover_drafts(app_data, desk);
         self.finish_move(app_data, desk);
         self.remember(app_data);

@@ -34,6 +34,14 @@
   color: var(--muted-foreground);
 }
 
+[data-palette='graphite']
+  .note-editor
+  .note-cited:not(:hover, .note-cited-unsure) {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
 /* The number of an equation: at the right, the formula stays in the middle. */
 .note-editor .note-formula-numbered {
   display: flex;
@@ -47,8 +55,11 @@
 .note-editor .note-formula-number {
   flex: none;
   min-width: 3rem;
-  font-family: var(--font-sans); /* in a list the line has that of code */
-  font-size: 1.0625rem;
+  font-family: var(
+    --note-font,
+    var(--font-sans)
+  ); /* in a list the line has that of code */
+  font-size: var(--note-text);
   text-align: end;
   color: var(--muted-foreground);
 }
@@ -153,20 +164,20 @@
   white-space: normal;
 }
 .note-editor .note-references h2 {
-  font-size: 1.0625rem;
+  font-size: var(--note-text);
   font-weight: 600;
-  line-height: 1.5rem;
+  line-height: 1.4118;
 }
 .note-editor .note-references > p,
 .note-editor .note-references li > p {
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: calc(var(--note-text) * 13 / 17);
+  line-height: 1.5385;
   color: var(--muted-foreground);
 }
 .note-editor .note-references ul {
   margin-top: 8px;
-  font-size: 0.90625rem;
-  line-height: 1.3125rem;
+  font-size: calc(var(--note-text) * 14.5 / 17);
+  line-height: 1.4483;
 }
 .note-editor .note-references li > p {
   padding-block: 5px;

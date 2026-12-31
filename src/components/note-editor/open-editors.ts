@@ -13,6 +13,8 @@ export interface OpenEditor {
   put(text: string): boolean
   /** Picks this part of the text and brings it in sight. */
   show(from: number, to: number): void
+  /** Types `text` at the cursor. */
+  insert(text: string): void
   /** Types an `@` at the cursor, for the list of papers. */
   cite(): void
   /** Adds a formula with a number below the line of the cursor. */

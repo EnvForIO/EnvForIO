@@ -2,7 +2,8 @@
  * The tray's right-click menu (`src-tauri/src/desktop/tray_menu.rs` makes
  * the window). From the top: the running timer with a stop button, My Day
  * with its open tasks, quick add, then the window, mini mode, the cards on
- * the desktop if there are any, and Quit.
+ * the desktop if there are any, a start without the user's own CSS if that is
+ * in use, and Quit.
  *
  * The window is transparent; the panel is drawn here with the same surface
  * as the app's right-click menus, with a margin for its shadow. The page
@@ -17,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   AppWindowIcon,
+  EraserIcon,
   LayersIcon,
   PictureInPicture2Icon,
   PlusIcon,
@@ -24,6 +26,7 @@ import {
   SunIcon,
 } from 'lucide-react'
 import { useCards } from '@/api/cards'
+import { useOwnCss } from '@/api/own-css'
 import { taskKeys, useTaskSync, useTasks } from '@/api/tasks'
 import { useRunningTimer, useStopTimer } from '@/api/timer'
 import { StopIcon } from '@/components/StopIcon'
@@ -114,6 +117,7 @@ export function TrayMenu() {
   const { data: myDay = [] } = useTasks('MyDay')
   const open = countOpen(myDay)
   const hasCardsOut = useCards()?.some(card => card.isOut)
+  const hasOwnCss = useOwnCss()?.isOn
 
   // Fit the window to the panel, plus the margin around it.
   useEffect(() => {
@@ -176,6 +180,13 @@ export function TrayMenu() {
           />
         )}
         <div className={menuSeparatorClass} />
+        {hasOwnCss && (
+          <Item
+            icon={EraserIcon}
+            label={t('trayMenu.withoutCss')}
+            onClick={choose(commands.startWithoutOwnCss)}
+          />
+        )}
         <Item
           icon={PowerIcon}
           label={t('trayMenu.quit')}

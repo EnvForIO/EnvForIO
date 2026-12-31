@@ -57,7 +57,12 @@ export function NoteSearchResults({
             key={hit.path}
             type="button"
             {...tip(hit.path)}
-            onClick={() => useUIStore.getState().showNote(hit.path)}
+            // Found again in the note itself.
+            onClick={() =>
+              useUIStore
+                .getState()
+                .showNote(hit.path, { find: { text: search } })
+            }
             className={cn(
               'rounded-md px-2 py-1.5 text-start hover:bg-accent focus-visible:-outline-offset-2!',
               hit.path === notePath && 'bg-selected hover:bg-selected'

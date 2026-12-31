@@ -89,6 +89,23 @@ fn links_become_their_words() {
 }
 
 #[test]
+fn links_to_a_heading_name_it() {
+    let (things, _) =
+        read("[[Plan#Loss]] [[Plan.md#A#The $x$ part]] [[#Data]] [[#Data|C#]] ![[#Data]]");
+    let words = |text: &str| Thing::Words(text.into());
+    assert_eq!(
+        things,
+        [
+            words("Plan, Loss"),
+            words("Plan, A, The $x$ part"),
+            words("Data"),
+            words("C#"),
+            words("Data"),
+        ]
+    );
+}
+
+#[test]
 fn citations() {
     let (things, told) = read("[see @b2024,\np. 4] me@mail.org $@f$ @Eq:x @fig:y [@g](h)");
     let Thing::Cited(first) = &things[0] else {

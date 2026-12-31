@@ -6,6 +6,10 @@
 //! changes. Undoing one gives its opposite, kept in a list beside it: that is
 //! what Redo undoes.
 //!
+//! A change can have a line of a note in it (`LineEdit`): the to-dos of the
+//! notes. Those are put back by `service::note_todos::undo`, as the notes must
+//! not be asked while the database is held; here the change only keeps it.
+//!
 //! Notable rules:
 //! - undo never deletes or overwrites what came after the change; where it
 //!   would have to, it fails and says why
@@ -27,7 +31,10 @@ use self::edited::Edited;
 use self::refusals::check_plan;
 use self::removed::{collect_all, delete_again, Removed};
 use self::rows::{references, Key, NewIds, Reference, Row};
+use crate::domain::notes::note_name;
+use crate::domain::notes::todos::title_of;
 use crate::errors::{AppError, AppResult, Said};
+use crate::service::notes::LineEdit;
 use crate::service::submissions::plan;
 use crate::service::{ideas, timer};
 
@@ -38,7 +45,8 @@ struct Change {
     id: i64,
     label: String,
     did: Vec<Did>,
-    failed: bool, // undoing it did not work
+    line: Option<LineEdit>, // of a note
+    failed: bool,           // undoing it did not work
 }
 
 #[derive(Debug, Clone)]
@@ -187,12 +195,27 @@ impl UndoStack {
         Ok(self.push(label, removed.chain(edited.map(Did::Edited)).collect()))
     }
 
+    /// A line of a note was changed, and nothing else.
+    pub fn line_changed(&mut self, label: &str, line: LineEdit) -> i64 {
+        self.push(label, Vec::new());
+        self.with_line(line)
+    }
+
+    /// The last change also changed this line. Returns its id.
+    pub fn with_line(&mut self, line: LineEdit) -> i64 {
+        if let Some(change) = self.changes.last_mut() {
+            change.line = Some(line);
+        }
+        self.last_id
+    }
+
     fn push(&mut self, label: &str, did: Vec<Did>) -> i64 {
         self.last_id += 1; // also after `clear`: an old toast finds nothing
         self.changes.push(Change {
             id: self.last_id,
             label: label.into(),
             did,
+            line: None,
             failed: false,
         });
         if self.changes.len() > LIMIT {
@@ -227,27 +250,56 @@ impl UndoStack {
         self.changes.last().map(|c| c.id)
     }
 
-    /// Undoes the most recent change; None if there is none.
-    pub fn undo(&mut self, conn: &mut Connection) -> AppResult<Option<Undone>> {
+    /// The change to undo next; None if there is none.
+    pub fn next(&mut self) -> Option<i64> {
         if self.changes.iter().all(|c| c.failed) {
             for change in &mut self.changes {
                 change.failed = false;
             }
         }
-        let Some(i) = self.changes.iter().rposition(|c| !c.failed) else {
+        let next = self.changes.iter().rfind(|c| !c.failed);
+        next.map(|change| change.id)
+    }
+
+    /// Undoing it did not work: the next one is the one before it.
+    pub fn failed(&mut self, id: i64) {
+        if let Some(change) = self.changes.iter_mut().find(|c| c.id == id) {
+            change.failed = true;
+        }
+    }
+
+    /// Undoes the most recent change; None if there is none.
+    #[cfg(test)]
+    pub fn undo(&mut self, conn: &mut Connection) -> AppResult<Option<Undone>> {
+        let Some(id) = self.next() else {
             return Ok(None);
         };
-        let id = self.changes[i].id;
         let result = self.undo_one(conn, id);
         if result.is_err() {
-            self.changes[i].failed = true;
+            self.failed(id);
         }
         result.map(Some)
     }
 
-    /// Undoes the change `id`, whatever came after it, or one that was undone
-    /// (`Undone::back`), which does it again.
+    /// The line of a note that the change has, if any.
+    pub fn line_of(&self, id: i64) -> Option<LineEdit> {
+        let mut known = self.changes.iter().chain(&self.undone);
+        known.find(|c| c.id == id)?.line.clone()
+    }
+
+    #[cfg(test)]
     pub fn undo_one(&mut self, conn: &mut Connection, id: i64) -> AppResult<Undone> {
+        self.undo_with_line(conn, id, None)
+    }
+
+    /// Undoes the change `id`, whatever came after it, or one that was undone
+    /// (`Undone::back`), which does it again. `line`: what put its line back.
+    pub fn undo_with_line(
+        &mut self,
+        conn: &mut Connection,
+        id: i64,
+        line: Option<LineEdit>,
+    ) -> AppResult<Undone> {
         let known = self.changes.iter().chain(&self.undone);
         let Some(change) = known.into_iter().find(|c| c.id == id).cloned() else {
             return Err(AppError::refused("error.undo.tooLate"));
@@ -280,6 +332,7 @@ impl UndoStack {
             id: self.last_id,
             label: label.clone(),
             did: done.opposite,
+            line: line.clone(),
             failed: false,
         });
         if list.len() > LIMIT {
@@ -291,11 +344,22 @@ impl UndoStack {
                 .with_words("one", all)
                 .with_words("other", name)
         });
+        let mut note = without.map(|what| Said::new("undone.without").with_words("what", what));
+        let mut titles = done.titles;
+        if let Some(line) = line {
+            match titles.is_empty() {
+                true => titles.push(title_of(&line.now.words)),
+                // The task is told, so the line has to be, too.
+                false => {
+                    note = Some(Said::new("undone.line").with("note", note_name(&line.path)));
+                }
+            }
+        }
         Ok(Undone {
             what: label,
             outcome: done.outcome,
-            titles: done.titles,
-            note: without.map(|what| Said::new("undone.without").with_words("what", what)),
+            titles,
+            note,
             is_redo,
             undid: id,
             back: self.last_id,

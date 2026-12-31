@@ -96,8 +96,17 @@ export const SHORTCUTS: ShortcutGroup[] = [
     titleKey: 'notes.title',
     rows: [
       { keys: ['CmdOrCtrl+N'], labelKey: 'notes.new' },
+      { keys: ['CmdOrCtrl+Shift+N'], labelKey: 'templates.menu' },
       { keys: ['CmdOrCtrl+Shift+F'], labelKey: 'shortcuts.searchNotes' },
       { keys: ['CmdOrCtrl+Shift+E'], labelKey: 'noteExport.shortcut' },
+      { keys: ['CmdOrCtrl+F'], labelKey: 'find.label' },
+      { keys: ['CmdOrCtrl+H'], labelKey: 'find.shortcut' },
+      { keys: ['F3', 'Shift+F3'], labelKey: 'find.shortcutNext' },
+      { keys: ['CmdOrCtrl+Shift+O'], labelKey: 'outline.side' },
+      {
+        keys: ['CmdOrCtrl+Shift+BracketLeft', 'CmdOrCtrl+Shift+BracketRight'],
+        labelKey: 'outline.shortcut',
+      },
       { keys: ['F2'], labelKey: 'shortcuts.renameNote' },
       { keys: ['ArrowUp', 'ArrowDown'], labelKey: 'shortcuts.otherNote' },
       { keys: ['ArrowRight', 'ArrowLeft'], labelKey: 'shortcuts.foldFolder' },

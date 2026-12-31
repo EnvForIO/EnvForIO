@@ -1,6 +1,7 @@
 /* The tray menu: the page is transparent so only the rounded panel shows. */
 @import 'tailwindcss';
 @import '../../theme-variables.css';
+@import '../../palettes.css';
 @import '../../system-settings.css';
 
 @custom-variant dark (&:is(.dark *));
