@@ -33,7 +33,10 @@ export function openNote(text: string, props: Partial<NoteEditorProps> = {}) {
     parent: document.body,
     dispatchTransactions: (transactions, view) =>
       view.update(inPlace(transactions)),
-    state: createState(at < 0 ? text : text.replace('|', ''), () => host),
+    state: createState(
+      at < 0 ? text : text.slice(0, at) + text.slice(at + 1),
+      () => host
+    ),
   })
   open.push(view)
   view.dispatch({ selection: { anchor: Math.max(at, 0) } })

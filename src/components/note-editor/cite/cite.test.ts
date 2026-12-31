@@ -145,7 +145,8 @@ it.each([
   note.press('Enter', true)
   expect(note.read()).toBe(after)
   note.undo()
-  expect(note.read()).toBe(text.replace('|', '@riv|'))
+  const at = text.indexOf('|')
+  expect(note.read()).toBe(`${text.slice(0, at)}@riv|${text.slice(at + 1)}`)
 })
 
 it('goes on in brackets that are there', async () => {

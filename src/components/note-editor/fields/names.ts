@@ -6,12 +6,51 @@ const normal = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
 // Obsidian's {{date:YYYY-MM-DD}}, as far as Rust writes it.
 const MOMENT = /^(?:date|time)[ \t]*:/i
-const FORMAT =
-  /^(?:\[[^\]]*\]|YYYY|YY|GGGG|MMMM|MMM|MM|M|DD|D|dddd|ddd|HH|H|mm|ss|WW|[^A-Za-z])*$/
+const FORMAT_TOKENS = [
+  'YYYY',
+  'GGGG',
+  'MMMM',
+  'dddd',
+  'MMM',
+  'ddd',
+  'YY',
+  'MM',
+  'DD',
+  'HH',
+  'mm',
+  'ss',
+  'WW',
+  'M',
+  'D',
+  'H',
+]
+
+function isMomentFormat(text: string): boolean {
+  let i = 0
+  while (i < text.length) {
+    if (text[i] === '[') {
+      const close = text.indexOf(']', i + 1)
+      if (close < 0) return false
+      i = close + 1
+      continue
+    }
+    const token = FORMAT_TOKENS.find(t => text.startsWith(t, i))
+    if (token) {
+      i += token.length
+      continue
+    }
+    if (/[^A-Za-z]/.test(text[i] ?? '')) {
+      i += 1
+      continue
+    }
+    return false
+  }
+  return true
+}
 
 export function isField(name: string, fields: TemplateField[]): boolean {
   const start = MOMENT.exec(name)
-  if (start) return FORMAT.test(name.slice(start[0].length).trim())
+  if (start) return isMomentFormat(name.slice(start[0].length).trim())
   const wanted = normal(name)
   return fields.some(field => field.name === wanted)
 }
