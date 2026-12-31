@@ -6,6 +6,7 @@
 //! - `markdown.rs`     the copy as Markdown
 //! - `differences.rs`  what will be different, counted while it is made
 //! - `papers.rs`        the papers it cites
+//! - `drawings.rs`     diagrams as pictures beside the LaTeX
 //! - `target.rs`       writing the files: all, or none
 //! - `choices.rs`      what was chosen the last time
 //!
@@ -14,6 +15,7 @@
 
 pub mod choices;
 mod differences;
+mod drawings;
 mod latex;
 mod markdown;
 pub mod papers;
@@ -21,13 +23,17 @@ mod source;
 mod target;
 mod tex;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use self::differences::{Difference, DifferenceKind};
-use self::latex::{Asked, Picture};
+pub use self::drawings::DrawnDiagram;
+use self::drawings::Names;
+pub use self::latex::diagrams;
+use self::latex::{Asked, Diagram, Picture};
 use self::papers::Papers;
 use crate::errors::{AppError, AppResult};
 use crate::service::notes::Notes;
@@ -73,6 +79,9 @@ pub struct ExportPreview {
     pub folder: String,
     /// The note's own first, then the .bib when it cites papers.
     pub files: Vec<ExportFile>,
+    /// The names of its diagrams, as pictures. They replace only those of an
+    /// earlier export.
+    pub pictures: Vec<String>,
     pub differences: Vec<Difference>,
     pub needs_xelatex: bool,
 }
@@ -80,6 +89,7 @@ pub struct ExportPreview {
 /// An export before it is written.
 struct Made {
     text: String,
+    pictures: Vec<(PathBuf, usize)>, // which of the drawings goes where
     differences: Vec<Difference>,
     needs_xelatex: bool,
 }
@@ -92,6 +102,7 @@ fn make(
     text: &str,
     choices: &ExportChoices,
     papers: &Papers,
+    drawings: &[DrawnDiagram],
 ) -> AppResult<Made> {
     let to = Path::new(&choices.to);
     let folder = to.parent().ok_or_else(|| AppError::fault("no folder"))?;
@@ -109,11 +120,39 @@ fn make(
         let made = markdown::markdown(text, papers, &picture);
         return Ok(Made {
             text: made.text,
+            pictures: Vec::new(),
             differences: made.differences,
             needs_xelatex: false,
         });
     }
     let bib = target::bib_name(&name_of(to));
+    let tex = tex_name(to);
+    let names = RefCell::new(Names {
+        folder,
+        name: &bib,
+        tex: &tex,
+        last: 0,
+    });
+    let pictures: RefCell<Vec<(PathBuf, usize)>> = RefCell::default();
+    let diagram = |source: &str| {
+        let at = drawings.iter().position(|d| d.source == source)?;
+        let DrawnDiagram { width, height, .. } = drawings[at];
+        let mut pictures = pictures.borrow_mut();
+        let known = pictures.iter().find(|(_, of)| *of == at);
+        let file = match known {
+            Some((path, _)) => name_of(path),
+            None => {
+                let path = names.borrow_mut().next()?;
+                pictures.push((path, at));
+                name_of(&pictures.last()?.0)
+            }
+        };
+        Some(Diagram {
+            file,
+            width,
+            height,
+        })
+    };
     let made = latex::latex(
         text,
         &Asked {
@@ -122,10 +161,12 @@ fn make(
             bib: (!papers.list.found.is_empty()).then_some(&*bib),
             papers,
             picture: &picture,
+            diagram: &diagram,
         },
     );
     Ok(Made {
         text: made.tex,
+        pictures: pictures.take(),
         differences: made.differences,
         needs_xelatex: made.needs_xelatex,
     })
@@ -134,6 +175,10 @@ fn make(
 fn name_of(path: &Path) -> String {
     let name = path.file_name().unwrap_or_default();
     name.to_string_lossy().into_owned()
+}
+
+fn tex_name(to: &Path) -> String {
+    format!("{}.{}", name_of(to), ExportFormat::Latex.extension())
 }
 
 /// The note's file and its .bib.
@@ -147,15 +192,16 @@ fn files(choices: &ExportChoices) -> (PathBuf, PathBuf) {
 }
 
 /// What exporting would do, without writing anything. `papers` are those of
-/// `papers::keys(text)`.
+/// `papers::keys(text)`, `drawings` those of `diagrams(text)` that could be made.
 pub fn preview(
     notes: &Notes,
     path: &str,
     text: &str,
     choices: &ExportChoices,
     papers: &Papers,
+    drawings: &[DrawnDiagram],
 ) -> AppResult<ExportPreview> {
-    let made = make(notes, path, text, choices, papers)?;
+    let made = make(notes, path, text, choices, papers, drawings)?;
     let papers = &papers.list;
     let mut differences = made.differences;
     if !papers.missing.is_empty() {
@@ -186,31 +232,45 @@ pub fn preview(
             .to_string_lossy()
             .into_owned(),
         files: all.collect(),
+        pictures: made
+            .pictures
+            .iter()
+            .map(|(path, _)| name_of(path))
+            .collect(),
         differences,
         needs_xelatex: made.needs_xelatex,
     })
 }
 
-/// Writes the files and returns their paths.
+/// Writes the files and returns their paths, the note's own first.
 pub fn export(
     notes: &Notes,
     path: &str,
     text: &str,
     choices: &ExportChoices,
     papers: &Papers,
+    drawings: &[DrawnDiagram],
 ) -> AppResult<Vec<String>> {
-    let made = make(notes, path, text, choices, papers)?;
+    let made = make(notes, path, text, choices, papers, drawings)?;
     let papers = &papers.list;
     let (file, bib) = files(choices);
     if notes.is_note_file(&file) {
         return Err(AppError::refused("error.noteExport.isNote").with("file", name_of(&file)));
     }
+    let tex = tex_name(Path::new(&choices.to));
     let mut all = Vec::new();
+    for (path, of) in made.pictures.into_iter().rev() {
+        all.push((path, drawings::bytes(&drawings[of], &tex)?));
+    }
+    let pictures: Vec<PathBuf> = all.iter().map(|(path, _)| path.clone()).collect();
     if !papers.found.is_empty() {
         all.push((bib, papers.bibtex.clone().into_bytes()));
     }
     all.push((file, made.text.into_bytes()));
-    target::write_all(&all)?;
+    // The other names are the user's choice, and the dialog says what is there.
+    target::write_all(&all, |path, old| {
+        !pictures.iter().any(|picture| picture == path) || drawings::is_ours(old, &tex)
+    })?;
     let paths = all.iter().rev();
     Ok(paths
         .map(|(path, _)| path.to_string_lossy().into_owned())

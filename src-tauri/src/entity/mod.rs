@@ -12,6 +12,7 @@ pub mod library_map;
 pub mod monitor;
 pub mod note;
 pub mod note_history;
+pub mod note_tag;
 pub mod note_template;
 pub mod note_todo;
 pub mod paper;

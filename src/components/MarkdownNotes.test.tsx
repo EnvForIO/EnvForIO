@@ -1,7 +1,7 @@
 /** Notes in the database: when they are saved, and that nothing is lost. */
 import { useState } from 'react'
-import { beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { findNoteEditor, writeNote } from '@/test/note-editor'
 import { MarkdownNotes } from './MarkdownNotes'
 
@@ -37,12 +37,16 @@ beforeEach(() => {
   render(<Page />)
 })
 
+afterEach(() => vi.useRealTimers())
+
 it('saves when the typing rests, and the editor stays', async () => {
   const view = await findNoteEditor()
+  vi.useFakeTimers() // the rest is as long as it is, on a busy computer too
   writeNote(view, 'a')
   writeNote(view, 'ab')
   expect(save).not.toHaveBeenCalled()
-  await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 2000 })
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  vi.useRealTimers()
   expect(save.mock.calls).toEqual([['ab']])
   expect(await findNoteEditor()).toBe(view)
   expect(view.state.doc.toString()).toBe('ab')

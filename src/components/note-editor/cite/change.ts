@@ -1,6 +1,6 @@
 /** What citing does to the text. Each is one step for Undo. */
 import { isolateHistory } from '@codemirror/commands'
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { syntaxTree } from '@codemirror/language'
 import {
   type ChangeSpec,
   type EditorState,
@@ -14,6 +14,7 @@ import { citePaper } from '@/api/citations'
 import { errorText } from '@/api/error-text'
 import type { CitedPaper } from '@/lib/tauri-bindings'
 import { queryClient } from '@/lib/query-client'
+import { isReadyToChange } from '../markdown/reading'
 import { equationsOf } from '../math/numbers'
 import { structure } from '../table/guard'
 import { citeAround, citesOf } from './state'
@@ -147,6 +148,7 @@ export function choosePaper(
   key: string,
   paper: CitedPaper
 ): void {
+  if (!isReadyToChange(view)) return
   const changes: ChangeSpec[] = citesOf(view.state)
     .all.flatMap(cite => cite.parts.map(part => ({ cite, part })))
     .filter(({ part }) => part.key === key && paper.key !== key)
@@ -182,7 +184,7 @@ const WHOLE =
  *  its own lines begin with to stay in the same item or quote. */
 function placeForBlock(state: EditorState, pos: number) {
   const { doc } = state
-  const tree = ensureSyntaxTree(state, pos, 50) ?? syntaxTree(state)
+  const tree = syntaxTree(state)
   const start = doc.lineAt(pos)
   // From behind the marks of the line, which are not in what they begin.
   const text = start.from + (/^[\s>]*/.exec(start.text)?.[0].length ?? 0)
@@ -224,6 +226,7 @@ function placeForBlock(state: EditorState, pos: number) {
  * In an item of a list or a quote it stays in there.
  */
 export function addEquation(view: EditorView): void {
+  if (!isReadyToChange(view)) return
   const { state } = view
   const { doc } = state
   const labels = equationsOf(state)

@@ -9,6 +9,7 @@ import { inText, moment } from '@/lib/day-label'
 import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
 import type { Line } from './at-a-glance'
+import { named } from '@/i18n/words'
 
 const BLOCK: Record<CardState, string> = {
   mine: 'bg-mine',
@@ -32,7 +33,7 @@ export function MachineLine({
   const lastAt = reading.last?.atMs
 
   const numbers = (state: string, of: Card[]) =>
-    of.length > 0 && `${state}: GPU ${of.map(c => c.gpu.index).join(', ')}`
+    of.length > 0 && named(state, `GPU ${of.map(c => c.gpu.index).join(', ')}`)
   const where = (state: 'free' | 'mine') =>
     numbers(
       t(`monitor.jobs.state.${state}`),

@@ -1,0 +1,16 @@
+/* The colour of a link and nothing else: its sign says what it is. */
+.note-editor .note-tag,
+.note-editor .note-tag * {
+  color: var(--link);
+}
+.note-editor .note-tag:not(.note-tag-long) {
+  white-space: nowrap; /* or a line could end behind the sign */
+}
+.note-editor .cm-line .note-tag,
+.note-editor .cm-line .note-tag * {
+  cursor: pointer;
+}
+.note-editor .note-tag:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

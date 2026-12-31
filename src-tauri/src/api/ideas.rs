@@ -83,8 +83,12 @@ pub fn add_idea_step(
 
 #[tauri::command]
 #[specta::specta]
-pub fn add_usual_idea_steps(state: State<'_, AppState>, idea_id: i64) -> AppResult<Vec<IdeaStep>> {
-    parts::add_usual_steps(&mut state.db(), idea_id)
+pub fn add_usual_idea_steps(
+    state: State<'_, AppState>,
+    idea_id: i64,
+    titles: Vec<String>,
+) -> AppResult<Vec<IdeaStep>> {
+    parts::add_usual_steps(&mut state.db(), idea_id, &titles)
 }
 
 #[tauri::command]

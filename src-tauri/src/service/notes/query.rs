@@ -74,29 +74,37 @@ impl Notes {
             .collect()
     }
 
-    /// Notes that have every word: first those with all in the name, then
-    /// the others, last changed first.
+    /// Notes that have every word and every `#tag`: first those with all words
+    /// in the name, then the others, last changed first.
     pub fn search(&self, search: &str) -> NoteHits {
         let state = self.state();
-        let (Some(folder), Some(query)) = (&state.folder, Query::new(search)) else {
+        // What is shown of a note may have a tag in it, too.
+        let (Some(folder), Some(shown)) = (&state.folder, Query::new(search)) else {
             return NoteHits {
                 hits: Vec::new(),
                 total: 0,
             };
         };
+        let asked = state.asked(search);
+        let query = Query::new(&asked.words);
         let text = |entry: &'_ super::folder::Entry| entry.body.clone();
         let mut found: Vec<_> = folder
             .notes
             .iter()
             .map(|(path, entry)| (path, entry.stat.modified, text(entry)))
             .filter(|(path, _, body)| {
+                let tags = body.as_ref().map_or(&[][..], |b| &b.tags);
+                !asked.has_tags() || (asked.is_in(tags) && !is_template(path))
+            })
+            .filter(|(path, _, body)| {
                 let text = body.as_ref().map_or("", |b| b.readable());
-                query.matches(note_name(path), text)
+                query
+                    .as_ref()
+                    .is_none_or(|q| q.matches(note_name(path), text))
             })
             .collect();
-        found.sort_by_cached_key(|(path, modified, _)| {
-            (!query.in_name(note_name(path)), Reverse(*modified))
-        });
+        let in_name = |path: &str| query.as_ref().is_some_and(|q| q.in_name(note_name(path)));
+        found.sort_by_cached_key(|(path, modified, _)| (!in_name(path), Reverse(*modified)));
         NoteHits {
             total: u32::try_from(found.len()).unwrap_or(u32::MAX),
             hits: found
@@ -104,8 +112,8 @@ impl Notes {
                 .take(MOST_HITS)
                 .map(|(path, _, body)| NoteHit {
                     path: path.clone(),
-                    name: query.marked(note_name(path)),
-                    line: body.map_or(Vec::new(), |b| query.line(b.readable())),
+                    name: shown.marked(note_name(path)),
+                    line: body.map_or(Vec::new(), |b| shown.line(b.readable())),
                 })
                 .collect(),
         }

@@ -14,6 +14,9 @@ interface NotesUIState {
   /** The row whose name is being typed. */
   renaming: string | null
   search: string
+  /** Goes up when the search was filled in from elsewhere: then the list has
+   *  to be in sight. */
+  searchShown: number
   /** Whether the list was opened or folded, and in which kind of window: one
    *  where it lies over the notes or not. null: as that window has it. */
   listOpen: { isOpen: boolean; isOver: boolean } | null
@@ -30,6 +33,8 @@ interface NotesUIState {
   setCursor: (path: string | null) => void
   setRenaming: (path: string | null) => void
   setSearch: (search: string) => void
+  /** Looks for the notes with this tag. */
+  showTag: (name: string) => void
   /** Follows a renamed or moved note or folder. */
   follow: (from: string, to: string) => void
   /** For another notes folder. */
@@ -43,6 +48,7 @@ export const useNotesStore = create<NotesUIState>()(
       cursor: null,
       renaming: null,
       search: '',
+      searchShown: 0,
       listOpen: null,
       historyOf: null,
       exportOf: null,
@@ -80,6 +86,16 @@ export const useNotesStore = create<NotesUIState>()(
       setRenaming: path => set({ renaming: path }, undefined, 'setRenaming'),
 
       setSearch: search => set({ search }, undefined, 'setSearch'),
+
+      showTag: name =>
+        set(
+          ({ searchShown }) => ({
+            search: `#${name}`,
+            searchShown: searchShown + 1,
+          }),
+          undefined,
+          'showTag'
+        ),
 
       follow: (from, to) =>
         set(

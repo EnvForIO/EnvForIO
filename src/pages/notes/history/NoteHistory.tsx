@@ -25,6 +25,7 @@ import { noteName } from '@/lib/note-path'
 import { notice } from '@/lib/notice'
 import type { NoteVersion } from '@/lib/tauri-bindings'
 import { tip } from '@/lib/tip'
+import { useUIStore } from '@/store/ui-store'
 import { NowView } from './NowView'
 import { VersionList } from './VersionList'
 import { VersionView } from './VersionView'
@@ -45,6 +46,7 @@ export function NoteHistory({
 }) {
   const { t } = useTranslation()
   const { data: listed, error } = useNoteVersions(path)
+  const openPreferencesAt = useUIStore(state => state.openPreferencesAt)
   // undefined: nothing chosen yet, so the newest one.
   const [chosen, setChosen] = useState<number | null | undefined>(undefined)
   const takesTurns = useWindowWidth() < useScaled(ROOM_FOR_BOTH)
@@ -206,7 +208,21 @@ export function NoteHistory({
                 {t('noteHistory.notKept', { why: saidText(listed.problem) })}
               </p>
             )}
-            <p className="history-note">{t('noteHistory.about')}</p>
+            {listed?.isOn === false ? (
+              <div className="history-note">
+                <p>{t('noteHistory.off')}</p>
+                <Button
+                  size="sm"
+                  variant="link"
+                  className="h-auto px-0 py-1"
+                  onClick={() => openPreferencesAt('backups')}
+                >
+                  {t('noteHistory.offSettings')}
+                </Button>
+              </div>
+            ) : (
+              <p className="history-note">{t('noteHistory.about')}</p>
+            )}
           </div>
         </aside>
       )}

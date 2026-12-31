@@ -23,7 +23,7 @@ import {
   stillFree,
   wishText,
 } from './wish'
-import { inRow } from '@/i18n/words'
+import { inRow, together } from '@/i18n/words'
 
 export const CARD_REQUEST_LINE = 'card-request'
 
@@ -75,7 +75,7 @@ function Waiting({ request, ...shown }: Shown & { request: CardRequest }) {
         gpus: numbers(fresh.cards),
         machine: label(fresh.server),
       })
-    : [
+    : together(
         t('monitor.ask.until', {
           where:
             wish.servers.length === 0
@@ -87,10 +87,8 @@ function Waiting({ request, ...shown }: Shown & { request: CardRequest }) {
           t('monitor.ask.silent', {
             count: silent.length,
             machines: inRow(...silent.map(r => label(r.target))),
-          }),
-      ]
-        .filter(Boolean)
-        .join(' ')
+          })
+      )
 
   return (
     <Line

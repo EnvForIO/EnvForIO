@@ -89,8 +89,21 @@ With 8 messages per step our team solves [[run:20261227-091500-000-4711|72.4]] %
 
 ```mermaid
 flowchart LR
-  A --> B
+  A[50 % {x}] --> B
 ```
+
+- in a list, one that cannot be drawn
+
+  ```mermaid
+  bad --> \x{
+  ```
+
+- and one that can[^4]
+
+  ```mermaid
+  flowchart LR
+    甲 --> 乙
+  ```
 
 Signs: # $5 % & _ { } ~ ^ \\ < > | " ' ` -- --- … “q” ‘q’ é ñ ł ß × ± ° µ ≤ ≈ ∞ ² ₃ ✓ ✗.
 A hard break  
@@ -106,6 +119,12 @@ The end.
 
 [^1]: Its text, with [@key03] and $x$.
 [^2]: In a table.
+[^4]: Also here:
+
+    ```mermaid
+    flowchart LR
+    ```
+
 [^3]: In a heading:
 
     - with a list

@@ -5,6 +5,7 @@ import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { toast } from 'sonner'
 import i18n from '@/i18n/config'
+import { readWhole } from '../markdown/reading'
 import { formulaAt, inCode } from '../math/context'
 import { htmlToMarkdown } from '../paste/html-to-markdown'
 import { writeBelow } from './below'
@@ -22,6 +23,8 @@ import {
   writeTabs,
 } from './spreadsheet'
 import { rowAt, rowsOf, type Table, tableAt } from './tables'
+
+const FOR_A_PASTE = 500 // ms
 
 export function valuesOf(
   state: EditorState,
@@ -219,6 +222,8 @@ export function pasteCells(view: EditorView, text: string, html = ''): boolean {
     return insertText(view, at ? cell : cell.replaceAll('<br>', ' '))
   }
   if (at) return pasteInTable(view, values)
+  // In a list it would need the marks of that; as text it needs none.
+  if (!readWhole(view, FOR_A_PASTE)) return false
   insertTable(view, values)
   offerUndo(view, i18n.t('noteTable.made', { count: values.length }))
   return true

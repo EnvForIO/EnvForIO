@@ -8,7 +8,9 @@ use crate::entity::idea::{IdeaLink, IdeaStep};
 use crate::errors::{AppError, AppResult};
 use crate::service::validate::clean_name;
 
-/// The research workflow offered to an idea without steps (as in Seedbank).
+/// The research workflow as older versions gave it to every idea; the window
+/// offers it in its language (`pages/ideas/steps.ts`).
+#[cfg(test)]
 pub const USUAL_STEPS: [&str; 8] = [
     "Literature review",
     "Hypothesis",
@@ -20,11 +22,15 @@ pub const USUAL_STEPS: [&str; 8] = [
     "Wrap-up",
 ];
 
-/// Gives an idea the usual steps, after its own if it has some.
-pub fn add_usual_steps(conn: &mut Connection, idea_id: i64) -> AppResult<Vec<IdeaStep>> {
+/// Gives an idea the usual steps, all or none, after its own if it has some.
+pub fn add_usual_steps(
+    conn: &mut Connection,
+    idea_id: i64,
+    titles: &[impl AsRef<str>],
+) -> AppResult<Vec<IdeaStep>> {
     let tx = conn.transaction()?;
-    for step in USUAL_STEPS {
-        add_step(&tx, idea_id, step)?;
+    for title in titles {
+        add_step(&tx, idea_id, title.as_ref())?;
     }
     tx.commit()?;
     query::steps(conn, idea_id)

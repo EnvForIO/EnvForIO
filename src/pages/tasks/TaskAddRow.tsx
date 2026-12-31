@@ -22,6 +22,7 @@ import type { Task, TaskView } from '@/lib/tauri-bindings'
 import { useUIStore } from '@/store/ui-store'
 import { dateWith, daysTo, fullDate, isOverdue, shortDate } from './dates'
 import { readTitle } from './read-title'
+import { inSentences } from '@/i18n/words'
 
 interface Props {
   view?: TaskView
@@ -136,7 +137,10 @@ export function TaskAddRow({
           key={label}
           type="button"
           {...tip(hint)}
-          aria-label={`${label}. ${t('tasks.keepInTitle', { text: words })}`}
+          aria-label={inSentences(
+            label,
+            t('tasks.keepInTitle', { text: words })
+          )}
           // The cursor stays in the field.
           onMouseDown={e => e.preventDefault()}
           onClick={() => setKeep([...keep, words])}

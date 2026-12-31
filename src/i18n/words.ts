@@ -29,6 +29,19 @@ export const inSentences = (
   ...parts: (string | false | null | undefined)[]
 ): string => parts.filter(Boolean).join(i18n.t('list.nextSentence'))
 
+/** Whole sentences after each other, each with its own point; also a sentence
+ *  and the button behind it (`gap`). */
+export const together = (
+  ...parts: (string | false | null | undefined)[]
+): string => parts.filter(Boolean).join(gap())
+
+/** Between two sentences: Chinese and Japanese have no space there. */
+export const gap = (): string => (/^(zh|ja)/.test(i18n.language) ? '' : ' ')
+
+/** 'Worked: 78% accuracy', '成功：78%': a name and what it stands for. */
+export const named = (name: string, what: string): string =>
+  i18n.t('list.named', { name, what })
+
 /** 12345 as '12,345'. In a text of `locales/`: "{{count, number}}". */
 export const counted = (n: number): string =>
   new Intl.NumberFormat(i18n.language).format(n)

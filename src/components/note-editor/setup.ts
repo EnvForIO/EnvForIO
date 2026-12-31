@@ -35,8 +35,10 @@ import { activeRanges } from './preview/active'
 import { blockPreview } from './preview/blocks'
 import { inlinePreview } from './preview/inline'
 import { roomBelow } from './preview/steady'
+import { properties } from './properties'
 import { selectKeys } from './select-tools/change'
 import { tableEditing } from './table'
+import { tags } from './tags'
 import { wordCount } from './words/watch'
 import { todos } from './todos'
 
@@ -83,7 +85,9 @@ export function createState(
       inlinePreview,
       blockPreview,
       roomBelow,
+      properties,
       links,
+      tags,
       footnotes,
       diagrams,
       linkSuggestions,

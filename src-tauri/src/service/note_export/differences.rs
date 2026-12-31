@@ -22,7 +22,10 @@ pub enum DifferenceKind {
     RunLinks,
     /// ==Marked== text loses its mark.
     Marks,
+    /// Diagrams that cannot be drawn stay as their code.
     Diagrams,
+    /// Large ones, whose words will be small on a page.
+    SmallDiagrams,
     Html,
     /// A footnote no text refers to.
     LostFootnotes,

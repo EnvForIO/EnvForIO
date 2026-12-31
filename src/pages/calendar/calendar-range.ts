@@ -4,7 +4,7 @@
  * the month view shows whole weeks (days of the neighbouring months too).
  */
 import i18n from '@/i18n/config'
-import { monthName } from '@/lib/day-label'
+import { monthName, isYearFirst } from '@/lib/day-label'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
 
 export type CalendarMode = 'weeks' | 'month' | 'week'
@@ -72,8 +72,8 @@ export function rangeTitle(mode: CalendarMode, anchor: string): string {
   if (isOneYear && from.getMonth() === to.getMonth())
     return monthName(to, 'long', true)
   return i18n.t('date.range', {
-    from: monthName(from, 'short', !isOneYear),
-    to: monthName(to, 'short', true),
+    from: monthName(from, 'short', !isOneYear || isYearFirst()),
+    to: monthName(to, 'short', !(isOneYear && isYearFirst())),
   })
 }
 

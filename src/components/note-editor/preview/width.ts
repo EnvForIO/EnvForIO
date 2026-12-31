@@ -53,8 +53,10 @@ export function widthKeeper(view: EditorView) {
   }
 
   return (change: () => void, link: HTMLElement | null): void => {
+    if (!view.dom.isConnected) return change()
     const place = placeOf(link)
     change()
+    if (!view.dom.isConnected) return
     held = null
     if (!place) return
     const { pos } = place

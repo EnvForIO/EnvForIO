@@ -22,7 +22,8 @@ export interface Called {
   saysDue: boolean // so a day can follow at once
 }
 
-const DUE = / due$/i // typed by the user
+/** As the user typed it: "Slides due", "版权表截止", "スライド締切". */
+const DUE = / due$|\s*(?:截止(?:日期?)?|到期日?|截稿日?|締め?切り?|〆切|期限)$/i
 
 export const calledOf = (
   { kind, name }: Pick<SubmissionDate, 'kind' | 'name'>,

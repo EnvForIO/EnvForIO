@@ -5,6 +5,7 @@ import { EditorView } from '@codemirror/view'
 import { toast } from 'sonner'
 import i18n from '@/i18n/config'
 import { staysFolded } from '../folding/folds'
+import { isReadyToChange } from '../markdown/reading'
 import { showFound } from '../preview/active'
 import { keepLast } from '../table/kept'
 import type { Query, Range } from './pattern'
@@ -157,6 +158,7 @@ const replaced = {
 /** The one shown now, whatever it is a part of; then on to the next. False
  *  when nothing was replaced. */
 export function replaceOne(view: EditorView, insert: string): boolean {
+  if (!isReadyToChange(view)) return false // the hit may be in a table
   const { hits, at } = findingOf(view)
   const hit = hits[at]
   if (!hit) return false
@@ -177,6 +179,7 @@ export function replaceOne(view: EditorView, insert: string): boolean {
 /** All but names that lead somewhere, as one step for Undo. False when nothing
  *  was replaced. */
 export function replaceAll(view: EditorView, insert: string): boolean {
+  if (!isReadyToChange(view)) return false
   const { state } = view
   const { free, left } = replaceable(state, findingOf(view).hits)
   const others = left > 0 ? i18n.t('find.left', { count: left }) : undefined

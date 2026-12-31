@@ -10,11 +10,13 @@ import {
   StreamLanguage,
   type StreamParser,
 } from '@codemirror/language'
-import { GFM } from '@lezer/markdown'
+import { GFM, type MarkdownParser } from '@lezer/markdown'
 import { citeSyntax } from '../cite/syntax'
 import { footnoteSyntax } from '../footnotes/syntax'
 import { marking } from './marking'
 import { mathSyntax } from './math-syntax'
+import { propertySyntax } from '../properties/syntax'
+import { tagSyntax } from '../tags/syntax'
 
 const legacy = <State>(parser: StreamParser<State>) =>
   new LanguageSupport(StreamLanguage.define(parser))
@@ -49,7 +51,7 @@ const codeLanguages = [
   }),
 ]
 
-export const noteLanguage = markdown({
+export const noteLanguage: LanguageSupport = markdown({
   codeLanguages,
   addKeymap: false, // see list-keys.ts
   completeHTMLTags: false,
@@ -59,6 +61,8 @@ export const noteLanguage = markdown({
     marking,
     citeSyntax,
     footnoteSyntax,
+    tagSyntax,
+    propertySyntax(() => noteLanguage.language.parser as MarkdownParser),
     // A "-" under a paragraph would turn it into a heading, and make the page
     // jump, each time a list is begun.
     { remove: ['SetextHeading'] },

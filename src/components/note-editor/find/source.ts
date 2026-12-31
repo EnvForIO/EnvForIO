@@ -36,6 +36,7 @@ function drawnAs(
       const cite = citeOf(state, node.node)
       return cite && { from: cite.from, to: cite.to + 1 }
     }
+    case 'Properties': // shown as rows
     case 'InlineFootnote':
     case 'HorizontalRule':
       return around(node)
@@ -135,9 +136,7 @@ function* otherNames(text: string, tree: Tree): Generator<Range> {
 /** The parts of the note that lead somewhere or stand for something: names of
  *  linked notes, addresses, keys of papers, labels, tags and fields. */
 function names(state: EditorState): Range[] {
-  const { length } = state.doc
-  // All of it: what is not read yet could be a link that breaks.
-  const tree = ensureSyntaxTree(state, length, 5000) ?? syntaxTree(state)
+  const tree = syntaxTree(state)
   const found = [...otherNames(state.doc.toString(), tree)]
   tree.iterate({
     enter: node => {
@@ -168,7 +167,8 @@ function names(state: EditorState): Range[] {
   return found.sort((a, b) => a.from - b.from)
 }
 
-/** The hits that "Replace all" may change, and how many it may not. */
+/** The hits that "Replace all" may change, and how many it may not. The note
+ *  has to be read (`isReadyToChange`), or a link could break. */
 export function replaceable(state: EditorState, hits: readonly Range[]) {
   const kept = names(state)
   let at = 0

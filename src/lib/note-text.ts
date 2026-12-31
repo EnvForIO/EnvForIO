@@ -65,7 +65,7 @@ const FONTS: Font[] = [
   { name: 'DejaVu Sans Mono', behind: MONO, wide: 1.35 },
 ]
 
-const APP = 'var(--font-sans)'
+const APP = 'var(--note-sans)'
 
 export function familyOf(name: string | null): string {
   const font = FONTS.find(one => one.name === name)
@@ -107,7 +107,7 @@ export function tokensOf({ font, size, line, width }: NoteText) {
     '--note-font': familyOf(font),
     // Segoe UI Variable has no italic, and none is made up (App.css).
     '--note-italic': known ? familyOf(font) : `'Segoe UI', ${APP}`,
-    '--note-title': known ? familyOf(font) : 'var(--font-title)',
+    '--note-title': known ? familyOf(font) : 'var(--note-display)',
     '--note-size': rem(px),
     '--note-line-height': rem(px * (LINES[line] ?? 29 / 17)),
     '--note-h1': rem(heading(24 / 17)),

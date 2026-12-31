@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import i18n from '@/i18n/config'
+import { showLanguage } from '@/i18n/start'
 import type { IdeaStep } from '@/lib/tauri-bindings'
-import { hasOwnSteps, stepText, USUAL_STEPS } from './steps'
+import { hasOwnSteps, isStep, stepText, usualSteps } from './steps'
 
 const t = i18n.t.bind(i18n)
 const at = (stepsDone: number, currentStep: string | null, stepAt = 3) =>
@@ -17,9 +18,21 @@ it('says where an idea is, once somebody has', () => {
 it('tells steps that were only given from those of the user', () => {
   const step = (title: string, doneOn: string | null = null) =>
     ({ title, doneOn }) as IdeaStep
-  const given = USUAL_STEPS.map(title => step(title))
-  expect(hasOwnSteps([])).toBe(false)
-  expect(hasOwnSteps(given)).toBe(false)
-  expect(hasOwnSteps([...given, step('Ask the clinic')])).toBe(true)
-  expect(hasOwnSteps([step('Hypothesis', '2026-12-01')])).toBe(true)
+  const given = usualSteps(t).map(title => step(title))
+  expect(hasOwnSteps([], t)).toBe(false)
+  expect(hasOwnSteps(given, t)).toBe(false)
+  expect(hasOwnSteps([...given, step('Ask the clinic')], t)).toBe(true)
+  expect(hasOwnSteps([step('Hypothesis', '2026-12-01')], t)).toBe(true)
+})
+
+it('offers them in the language and still knows the English ones', async () => {
+  const english = usualSteps(t)
+  await showLanguage('en-XA')
+  const here = usualSteps(t)
+  expect(here[0]).not.toBe(english[0])
+  const steps = [...english, ...here].map(title => ({ title, doneOn: null }))
+  expect(hasOwnSteps(steps as IdeaStep[], t)).toBe(false)
+  expect(isStep('Writing', 'writing', t)).toBe(true)
+  expect(isStep(here[5] ?? '', 'writing', t)).toBe(true)
+  await showLanguage('en')
 })

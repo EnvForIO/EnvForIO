@@ -35,6 +35,7 @@ import { StatusSelect } from './StatusSelect'
 import { shownItem, type ShownPaper } from './shown'
 import { focusList, NOTES_ID, useHasKeys } from './use-paper-keys'
 import { tip } from '@/lib/tip'
+import { inSentences } from '@/i18n/words'
 
 export function PaperDetail({
   id,
@@ -106,7 +107,7 @@ function Page({
       {fromZotero ? (
         isFile ? (
           <p className="-mt-1.5 py-1 text-sm text-muted-foreground">
-            {t('library.noDetails')}. {t('library.addDetails')}
+            {inSentences(t('library.noDetails'), t('library.addDetails'))}
           </p>
         ) : (
           <ZoteroByline paper={paper} />

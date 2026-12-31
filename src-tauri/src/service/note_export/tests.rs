@@ -24,6 +24,101 @@ fn choices(folder: &Path, name: &str, format: ExportFormat) -> ExportChoices {
     }
 }
 
+fn drawing(source: &str) -> DrawnDiagram {
+    let png = drawings::tests::to_base64(&drawings::tests::some_png());
+    DrawnDiagram {
+        source: source.into(),
+        width: 300,
+        height: 200,
+        png: Some(png),
+    }
+}
+
+/// What is in a folder, the names and bytes.
+fn inside(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    let entries = fs::read_dir(folder).unwrap().map(|e| e.unwrap().path());
+    let mut all: Vec<_> = entries
+        .map(|path| (name_of(&path), fs::read(&path).unwrap()))
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn diagrams_become_pictures_beside_the_file() {
+    let bench = Bench::new(&[("A.md", "")]);
+    let out = tempfile::tempdir().unwrap();
+    let at = |name: &str| out.path().join(name);
+    let chosen = choices(out.path(), "多 a", ExportFormat::Latex);
+    let block = |source: &str| format!("```mermaid\n{source}\n```\n\n");
+    // One twice, and one that could not be drawn.
+    let text = [block("X"), block("Y"), block("X"), block("bad")].concat();
+    assert_eq!(diagrams(&text), ["X", "Y", "bad"]);
+    let drawn = [drawing("Y"), drawing("X"), drawing("not in it")];
+    // Somebody else's picture has the first name.
+    fs::write(at("多-a-diagram-1.png"), "theirs").unwrap();
+
+    let papers = some_papers();
+    let look = || preview(&bench.notes, "A.md", &text, &chosen, &papers, &drawn).unwrap();
+    let shown = look();
+    let names = ["多-a-diagram-2.png", "多-a-diagram-3.png"];
+    assert_eq!(shown.pictures, names);
+    assert_eq!(shown.files.len(), 2);
+    let kinds: Vec<_> = shown
+        .differences
+        .iter()
+        .map(|d| (d.kind, d.count))
+        .collect();
+    assert!(kinds.contains(&(DifferenceKind::Diagrams, 1)), "{kinds:?}");
+    assert_eq!(inside(out.path()).len(), 1); // looking writes nothing
+
+    let run = || export(&bench.notes, "A.md", &text, &chosen, &papers, &drawn);
+    let written = run().unwrap();
+    let ends = ["多 a.tex", "多-a.bib", names[0], names[1]];
+    assert!(written
+        .iter()
+        .zip(ends)
+        .all(|(path, end)| path.ends_with(end)));
+    let tex = fs::read_to_string(&written[0]).unwrap();
+    let order: Vec<_> = tex
+        .match_indices("]{多-a-diagram-")
+        .map(|(i, name)| tex[i + name.len()..].chars().next().unwrap())
+        .collect();
+    assert_eq!(order, ['2', '3', '2']);
+    assert!(tex.contains("\\begin{verbatim}\nbad"));
+    assert_eq!(fs::read(at("多-a-diagram-1.png")).unwrap(), b"theirs");
+
+    // Again: ours are replaced, and nothing more comes to be.
+    let before = inside(out.path());
+    assert_eq!(look().pictures, names);
+    run().unwrap();
+    assert_eq!(inside(out.path()), before);
+
+    // One was painted on, so it is the user's now.
+    let mut painted = fs::read(at(names[0])).unwrap();
+    let last = painted.len() - 1;
+    painted[last] ^= 1;
+    fs::write(at(names[0]), &painted).unwrap();
+    assert_eq!(
+        look().pictures,
+        ["多-a-diagram-3.png", "多-a-diagram-4.png"]
+    );
+    run().unwrap();
+    assert_eq!(fs::read(at(names[0])).unwrap(), painted);
+
+    // The LaTeX cannot take its place: no picture does either.
+    let away = tempfile::tempdir().unwrap();
+    fs::create_dir_all(away.path().join("b.tex/x")).unwrap();
+    let to = choices(away.path(), "b", ExportFormat::Latex);
+    export(&bench.notes, "A.md", &text, &to, &papers, &drawn).unwrap_err();
+    assert_eq!(fs::read_dir(away.path()).unwrap().count(), 1);
+
+    // Markdown keeps them as they are, with no picture.
+    let chosen = choices(out.path(), "m", ExportFormat::Markdown);
+    let shown = preview(&bench.notes, "A.md", &text, &chosen, &papers, &drawn).unwrap();
+    assert!(shown.pictures.is_empty());
+}
+
 #[test]
 fn a_note_with_its_picture_and_papers() {
     let bench = Bench::new(&[("Drafts/My note.md", ""), ("assets/p.png", "png")]);
@@ -33,14 +128,14 @@ fn a_note_with_its_picture_and_papers() {
     let before = bench.files();
     let path = "Drafts/My note.md";
 
-    let shown = preview(&bench.notes, path, text, &chosen, &some_papers()).unwrap();
+    let shown = preview(&bench.notes, path, text, &chosen, &some_papers(), &[]).unwrap();
     let names: Vec<_> = shown.files.iter().map(|f| (&*f.name, f.replaces)).collect();
     assert_eq!(names, [("My note.tex", false), ("My-note.bib", false)]);
     assert_eq!(shown.differences[0].kind, DifferenceKind::MissingPapers);
     assert_eq!(shown.differences[0].words, ["b1"]);
     assert_eq!(fs::read_dir(out.path()).unwrap().count(), 0); // looking writes nothing
 
-    let written = export(&bench.notes, path, text, &chosen, &some_papers()).unwrap();
+    let written = export(&bench.notes, path, text, &chosen, &some_papers(), &[]).unwrap();
     assert!(written[0].ends_with("My note.tex") && written.len() == 2);
     let tex = fs::read_to_string(&written[0]).unwrap();
     let picture = tex.split("keepaspectratio]{").nth(1).unwrap();
@@ -50,7 +145,7 @@ fn a_note_with_its_picture_and_papers() {
     assert_eq!(fs::read_to_string(&written[1]).unwrap(), "@misc{a1}");
     assert_eq!(bench.files(), before); // nor does exporting change a note
 
-    let again = preview(&bench.notes, path, text, &chosen, &some_papers()).unwrap();
+    let again = preview(&bench.notes, path, text, &chosen, &some_papers(), &[]).unwrap();
     assert!(again.files.iter().all(|f| f.replaces));
 }
 
@@ -58,7 +153,7 @@ fn a_note_with_its_picture_and_papers() {
 fn never_over_a_note() {
     let bench = Bench::new(&[("A.md", "mine"), ("B.md", "other")]);
     let chosen = choices(bench.root(), "B", ExportFormat::Markdown);
-    let e = export(&bench.notes, "A.md", "text", &chosen, &some_papers()).unwrap_err();
+    let e = export(&bench.notes, "A.md", "text", &chosen, &some_papers(), &[]).unwrap_err();
     assert!(e.message().contains("B.md"), "{e}");
     assert_eq!(bench.read("B.md"), "other");
 }

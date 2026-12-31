@@ -66,7 +66,7 @@ export function IdeaFacts({
   const [paper] = useIdeaSubmissions(idea.id)
   // Once it is sent, where it is says more than where it was to go.
   const isSent = paper !== undefined && isPastDeadlines(idea.status)
-  const canAddSteps = !stepsOpen && !hasOwnSteps(steps)
+  const canAddSteps = !stepsOpen && !hasOwnSteps(steps, t)
   const fact = (detail: Detail) => ({
     // Again from the start each time it is asked for.
     key: `${detail} ${asked === detail}`,
@@ -87,7 +87,7 @@ export function IdeaFacts({
       <PaperFact idea={idea} />
       <ProjectFact key={projectKey} {...project} />
       <TagsFact key={tagsKey} {...tags} />
-      {(stepsOpen || hasOwnSteps(steps)) && (
+      {(stepsOpen || hasOwnSteps(steps, t)) && (
         <button
           type="button"
           aria-expanded={stepsOpen}

@@ -37,10 +37,11 @@ export function PaletteRow({ row, onRun }: { row: Row; onRun: () => void }) {
       className={cn(CHOSEN, 'gap-3 py-1.5')}
     >
       {row.icon && <row.icon />}
-      <span className="flex min-w-0 flex-1 items-baseline gap-4">
+      {/* In a narrow window what does not fit beside the name goes below it. */}
+      <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-4 max-[900px]:flex-wrap">
         <span className="min-w-0 truncate">{row.title}</span>
         {row.byline && (
-          <span className="ms-auto max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground min-[900px]:max-w-2/5 min-[900px]:shrink-0">
             {row.byline}
           </span>
         )}

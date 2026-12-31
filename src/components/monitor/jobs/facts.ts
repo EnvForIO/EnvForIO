@@ -21,6 +21,7 @@ import type {
 } from '@/lib/tauri-bindings'
 import { share } from '../format'
 import { targetId } from '../machine'
+import { inRow } from '@/i18n/words'
 
 const QUIET_MS = 10_000
 const IDLE_USE = 5 // percent
@@ -151,7 +152,7 @@ export function myJobs(cards: Card[]): Job[] {
         id,
         target,
         pids: [pid],
-        name: process.name || `${process.user}, PID ${process.pid}`,
+        name: process.name || inRow(process.user, `PID ${process.pid}`),
         gpus: [],
         memoryUsed: 0,
         memoryTotal: 0,

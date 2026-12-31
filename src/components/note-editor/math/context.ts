@@ -1,7 +1,8 @@
 /** Where the cursor stands: in a formula, in code, or in plain text. */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
+
+import { treeAt } from '../markdown/reading'
 
 export interface Formula {
   /** The formula with its dollars. */
@@ -29,12 +30,14 @@ export function formulaOf(node: SyntaxNode): Formula | null {
   }
 }
 
+/** Undefined when the parser had no time to come there. */
 function ancestor(
   state: EditorState,
   pos: number,
   names: string[]
-): SyntaxNode | null {
-  const tree = ensureSyntaxTree(state, pos, 50) ?? syntaxTree(state)
+): SyntaxNode | null | undefined {
+  const tree = treeAt(state, pos)
+  if (!tree) return undefined
   for (const side of [-1, 1] as const) {
     let node: SyntaxNode | null = tree.resolveInner(pos, side)
     while (node && !names.includes(node.name)) node = node.parent
@@ -50,6 +53,8 @@ export function formulaAt(state: EditorState, pos: number): Formula | null {
   return formula && pos >= formula.start && pos <= formula.end ? formula : null
 }
 
+/** Also true while nobody knows: who asks would change or offer something,
+ *  and text in code stays as it is typed. */
 export function inCode(state: EditorState, pos: number): boolean {
   const code = ['InlineCode', 'FencedCode', 'CodeBlock']
   return ancestor(state, pos, code) !== null

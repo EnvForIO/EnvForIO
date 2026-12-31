@@ -39,6 +39,7 @@ import {
 import { LAST, momentOf } from './due'
 import { useNote } from './list/use-note'
 import { dayInText, notedText, statusText, venueDay } from './words'
+import { gap } from '@/i18n/words'
 
 /** The two that a revision usually is are answers of their own; what else it
  *  can be called stands under "Decision". */
@@ -164,7 +165,7 @@ export function NoteStep({
 
   const toDates = onShowDates && (
     <>
-      {' '}
+      {gap()}
       <button
         type="button"
         onClick={onShowDates}

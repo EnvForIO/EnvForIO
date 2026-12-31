@@ -13,15 +13,16 @@ import {
   deleteMarkupBackward,
   insertNewlineContinueMarkupCommand,
 } from '@codemirror/lang-markdown'
-import { syntaxTree } from '@codemirror/language'
 import type { ChangeSpec, EditorState } from '@codemirror/state'
 import type { EditorView, KeyBinding } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { treeAround } from './reading'
 
 function enclosing(state: EditorState, name: string): SyntaxNode | null {
   // From the end of the line: the start of a nested item is only spaces.
   const { to } = state.doc.lineAt(state.selection.main.head)
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(to, -1)
+  // All of the list, or the end of an item would stay behind.
+  let node = treeAround(state, to)?.resolveInner(to, -1) ?? null
   while (node && node.name !== name) node = node.parent
   return node
 }
@@ -93,13 +94,19 @@ function endList(view: EditorView): boolean {
   return true
 }
 
+const goOn = insertNewlineContinueMarkupCommand({ nonTightLists: false })
+
 export const listKeys: KeyBinding[] = [
   { key: 'Tab', run: indent, shift: outdent },
   { key: 'Enter', run: endList },
   {
     key: 'Enter',
     // Otherwise a second Enter spreads a nested list out before it ends it.
-    run: insertNewlineContinueMarkupCommand({ nonTightLists: false }),
+    // It also numbers what follows: a list of which the end is not known has
+    // an ordinary line break.
+    run: view =>
+      treeAround(view.state, view.state.selection.main.head) !== null &&
+      goOn(view),
   },
   { key: 'Backspace', run: deleteMarkupBackward },
 ]

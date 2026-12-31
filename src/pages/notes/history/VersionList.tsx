@@ -10,7 +10,9 @@ const BY = {
   First: null,
   EnvForIO: null,
   OtherProgram: 'noteHistory.byOther',
+  Both: 'noteHistory.byBoth',
   WhileClosed: 'noteHistory.whileClosed',
+  WhileOff: 'noteHistory.whileOff',
   BeforeRestore: 'noteHistory.beforeRestore',
 } as const
 

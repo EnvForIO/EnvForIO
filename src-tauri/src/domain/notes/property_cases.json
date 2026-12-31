@@ -1,0 +1,117 @@
+[
+  {
+    "text": "---\nstatus: draft\nseeds: 5\nratio: 0.25\ndone: false\non: 2026-12-31\nempty:\n---\nText",
+    "read": [
+      ["status", "text", "draft"],
+      ["seeds", "number", "5"],
+      ["ratio", "number", "0.25"],
+      ["done", "checkbox", "false"],
+      ["on", "date", "2026-12-31"],
+      ["empty", "empty", ""]
+    ]
+  },
+  {
+    "text": "---\n# mine\nstatus:   draft   # not yet\n\nother: a # b\nnone: # c\n---\nText",
+    "read": [
+      ["status", "text", "draft"],
+      ["other", "text", "a"],
+      ["none", "empty", ""]
+    ]
+  },
+  {
+    "text": "---\na: \"x: \\\"y\\\" \\\\ z \\u00e9\"\nb: 'it''s'\nc: \"\"\nd: ''\ne: it's\n---\nText",
+    "read": [
+      ["a", "text", "x: \"y\" \\ z é"],
+      ["b", "text", "it's"],
+      ["c", "text", ""],
+      ["d", "text", ""],
+      ["e", "text", "it's"]
+    ]
+  },
+  {
+    "text": "---\nup: \"[[Note]]\"\nrun: '[[run:a-1|Seed 3]]'\n---\nText",
+    "read": [
+      ["up", "text", "[[Note]]"],
+      ["run", "text", "[[run:a-1|Seed 3]]"]
+    ]
+  },
+  {
+    "text": "---\ntags: [a, \"b c\", 'd']\nempty: []\nall:\n  - x\n  - \"[[y]]\"\n  # why\n  - z # end\nflat:\n- 1\n- true\nlast: [a, b,]\n---\nText",
+    "read": [
+      ["tags", "list", ["a", "b c", "d"]],
+      ["empty", "list", []],
+      ["all", "list", ["x", "[[y]]", "z"]],
+      ["flat", "list", ["1", "true"]],
+      ["last", "list", ["a", "b"]]
+    ]
+  },
+  {
+    "text": "---\nurl: https://a.b/c#d\nname: a, b\n\"quoted key\": v\n键: 值\ntwo words : v\n---\nText",
+    "read": [
+      ["url", "text", "https://a.b/c#d"],
+      ["name", "text", "a, b"],
+      ["quoted key", "text", "v"],
+      ["键", "text", "值"],
+      ["two words", "text", "v"]
+    ]
+  },
+  {
+    "text": "---\nmap:\n  a: 1\nflow: {a: 1}\nlong: |\n  one\n  # two\nfold: >-\n  x\nup: [[Note]]\nplain: one\n  two\nlines: [a,\n  b]\nok: yes it is\n---\nText",
+    "read": [
+      ["map", "source", ""],
+      ["flow", "source", ""],
+      ["long", "source", ""],
+      ["fold", "source", ""],
+      ["up", "source", ""],
+      ["plain", "source", ""],
+      ["lines", "source", ""],
+      ["ok", "text", "yes it is"]
+    ]
+  },
+  {
+    "text": "---\na: ~\nb: null\nc: Yes\nd: 007\ne: 1e3\nf: .5\ng: 0x1F\nh: 1_000\ni: True\nj: 2026-02-30\nk: \"2026-12-31\"\nl: 2026-W53\nm: 2026-12-31T10:00\n---\nText",
+    "read": [
+      ["a", "empty", ""],
+      ["b", "empty", ""],
+      ["c", "text", "Yes"],
+      ["d", "source", ""],
+      ["e", "source", ""],
+      ["f", "source", ""],
+      ["g", "source", ""],
+      ["h", "source", ""],
+      ["i", "checkbox", "true"],
+      ["j", "text", "2026-02-30"],
+      ["k", "date", "2026-12-31"],
+      ["l", "text", "2026-W53"],
+      ["m", "text", "2026-12-31T10:00"]
+    ]
+  },
+  {
+    "text": "---\na: &x 1\nc: !!str v\nd: *x\n---\nText",
+    "read": [
+      ["a", "source", ""],
+      ["c", "source", ""],
+      ["d", "source", ""]
+    ]
+  },
+  {
+    "text": "---\na: x:y\nc: a#b\nd: -x\ng: a?x\nh: '-'\nj: a \"b\" c\n---\nText",
+    "read": [
+      ["a", "text", "x:y"],
+      ["c", "text", "a#b"],
+      ["d", "text", "-x"],
+      ["g", "text", "a?x"],
+      ["h", "text", "-"],
+      ["j", "text", "a \"b\" c"]
+    ]
+  },
+  {
+    "text": "---\nminus: -3\nplus: 1.50\ntext: 3 seeds\nsame: '3'\n---\nText",
+    "read": [
+      ["minus", "number", "-3"],
+      ["plus", "number", "1.50"],
+      ["text", "text", "3 seeds"],
+      ["same", "text", "3"]
+    ]
+  }
+]

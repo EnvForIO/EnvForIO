@@ -88,13 +88,17 @@ export const fullDay = (d: Date): string =>
     }),
   })
 
-/** 'Dec 27 to Jan 3'; a year both have is written once, at the end. */
+/** Where the year of a date stands: "2026年12月27日". */
+export const isYearFirst = (): boolean => /^(zh|ja)/.test(i18n.language)
+
+/** 'Dec 27 to Jan 3'; a year both have is written once, at the end, or at the
+ *  start where it stands first: '2025年3月1日至3月7日'. */
 export function dayRange(from: Date, to: Date, today: Date): string {
   const withYear = isFar(from, today) || isFar(to, today)
   const isOneYear = from.getFullYear() === to.getFullYear()
   return i18n.t('date.range', {
-    from: monthDay(from, withYear && !isOneYear),
-    to: monthDay(to, withYear),
+    from: monthDay(from, withYear && (!isOneYear || isYearFirst())),
+    to: monthDay(to, withYear && !(isOneYear && isYearFirst())),
   })
 }
 

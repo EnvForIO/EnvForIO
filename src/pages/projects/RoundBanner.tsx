@@ -63,7 +63,7 @@ export function RoundBanner({
               className="font-semibold tabular-nums"
               style={{ color: URGENCY_COLOR[urgency(paperAt - now)] }}
             >
-              {countdown(paperAt - now)} {t('conferences.left')}
+              {t('conferences.left', { time: countdown(paperAt - now) })}
             </span>
           )}
           <dl

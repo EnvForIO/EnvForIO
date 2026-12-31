@@ -7,7 +7,7 @@
 //! - `needs.rs`    packages and fonts
 //! - `writer.rs`   goes through the note; `blocks.rs` paragraphs, headings,
 //!   lists and code
-//! - `footnotes.rs`, `pictures.rs`
+//! - `footnotes.rs`, `pictures.rs`, `diagrams.rs`
 //! - `inline.rs`   what is within a line; `citing.rs` citations in it
 //! - `table.rs`    tables
 //! - `document.rs` what is around the text
@@ -19,6 +19,7 @@
 mod acting;
 mod blocks;
 mod citing;
+mod diagrams;
 mod document;
 mod footnotes;
 mod inline;
@@ -29,6 +30,9 @@ mod signs;
 mod table;
 mod writer;
 
+use std::cell::RefCell;
+
+pub use self::diagrams::Diagram;
 use super::differences::{Difference, DifferenceKind, Differences};
 use super::papers::Papers;
 use super::source::Source;
@@ -55,6 +59,8 @@ pub struct Asked<'a> {
     /// The key to write for a key of the note.
     pub papers: &'a Papers,
     pub picture: &'a dyn Fn(&str) -> Picture,
+    /// The drawing of a diagram with this source. None when there is none.
+    pub diagram: &'a dyn Fn(&str) -> Option<Diagram>,
 }
 
 #[derive(Debug)]
@@ -92,6 +98,27 @@ pub fn latex(note: &str, asked: &Asked) -> Latex {
     }
 }
 
+/// The sources of the diagrams that the LaTeX of `note` has, each once.
+pub fn diagrams(note: &str) -> Vec<String> {
+    let found = RefCell::new(Vec::new());
+    let asked = Asked {
+        name: "",
+        is_whole: false,
+        bib: None,
+        papers: &Papers::default(),
+        picture: &|_| Picture::Missing,
+        diagram: &|source| {
+            let mut found = found.borrow_mut();
+            if !found.iter().any(|known| known == source) {
+                found.push(source.to_string());
+            }
+            None
+        },
+    };
+    latex(note, &asked);
+    found.into_inner()
+}
+
 /// One line of Markdown, such as a title from the properties of a note.
 fn line(text: &str, needs: &mut Needs) -> String {
     let mut nothing = Differences::default(); // the text itself says it
@@ -102,6 +129,7 @@ fn line(text: &str, needs: &mut Needs) -> String {
         bib: None,
         papers: &Papers::default(),
         picture: &|_| Picture::Missing,
+        diagram: &|_| None,
     };
     let mut writer = Writer::new(&source, &asked, needs, &mut nothing);
     writer.one_line()

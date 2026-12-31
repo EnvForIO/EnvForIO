@@ -13,8 +13,9 @@ import { isolateHistory } from '@codemirror/commands'
 import { type EditorState, Transaction } from '@codemirror/state'
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import i18n from '@/i18n/config'
+import { sayNotRead, wholeTree } from '../markdown/reading'
 import { structure } from '../table/guard'
-import { allFootnotes, type Mark, wordsOf } from './find'
+import { allFootnotes, footnotesOf, type Mark, wordsOf } from './find'
 import { type Float, floatBeside } from './float'
 import { linesOf, placeForText } from './place'
 import { changeWords, merged, plain, readWords, spliceOf } from './words'
@@ -36,8 +37,10 @@ interface Writing {
   goesOn: boolean // with the step in the history that is the last now
 }
 
+const AGAIN = 100 // ms, when the parser had no time
+
 const textOf = (state: EditorState, key: string) =>
-  allFootnotes(state).texts.get(key)
+  (allFootnotes(state) ?? footnotesOf(state)).texts.get(key)
 
 /** Where "[^1]:" ends. */
 const headOf = ({ key, from }: Mark) => from + key.length + 4
@@ -46,6 +49,7 @@ const writer = ViewPlugin.fromClass(
   class {
     now: Writing | null = null
     private isOwn = false
+    private waiting: ReturnType<typeof setTimeout> | undefined
 
     constructor(readonly view: EditorView) {}
 
@@ -73,6 +77,7 @@ const writer = ViewPlugin.fromClass(
     open(key: string, anchor: () => DOMRect | null, isNew: boolean): void {
       this.close(false)
       const { view } = this
+      if (!wholeTree(view.state)) return sayNotRead()
       const label = document.createElement('label')
       const name = document.createElement('span')
       name.textContent = i18n.t('footnote.name', { label: key })
@@ -121,9 +126,16 @@ const writer = ViewPlugin.fromClass(
     }
 
     /** What was typed since goes into the note, as it is there now. */
-    private write(): void {
+    private write(isLast = false): void {
       const { now, view } = this
       if (!now) return
+      clearTimeout(this.waiting)
+      this.waiting = undefined
+      // By half a note the words could go into the middle of it.
+      if (!isLast && !wholeTree(view.state, AGAIN)) {
+        this.waiting = setTimeout(() => this.write(), AGAIN)
+        return
+      }
       const mine = plain(now.field.value)
       const there = textOf(view.state, now.key)
       const said = there ? readWords(view.state, there) : ''
@@ -139,7 +151,7 @@ const writer = ViewPlugin.fromClass(
       const text = textOf(state, now.key)
       const { made } = now
       if (!text) {
-        const { at, before, after } = placeForText(state)
+        const { at, before, after } = placeForText(state, wholeTree(state))
         const head = `${before}[^${now.key}]: `
         // Its further lines: as if "[^1]: " stood there without words.
         const lines = words.split('\n').map((line, i) => {
@@ -215,6 +227,10 @@ const writer = ViewPlugin.fromClass(
     }
 
     close(toEditor: boolean): void {
+      if (this.waiting !== undefined && this.view.dom.isConnected)
+        this.write(true) // no word is lost
+      clearTimeout(this.waiting)
+      this.waiting = undefined
       const { now } = this
       if (!now) return
       this.now = null // first: a field that goes loses the focus
@@ -242,7 +258,8 @@ export function askForWords(
 
 /** Deletes what these footnotes say, with their lines, in one step. */
 export function deleteTexts(view: EditorView, keys: readonly string[]): void {
-  const { texts } = allFootnotes(view.state)
+  const texts = allFootnotes(view.state)?.texts
+  if (!texts) return sayNotRead()
   const lines = keys.flatMap(key => {
     const text = texts.get(key)
     return text ? [linesOf(view.state, text)] : []

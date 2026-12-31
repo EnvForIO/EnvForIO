@@ -11,7 +11,7 @@ use crate::config::AppState;
 use crate::errors::{AppError, AppResult};
 use crate::service::citations::{self, Library};
 use crate::service::note_export::papers::{self, Papers};
-use crate::service::note_export::{self, choices, ExportChoices, ExportPreview};
+use crate::service::note_export::{self, choices, DrawnDiagram, ExportChoices, ExportPreview};
 use crate::service::notes::Notes;
 
 async fn waiting<T: Send + 'static>(
@@ -42,8 +42,15 @@ pub async fn start_note_export(app: AppHandle, path: String) -> AppResult<Export
     .await
 }
 
+/// The diagrams of a note that LaTeX wants as pictures: their sources.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_note_diagrams(app: AppHandle, text: String) -> Vec<String> {
+    waiting(app, move |_, _| note_export::diagrams(&text)).await
+}
+
 /// What exporting would write, and what will be different in it. `text` is
-/// what the editor has.
+/// what the editor has, `drawings` are of its diagrams, without the pictures.
 #[tauri::command]
 #[specta::specta]
 pub async fn preview_note_export(
@@ -51,11 +58,12 @@ pub async fn preview_note_export(
     path: String,
     text: String,
     choices: ExportChoices,
+    drawings: Vec<DrawnDiagram>,
 ) -> AppResult<ExportPreview> {
     waiting(app, move |app, notes| {
         // Before the notes are asked: never both at a time.
         let papers = papers_of(app, &papers::keys(&text))?;
-        note_export::preview(notes, &path, &text, &choices, &papers)
+        note_export::preview(notes, &path, &text, &choices, &papers, &drawings)
     })
     .await
 }
@@ -68,11 +76,12 @@ pub async fn export_note(
     path: String,
     text: String,
     choices: ExportChoices,
+    drawings: Vec<DrawnDiagram>,
 ) -> AppResult<Vec<String>> {
     waiting(app, move |app, notes| {
         let keys = papers::keys(&text);
         let papers = papers_of(app, &keys)?;
-        let written = note_export::export(notes, &path, &text, &choices, &papers)?;
+        let written = note_export::export(notes, &path, &text, &choices, &papers, &drawings)?;
         let file = notes.full_path(&path)?;
         let state = app.state::<AppState>();
         let db = state.db();

@@ -243,12 +243,22 @@ pub(super) struct Areas {
 
 impl Areas {
     pub fn of(text: &str) -> Self {
+        Self::with(text, Options::ENABLE_YAML_STYLE_METADATA_BLOCKS)
+    }
+
+    /// Of a text without its properties. The parser would take what is between
+    /// any two rules for some.
+    pub fn below_top(text: &str) -> Self {
+        Self::with(text, Options::empty())
+    }
+
+    fn with(text: &str, more: Options) -> Self {
         let options = Options::ENABLE_TABLES
             | Options::ENABLE_FOOTNOTES
             | Options::ENABLE_STRIKETHROUGH
             | Options::ENABLE_TASKLISTS
             | Options::ENABLE_MATH
-            | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
+            | more;
         let parser = Parser::new_ext(text, options);
         let mut areas = Self::default();
         let definitions = parser.reference_definitions().iter();

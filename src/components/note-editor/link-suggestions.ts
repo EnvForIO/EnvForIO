@@ -15,6 +15,7 @@ import { suggestFootnotes } from './footnotes/suggest'
 import { offersNotes, type Suggested } from './headings/suggest'
 import { host, type LinkSuggestion } from './host'
 import { formulaAt, inCode } from './math/context'
+import { suggestTags } from './tags/suggest'
 
 const KIND = {
   note: 'noteEditor.kindNote',
@@ -92,7 +93,7 @@ function stepIn({ depth }: Suggested): Node | null {
 }
 
 export const linkSuggestions = autocompletion({
-  override: [suggest, suggestFootnotes, suggestFields],
+  override: [suggest, suggestFootnotes, suggestFields, suggestTags],
   icons: false,
   activateOnTypingDelay: 0,
   addToOptions: [

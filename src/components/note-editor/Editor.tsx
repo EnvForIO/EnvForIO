@@ -26,6 +26,7 @@ import { TableTools } from './table/TableTools'
 import { dayBegan, writeTypedDays } from './todos'
 import { DayMenu } from './todos/DayMenu'
 import { keepCursorInPlace } from './preview/steady'
+import { PropertyRows } from './properties/PropertyRows'
 import { widthKeeper } from './preview/width'
 import { wordsOf } from './words/watch'
 import './note-editor.css'
@@ -148,6 +149,7 @@ export default function Editor(props: NoteEditorProps) {
           <div ref={box} className="note-editor h-full" />
         </NoteMenu>
       </CitePreview>
+      {drawn && <PropertyRows view={drawn} />}
       {drawn && <TableTools view={drawn} />}
       {drawn && <SelectTools view={drawn} />}
       {drawn && <DayMenu view={drawn} />}

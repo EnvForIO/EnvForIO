@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, expect, it } from 'vitest'
 import type { PagePart } from '@/lib/tauri-bindings'
 import { MarkedNote } from './NoteEditor'
+import './test-parser'
 
 // Loading CodeMirror can take longer than a query waits.
 beforeAll(async () => {

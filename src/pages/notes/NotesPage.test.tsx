@@ -266,6 +266,7 @@ async function openHistory() {
       now: {} as never,
       sameAsNow: null,
       problem: null,
+      isOn: true,
     })
   )
   useUIStore.getState().setNotePath('a/x.md')

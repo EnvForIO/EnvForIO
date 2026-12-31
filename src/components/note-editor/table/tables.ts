@@ -3,7 +3,11 @@
  * the one truth: this is only read from the syntax tree, and made anew with
  * every change of it.
  */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import {
+  ensureSyntaxTree,
+  syntaxTree,
+  syntaxTreeAvailable,
+} from '@codemirror/language'
 import {
   type ChangeDesc,
   type EditorState,
@@ -48,22 +52,33 @@ export function startOfRow(
   return signs.exec(text)?.[0].length ?? 0
 }
 
+type Around = Pick<Table, 'indent' | 'level' | 'quoted' | 'mark'>
+
 function read(doc: Text, node: SyntaxNode): Table {
   const line = doc.lineAt(node.from)
-  const last = doc.lineAt(node.to)
   let level = 0
   let quoted = false
   for (let up = node.parent; up; up = up.parent) {
     if (up.name === 'Blockquote') quoted = true
     if (up.name === 'Blockquote' || up.name === 'ListItem') level++
   }
-  const first = line.number
   const indent = node.from - line.from
-  const at = { first, indent, quoted }
+  const mark = line.text.slice(0, indent).replace(/[\s>]/g, '')
+  const around = { indent, level, quoted, mark }
+  return measured(doc, line.number, doc.lineAt(node.to).number, around)
+}
 
+/** The table in these lines, as their text has it now. */
+function measured(
+  doc: Text,
+  first: number,
+  last: number,
+  around: Around
+): Table {
+  const at = { first, ...around }
   let align: Align[] = []
   let columns = 0
-  const lines = doc.iterLines(first, last.number + 1)
+  const lines = doc.iterLines(first, last + 1)
   for (let n = first; !lines.next().done; n++) {
     const text = lines.value
     const start = startOfRow(at, n, text)
@@ -72,13 +87,11 @@ function read(doc: Text, node: SyntaxNode): Table {
   }
   return {
     ...at,
-    from: line.from,
-    to: last.to,
-    last: last.number,
+    from: doc.line(first).from,
+    to: doc.line(last).to,
+    last,
     align,
     columns,
-    level,
-    mark: line.text.slice(0, indent).replace(/[\s>]/g, ''),
     source: false,
   }
 }
@@ -128,6 +141,23 @@ function withSource(
   return list.map(table => ({ ...table, source: isSource(table) }))
 }
 
+/** A table that was there before a change, in a part of the note that nobody
+ *  has read since: for the one who types in it it is still one. */
+function followed(
+  doc: Text,
+  changes: ChangeDesc,
+  { from, to, ...before }: Table
+): Table[] {
+  const first = doc.lineAt(changes.mapPos(from, -1)).number
+  const end = doc.lineAt(changes.mapPos(to, 1)).number
+  // It ends at the first empty line, one from a new paragraph for example.
+  let last = first
+  while (last < end && /[^\s>]/.test(doc.line(last + 1).text)) last++
+  if (last === first) return []
+  const table = measured(doc, first, last, before)
+  return table.align.length > 0 ? [table] : []
+}
+
 /**
  * On a busy computer the parser gives up after a moment and goes on later.
  * The tables there were must not turn into Markdown for that moment, under
@@ -156,7 +186,17 @@ const field = StateField.define<Tables>({
     const tree = tr.docChanged
       ? parsedAsBefore(tr.state, tr.changes, list)
       : syntaxTree(tr.state)
-    if (tr.docChanged || tree !== value.tree) list = findTables(tr.state, tree)
+    if (tr.docChanged || tree !== value.tree) {
+      list = findTables(tr.state, tree)
+      const { doc } = tr.state
+      if (value.list.length > 0 && !syntaxTreeAvailable(tr.state, doc.length))
+        list = [
+          ...list,
+          ...value.list
+            .filter(t => tr.changes.mapPos(t.from, -1) >= tree.length)
+            .flatMap(table => followed(doc, tr.changes, table)),
+        ]
+    }
     for (const effect of tr.effects) {
       if (!effect.is(showSource)) continue
       const { pos, on } = effect.value

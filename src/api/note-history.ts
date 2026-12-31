@@ -133,6 +133,12 @@ function useChange<T, R>(run: (given: T) => Promise<R>) {
   })
 }
 
+/** Whether versions are made from now on. */
+export const useTurnVersions = () =>
+  useChange(async (on: boolean) =>
+    unwrapResult(await commands.turnNoteHistory(on))
+  )
+
 export const useDeleteVersions = () =>
   useChange(async () => unwrapResult(await commands.deleteNoteHistory()))
 

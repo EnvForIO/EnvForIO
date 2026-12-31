@@ -277,8 +277,9 @@ export const useAddIdeaStep = () =>
 
 /** The checklist offered to an idea that has none. */
 export const useAddUsualSteps = () =>
-  useIdeaMutation(async (ideaId: number) =>
-    unwrapResult(await commands.addUsualIdeaSteps(ideaId))
+  useIdeaMutation(
+    async ({ ideaId, titles }: { ideaId: number; titles: string[] }) =>
+      unwrapResult(await commands.addUsualIdeaSteps(ideaId, titles))
   )
 
 export const useSetIdeaStepDone = () =>

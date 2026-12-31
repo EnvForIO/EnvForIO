@@ -10,6 +10,7 @@ mod links;
 mod random;
 mod several;
 mod speed;
+mod tagged;
 mod todo_line;
 mod unaware;
 

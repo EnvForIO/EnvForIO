@@ -2,9 +2,11 @@
 import { act } from 'react'
 import { EditorView } from '@codemirror/view'
 import { screen } from '@testing-library/react'
+import '@/components/note-editor/test-parser'
 
 export async function findNoteEditor(): Promise<EditorView> {
-  await import('@/components/note-editor/Editor') // can take longer than a query waits
+  // Can take longer than a query waits; and drawn by the time it asks.
+  await act(async () => void (await import('@/components/note-editor/Editor')))
   const text = await screen.findByRole('textbox', { name: 'Note' })
   const view = EditorView.findFromDOM(text)
   if (!view) throw new Error('No editor there')

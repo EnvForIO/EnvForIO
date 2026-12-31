@@ -97,6 +97,13 @@ export function takeHanDay(title: string, today: string): HanDay | null {
   )
 }
 
+/** Whether it ends with a day until when, as "論文を読む 金曜まで" does: the
+ *  "まで" is the day's and does not bind what comes after it. */
+export const endsWithDue = (title: string, today: string): boolean => {
+  const han = takeHanDay(title, today)
+  return han !== null && han.isDue && title.endsWith(han.day)
+}
+
 /** Like the match of ESTIMATE in `read-title.ts`: the rest and the estimate. */
 export function hanEstimateAtEnd(
   title: string

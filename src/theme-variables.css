@@ -17,10 +17,11 @@
   /* Windows 11's own faces. Titles take the cut that is drawn for large
      sizes. What they lack, Chinese and Japanese, comes from --han. */
   --font-sans:
-    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
+    var(--marks), 'Segoe UI Variable Text', 'Segoe UI', -apple-system,
+    var(--han), sans-serif;
   --font-title:
-    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
-    sans-serif;
+    var(--marks), 'Segoe UI Variable Display', 'Segoe UI', -apple-system,
+    var(--han), sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
   --color-frame: var(--frame);
   --color-selected: var(--selected);
@@ -126,6 +127,14 @@
 /* The same sign is drawn differently in China, Taiwan and Japan, so the faces
    go by the language of the interface (`lang`, set in i18n/config.ts). */
 :root {
+  --marks: 'Segoe UI Variable Text'; /* what quotation marks are drawn with */
+  /* The app's faces without the marks of Chinese, for the text of notes: that
+     may be in any language. */
+  --note-sans:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, var(--han), sans-serif;
+  --note-display:
+    'Segoe UI Variable Display', 'Segoe UI', -apple-system, var(--han),
+    sans-serif;
   --han:
     'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC';
   --han-serif: SimSun, 'Noto Serif CJK SC'; /* for mini mode's cards */
@@ -135,7 +144,45 @@
     'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC',
     var(--han);
 }
+/* “ and ” are as wide as a sign in Chinese, but Segoe UI has them too and
+   draws narrow ones, and so do YaHei UI and JhengHei UI, which take their
+   Latin from it: only the faces without "UI" have the wide ones. ‘ and ’ stay
+   with Segoe: "Alzheimer’s". */
+@font-face {
+  font-family: 'Marks zh-Hans';
+  src: local('Microsoft YaHei'), local('PingFang SC');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hans';
+  font-weight: 600 700;
+  src: local('Microsoft YaHei Bold'), local('PingFang SC Semibold');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hant';
+  src: local('Microsoft JhengHei'), local('PingFang TC');
+  unicode-range: U+201C-201D;
+}
+@font-face {
+  font-family: 'Marks zh-Hant';
+  font-weight: 600 700;
+  src: local('Microsoft JhengHei Bold'), local('PingFang TC Semibold');
+  unicode-range: U+201C-201D;
+}
+:root:lang(zh-Hans) {
+  --marks: 'Marks zh-Hans';
+}
+/* A little room between Chinese or Japanese and Latin words or numbers, as in
+   print. Not in an editor: there what is typed is what is seen. */
+:root:is(:lang(zh), :lang(ja)) {
+  text-autospace: normal;
+}
+:is(.cm-editor, textarea, input) {
+  text-autospace: no-autospace;
+}
 :root:lang(zh-Hant) {
+  --marks: 'Marks zh-Hant';
   --han:
     'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC',
     'Noto Sans CJK TC', 'Microsoft YaHei UI';

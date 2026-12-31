@@ -7,6 +7,7 @@ import { EditorView, runScopeHandlers } from '@codemirror/view'
 import { afterEach } from 'vitest'
 import type { NoteEditorProps } from './host'
 import { createState } from './setup'
+import './test-parser'
 
 // jsdom does no layout, and CodeMirror measures its text.
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList

@@ -7,10 +7,10 @@
  * The same rules as `domain/notes/headings.rs`; both are tested with
  * `heading_cases.json`.
  */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { Tree } from '@lezer/common'
 import type { Heading } from '@/lib/tauri-bindings'
+import { wholeTree } from '../markdown/reading'
 
 export interface HeadingAt extends Heading {
   /** From the first `#` to the end of the line. */
@@ -51,11 +51,11 @@ export function headingsIn(text: string, tree: Tree): HeadingAt[] {
   return found
 }
 
-/** Not for every key: it reads the whole note. */
+/** Not for every key: it reads the whole note. None when there was no time for
+ *  all of them: a link could be meant for another one. */
 export function headingsOf(state: EditorState): HeadingAt[] {
-  const { doc } = state
-  const tree = ensureSyntaxTree(state, doc.length, PATIENCE)
-  return headingsIn(doc.toString(), tree ?? syntaxTree(state))
+  const tree = wholeTree(state, PATIENCE)
+  return tree ? headingsIn(state.doc.toString(), tree) : []
 }
 
 // ---------------------------------------------------------------------------

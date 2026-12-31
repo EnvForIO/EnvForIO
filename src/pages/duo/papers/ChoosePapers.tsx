@@ -15,6 +15,7 @@ import { LINK, linesOf } from './lines'
 import { Dots } from './PaperItem'
 import { useCardPapers } from './papers-store'
 import { MOST, moved } from './pick'
+import { inRow } from '@/i18n/words'
 
 export function ChoosePapers({
   papers,
@@ -198,7 +199,7 @@ function Choice({
       >
         <Checkbox
           data-control={`tick ${s.id}`}
-          aria-label={`${first}, ${second}`}
+          aria-label={inRow(first, second)}
           autoFocus={autoFocus}
           checked={isOn}
           disabled={isOff}

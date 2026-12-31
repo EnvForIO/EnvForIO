@@ -20,6 +20,7 @@ import { tip } from '@/lib/tip'
 import { RemoveButton } from './Part'
 import { Dot, Row } from './Row'
 import { RunEdit } from './RunEdit'
+import { inRow, inSentences } from '@/i18n/words'
 
 export function ResultRow({ run }: { run: JobRecord }) {
   const { t } = useTranslation()
@@ -46,7 +47,7 @@ export function ResultRow({ run }: { run: JobRecord }) {
       onClick={() => void disconnect().catch(() => undefined)}
     />
   )
-  const when = `${shortDate(run.date, today)}, ${ranText(run, t)}`
+  const when = inRow(shortDate(run.date, today), ranText(run, t))
   const dot = outcome && OUTCOME_COLOR[outcome]
 
   if (isOpen)
@@ -70,7 +71,7 @@ export function ResultRow({ run }: { run: JobRecord }) {
         <>
           {result !== '' || word ? (
             <span className="line-clamp-2 break-words">
-              {[word, result !== '' && title].filter(Boolean).join('. ')}
+              {inSentences(word, result !== '' && title)}
             </span>
           ) : (
             <span className="text-primary">{t('monitor.runs.ask')}</span>

@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner'
 import type { ParseKeys } from 'i18next'
 import i18n from '@/i18n/config'
+import { isReadyToChange } from '../markdown/reading'
 import { insertTable, offerUndo, valuesOf, wholeTable } from './clipboard'
 import { cursorPlace } from './cursor'
 import {
@@ -207,7 +208,7 @@ export function tableActions(view: EditorView, at: PlaceInTable): Action[] {
 
 /** An empty table of three by three at the cursor. */
 export function addTable(view: EditorView): void {
-  if (cursorPlace(view.state)) return
+  if (!isReadyToChange(view) || cursorPlace(view.state)) return
   insertTable(view, [
     ['', '', ''],
     ['', '', ''],

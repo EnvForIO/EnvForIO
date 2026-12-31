@@ -17,6 +17,7 @@ import { setApart } from './change'
 import { CHOOSE, type Choosing } from './references'
 import { citeAround, citesOf } from './state'
 import { isEquation, runsOn } from './syntax'
+import { gap } from '@/i18n/words'
 
 const OPEN_AFTER = 350 // ms
 
@@ -143,7 +144,8 @@ function Apart({
   if (at === null) return null
   return (
     <p className="mt-2 text-xs text-muted-foreground">
-      {t('cite.runsOn')}{' '}
+      {t('cite.runsOn')}
+      {gap()}
       <button
         type="button"
         className="note-choose"

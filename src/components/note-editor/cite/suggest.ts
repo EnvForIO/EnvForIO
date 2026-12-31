@@ -209,7 +209,10 @@ function box(name: string, ...content: (string | Node)[]): HTMLElement {
 function row(offer: Offer, query: string): HTMLElement[] {
   if (offer.type === 'equation')
     return [
-      box('note-cite-title', `Equation (${offer.number})`),
+      box(
+        'note-cite-title',
+        i18n.t('cite.asEquation', { number: offer.number })
+      ),
       box('note-cite-key', offer.key),
     ]
   const { paper } = offer

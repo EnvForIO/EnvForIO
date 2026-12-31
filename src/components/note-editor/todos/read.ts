@@ -5,8 +5,8 @@
  * words ("fri", "周五前") is only offered, read as the one of a task is
  * (`read-title.ts`): next week the same word is another day.
  */
-import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Line } from '@codemirror/state'
+import { treeAt } from '../markdown/reading'
 import { readTitle } from '@/pages/tasks/read-title'
 
 const LINE = /^([\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)+\[([ xX])\]\s+)(.*)$/
@@ -41,13 +41,13 @@ export function todoIn(text: string): TodoLine | null {
   return { isDone: sign !== ' ', from, to: from + words.length, words }
 }
 
-/** The same, unless it stands in code or in a comment. */
+/** The same, unless it stands in code or in a comment, or nobody knows yet. */
 export function todoOn(state: EditorState, line: Line): TodoLine | null {
   const todo = todoIn(line.text)
   if (!todo) return null
   const at = line.from + line.text.indexOf('[') + 1
-  const node = syntaxTree(state).resolveInner(at, 1)
-  return node.name === 'TaskMarker' ? todo : null
+  const node = treeAt(state, line.to)?.resolveInner(at, 1)
+  return node?.name === 'TaskMarker' ? todo : null
 }
 
 function isDay(year: number, month: number, day: number): boolean {

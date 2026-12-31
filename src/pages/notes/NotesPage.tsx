@@ -35,6 +35,7 @@ import { ExportDialog } from './export'
 import { NoteHistory } from './history'
 import { NoteSearchField } from './NoteSearchField'
 import { NoteSearchResults } from './NoteSearchResults'
+import { NoteTagList } from './NoteTagList'
 import { NoteTree } from './NoteTree'
 import { NotesNotices } from './NotesNotices'
 import { NotesWelcome } from './NotesWelcome'
@@ -205,6 +206,16 @@ function Workspace({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [isOver, setListOpen])
 
+  // A tag was clicked in a note.
+  useEffect(
+    () =>
+      useNotesStore.subscribe((now, last) => {
+        if (now.searchShown !== last.searchShown)
+          setListOpen({ isOpen: true, isOver })
+      }),
+    [isOver, setListOpen]
+  )
+
   const listLabel = t(list.isOpen ? 'notes.list.hide' : 'notes.list.show')
   const showsColumn = list.isOpen && !isOver
   return (
@@ -268,6 +279,8 @@ function Workspace({
         />
         {search.trim() === '' ? (
           <NoteTree actions={actions} />
+        ) : search.trim() === '#' ? (
+          <NoteTagList onPick={name => setSearch(`#${name}`)} />
         ) : (
           <NoteSearchResults search={search} isReading={isReading} />
         )}

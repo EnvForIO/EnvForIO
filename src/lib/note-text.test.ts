@@ -19,7 +19,7 @@ afterEach(() => {
 
 it('is what a note always looked like until something is chosen', () => {
   expect(tokensOf(NORMAL)).toMatchObject({
-    '--note-font': 'var(--font-sans)',
+    '--note-font': 'var(--note-sans)',
     '--note-size': '1.0625rem',
     '--note-line-height': '1.8125rem',
     '--note-h1': '1.5rem',
@@ -50,7 +50,7 @@ it('stands a face with Chinese and Japanese behind each font', () => {
   expect(familyOf('Georgia')).toBe("'Georgia', var(--han-reading), serif")
   expect(familyOf('Calibri')).toContain('var(--han)')
   expect(familyOf('Cascadia Code')).toContain('var(--han)')
-  expect(familyOf('Not a font')).toBe('var(--font-sans)')
+  expect(familyOf('Not a font')).toBe('var(--note-sans)')
 })
 
 it('is there at the next start, and follows another window', () => {

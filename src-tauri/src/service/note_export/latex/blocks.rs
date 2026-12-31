@@ -4,10 +4,10 @@ use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Tag};
 
+use super::diagrams::is_diagram;
 use super::needs::Package;
 use super::signs;
 use super::writer::Writer;
-use crate::service::note_export::differences::DifferenceKind;
 use crate::service::note_export::tex;
 
 /// LaTeX stops at a fifth list in a list, and at a seventh of all kinds.
@@ -147,8 +147,10 @@ impl Writer<'_> {
             signs::see(&code, self.needs);
             return code.trim().to_string();
         }
-        if name.starts_with("mermaid") {
-            self.tell(DifferenceKind::Diagrams, "", range);
+        if is_diagram(name) {
+            if let Some(picture) = self.diagram(code.trim_end_matches('\n'), range) {
+                return picture;
+            }
         }
         let code = signs::verbatim(code.trim_end_matches('\n'), self.needs);
         if !self.in_footnote && !code.contains("\\end{verbatim") {

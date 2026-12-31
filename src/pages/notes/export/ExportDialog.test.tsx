@@ -16,11 +16,14 @@ vi.mock('@/lib/tauri-bindings', () => ({
   },
   commands: {
     startNoteExport: vi.fn(),
+    listNoteDiagrams: vi.fn(),
     previewNoteExport: vi.fn(),
     exportNote: vi.fn(),
     openExportedNote: vi.fn(),
   },
 }))
+const printOf = vi.hoisted(() => vi.fn())
+vi.mock('@/components/note-editor/diagrams/print', () => ({ printOf }))
 vi.mock('@/api/notes', () => ({
   afterTyping: (run: () => unknown) => run(),
   editorAt: vi.fn(),
@@ -37,6 +40,7 @@ const preview: ExportPreview = {
     { name: 'A note.tex', replaces: true },
     { name: 'A-note.bib', replaces: false },
   ],
+  pictures: [],
   differences: [
     {
       kind: 'NoteLinks',
@@ -62,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(editorAt).mockReturnValue(editor)
   vi.mocked(commands.startNoteExport).mockResolvedValue(ok(choices))
+  vi.mocked(commands.listNoteDiagrams).mockResolvedValue([])
   vi.mocked(commands.previewNoteExport).mockResolvedValue(ok(preview))
   vi.mocked(commands.openExportedNote).mockResolvedValue(ok(null))
 })
@@ -81,7 +86,8 @@ it('says what will be different, and goes there', async () => {
   expect(commands.previewNoteExport).toHaveBeenCalledWith(
     'A note.md',
     'typed',
-    choices
+    choices,
+    []
   )
   await press(/Show in the note/)
   expect(onClose).toHaveBeenCalled()
@@ -101,20 +107,87 @@ it('exports what was chosen and opens it', async () => {
     expect(commands.previewNoteExport).toHaveBeenLastCalledWith(
       'A note.md',
       'typed',
-      { format: 'Markdown', isWhole: true, to: 'D:\\paper\\main' }
+      { format: 'Markdown', isWhole: true, to: 'D:\\paper\\main' },
+      []
     )
   )
   await press('Export')
   await screen.findByText('main.md is ready')
-  expect(commands.exportNote).toHaveBeenCalledWith('A note.md', 'typed', {
-    format: 'Markdown',
-    isWhole: true,
-    to: 'D:\\paper\\main',
-  })
+  expect(commands.exportNote).toHaveBeenCalledWith(
+    'A note.md',
+    'typed',
+    { format: 'Markdown', isWhole: true, to: 'D:\\paper\\main' },
+    []
+  )
   await press('Show in folder')
   expect(commands.openExportedNote).toHaveBeenCalledWith(
     'D:\\paper\\main.md',
     true
+  )
+})
+
+it('draws the diagrams first, and says which stay as they are', async () => {
+  const print = { width: 300, height: 200, png: 'aGk=' }
+  let finish: () => void = () => undefined
+  printOf.mockImplementation((source: string) =>
+    source === 'bad'
+      ? Promise.resolve(null)
+      : new Promise(done => (finish = () => done(print)))
+  )
+  vi.mocked(commands.listNoteDiagrams).mockResolvedValue(['bad', 'good'])
+  vi.mocked(commands.previewNoteExport).mockResolvedValue(
+    ok({
+      ...preview,
+      pictures: ['A-note-diagram-1.png'],
+      differences: [{ kind: 'Diagrams', count: 1, words: [], place: null }],
+    })
+  )
+  show()
+  await screen.findByText('Drawing the diagrams…')
+  await waitFor(() => expect(printOf).toHaveBeenCalledTimes(2))
+  expect(commands.previewNoteExport).not.toHaveBeenCalled()
+  finish()
+  await screen.findByText('1 picture of a diagram')
+  screen.getByText('1 diagram cannot be drawn and stays as its code')
+  expect(screen.queryByText('Drawing the diagrams…')).toBeNull()
+  // The picture itself goes only where it is written.
+  expect(commands.previewNoteExport).toHaveBeenCalledWith(
+    'A note.md',
+    'typed',
+    choices,
+    [{ source: 'good', ...print, png: null }]
+  )
+  vi.mocked(commands.exportNote).mockResolvedValue(
+    ok(['C:\\out\\A note.tex', 'C:\\out\\A-note-diagram-1.png'])
+  )
+  await press('Export')
+  await screen.findByText('A note.tex is ready')
+  screen.getByText('1 picture of a diagram')
+  expect(commands.exportNote).toHaveBeenCalledWith(
+    'A note.md',
+    'typed',
+    choices,
+    [{ source: 'good', ...print }]
+  )
+  expect(printOf).toHaveBeenCalledTimes(2) // not drawn again
+})
+
+it('draws anew what was written since', async () => {
+  printOf.mockResolvedValue({ width: 3, height: 2, png: 'aGk=' })
+  vi.mocked(commands.listNoteDiagrams).mockImplementation(text =>
+    Promise.resolve([text])
+  )
+  vi.mocked(commands.exportNote).mockResolvedValue(ok(['C:\\out\\A.tex']))
+  show()
+  await screen.findByText('A note.tex')
+  vi.mocked(editorAt).mockReturnValue({ ...editor, text: () => 'typed on' })
+  await press('Export')
+  await screen.findByText('A.tex is ready')
+  expect(commands.exportNote).toHaveBeenCalledWith(
+    'A note.md',
+    'typed on',
+    choices,
+    [expect.objectContaining({ source: 'typed on' })]
   )
 })
 
@@ -158,8 +231,13 @@ it('offers another name for a file that is open elsewhere', async () => {
   await screen.findByText(/"A note.tex" is open in another program/)
   await press('Save as “A note 2”')
   await screen.findByText('A note 2.tex is ready')
-  expect(commands.exportNote).toHaveBeenLastCalledWith('A note.md', 'typed', {
-    ...choices,
-    to: 'C:\\out\\A note 2',
-  })
+  expect(commands.exportNote).toHaveBeenLastCalledWith(
+    'A note.md',
+    'typed',
+    {
+      ...choices,
+      to: 'C:\\out\\A note 2',
+    },
+    []
+  )
 })

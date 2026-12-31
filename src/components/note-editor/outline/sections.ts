@@ -11,6 +11,7 @@
  * - texts of footnotes at the end belong to the note, not to the last section
  */
 import type { Text } from '@codemirror/state'
+import { topOf } from '../properties/top'
 
 export interface Section {
   /** Tells it from others, also after a change elsewhere in the note. */
@@ -81,13 +82,6 @@ function insideFrom(line: string): Inside {
   return null
 }
 
-/** The properties at the top, between lines of `---`. */
-function hasProperties(doc: Text): boolean {
-  if (doc.line(1).text.trimEnd() !== '---') return false
-  for (const line of doc.iterLines(2))
-    if (PROPERTIES_END.test(line)) return true
-  return false
-}
 const PROPERTIES_END = /^(?:---|\.\.\.)\s*$/
 
 interface End {
@@ -102,7 +96,7 @@ function readSections(doc: Text): readonly Section[] {
   let own = last
   /** What is before each heading; `to` with the empty lines there. */
   const ends: End[] = []
-  let inside: Inside = hasProperties(doc)
+  let inside: Inside = topOf(doc)
     ? { until: PROPERTIES_END, isQuoted: false }
     : null
   let isFirst = true // no line with a text yet

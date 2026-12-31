@@ -15,6 +15,7 @@
 //! - `todo_line.rs` one to-do changed from outside the editor
 //! - `query.rs`    search, links, suggestions
 //! - `sections.rs` links to a heading; `unlinked.rs` notes named without a link
+//! - `tagged.rs`  the tags and properties in use, and searching for a tag
 //! - `heard.rs`    what happens to the texts, for their history
 //! - `graph.rs`    all notes and what they link to, for the graph
 //! - `left.rs`     where the user stopped writing
@@ -51,6 +52,7 @@ mod saving;
 mod sections;
 mod signal;
 mod swap;
+mod tagged;
 mod todo_line;
 mod unlinked;
 

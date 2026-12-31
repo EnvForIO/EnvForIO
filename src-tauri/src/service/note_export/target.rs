@@ -38,8 +38,12 @@ pub fn way_to(folder: &Path, file: &Path) -> String {
     parts.join("/")
 }
 
-/// Writes all `files` or none.
-pub fn write_all(files: &[(PathBuf, Vec<u8>)]) -> Result<(), AppError> {
+/// Writes all `files` or none. `may_replace` looks at a path and what is there
+/// just before that is replaced.
+pub fn write_all(
+    files: &[(PathBuf, Vec<u8>)],
+    may_replace: impl Fn(&Path, &[u8]) -> bool,
+) -> Result<(), AppError> {
     // Renaming would replace it on Linux, and say "in use" on Windows.
     let is_locked = |path: &Path| fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
     if let Some((path, _)) = files.iter().find(|(p, _)| p.is_file() && is_locked(p)) {
@@ -61,6 +65,10 @@ pub fn write_all(files: &[(PathBuf, Vec<u8>)]) -> Result<(), AppError> {
                 return Err(cannot_replace(path, &e));
             }
         };
+        if old.as_ref().is_some_and(|old| !may_replace(path, old)) {
+            put_back(before);
+            return Err(AppError::refused("error.noteExport.taken").with("file", name_of(path)));
+        }
         if let Err(e) = fs::rename(&waiting.path, path) {
             put_back(before);
             return Err(cannot_replace(path, &e));
@@ -160,7 +168,8 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let at = |name: &str| folder.path().join(name);
         fs::write(at("a.tex"), "old").unwrap();
-        write_all(&[(at("a.bib"), b"b".into()), (at("a.tex"), b"new".into())]).unwrap();
+        let new = [(at("a.bib"), b"b".into()), (at("a.tex"), b"new".into())];
+        write_all(&new, |_, _| true).unwrap();
         assert_eq!(fs::read(at("a.tex")).unwrap(), b"new");
         assert_eq!(files(folder.path()), ["a.bib", "a.tex"]);
     }
@@ -174,11 +183,26 @@ mod tests {
         fs::write(at("a.tex/x"), "").unwrap();
         for bib in ["a.bib", "new.bib"] {
             let files = [(at(bib), b"b".to_vec()), (at("a.tex"), b"new".to_vec())];
-            let e = write_all(&files).unwrap_err();
+            let e = write_all(&files, |_, _| true).unwrap_err();
             assert!(e.message().contains("a.tex"), "{e}");
         }
         assert_eq!(fs::read(at("a.bib")).unwrap(), b"old");
         assert_eq!(files(folder.path()), ["a.bib", "a.tex"]);
+    }
+
+    #[test]
+    fn what_may_not_be_replaced_stays_and_so_does_all_else() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = |name: &str| folder.path().join(name);
+        fs::write(at("a.png"), "theirs").unwrap();
+        fs::write(at("a.bib"), "old").unwrap();
+        let new = |name: &str| (at(name), b"new".to_vec());
+        let new = [new("a.bib"), new("b.png"), new("a.png"), new("a.tex")];
+        let e = write_all(&new, |path, _| path != at("a.png")).unwrap_err();
+        assert!(e.message().contains("a.png"), "{e}");
+        assert_eq!(fs::read(at("a.png")).unwrap(), b"theirs");
+        assert_eq!(fs::read(at("a.bib")).unwrap(), b"old");
+        assert_eq!(files(folder.path()), ["a.bib", "a.png"]);
     }
 
     #[test]
@@ -190,7 +214,7 @@ mod tests {
         rights.set_readonly(true);
         fs::set_permissions(&tex, rights).unwrap();
         let files = [(bib, b"b".to_vec()), (tex.clone(), b"new".to_vec())];
-        let e = write_all(&files).unwrap_err();
+        let e = write_all(&files, |_, _| true).unwrap_err();
         assert!(e.message().contains("read-only"), "{e}");
         assert_eq!(fs::read(&tex).unwrap(), b"old");
         assert_eq!(super::tests::files(folder.path()), ["a.tex"]);
@@ -200,7 +224,7 @@ mod tests {
     fn a_folder_that_is_gone() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("no/a.tex");
-        let e = write_all(&[(file, Vec::new())]).unwrap_err();
+        let e = write_all(&[(file, Vec::new())], |_, _| true).unwrap_err();
         assert!(e.message().contains("no"), "{e}");
     }
 

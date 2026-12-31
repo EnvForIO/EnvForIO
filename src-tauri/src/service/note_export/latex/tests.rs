@@ -9,6 +9,18 @@ fn asked<'a>(is_whole: bool, picture: &'a dyn Fn(&str) -> Picture) -> Asked<'a> 
         is_whole,
         bib: Some("My-note"),
         picture,
+        diagram: &|source| match source.contains("bad") {
+            true => None,
+            false => Some(Diagram {
+                file: "My-note-diagram-1.png".into(),
+                width: match source {
+                    s if s.contains("huge") => 90_000,
+                    s if s.contains("wide") => 2000,
+                    _ => 300,
+                },
+                height: 200,
+            }),
+        },
     }
 }
 
@@ -273,6 +285,41 @@ fn links_and_pictures() {
 }
 
 #[test]
+fn diagrams_are_pictures_with_their_source_beside_them() {
+    let tex = text("a\n\n```mermaid\nflowchart LR\n\n  A{x} --> 甲 %\n```\n\nb");
+    assert_eq!(
+        tex,
+        "a\n\n% Drawn from this source, in Mermaid:\n%| flowchart LR\n%|\n%|   A{x} --> 甲 %\n\
+         \\begin{center}\n\\includegraphics[width=\\ifdim 225pt<\\linewidth 225pt\\else\\linewidth\\fi,\
+         height=0.8\\textheight,keepaspectratio]{My-note-diagram-1.png}\n\\end{center}\n\nb"
+    );
+    // What is only in the comment needs no other LaTeX.
+    let made = latex("```Mermaid {x}\n甲\n```", &asked(true, &found));
+    assert!(!made.needs_xelatex && made.tex.contains("{graphicx}"));
+    assert_eq!(kinds("```mermaid\na\n```"), []);
+    assert_eq!(
+        kinds("```mermaid\nwide\n```\n\n```mermaid\nbad\n```"),
+        [
+            (DifferenceKind::Diagrams, 1),
+            (DifferenceKind::SmallDiagrams, 1)
+        ]
+    );
+    // More would be too much for LaTeX to compare.
+    assert!(text("```mermaid\nhuge\n```").contains("\\ifdim 10000pt<"));
+    assert!(text("```mermaid\nbad\n```").starts_with("\\begin{verbatim}\nbad"));
+    assert!(text("```mermaids\na\n```").starts_with("\\begin{verbatim}"));
+}
+
+#[test]
+fn the_diagrams_of_a_note_each_once_and_only_those_that_show() {
+    let note = "- a\n\n  ```mermaid\n  A-->B\n    C\n  ```\n\n> ~~~mermaid\n> D\n> ~~~\n\n\
+                ```mermaid\nD\n```\n\nx[^1]\n\n[^1]: y\n\n    ```mermaid\n    E\n    ```\n\n\
+                [^2]: z\n\n    ```mermaid\n    F\n    ```\n\n```\nmermaid\n```\n";
+    assert_eq!(diagrams(note), ["A-->B\n  C", "D", "E"]);
+    assert_eq!(diagrams(&note.replace('\n', "\r\n")), diagrams(note));
+}
+
+#[test]
 fn html_does_not_go_through() {
     let note = "a <b>c</b> d\n\n<div>\nx\n</div>\n\n<!-- e -->\n\nf<br>g";
     assert_eq!(text(note), "a c d\n\nf\\\\\ng");
@@ -478,7 +525,8 @@ pub const PARTS: &[&str] = &[
     "'",
     "---\ntitle: [\n---\n",
     "```{=latex}\n\\textsc{a}\n```\n",
-    "```mermaid\nA-->B\n```\n",
+    "```mermaid\nA-->B{%\n```\n",
+    "```mermaid\nbad\n```\n",
     "\\verb|x|",
     "\\iffalse{}",
     "\u{a0}",
@@ -558,6 +606,13 @@ fn write_examples() {
             bib: Some("papers"),
             papers: &Papers::default(),
             picture: &at,
+            diagram: &|source| {
+                (!source.contains("bad")).then(|| Diagram {
+                    file: "plot.png".into(),
+                    width: 1200,
+                    height: 600,
+                })
+            },
         };
         std::fs::write(to.join(format!("{name}.tex")), latex(&note, &asked).tex).unwrap();
     }

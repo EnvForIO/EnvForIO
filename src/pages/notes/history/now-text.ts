@@ -5,9 +5,9 @@ import type { NoteVersions } from '@/lib/tauri-bindings'
 import { summaryText } from './summary'
 
 export function nowText(listed: NoteVersions, t: TFunction): string {
-  const { versions, now, sameAsNow } = listed
+  const { versions, now, sameAsNow, isOn } = listed
   const [last] = versions
-  if (!last) return t('noteHistory.none')
+  if (!last) return t(isOn ? 'noteHistory.none' : 'noteHistory.noneOff')
   if (sameAsNow === last.id) return t('noteHistory.asLast')
   const same = versions.find(version => version.id === sameAsNow)
   if (same)

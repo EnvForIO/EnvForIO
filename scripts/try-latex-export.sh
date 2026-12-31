@@ -25,6 +25,7 @@ open(sys.argv[1], "wb").write(
     b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
 PY
 cp "$out/plot.png" "$out/p.png"
+cp "$out/plot.png" "$out/My-note-diagram-1.png"
 for n in $(seq -w 1 30); do
   printf '@article{key%s,\n  author = {Example, Ada and Beispiel, Bö},\n  title = {A paper with the number %s},\n  journal = {Journal of Examples},\n  year = {20%s}\n}\n' "$n" "$n" "$n"
 done >"$out/papers.bib"

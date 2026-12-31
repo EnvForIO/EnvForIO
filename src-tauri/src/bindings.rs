@@ -4,8 +4,8 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
     use crate::api::{
         backups, calendar, calendars, card_request, citations, conferences, day_start, export,
         feedback, feeds, find, ideas, jobs, library_map, monitor, note_export, note_history,
-        note_links, note_templates, note_todos, notes, papers, plans, projects, research, stats,
-        style, submissions, tasks, timer, week_note, windows, zotero,
+        note_links, note_tags, note_templates, note_todos, notes, papers, plans, projects,
+        research, stats, style, submissions, tasks, timer, week_note, windows, zotero,
     };
     use crate::commands::{notifications, preferences, quick_pane, recovery};
 
@@ -265,6 +265,8 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         notes::follow_note_link,
         notes::peek_note,
         notes::save_note_image,
+        note_tags::list_note_tags,
+        note_tags::list_note_properties,
         note_todos::list_note_todos,
         note_todos::change_note_todo,
         note_todos::find_note_todo,
@@ -276,6 +278,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         note_history::list_deleted_notes,
         note_history::bring_back_note,
         note_history::get_note_history_size,
+        note_history::turn_note_history,
         note_history::delete_note_history,
         note_history::take_note_history_trouble,
         note_templates::list_note_templates,
@@ -287,6 +290,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         note_templates::write_note_about,
         note_templates::add_result_to_note,
         note_export::start_note_export,
+        note_export::list_note_diagrams,
         note_export::preview_note_export,
         note_export::export_note,
         note_export::open_exported_note,

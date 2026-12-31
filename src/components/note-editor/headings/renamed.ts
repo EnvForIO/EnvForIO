@@ -16,6 +16,7 @@ import {
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import type { HeadingChange } from '@/lib/tauri-bindings'
 import { host } from '../host'
+import { whenRead } from '../markdown/reading'
 import { type HeadingAt, headingsOf } from './find'
 import { pairUp, type Pairs } from './pairs'
 
@@ -31,7 +32,8 @@ interface Stay {
 const names = (all: readonly HeadingAt[]) =>
   all.map(({ level, words }) => ({ level, words }))
 
-/** What was done to the headings, in the note then and now. */
+/** What was done to the headings, in the note then and now; both have to be
+ *  read (`whenRead`), or a heading would seem to be gone or another. */
 export function changeOf(
   { before, changes }: Stay,
   now: EditorState
@@ -136,7 +138,11 @@ class Watcher {
     this.stay = null
     if (!stay || !host(state).onHeadingChanged) return
     // After what made the cursor leave: a key goes on typing.
-    setTimeout(() => host(state).onHeadingChanged?.(changeOf(stay, state)))
+    setTimeout(() =>
+      whenRead([stay.before, state], () =>
+        host(state).onHeadingChanged?.(changeOf(stay, state))
+      )
+    )
   }
 }
 

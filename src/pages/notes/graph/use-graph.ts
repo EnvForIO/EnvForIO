@@ -20,6 +20,7 @@ import {
 import { pictureOf } from './picture'
 import { useArranged, type Part } from './places'
 import { rowsOf, type Row } from './rows'
+import { named } from '@/i18n/words'
 
 export interface Graph {
   all: Web
@@ -57,7 +58,7 @@ export function useGraph(
     (thing: Thing) =>
       thing.kind === 'note'
         ? thing.name
-        : `${t(`noteGraph.one.${thing.kind}`)}: ${thing.name}`,
+        : named(t(`noteGraph.one.${thing.kind}`), thing.name),
     [t]
   )
   const drawn = useMemo(

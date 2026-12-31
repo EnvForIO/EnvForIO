@@ -4,6 +4,9 @@
 //!   damaged, without the others
 //! - it holds the user's texts a second time, so what is deleted is written
 //!   over, there is no -wal it could stay in, and no backup has this file
+//! - an empty file `note-history_off` beside it means that no versions are
+//!   made. Not a row of the database: restoring a backup would turn them on
+//!   again without a word
 //! - a damaged file is moved aside (`note-history_old.db`) for a month, and a
 //!   new one is begun
 
@@ -22,7 +25,8 @@ const SCHEMA: &str = "
         root    TEXT NOT NULL,           -- the notes folder
         path    TEXT NOT NULL,           -- in it, the last one it had
         gone_at INTEGER,                 -- deleted then, Unix ms
-        form    TEXT NOT NULL DEFAULT '' -- of its file, see `text::form`
+        form    TEXT NOT NULL DEFAULT '', -- of its file, see `text::form`
+        now     INTEGER                  -- hash of its text, if no version has that
     );
     CREATE UNIQUE INDEX notes_there ON notes (root, path) WHERE gone_at IS NULL;
     CREATE TABLE versions (
@@ -57,6 +61,25 @@ fn old_one(path: &Path) -> PathBuf {
     path.with_file_name("note-history_old.db")
 }
 
+fn off_sign(path: &Path) -> PathBuf {
+    path.with_file_name("note-history_off")
+}
+
+pub fn is_off(path: &Path) -> bool {
+    off_sign(path).exists()
+}
+
+pub fn turn(path: &Path, on: bool) -> io::Result<()> {
+    let sign = off_sign(path);
+    match on {
+        true => match fs::remove_file(sign) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+        false => fs::write(sign, ""),
+    }
+}
+
 fn journal(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push("-journal");
@@ -81,6 +104,9 @@ fn set_up(conn: &Connection) -> rusqlite::Result<()> {
     // A history from before notes had one.
     if conn.prepare("SELECT form FROM notes").is_err() {
         conn.execute_batch("ALTER TABLE notes ADD COLUMN form TEXT NOT NULL DEFAULT ''")?;
+    }
+    if conn.prepare("SELECT now FROM notes").is_err() {
+        conn.execute_batch("ALTER TABLE notes ADD COLUMN now INTEGER")?;
     }
     let health: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
     if health != "ok" {
@@ -154,11 +180,10 @@ pub fn delete(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// What it takes on the disk.
-pub fn size(path: &Path) -> u64 {
-    let files = [path.to_path_buf(), old_one(path)];
-    let sizes = files.iter().filter_map(|file| fs::metadata(file).ok());
-    sizes.map(|meta| meta.len()).sum()
+/// What it takes on the disk, and what a damaged one that was moved aside does.
+pub fn sizes(path: &Path) -> (u64, u64) {
+    let of = |path: &Path| fs::metadata(path).map_or(0, |meta| meta.len());
+    (of(path), of(&old_one(path)))
 }
 
 pub fn pack(text: &str) -> Vec<u8> {

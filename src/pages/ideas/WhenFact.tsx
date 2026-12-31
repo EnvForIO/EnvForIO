@@ -37,6 +37,7 @@ import { ProjectDialog } from '@/pages/projects/ProjectDialog'
 import { formatDate, parseDate } from '@/pages/tasks/dates'
 import { FACT, WHEN_CLASS, type FactProps } from './fact'
 import { whenOf } from './idea-facts'
+import { inRow } from '@/i18n/words'
 
 interface Planned {
   conference: Conference
@@ -153,8 +154,10 @@ function Fields({
         <div className="mt-1 flex flex-col items-start gap-2 ps-22">
           <PropertyNote>
             <span>
-              {conference.title} {round.edition.year}, {t('conferences.paper')}{' '}
-              {when(round.at, now)}
+              {inRow(
+                `${conference.title} ${round.edition.year}`,
+                `${t('conferences.paper')} ${when(round.at, now)}`
+              )}
             </span>
             <span
               className="font-medium tabular-nums"

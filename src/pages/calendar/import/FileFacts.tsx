@@ -9,7 +9,7 @@ import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { dayRange, daysBetween, monthDay } from '@/lib/day-label'
 import type { IcsPreview } from '@/lib/tauri-bindings'
 import { dayText, placeLabel, spanLabel } from '../events'
-import { inRow } from '@/i18n/words'
+import { inRow, named } from '@/i18n/words'
 
 const NEXT = 3 // rows
 
@@ -96,7 +96,9 @@ function Problems({ problems }: { problems: IcsPreview['problems'] }) {
         <ul className="flex max-h-28 flex-col gap-0.5 overflow-y-auto ps-4 text-muted-foreground">
           {problems.map(({ kind, title, detail }, i) => (
             <li key={i} className="break-words">
-              {title && <span className="text-foreground">{title}: </span>}
+              {title && (
+                <span className="text-foreground">{named(title, '')}</span>
+              )}
               {t(`import.problem.${kind}`, { detail })}
             </li>
           ))}

@@ -13,6 +13,7 @@ import {
   askWhere,
   exportNote,
   openExported,
+  useDrawings,
   useExportPreview,
   useExportStart,
 } from '@/api/note-export'
@@ -28,7 +29,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Segmented } from '@/components/ui/segmented'
-import { inRow } from '@/i18n/words'
+import { inRow, together } from '@/i18n/words'
 import { noteName } from '@/lib/note-path'
 import type {
   Difference,
@@ -110,18 +111,25 @@ function Ask({
   const [choices, setChoices] = useState(first)
   const [problem, setProblem] = useState<unknown>(null)
   const [isBusy, setIsBusy] = useState(false)
-  const { data: preview, error } = useExportPreview(path, text, choices)
   const isLatex = choices.format === 'Latex'
+  const { drawings, error: notDrawn } = useDrawings(text, isLatex)
+  const { data: preview, error } = useExportPreview(
+    path,
+    text,
+    choices,
+    drawings
+  )
+  const isDrawing = !drawings && !notDrawn
 
   const change = (change: Partial<ExportChoices>) => {
     setChoices(now => ({ ...now, ...change }))
     setProblem(null)
   }
   const run = async (chosen: ExportChoices) => {
-    if (isBusy) return
+    if (isBusy || !drawings) return
     setIsBusy(true)
     try {
-      onWritten(await exportNote(path, chosen))
+      onWritten(await exportNote(path, chosen, drawings))
     } catch (error) {
       setProblem(error)
       setIsBusy(false)
@@ -136,7 +144,7 @@ function Ask({
     }
   }
   const other = { ...choices, to: `${choices.to} 2` }
-  const failed = problem ?? error
+  const failed = problem ?? error ?? notDrawn
 
   return (
     <>
@@ -198,7 +206,12 @@ function Ask({
             </Row>
           )}
         </dl>
-        {preview && (
+        {isDrawing && (
+          <p role="status" className="text-ui">
+            {t('noteExport.drawing')}
+          </p>
+        )}
+        {preview && !isDrawing && (
           <Differences
             preview={preview}
             choices={choices}
@@ -216,7 +229,7 @@ function Ask({
         </Button>
         <Button
           autoFocus
-          loading={isBusy}
+          loading={isBusy || isDrawing}
           onClick={() => void (preview && run(choices))}
         >
           {t('noteExport.export')}
@@ -238,7 +251,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The files and their folder, and which of them are there already. */
-function Where({ preview: { files, folder } }: { preview: ExportPreview }) {
+function Where({
+  preview: { files, pictures, folder },
+}: {
+  preview: ExportPreview
+}) {
   const { t } = useTranslation()
   const replaced = files.filter(file => file.replaces).map(file => file.name)
   return (
@@ -248,6 +265,11 @@ function Where({ preview: { files, folder } }: { preview: ExportPreview }) {
           {name}
         </p>
       ))}
+      {pictures.length > 0 && (
+        <p title={pictures.join('\n')}>
+          {t('noteExport.pictures', { count: pictures.length })}
+        </p>
+      )}
       <p className="truncate text-xs text-muted-foreground" title={folder}>
         {t('noteExport.inFolder', { folder })}
       </p>
@@ -279,9 +301,11 @@ function Differences({
     <section className="w-full">
       <h3 className="font-semibold">{t('noteExport.differentTitle')}</h3>
       <DialogDescription className="mt-0.5 text-xs">
-        {t(`noteExport.about.${what}`)}{' '}
-        {differences.length === 0 && t('noteExport.nothingLost')}
-        {needsXelatex && ` ${t('noteExport.xelatex')}`}
+        {together(
+          t(`noteExport.about.${what}`),
+          differences.length === 0 && t('noteExport.nothingLost'),
+          needsXelatex && t('noteExport.xelatex')
+        )}
       </DialogDescription>
       <ul className="mt-1 text-ui">
         {differences.map(difference => {
@@ -314,6 +338,8 @@ function Differences({
 function Done({ files, onClose }: { files: string[]; onClose: () => void }) {
   const { t } = useTranslation()
   const [first] = files
+  const texts = files.filter(file => !file.endsWith('.png'))
+  const pictures = files.length - texts.length
   const open = (inFolder: boolean) => {
     if (first === undefined) return
     openExported(first, inFolder).catch((error: unknown) =>
@@ -325,10 +351,11 @@ function Done({ files, onClose }: { files: string[]; onClose: () => void }) {
       <Banner status="success">
         <p className="font-semibold break-words">
           {t('noteExport.ready', {
-            count: files.length,
-            files: inRow(...files.map(nameAt)),
+            count: texts.length,
+            files: inRow(...texts.map(nameAt)),
           })}
         </p>
+        {pictures > 0 && <p>{t('noteExport.pictures', { count: pictures })}</p>}
         <p className="break-all text-muted-foreground">
           {first?.slice(0, -nameAt(first).length - 1)}
         </p>

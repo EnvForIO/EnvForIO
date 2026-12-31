@@ -5,6 +5,7 @@
 import { toast } from 'sonner'
 import { logger } from './logger'
 import { commands } from './tauri-bindings'
+import { named } from '@/i18n/words'
 
 type NotificationType = 'success' | 'error' | 'info' | 'warning'
 
@@ -58,7 +59,7 @@ export async function notify(
       // Send in-app toast notification
       logger.debug('Sending toast notification', { title, message, type })
 
-      const toastContent = message ? `${title}: ${message}` : title
+      const toastContent = message ? named(title, message) : title
       const toastOptions = duration !== undefined ? { duration } : {}
 
       switch (type) {

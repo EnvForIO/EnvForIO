@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EllipsisIcon,
+  FileCodeIcon,
   FileDownIcon,
   FolderSearchIcon,
   HistoryIcon,
+  ListPlusIcon,
   PencilIcon,
   QuoteIcon,
   SigmaIcon,
@@ -28,6 +30,32 @@ import {
 import { formatShortcutForDisplay } from '@/lib/shortcut'
 import { useNotesStore } from '@/store/notes-store'
 import { openGraphAround } from './graph/graph-store'
+
+/** Asks the editor each time the menu opens: it is not told of changes. */
+function PropertyItems({ path }: { path: string }) {
+  const { t } = useTranslation()
+  const properties = editorAt(path)?.properties
+  const shown = properties?.shown() ?? null
+  if (!properties) return null
+  return (
+    <>
+      <DropdownMenuItem onSelect={() => setTimeout(() => properties.add())}>
+        <ListPlusIcon />
+        {t('properties.add')}
+      </DropdownMenuItem>
+      {shown !== null && (
+        <DropdownMenuItem
+          onSelect={() =>
+            setTimeout(() => properties.showText(shown === 'rows'))
+          }
+        >
+          <FileCodeIcon />
+          {t(shown === 'rows' ? 'properties.asText' : 'properties.showRows')}
+        </DropdownMenuItem>
+      )}
+    </>
+  )
+}
 
 export function NoteTools({
   path,
@@ -67,6 +95,7 @@ export function NoteTools({
           <SigmaIcon />
           {t('cite.addEquation')}
         </DropdownMenuItem>
+        <PropertyItems path={path} />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           // After the menu has given the focus back.

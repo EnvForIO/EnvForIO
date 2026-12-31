@@ -9,14 +9,14 @@ import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { toast } from 'sonner'
 import i18n from '@/i18n/config'
 import { notice } from '@/lib/notice'
-import { footnotesOf } from './find'
+import { allFootnotes, type Footnotes, footnotesOf } from './find'
+import { sayNotRead } from '../markdown/reading'
 import { deleteTexts } from './write'
 
 const AFTER = 1200 // ms without a change
 
 /** Those with words that no mark leads to. */
-function unusedOf(state: EditorState): Set<string> {
-  const { marks, texts } = footnotesOf(state)
+function unusedOf({ marks, texts }: Footnotes): Set<string> {
   const unused = new Set(texts.keys())
   for (const { key } of marks) unused.delete(key)
   return unused
@@ -44,10 +44,10 @@ export const unusedFootnotes = ViewPlugin.fromClass(
           !tr.isUserEvent('redo') &&
           !tr.isUserEvent('input.restore')
       )
-      const unused = unusedOf(state)
+      const unused = unusedOf(footnotesOf(state))
       const count = this.left.size
       if (isOwn) {
-        const before = unusedOf(startState)
+        const before = unusedOf(footnotesOf(startState))
         const { texts } = footnotesOf(startState)
         for (const key of unused)
           if (!before.has(key) && texts.has(key)) this.left.add(key)
@@ -59,8 +59,21 @@ export const unusedFootnotes = ViewPlugin.fromClass(
         this.timer = setTimeout(() => this.tell(), AFTER)
     }
 
+    /** Those that nothing leads to in the whole note; null when it could not
+     *  be read in time. */
+    private really(state: EditorState, patience?: number): string[] | null {
+      const all = allFootnotes(state, patience)
+      if (!all) return null
+      const unused = unusedOf(all)
+      return [...this.left].filter(key => unused.has(key))
+    }
+
     private tell(): void {
-      const keys = [...this.left]
+      const keys = this.really(this.view.state, 50)
+      if (!keys) {
+        this.timer = setTimeout(() => this.tell(), AFTER)
+        return
+      }
       const [label] = keys
       if (label === undefined) return
       this.isTold = true
@@ -75,7 +88,9 @@ export const unusedFootnotes = ViewPlugin.fromClass(
             label: i18n.t('footnote.deleteTexts', { count }),
             onClick: () => {
               // One may be in use again since the message came.
-              const unused = keys.filter(key => this.left.has(key))
+              const now = this.really(this.view.state)
+              if (!now) return sayNotRead()
+              const unused = keys.filter(key => now.includes(key))
               this.forget()
               deleteTexts(this.view, unused)
             },

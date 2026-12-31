@@ -19,8 +19,10 @@ use super::heard::{By, Heard};
 use super::saving::{self, To};
 use super::{News, Notes};
 use crate::domain::notes::context::readable;
-use crate::domain::notes::links::{self, Found, Link};
+use crate::domain::notes::links::{self, Link};
 use crate::domain::notes::places::Places;
+use crate::domain::notes::properties::{self, Property};
+use crate::domain::notes::tags::{self, Tag};
 use crate::domain::notes::text::{decode, form, version};
 use crate::domain::notes::todos::{self, Todo};
 use crate::entity::note::NotesNotice;
@@ -42,13 +44,18 @@ pub struct Body {
     pub links: Vec<Link>,
     pub unsure: Vec<Link>, // see `Found`
     pub todos: Vec<Todo>,  // open, and with a day
+    pub tags: Vec<Tag>,
+    pub properties: Vec<Property>,
 }
 
 impl Body {
     /// None for a file that is not UTF-8.
     pub fn new(bytes: &[u8]) -> Option<Self> {
         let text = decode(bytes)?;
-        let Found { links, unsure } = links::find(&text);
+        let found = links::find(&text);
+        let properties = properties::read(&text);
+        let tags = tags::find(&text, &found, &properties);
+        let links::Found { links, unsure } = found;
         Some(Self {
             version: version(bytes),
             form: form(bytes),
@@ -56,6 +63,8 @@ impl Body {
             links,
             unsure,
             todos: todos::planned(&text),
+            tags,
+            properties,
             text,
         })
     }

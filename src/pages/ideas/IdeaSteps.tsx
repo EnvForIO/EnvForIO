@@ -1,7 +1,7 @@
 /**
  * The checklist of an idea, opened from its line of facts: tick a step (the
- * day is kept), delete one, add one. Without any it offers the usual ones. Once the writing is done it offers to
- * set the status that comes after it.
+ * day is kept), delete one, add one. Without any it offers the usual ones.
+ * Once the writing is done it offers to set the status that comes after it.
  */
 import { useTranslation } from 'react-i18next'
 import {
@@ -23,11 +23,11 @@ import { cn } from '@/lib/utils'
 import { DayText } from '@/components/DayText'
 import { useAskWhere } from '@/pages/submissions/around/idea'
 import { RemoveButton } from './Part'
-import { USUAL_STEPS } from './steps'
+import { inRow } from '@/i18n/words'
+import { isStep, usualSteps } from './steps'
 
 /** Before the paper is sent off. */
 const BEFORE: IdeaStatus[] = ['Spark', 'Researching', 'InProgress', 'Writing']
-const WRITING = 'writing' // the step's name among the usual ones
 
 export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
   const { t } = useTranslation()
@@ -43,7 +43,7 @@ export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
 
   const tick = async (step: IdeaStep, done: boolean) => {
     await setDone.mutateAsync({ id: step.id, done })
-    const isWriting = step.title.trim().toLowerCase() === WRITING
+    const isWriting = isStep(step.title, 'writing', t)
     if (!done || !isWriting || !BEFORE.includes(idea.status)) return
     notice(t('ideas.writingDone'), {
       id: `idea-status-${idea.id}`,
@@ -62,12 +62,14 @@ export function IdeaSteps({ idea, steps }: { idea: Idea; steps: IdeaStep[] }) {
       {steps.length === 0 && (
         <div className="flex flex-col items-start gap-2 pt-1 pb-2">
           <p className="text-ui text-muted-foreground">
-            {USUAL_STEPS.join(', ')}
+            {inRow(...usualSteps(t))}
           </p>
           <Button
             size="sm"
             variant="outline"
-            onClick={() => addUsual.mutate(idea.id)}
+            onClick={() =>
+              addUsual.mutate({ ideaId: idea.id, titles: usualSteps(t) })
+            }
           >
             {t('ideas.useUsualSteps')}
           </Button>

@@ -22,6 +22,7 @@ import {
   useOpenNote,
   type ShownNote,
 } from '@/api/notes'
+import { propertiesInUse, tagsInUse } from '@/api/note-tags'
 import { errorText } from '@/api/papers'
 import {
   NoteEditor,
@@ -382,6 +383,9 @@ function Text({
       onHeadingChanged={change => void headingChanged(path, change)}
       onReady={onReady}
       fields={fields}
+      openTag={name => useNotesStore.getState().showTag(name)}
+      tagsInUse={() => tagsInUse(queryClient)}
+      properties={{ inUse: () => propertiesInUse(queryClient) }}
     />
   )
 }

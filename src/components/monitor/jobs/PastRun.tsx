@@ -23,6 +23,7 @@ import { RunText } from './RunText'
 import { runTitle, shortText } from './run-title'
 import { tip } from '@/lib/tip'
 import { WriteNote } from '@/pages/notes/templates'
+import { named } from '@/i18n/words'
 
 export function PastRun({
   id,
@@ -83,8 +84,9 @@ export function PastRun({
                     style={{ background: OUTCOME_COLOR[outcome] }}
                   />
                   <span className="shrink-0 text-muted-foreground">
-                    {t(`monitor.runs.outcome.${outcome}`)}
-                    {run.result !== '' && ':'}
+                    {run.result === ''
+                      ? t(`monitor.runs.outcome.${outcome}`)
+                      : named(t(`monitor.runs.outcome.${outcome}`), '').trim()}
                   </span>
                 </>
               )}

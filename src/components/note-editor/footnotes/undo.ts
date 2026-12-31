@@ -8,13 +8,14 @@
 import { type ChangeSpec, MapMode, Transaction } from '@codemirror/state'
 import { EditorView, type ViewUpdate } from '@codemirror/view'
 import { structure } from '../table/guard'
-import { footnotesOf } from './find'
+import { allFootnotes, footnotesOf } from './find'
 
 /** What is missing around words that lost their "[^1]:". */
 function heads({ startState, state, changes }: ViewUpdate): ChangeSpec[] {
   const { doc } = state
   const missing: ChangeSpec[] = []
-  for (const { key, from, to } of footnotesOf(startState).texts.values()) {
+  const { texts } = allFootnotes(startState) ?? footnotesOf(startState)
+  for (const { key, from, to } of texts.values()) {
     // The ^ of its label is still there.
     if (changes.mapPos(from + 1, 1, MapMode.TrackAfter) !== null) continue
     const start = changes.mapPos(from, -1)

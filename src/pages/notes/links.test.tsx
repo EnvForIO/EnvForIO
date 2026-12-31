@@ -143,7 +143,7 @@ it('leaves the keys on the next sentence', async () => {
   first.focus()
   fireEvent.click(first)
   await waitFor(() => expect(screen.getAllByText('Link')).toHaveLength(1))
-  expect(screen.getByText('Link')).toHaveFocus()
+  await waitFor(() => expect(screen.getByText('Link')).toHaveFocus())
 })
 
 // ---------------------------------------------------------------------------

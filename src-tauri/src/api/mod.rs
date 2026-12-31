@@ -22,6 +22,7 @@ pub mod monitor;
 pub mod note_export;
 pub mod note_history;
 pub mod note_links;
+pub mod note_tags;
 pub mod note_templates;
 pub mod note_todos;
 pub mod notes;

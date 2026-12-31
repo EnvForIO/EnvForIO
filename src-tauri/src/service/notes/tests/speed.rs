@@ -18,7 +18,10 @@ fn notes_speed() {
     };
     for n in 0..5000 {
         let text = format!(
-            "# Note {n}\n\n{}\n[[Note {}]] ![](../assets/p.png)\n\n{}",
+            "---\ntags: [method, area{}/part{}]\nstatus: open\n---\n# Note {n}\n\n\
+             #reading {}\n[[Note {}]] ![](../assets/p.png)\n\n{}",
+            n % 40,
+            n % 300,
             line.repeat(10 + n % 60),
             (n * 31) % 5000,
             todos(n)
@@ -47,6 +50,16 @@ fn notes_speed() {
     timed("look again, nothing new", &|| notes.look());
     timed("search a word in every note", &|| {
         assert_eq!(notes.search("teacher").total, 5000);
+    });
+    timed("search a tag in every note", &|| {
+        assert_eq!(notes.search("#method").total, 5000);
+    });
+    timed("search a tag and a word", &|| {
+        assert_eq!(notes.search("#area7 teacher").total, 125);
+    });
+    timed("all tags", &|| assert_eq!(notes.tags().len(), 602));
+    timed("all properties", &|| {
+        assert_eq!(notes.properties().len(), 2)
     });
     timed("search two words", &|| {
         assert!(notes.search("弱增强 4321").total >= 1);

@@ -73,6 +73,7 @@ const listed: NoteVersions = {
   now: { ...nothing, wordsAdded: 5 },
   sameAsNow: null,
   problem: null,
+  isOn: true,
 }
 const line = (how: 'Same' | 'Added' | 'Removed', text: string) => ({
   how,

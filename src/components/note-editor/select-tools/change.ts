@@ -3,10 +3,10 @@
  * Each is one step for Undo, and the same words stay selected.
  */
 import { isolateHistory } from '@codemirror/commands'
-import { syntaxTree } from '@codemirror/language'
 import { type EditorState, EditorSelection, Prec } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { treeAt } from '../markdown/reading'
 import { selectedCells } from '../table/cursor'
 import { placeAt, tableAt } from '../table/tables'
 import { type Kind, KINDS, looksOf } from './looks'
@@ -29,8 +29,8 @@ export interface Piece {
 
 const TEXT = /^(?:Paragraph|ATXHeading\d|Task)$/
 
-/** Null where there is no text to change: over more than one paragraph, or in
- *  code and formulas with their own lines. */
+/** Null where there is no text to change: over more than one paragraph, in
+ *  code and formulas with their own lines, or in what is not read yet. */
 export function pieceOf(state: EditorState): Piece | null {
   const { from, to } = state.selection.main
   const piece = (start: number, end: number): Piece | null =>
@@ -47,7 +47,7 @@ export function pieceOf(state: EditorState): Piece | null {
     const { cell } = placeAt(state, table, from)
     return cell && piece(cell.from, cell.end)
   }
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1)
+  let node: SyntaxNode | null = treeAt(state, to)?.resolveInner(from, 1) ?? null
   while (node && !TEXT.test(node.name)) node = node.parent
   return node && piece(node.from, node.to)
 }

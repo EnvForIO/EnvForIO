@@ -3,6 +3,14 @@ import { commands } from '@/lib/tauri-bindings'
 import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { BackupsPane } from './BackupsPane'
 
+const size = vi.hoisted(() => ({
+  bytes: 3 * 1024 * 1024,
+  versions: 412,
+  notes: 30,
+  isOn: true,
+  expiring: 0,
+  damaged: 0,
+}))
 vi.mock('@/lib/tauri-bindings', () => ({
   unwrapResult: (r: { data: unknown }) => r.data,
   commands: {
@@ -14,12 +22,13 @@ vi.mock('@/lib/tauri-bindings', () => ({
     restoreBackup: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
     getNoteHistorySize: vi.fn().mockResolvedValue({
       status: 'ok',
-      data: { bytes: 3 * 1024 * 1024, versions: 412, notes: 30 },
+      data: size,
     }),
     listDeletedNotes: vi.fn().mockResolvedValue({
       status: 'ok',
       data: [{ id: 5, path: 'Old/Plan.md', deletedAt: 0 }],
     }),
+    turnNoteHistory: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
     deleteNoteHistory: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
     bringBackNote: vi
       .fn()
@@ -67,8 +76,35 @@ it('deletes all versions of the notes only after asking', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Delete all versions/ }))
   expect(commands.deleteNoteHistory).not.toHaveBeenCalled()
   expect(screen.getByRole('alertdialog')).toHaveTextContent('notes stay')
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'This deletes 412 versions, 3.0 MB. '
+  )
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('cannot be undone')
   fireEvent.click(screen.getByRole('button', { name: 'Delete all versions' }))
   await waitFor(() => expect(commands.deleteNoteHistory).toHaveBeenCalled())
+})
+
+it('turns versions off, and leaves those that are there', async () => {
+  vi.mocked(commands.deleteNoteHistory).mockClear()
+  render(<BackupsPane />)
+  await screen.findByText('412 versions, 3.0 MB')
+  const keep = screen.getByRole('switch', { name: 'Keep versions' })
+  expect(keep).toBeChecked()
+  screen.getByText(/If you turn this off/)
+  vi.mocked(commands.getNoteHistorySize).mockResolvedValue({
+    status: 'ok',
+    data: { ...size, isOn: false, expiring: 12 },
+  })
+  fireEvent.click(keep)
+  await waitFor(() =>
+    expect(commands.turnNoteHistory).toHaveBeenCalledWith(false)
+  )
+  await screen.findByText(/No new versions are made/)
+  screen.getByText(/turn this on again, 12 old versions are deleted/)
+  expect(keep).not.toBeChecked()
+  screen.getByText('412 versions, 3.0 MB')
+  screen.getByRole('button', { name: /Delete all versions/ })
+  expect(commands.deleteNoteHistory).not.toHaveBeenCalled()
 })
 
 it('brings a deleted note back', async () => {
@@ -76,4 +112,18 @@ it('brings a deleted note back', async () => {
   expect(await screen.findByText('Plan')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Bring back' }))
   await waitFor(() => expect(commands.bringBackNote).toHaveBeenCalledWith(5))
+})
+
+it('offers to delete a damaged history that has no versions beside it', async () => {
+  vi.mocked(commands.getNoteHistorySize).mockResolvedValue({
+    status: 'ok',
+    data: { ...size, versions: 0, bytes: 0, damaged: 2 * 1024 * 1024 },
+  })
+  render(<BackupsPane />)
+  await screen.findByText('No versions')
+  screen.getByText(/A damaged version history of 2.0 MB is still there/)
+  fireEvent.click(screen.getByRole('button', { name: /Delete all versions/ }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'This deletes the damaged version history, 2.0 MB. '
+  )
 })

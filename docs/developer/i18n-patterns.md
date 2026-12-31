@@ -34,11 +34,22 @@ t('plans.streak', { count }) // plans.streak_one, plans.streak_other
 Outside React use `i18n.t(...)` from `@/i18n/config`, when the text is needed and never in a constant of the module: that one would keep the first language.
 
 - **One text is one whole sentence**, with placeholders. No `' and '`, no `+ 's'`, no half sentence before a button. For a button or a link in the middle use `<Trans>` with a tag, as `plans.moveRest` does.
-- **Facts beside each other** may be a list: `inRow(project, day)`. It takes the language's comma. Never build a sentence with it. Whole sentences after each other: `inSentences`.
+- **Facts beside each other** may be a list: `inRow(project, day)`. It takes the language's comma. Never build a sentence with it. Whole sentences after each other: `inSentences` for those without their last point, `together` for those that have it, and `gap()` between a sentence and the button behind it. Chinese and Japanese have no space there.
+- **A name and what it stands for**, "Worked: 78%": `named(name, what)`, with the language's colon.
 - **No `toLowerCase()` for looks.** `startSmall(text)` changes the first letter only in English, so `GPU 2` stays whole elsewhere.
 - **Plurals** always go through `count`. Chinese and Japanese have only `_other`, and `_zero` where English has it.
 - **Days, times, durations and numbers** come from the files above. ast-grep refuses `toLocaleDateString`, `Intl.DateTimeFormat` and `Intl.NumberFormat` elsewhere.
 - **No fixed widths** that fit the English word.
+
+## What Leaves EnvForIO Is English
+
+A text that goes to other people or into a file is not in the interface's language, as its readers may not know it. It stands in the code, without a key:
+
+- copied replies to reviewers: their headings and "Please see the reply to …" (`submissions/paper/replies.ts`)
+- a copied citation of a found sentence (`command-palette/sentence.ts`, which takes its words from `getFixedT('en')`)
+- exports, week notes and templates (Rust)
+
+What the user takes over as their own is the other way round: the usual steps of an idea are offered in the language and then saved as they are, also when the language changes. Code that compares such saved words has to know the English ones too (`isStep`), or those of all languages (`submissions/event-names.ts`: "海报" and "ポスター" are on their day, not due by it).
 
 ## Errors and Other Texts from Rust
 
@@ -82,6 +93,8 @@ While an input method composes a word, Enter, Escape and the arrows belong to it
 
 ## Fonts
 
+In Chinese “ and ” are as wide as a sign, but Segoe UI has narrow ones and stands first. `--marks` puts those of YaHei or JhengHei before it, by a font face for these two signs only. The text of notes has `--note-sans` without it, as it may be in any language. `text-autospace` leaves a little room between Chinese or Japanese and Latin words, outside editors.
+
 `lang` on the document picks the shape of a sign, and `--han` in `theme-variables.css` the font for it: YaHei, JhengHei or Yu Gothic behind Segoe UI. A new font list ends with `var(--han)`.
 
 ## Checks
@@ -100,6 +113,17 @@ Set the variable for a Tauri build too: Rust reads it when it is compiled. In th
 3. Set `"ready": true`. From then on the test wants every key.
 
 Some texts stand before or after a number that is drawn larger (`stats.sum.*`, `research.sum.*`, `submissions.list.figure.*`, `duo.gpus.figure.*`) or before a field (`projects.plannedOf`): the number comes first.
+
+What the English does not say:
+
+| Key                                  | Meaning                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `calendar.previous`, `calendar.next` | The week, weeks, month or period before and after; one text for all                      |
+| `duration.bar.*`                     | Over a bar about 24 px wide: two signs behind the number at most                         |
+| `conferences.left`                   | A countdown: `{{time}}` is "12d 4h" or "<1m"                                             |
+| `submissions.paper.sent.*`           | Something that has been: a line of the history, and a suggestion for a date that is over |
+| `undone.without`                     | A paper is back, but its `{{what}}` (DOI, arXiv id, Zotero link) is not                  |
+| `ideas.step.*`                       | Steps an idea is offered; they are saved as the user's own words                         |
 
 ## Terms That Stay English
 

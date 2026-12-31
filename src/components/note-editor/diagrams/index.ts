@@ -8,6 +8,7 @@
  * - `safe-svg.ts` our own check; `pictures.ts` keeps what was drawn
  * - `show.ts`     a drawing in its box; `widget.ts` in the note
  * - `tools.ts`, `copy.ts`, `large.ts` what can be done with it
+ * - `print.ts`    for paper, in the export as LaTeX
  */
 import type { Extension } from '@codemirror/state'
 import { drawnAhead } from './ahead'

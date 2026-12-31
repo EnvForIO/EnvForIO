@@ -110,7 +110,7 @@ fn full_idea(conn: &mut Connection) -> (i64, i64, i64) {
     )
     .unwrap();
     let idea = ideas::mutation::create(conn, "Idea").unwrap().id;
-    ideas::parts::add_usual_steps(conn, idea).unwrap();
+    ideas::parts::add_usual_steps(conn, idea, &ideas::parts::USUAL_STEPS).unwrap();
     ideas::mutation::set_project(conn, idea, Some(1)).unwrap();
     let tag = ideas::mutation::create_tag(conn, "hot", "#ff0000")
         .unwrap()
@@ -348,7 +348,7 @@ fn an_id_used_again_is_left_alone() {
     remove(&mut conn, &mut stack, "ideas", idea);
     let newer = ideas::mutation::create(&mut conn, "Newer").unwrap().id;
     assert_eq!(newer, idea);
-    ideas::parts::add_usual_steps(&mut conn, newer).unwrap(); // take the ids too
+    ideas::parts::add_usual_steps(&mut conn, newer, &ideas::parts::USUAL_STEPS).unwrap(); // take the ids too
 
     undo(&mut stack, &mut conn);
     let title = |id: i64| ideas::query::get(&conn, id).unwrap().title;
@@ -457,7 +457,10 @@ fn a_paper_added_again_does_not_keep_the_old_one_away() {
     let again = papers::mutation::insert(&conn, &paper()).unwrap().id;
 
     let told = undo(&mut stack, &mut conn);
-    assert_eq!(told, "papers Without its DOI, another one has it now.");
+    assert_eq!(
+        told,
+        "papers Its DOI did not come back: another paper has it now."
+    );
     let doi = |conn: &Connection, id| papers::query::get(conn, id).unwrap().doi;
     assert_eq!(doi(&conn, again).as_deref(), Some("10.1/x"));
     assert_eq!(doi(&conn, old + 1), None);

@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** As the field reads it: with the whole note parsed, however busy the PC. */
 const wordsOf = (state: EditorState, key: string): string => {
-  const found = allFootnotes(state).texts.get(key)
+  const found = allFootnotes(state)?.texts.get(key)
   return found ? readWords(state, found) : ''
 }
 
@@ -233,7 +233,7 @@ describe('at random', () => {
       for (let step = 0; step <= roll(4); step++) {
         words = pick(WORDS)
         note.write(words)
-        const found = allFootnotes(note.view.state).texts.get('k')
+        const found = allFootnotes(note.view.state)?.texts.get('k')
         expect(found, told()).toBeDefined()
         expect(wordsOf(note.view.state, 'k'), told()).toBe(words)
         // What is left without the footnote is what there was.
@@ -266,7 +266,7 @@ describe('at random', () => {
             // The other's words are still a footnote, not in the text above.
             expect(wordsOf(note.view.state, 'k'), told()).toContain('out')
             const { from = 0, to = 0 } =
-              allFootnotes(note.view.state).texts.get('k') ?? {}
+              allFootnotes(note.view.state)?.texts.get('k') ?? {}
             const rest = note.doc().slice(0, from) + note.doc().slice(to)
             expect(lines(rest), told()).toBe(lines(before))
           } else expect(note.doc(), told()).toBe(before)

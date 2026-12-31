@@ -12,6 +12,7 @@ import {
   CalendarPlusIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
 } from 'lucide-react'
 import { useCalendarEvents, useCalendarSync } from '@/api/calendars'
 import { useCalendarTasks, useDayNotes, useDayOverrides } from '@/api/calendar'
@@ -101,40 +102,52 @@ function CalendarBody({ today }: { today: string }) {
         <h1 className="min-w-0 flex-1 truncate type-page">
           {rangeTitle(mode, current)}
         </h1>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setSubscriptions(true)}
-          aria-label={t('calendars.button')}
-          title={t('calendars.button')}
-        >
-          <CalendarPlusIcon className="size-4" />
-          <span className="max-[1150px]:hidden">{t('calendars.button')}</span>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setExporting(true)}>
-          {t('export.button')}
-        </Button>
+        {/* In a narrow window the months keep the room: they are the title. */}
+        <div className="flex gap-2 max-[900px]:gap-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSubscriptions(true)}
+            aria-label={t('calendars.button')}
+            title={t('calendars.button')}
+          >
+            <CalendarPlusIcon className="size-4" />
+            <span className="max-[1150px]:hidden">{t('calendars.button')}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setExporting(true)}
+            aria-label={t('export.button')}
+            title={t('export.button')}
+          >
+            <DownloadIcon className="size-4 min-[900px]:hidden" />
+            <span className="max-[900px]:hidden">{t('export.button')}</span>
+          </Button>
+        </div>
         <Button variant="outline" size="sm" onClick={() => setAnchor(null)}>
           {t('calendar.today')}
         </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
-          aria-label={t('calendar.previous')}
-          title={t('calendar.previous')}
-        >
-          <ChevronLeftIcon className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
-          aria-label={t('calendar.next')}
-          title={t('calendar.next')}
-        >
-          <ChevronRightIcon className="size-4" />
-        </Button>
+        <div className="flex gap-2 max-[900px]:gap-0">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setAnchor(shiftAnchor(mode, current, -1))}
+            aria-label={t('calendar.previous')}
+            title={t('calendar.previous')}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setAnchor(shiftAnchor(mode, current, 1))}
+            aria-label={t('calendar.next')}
+            title={t('calendar.next')}
+          >
+            <ChevronRightIcon className="size-4" />
+          </Button>
+        </div>
         <Segmented
           value={mode}
           options={MODES.map(m => ({

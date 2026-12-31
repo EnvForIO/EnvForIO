@@ -133,7 +133,9 @@ export function ConferencePicker({
                   </span>
                   <span className="text-muted-foreground">
                     {round.stage.comment && ` ${round.stage.comment}`}
-                    {c.ccf !== '' && c.ccf !== 'N' && `, CCF ${c.ccf}`}
+                    {c.ccf !== '' &&
+                      c.ccf !== 'N' &&
+                      `${t('list.separator')}CCF ${c.ccf}`}
                   </span>
                 </span>
                 {c.description && (
@@ -148,7 +150,7 @@ export function ConferencePicker({
                   className="text-xs"
                   style={{ color: URGENCY_COLOR[urgency(round.at - now)] }}
                 >
-                  {countdown(round.at - now)} {t('conferences.left')}
+                  {t('conferences.left', { time: countdown(round.at - now) })}
                 </span>
               </span>
             </button>

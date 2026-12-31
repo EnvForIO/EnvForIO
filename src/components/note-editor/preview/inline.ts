@@ -26,6 +26,7 @@ import { LinePrefixes } from './line-prefix'
 import { linkTarget, showsTarget } from './link-target'
 import { tableAt } from '../table/tables'
 import { FormulaWidget } from './math-widget'
+import i18n from '@/i18n/config'
 
 const hidden = Decoration.replace({})
 const mark = (name: string) => Decoration.mark({ class: name })
@@ -46,6 +47,7 @@ const codeLine = line('note-code-line')
 const texLine = line('note-tex-line')
 const tableLine = line('note-table-line')
 const ruleLine = line('note-rule')
+const propertyLine = line('note-property-line')
 
 /** Between a note and its heading, in place of the `#`. */
 class Comma extends WidgetType {
@@ -54,7 +56,7 @@ class Comma extends WidgetType {
   }
   toDOM(): HTMLElement {
     const element = document.createElement('span')
-    element.textContent = ', '
+    element.textContent = i18n.t('list.separator')
     return element
   }
 }
@@ -149,6 +151,9 @@ class Builder {
         this.lines(codeLine, from, to)
         this.fences(node)
         this.copy(node)
+        return false
+      case 'Properties': // as text: see properties/state.ts
+        this.lines(propertyLine, from, to)
         return false
       case 'CodeBlock':
         this.lines(codeLine, from, to)

@@ -2,7 +2,7 @@
  * Where a new footnote's text goes: after the last one there is, else at the
  * end of the note. And what goes with it when it is deleted. Pure.
  */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import type { Tree } from '@lezer/common'
 import type { EditorState } from '@codemirror/state'
 import { noteLanguage } from '../markdown/language'
 import type { Footnote } from './find'
@@ -21,11 +21,12 @@ export interface Place {
   after: string
 }
 
-export function placeForText(state: EditorState): Place {
+/** `tree`: of the whole note. Null when it could not be read in time and the
+ *  words cannot wait: then at the very end, in the way of nothing. */
+export function placeForText(state: EditorState, tree: Tree | null): Place {
   const { doc } = state
-  const tree = ensureSyntaxTree(state, doc.length, 200) ?? syntaxTree(state)
   // Only those at the edge of the page: one in a list or quote is part of it.
-  const texts = tree.topNode.getChildren('Footnote')
+  const texts = tree?.topNode.getChildren('Footnote') ?? []
   const last = texts.at(-1)
   if (last) {
     const to = last.from + state.sliceDoc(last.from, last.to).trimEnd().length
@@ -35,8 +36,8 @@ export function placeForText(state: EditorState): Place {
       doc.lineAt(last.from).number - doc.lineAt(above.to).number > 1
     return { at: to, before: isApart ? '\n\n' : '\n', after: '' }
   }
-  const end = tree.topNode.lastChild
-  const at = end && doc.lineAt(end.from).from
+  const end = tree?.topNode.lastChild
+  const at = end ? doc.lineAt(end.from).from : null
   if (at !== null && isLeftOpen(state, at)) {
     return { at, before: '', after: '\n\n' }
   }

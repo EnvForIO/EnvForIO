@@ -31,7 +31,9 @@ fn by_name(by: VersionBy) -> &'static str {
         VersionBy::First => "first",
         VersionBy::EnvForIO => "envforio",
         VersionBy::OtherProgram => "other",
+        VersionBy::Both => "both",
         VersionBy::WhileClosed => "closed",
+        VersionBy::WhileOff => "off",
         VersionBy::BeforeRestore => "before-restore",
     }
 }
@@ -40,7 +42,9 @@ fn by_of(name: &str) -> VersionBy {
     match name {
         "envforio" => VersionBy::EnvForIO,
         "other" => VersionBy::OtherProgram,
+        "both" => VersionBy::Both,
         "closed" => VersionBy::WhileClosed,
+        "off" => VersionBy::WhileOff,
         "before-restore" => VersionBy::BeforeRestore,
         _ => VersionBy::First,
     }
@@ -107,11 +111,15 @@ pub fn before(conn: &Connection, id: i64) -> Done<Option<i64>> {
 // ---------------------------------------------------------------------------
 // Writing
 
-/// Does the jobs in order, all or none of them.
-pub fn apply(conn: &Connection, jobs: &[Job]) -> Done<()> {
+/// Does the jobs in order, all or none of them. `has_limit`: old versions may
+/// go when all together take too much.
+pub fn apply(conn: &Connection, jobs: &[Job], has_limit: bool) -> Done<()> {
     let tx = conn.unchecked_transaction()?;
-    for Job { root, what } in jobs {
+    for Job { root, what, adds } in jobs {
         match what {
+            What::Version { path, body, .. } if !adds => {
+                has_now(&tx, root, path, &body.text)?;
+            }
             What::Version { path, body, at, by } => {
                 add(&tx, root, path, &body.text, *at, *by)?;
                 // What is kept before a restore comes from the window, which
@@ -133,14 +141,28 @@ pub fn apply(conn: &Connection, jobs: &[Job]) -> Done<()> {
                 at,
                 by,
             } => {
-                came(&tx, root, path, &body.text, (*written, *at), *by)?;
+                let by = adds.then_some(*by);
+                came(&tx, root, path, &body.text, (*written, *at), by)?;
                 set_form(&tx, root, path, &body.form)?;
             }
-            What::Opened { notes, at } => opened(&tx, root, notes, *at)?,
+            What::Opened { notes, at, by } => {
+                opened(&tx, root, notes, *at, adds.then_some(*by))?;
+            }
         }
     }
-    make_room(&tx, MOST)?;
+    if has_limit {
+        make_room(&tx, MOST)?;
+    }
     tx.commit()
+}
+
+/// The note has a text that no version has, and none will.
+fn has_now(conn: &Connection, root: &str, path: &str, text: &str) -> Done<()> {
+    conn.prepare_cached(
+        "UPDATE notes SET now = ?3 WHERE root = ?1 AND path = ?2 AND gone_at IS NULL",
+    )?
+    .execute(params![root, path, hash(text)])?;
+    Ok(())
 }
 
 /// Adds a version, unless the newest one has the same text. Returns the note.
@@ -155,6 +177,8 @@ pub fn add(
     conn.prepare_cached("DELETE FROM saved WHERE root = ?1 AND path = ?2")?
         .execute([root, path])?;
     let known = note_at(conn, root, path)?;
+    conn.prepare_cached("UPDATE notes SET now = NULL WHERE id = ?1 AND now IS NOT NULL")?
+        .execute([known])?;
     let last = match known {
         Some(note) => newest(conn, note)?,
         None => None,
@@ -271,14 +295,15 @@ fn saved_at(conn: &Connection, root: &str, path: &str, text: &str) -> Done<Optio
 
 /// A note that was not there before. If one is gone that had this text, or
 /// this path, it is that one: a rename by another program, or a file that
-/// Git took away and brought back. `at` is when it was written, and now.
+/// Git took away and brought back. Two times: when it was written, and now.
+/// Without `by` it is only found again, and its text is not kept.
 fn came(
     conn: &Connection,
     root: &str,
     path: &str,
     text: &str,
     (written, now): (i64, i64),
-    by: VersionBy,
+    by: Option<VersionBy>,
 ) -> Done<()> {
     if text.trim().is_empty() || note_at(conn, root, path)?.is_some() {
         return Ok(());
@@ -286,8 +311,8 @@ fn came(
     let it: Option<i64> = conn
         .prepare_cached(
             "SELECT n.id, n.path = ?2 AS is_here,
-                    (SELECT v.hash FROM versions v WHERE v.note = n.id
-                      ORDER BY v.id DESC LIMIT 1) = ?3 AS is_same
+                    coalesce(n.now, (SELECT v.hash FROM versions v WHERE v.note = n.id
+                      ORDER BY v.id DESC LIMIT 1)) = ?3 AS is_same
                FROM notes n
               WHERE n.root = ?1 AND n.gone_at IS NOT NULL
                 AND (is_here OR (is_same AND n.gone_at >= ?4))
@@ -302,14 +327,25 @@ fn came(
             "UPDATE notes SET path = ?2, gone_at = NULL WHERE id = ?1",
             params![note, path],
         )?;
-        add(conn, root, path, text, written, by)?;
+        match by {
+            Some(by) => {
+                add(conn, root, path, text, written, by)?;
+            }
+            None => has_now(conn, root, path, text)?,
+        }
     }
     Ok(())
 }
 
-/// The first look at a folder since EnvForIO started: finds out what other
-/// programs did meanwhile.
-fn opened(conn: &Connection, root: &str, notes: &[Found], now: i64) -> Done<()> {
+/// All notes of a folder, after a time nobody watched: finds out which are
+/// gone or have another name, and keeps what has changed as `by`, if any.
+fn opened(
+    conn: &Connection,
+    root: &str,
+    notes: &[Found],
+    now: i64,
+    by: Option<VersionBy>,
+) -> Done<()> {
     let there: HashSet<&str> = notes.iter().map(|note| note.path.as_str()).collect();
     let known = paths(conn, root)?;
     for (_, path) in &known {
@@ -331,13 +367,16 @@ fn opened(conn: &Connection, root: &str, notes: &[Found], now: i64) -> Done<()> 
     {
         let Some(body) = body else { continue };
         if known.contains(path.as_str()) {
+            let Some(by) = by else {
+                has_now(conn, root, path, &body.text)?;
+                continue;
+            };
             let (at, by) = match saved_at(conn, root, path, &body.text)? {
                 Some(at) => (at, VersionBy::EnvForIO),
-                None => (*written, VersionBy::WhileClosed),
+                None => (*written, by),
             };
             add(conn, root, path, &body.text, at, by)?;
         } else if any_gone {
-            let by = VersionBy::WhileClosed;
             came(conn, root, path, &body.text, (*written, now), by)?;
         }
         set_form(conn, root, path, &body.form)?;
@@ -351,11 +390,10 @@ fn opened(conn: &Connection, root: &str, notes: &[Found], now: i64) -> Done<()> 
 /// When a note was deleted, if it was, and its versions: id and time.
 type Dated = (Option<i64>, Vec<(i64, i64)>);
 
-/// Deletes what is too old, and notes that have nothing left.
-pub fn tidy(conn: &Connection, now: i64) -> Done<()> {
-    let tx = conn.unchecked_transaction()?;
+/// The versions that `tidy` deletes.
+pub fn too_old(conn: &Connection, now: i64) -> Done<Vec<i64>> {
     let mut all: HashMap<i64, Dated> = HashMap::new();
-    let mut stmt = tx.prepare(
+    let mut stmt = conn.prepare(
         "SELECT v.note, n.gone_at, v.id, v.at FROM versions v JOIN notes n ON n.id = v.note
           ORDER BY v.id",
     )?;
@@ -364,12 +402,17 @@ pub fn tidy(conn: &Connection, now: i64) -> Done<()> {
         let (_, versions) = all.entry(row.get(0)?).or_insert((row.get(1)?, Vec::new()));
         versions.push((row.get(2)?, row.get(3)?));
     }
-    drop(rows);
-    drop(stmt);
-    for (gone, versions) in all.values() {
-        for id in expired(versions, *gone, now) {
-            tx.execute("DELETE FROM versions WHERE id = ?1", [id])?;
-        }
+    let old = all.values();
+    Ok(old
+        .flat_map(|(gone, versions)| expired(versions, *gone, now))
+        .collect())
+}
+
+/// Deletes what is too old, and notes that have nothing left.
+pub fn tidy(conn: &Connection, now: i64) -> Done<()> {
+    let tx = conn.unchecked_transaction()?;
+    for id in too_old(&tx, now)? {
+        tx.execute("DELETE FROM versions WHERE id = ?1", [id])?;
     }
     tx.execute(
         "DELETE FROM notes WHERE id NOT IN (SELECT note FROM versions)",

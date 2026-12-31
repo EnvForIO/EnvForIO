@@ -24,6 +24,7 @@
 export { commands, type Result } from './bindings'
 export type {
   Difference,
+  DrawnDiagram,
   ExportChoices,
   ExportFormat,
   ExportPreview,
@@ -167,6 +168,7 @@ export type {
   PointChange,
   PointRun,
   PointState,
+  PropertyUse,
   Project,
   ProjectHealth,
   ProjectInput,
@@ -208,6 +210,7 @@ export type {
   SubmissionNews,
   Summary,
   Tag,
+  TagUse,
   Task,
   TaskChange,
   TaskStage,

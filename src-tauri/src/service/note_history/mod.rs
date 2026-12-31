@@ -9,6 +9,10 @@
 //! When versions cannot be stored they wait in memory, the notes are saved as
 //! always, and the user is told once.
 //!
+//! It can be turned off (`turn`). Then no text is kept, except the one that a
+//! restored version takes the place of. The notes themselves know nothing of
+//! it: drafts, merging and copies on a conflict are theirs.
+//!
 //! Lock order: never call `Notes` while holding `inner`.
 
 mod file;
@@ -88,11 +92,13 @@ impl NoteHistory {
         heard: Arc<Heard>,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Self {
+        let mut inner = Inner::default();
+        inner.recorder.is_off = file::is_off(&path);
         Self {
             path,
             heard,
             tell: Box::new(tell),
-            inner: Mutex::default(),
+            inner: Mutex::new(inner),
         }
     }
 
@@ -180,11 +186,13 @@ impl NoteHistory {
                 None => (Vec::new(), (Summary::default(), None)),
             })
         })?;
+        let inner = self.inner();
         Ok(NoteVersions {
             versions,
             now,
             same_as_now,
-            problem: self.inner().problem.clone(),
+            problem: inner.problem.clone(),
+            is_on: !inner.recorder.is_off,
         })
     }
 
@@ -230,6 +238,7 @@ impl NoteHistory {
                 at: now(),
                 by: VersionBy::BeforeRestore,
             },
+            adds: true, // also when turned off, or restoring would lose it
         });
         let stored = inner.store(&self.path);
         if stored.is_err() {
@@ -276,12 +285,38 @@ impl NoteHistory {
     }
 
     pub fn size(&self) -> AppResult<HistorySize> {
-        let (versions, notes) = self.ask(|conn, _| store::count(conn))?;
+        let is_on = !self.inner().recorder.is_off;
+        let ((versions, notes), old) = self.ask(|conn, _| {
+            let old = match is_on {
+                true => 0,
+                false => store::too_old(conn, now())?.len() as u32,
+            };
+            Ok((store::count(conn)?, old))
+        })?;
+        let (bytes, damaged) = file::sizes(&self.path);
         Ok(HistorySize {
-            bytes: file::size(&self.path),
+            bytes,
             versions,
             notes,
+            is_on,
+            expiring: old,
+            damaged,
         })
+    }
+
+    /// Makes new versions from now on, or none. Those that are there stay.
+    pub fn turn(&self, on: bool) -> AppResult<()> {
+        let mut inner = self.inner();
+        file::turn(&self.path, on).map_err(|e| {
+            log::error!("the history of notes was not turned on or off: {e}");
+            AppError::refused("error.history.turn")
+        })?;
+        inner.listen(&self.heard, now());
+        inner.recorder.turn(on, now());
+        // What cannot be stored now is tried again, as always.
+        let _ = inner.store(&self.path);
+        self.told(inner, true);
+        Ok(())
     }
 
     /// Deletes all versions of all notes, those about to be made, too.
@@ -324,9 +359,11 @@ impl Inner {
         let is_news = jobs
             .iter()
             .any(|job| !matches!(job.what, What::Saved { .. }));
-        let mut done = self.with(path, |conn| store::apply(conn, &jobs));
+        let has_limit = !self.recorder.is_off; // what is there stays
+        let mut done = self.with(path, |conn| store::apply(conn, &jobs, has_limit));
         if done.as_ref().is_err_and(file::is_damaged) {
-            done = self.with(path, |conn| store::apply(conn, &jobs)); // on the new file
+            done = self.with(path, |conn| store::apply(conn, &jobs, has_limit));
+            // on the new file
         }
         if let Err(e) = &done {
             log::error!("versions of notes are not kept: {e}");
@@ -390,6 +427,9 @@ impl Inner {
         }
         self.tidied_at = Some(now);
         file::delete_old(path);
+        if self.recorder.is_off {
+            return; // what is there stays until the user deletes it
+        }
         if let Err(e) = self.with(path, |conn| store::tidy(conn, now)) {
             log::warn!("old versions of notes were not deleted: {e}");
         }

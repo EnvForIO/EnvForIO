@@ -10,6 +10,7 @@ import type { MonitorTarget, Sample } from '@/lib/tauri-bindings'
 import { useMonitorStore } from '@/store/monitor-store'
 import { tally, type Card } from './jobs/facts'
 import { status, targetId, type Status } from './machine'
+import { together } from '@/i18n/words'
 
 /** An older sample is the last reading, not how the machine is. */
 const STALE_MS = 15_000
@@ -72,7 +73,7 @@ export function summary(
   const silent = count('unreachable')
   const online = readings.filter(r => r.answered).length
   const { used, held, free } = tally(cards)
-  return [
+  return together(
     online > 0 && t('monitor.answer.online', { count: online }),
     cards.length > 0 &&
       t(held > 0 ? 'monitor.summaryHeld' : 'monitor.summary', {
@@ -82,8 +83,6 @@ export function summary(
         free,
       }),
     reading > 0 && t('monitor.answer.reading', { count: reading }),
-    silent > 0 && t('monitor.answer.silent', { count: silent }),
-  ]
-    .filter(Boolean)
-    .join(' ')
+    silent > 0 && t('monitor.answer.silent', { count: silent })
+  )
 }

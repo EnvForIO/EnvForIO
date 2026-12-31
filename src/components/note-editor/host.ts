@@ -6,7 +6,7 @@
 import { Facet, type EditorState } from '@codemirror/state'
 import type { ReactNode } from 'react'
 import type { Watching } from './watched'
-import type { HeadingChange } from '@/lib/tauri-bindings'
+import type { HeadingChange, PropertyUse, TagUse } from '@/lib/tauri-bindings'
 
 export interface LinkSuggestion {
   label: string
@@ -126,6 +126,13 @@ export interface NoteEditorProps {
   onReady?(handle: EditorHandle): void
   /** Shown while there is no text; read once per `noteKey`. */
   placeholder?: string
+  /** Shows the notes with this tag. Without it `#tag` is text. */
+  openTag?(name: string): void
+  /** The tags of all notes, the most used first. */
+  tagsInUse?(): Promise<TagUse[]>
+  /** The properties at the top show as rows, and these are offered. Without
+   *  it they are text. */
+  properties?: { inUse(): Promise<PropertyUse[]> }
   /** This note is a template with these fields. */
   fields?: TemplateField[] | undefined
 }

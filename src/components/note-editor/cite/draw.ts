@@ -4,6 +4,7 @@ import { equationsOf, isPiece } from '../math/numbers'
 import { shortNames, yearOf } from './names'
 import { citeAt, isEquation, isLabel, type Cite, type CitePart } from './syntax'
 import { citesOf, isMeant } from './state'
+import i18n from '@/i18n/config'
 
 /** A piece of what is drawn; with `key` it stands for a paper or equation. */
 export interface Shown {
@@ -24,7 +25,9 @@ function equation(state: EditorState, part: CitePart, isBare: boolean): Shown {
   if (found)
     return {
       key,
-      text: isBare ? `(${found.number})` : `Equation (${found.number})`,
+      text: isBare
+        ? `(${found.number})`
+        : i18n.t('cite.asEquation', { number: found.number }),
     }
   return state.facet(isPiece)
     ? { key, text: key }

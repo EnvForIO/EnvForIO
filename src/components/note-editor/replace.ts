@@ -5,6 +5,9 @@ import { EditorView } from '@codemirror/view'
 import { addEquation, startCiting } from './cite/change'
 import type { OpenEditor } from './open-editors'
 import { lineChanges } from './outside'
+import { editAsText, goToText, startAdding } from './properties/change'
+import { propertiesOf } from './properties/read'
+import { isShownAsText, showText } from './properties/state'
 import { wholeText } from './setup'
 
 /** `isThere` tells whether the view is still on the page. */
@@ -56,4 +59,17 @@ export const openEditor = (
   },
   cite: () => isThere() && startCiting(view),
   addEquation: () => isThere() && addEquation(view),
+  properties: {
+    shown() {
+      if (!isThere() || !propertiesOf(view.state.doc)) return null
+      return isShownAsText(view.state) ? 'text' : 'rows'
+    },
+    add: () => isThere() && startAdding(view),
+    showText(on) {
+      if (!isThere()) return
+      if (on) return editAsText(view)
+      view.dispatch({ effects: showText.of(false) })
+      goToText(view)
+    },
+  },
 })

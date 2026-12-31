@@ -5,6 +5,7 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { wholeTree } from '../markdown/reading'
 import { applyOutside } from '../outside'
 import { openNote } from '../test-editor'
 import { footnotesOf, keysOf, wordsOf } from './find'
@@ -123,7 +124,7 @@ describe('finding', () => {
 describe('where a text goes', () => {
   const put = (text: string) => {
     const { state } = open(text).view
-    const { at, before, after } = placeForText(state)
+    const { at, before, after } = placeForText(state, wholeTree(state))
     return `${text.slice(0, at)}${before}[^9]: new${after}${text.slice(at)}`
   }
   it('is the end of the note, or after the last one', () => {

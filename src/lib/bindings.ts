@@ -1598,9 +1598,9 @@ async addIdeaStep(ideaId: number, title: string) : Promise<Result<IdeaStep[], Ap
     else return { status: "error", error: e  as any };
 }
 },
-async addUsualIdeaSteps(ideaId: number) : Promise<Result<IdeaStep[], AppError>> {
+async addUsualIdeaSteps(ideaId: number, titles: string[]) : Promise<Result<IdeaStep[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("add_usual_idea_steps", { ideaId }) };
+    return { status: "ok", data: await TAURI_INVOKE("add_usual_idea_steps", { ideaId, titles }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2388,6 +2388,18 @@ async saveNoteImage(note: string, file: string, bytes: number[]) : Promise<Resul
 }
 },
 /**
+ * Every tag in use, those of most notes first.
+ */
+async listNoteTags() : Promise<TagUse[]> {
+    return await TAURI_INVOKE("list_note_tags");
+},
+/**
+ * The properties in use with their values, the most used first.
+ */
+async listNoteProperties() : Promise<PropertyUse[]> {
+    return await TAURI_INVOKE("list_note_properties");
+},
+/**
  * Those with a day that has come.
  */
 async listNoteTodos() : Promise<Result<NoteTodos, AppError>> {
@@ -2503,6 +2515,17 @@ async bringBackNote(id: number) : Promise<Result<string, AppError>> {
 async getNoteHistorySize() : Promise<Result<HistorySize, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_note_history_size") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Turns the making of versions on or off.
+ */
+async turnNoteHistory(on: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("turn_note_history", { on }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2627,12 +2650,18 @@ async startNoteExport(path: string) : Promise<Result<ExportChoices, AppError>> {
 }
 },
 /**
- * What exporting would write, and what will be different in it. `text` is
- * what the editor has.
+ * The diagrams of a note that LaTeX wants as pictures: their sources.
  */
-async previewNoteExport(path: string, text: string, choices: ExportChoices) : Promise<Result<ExportPreview, AppError>> {
+async listNoteDiagrams(text: string) : Promise<string[]> {
+    return await TAURI_INVOKE("list_note_diagrams", { text });
+},
+/**
+ * What exporting would write, and what will be different in it. `text` is
+ * what the editor has, `drawings` are of its diagrams, without the pictures.
+ */
+async previewNoteExport(path: string, text: string, choices: ExportChoices, drawings: DrawnDiagram[]) : Promise<Result<ExportPreview, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("preview_note_export", { path, text, choices }) };
+    return { status: "ok", data: await TAURI_INVOKE("preview_note_export", { path, text, choices, drawings }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2641,9 +2670,9 @@ async previewNoteExport(path: string, text: string, choices: ExportChoices) : Pr
 /**
  * Writes the files, remembers the choices, and returns the files' paths.
  */
-async exportNote(path: string, text: string, choices: ExportChoices) : Promise<Result<string[], AppError>> {
+async exportNote(path: string, text: string, choices: ExportChoices, drawings: DrawnDiagram[]) : Promise<Result<string[], AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("export_note", { path, text, choices }) };
+    return { status: "ok", data: await TAURI_INVOKE("export_note", { path, text, choices, drawings }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -3157,7 +3186,15 @@ export type DifferenceKind =
 /**
  * ==Marked== text loses its mark.
  */
-"Marks" | "Diagrams" | "Html" | 
+"Marks" | 
+/**
+ * Diagrams that cannot be drawn stay as their code.
+ */
+"Diagrams" | 
+/**
+ * Large ones, whose words will be small on a page.
+ */
+"SmallDiagrams" | "Html" | 
 /**
  * A footnote no text refers to.
  */
@@ -3187,6 +3224,18 @@ export type DifferenceKind =
  */
 "OddSigns"
 export type DiskIoSample = { read: number; written: number }
+/**
+ * A diagram that could be drawn.
+ */
+export type DrawnDiagram = { 
+/**
+ * As `diagrams` gave it.
+ */
+source: string; width: number; height: number; 
+/**
+ * Base64. Not needed to look what an export would do.
+ */
+png: string | null }
 export type Drive = { name: string; mount: string; total: number; available: number; removable: boolean }
 export type DuoFont = "system" | "serif" | "mono"
 export type DuoMaterial = "translucent" | "acrylic" | "mica" | "solid"
@@ -3231,7 +3280,12 @@ export type ExportPreview = { folder: string;
 /**
  * The note's own first, then the .bib when it cites papers.
  */
-files: ExportFile[]; differences: Difference[]; needsXelatex: boolean }
+files: ExportFile[]; 
+/**
+ * The names of its diagrams, as pictures. They replace only those of an
+ * earlier export.
+ */
+pictures: string[]; differences: Difference[]; needsXelatex: boolean }
 export type ExportRow = { id: number; date: string | null; startTime: string | null; endTime: string | null; title: string; project: string | null; module: string | null; estimateMinutes: number | null; actualMinutes: number | null; dueDate: string | null; done: boolean; note: string }
 export type ExportScope = { kind: "Day"; date: string } | { kind: "Week"; date: string } | { kind: "Month"; date: string } | { kind: "Range"; from: string; to: string } | { kind: "Project"; id: number }
 export type Feed = { id: number; title: string; url: string; site: string; fetchedAt: string | null; error: AppError | null; unread: number }
@@ -3341,9 +3395,17 @@ export type Health = "Done" | "Unestimated" | "NoDailyTime" | "OnTrack" | "Tight
  */
 export type Hidden = "Bar" | "Notes" | "Page" | "Settings" | "Sidebar"
 /**
- * What the history takes on the disk.
+ * What the history takes on the disk, and whether it goes on.
  */
-export type HistorySize = { bytes: number; versions: number; notes: number }
+export type HistorySize = { bytes: number; versions: number; notes: number; isOn: boolean; 
+/**
+ * While turned off: how many go when it is turned on, as they are old.
+ */
+expiring: number; 
+/**
+ * Bytes of a damaged one that was moved aside.
+ */
+damaged: number }
 /**
  * Told once, see `NoteHistory::take_trouble`.
  */
@@ -3737,7 +3799,11 @@ sameAsNow: number | null;
 /**
  * Why new versions are not kept at the moment.
  */
-problem: Said | null }
+problem: Said | null; 
+/**
+ * The user wants new versions.
+ */
+isOn: boolean }
 /**
  * How long its lines are.
  */
@@ -3936,6 +4002,12 @@ export type ProjectLine = { projectId: number; name: string; color: string; minu
 export type ProjectRound = { title: string; edition: Edition; stage: number }
 export type ProjectTemplate = { id: string; phases: TemplatePhase[] }
 export type ProjectTime = { projectId: number | null; name: string | null; color: string | null; minutes: number; done: number }
+export type PropertyKind = "Text" | "Number" | "Date" | "Checkbox" | "List"
+export type PropertyUse = { name: string; 
+/**
+ * None while none has a value.
+ */
+kind: PropertyKind | null; values: string[] }
 export type ReadingStatus = "ToRead" | "Reading" | "Read"
 /**
  * Error types for recovery operations (typed for frontend matching)
@@ -4208,6 +4280,11 @@ export type SubmissionStage = "Submitted" | "WithEditor" | "InReview" | "Reviews
  */
 export type Summary = { wordsAdded: number; wordsRemoved: number; cells: number; rows: number; columnsAdded: number; columnsRemoved: number; tablesAdded: number; tablesRemoved: number; formulas: number; code: number }
 export type Tag = { id: number; name: string; color: string }
+export type TagUse = { 
+/**
+ * Without the `#`, as it is written most.
+ */
+name: string; count: number }
 export type Task = { id: number; title: string; note: string; isImportant: boolean; isPinned: boolean; dueDate: string | null; doneAt: string | null; sortOrder: number; projectId: number | null; moduleId: number | null; estimateMinutes: number | null; actualMinutes: number | null; 
 /**
  * 'YYYY-MM-DD': the day the task is planned for. "In My Day" means this is today.
@@ -4379,9 +4456,17 @@ export type VersionBy =
  */
 "First" | "EnvForIO" | "OtherProgram" | 
 /**
+ * EnvForIO and another program took turns, too quickly for a version each.
+ */
+"Both" | 
+/**
  * Found at a start: changed while EnvForIO was closed.
  */
 "WhileClosed" | 
+/**
+ * Found when versions were turned on again.
+ */
+"WhileOff" | 
 /**
  * The text that a restored version took the place of.
  */

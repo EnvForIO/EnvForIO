@@ -7,7 +7,7 @@
  * about that GPU. Click to open its detail;
  * right-click for a menu (drawn by the app, not the OS's) to open it or take it off the overview.
  */
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorText } from '@/api/error-text'
 import { useMachineInfo, useMyNames, useRemoveMachine } from '@/api/monitor'
@@ -206,16 +206,19 @@ export function MachineTile({
                     color={figureColor(!!now && isMemoryFull(now))}
                   />
                   {hot !== null && (
-                    <span className="ms-auto">
-                      <Figure
-                        label=""
-                        value={`${hot}°C`}
-                        color={tempColor(hot)}
+                    <span className="ms-auto text-[var(--m-muted)]">
+                      <Trans
+                        i18nKey="monitor.hottest"
+                        values={{ temperature: `${hot}°C` }}
+                        components={{
+                          value: (
+                            <b
+                              className="font-medium tabular-nums"
+                              style={{ color: tempColor(hot) }}
+                            />
+                          ),
+                        }}
                       />
-                      <span className="text-[var(--m-muted)]">
-                        {' '}
-                        {t('monitor.max')}
-                      </span>
                     </span>
                   )}
                 </>

@@ -6,6 +6,7 @@ import { beforeAll, expect, it, vi } from 'vitest'
 import { render } from '@/test/test-utils'
 import type { NoteEditorProps } from './host'
 import { NoteEditor } from './NoteEditor'
+import './test-parser'
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
 
