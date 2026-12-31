@@ -16,6 +16,8 @@ use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 
 use super::cites::{self, is_label, Cite};
+use super::formulas::{self, macros, telling::Reading, Kind as Formula};
+use super::properties;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
@@ -228,8 +230,12 @@ fn read(text: &str) -> (Found, Vec<Cite>) {
 #[derive(Default)]
 pub(super) struct Areas {
     pub code: Vec<Range<usize>>, // blocks of it
-    hidden: Vec<Range<usize>>,   // code, formulas, comments: no links in these
-    html: Vec<Range<usize>>,     // Markdown in it is shown as written by most
+    inline_code: Vec<Range<usize>>,
+    /// Code, HTML and the properties: no formula begins in these.
+    pub without_formulas: Vec<Range<usize>>,
+    hidden: Vec<Range<usize>>, // code, formulas, comments: no links in these
+    parsed: usize,             // how many of them the parser knows
+    html: Vec<Range<usize>>,   // Markdown in it is shown as written by most
     doubtful: Vec<Range<usize>>,
     top: Option<Range<usize>>,     // the properties between --- lines
     inline: HashMap<usize, usize>, // [text](path) by where it ends: its start
@@ -243,23 +249,13 @@ pub(super) struct Areas {
 
 impl Areas {
     pub fn of(text: &str) -> Self {
-        Self::with(text, Options::ENABLE_YAML_STYLE_METADATA_BLOCKS)
-    }
-
-    /// Of a text without its properties. The parser would take what is between
-    /// any two rules for some.
-    pub fn below_top(text: &str) -> Self {
-        Self::with(text, Options::empty())
-    }
-
-    fn with(text: &str, more: Options) -> Self {
         let options = Options::ENABLE_TABLES
             | Options::ENABLE_FOOTNOTES
             | Options::ENABLE_STRIKETHROUGH
             | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_MATH
-            | more;
-        let parser = Parser::new_ext(text, options);
+            | Options::ENABLE_MATH;
+        let parsed = properties::for_parser(text);
+        let parser = Parser::new_ext(&parsed, options);
         let mut areas = Self::default();
         let definitions = parser.reference_definitions().iter();
         areas.definitions = definitions.map(|(_, def)| def.span.clone()).collect();
@@ -271,12 +267,18 @@ impl Areas {
             match event {
                 Event::Start(Tag::CodeBlock(_)) => {
                     areas.code.push(range.clone());
+                    areas.without_formulas.push(range.clone());
                     areas.hidden.push(range);
                 }
-                Event::Code(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {
-                    areas.hidden.push(range)
+                Event::Code(_) => {
+                    areas.inline_code.push(range.clone());
+                    areas.hidden.push(range);
                 }
+                Event::InlineMath(_) | Event::DisplayMath(_) => areas.hidden.push(range),
                 Event::Start(Tag::HtmlBlock) | Event::InlineHtml(_) => {
+                    if matches!(event, Event::Start(_)) {
+                        areas.without_formulas.push(range.clone());
+                    }
                     let tag = text[range.clone()].trim_start().to_ascii_lowercase();
                     let is = |names: &[&str]| names.iter().any(|name| tag.starts_with(name));
                     if is(&["<code", "<kbd", "<samp"]) {
@@ -296,7 +298,6 @@ impl Areas {
                 Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableCell) => {
                     areas.html.extend(code.take().map(|start| start..range.end));
                 }
-                Event::Start(Tag::MetadataBlock(_)) => areas.top = Some(range),
                 Event::Start(Tag::Table(_)) => areas.tables.push(range),
                 Event::Start(Tag::Heading { level, .. })
                     if text[range.clone()].starts_with('#') =>
@@ -324,7 +325,43 @@ impl Areas {
             }
         }
         areas.doubtful = DOUBTFUL.find_iter(text).map(|m| m.range()).collect();
+        areas.top = properties::at_top(text);
+        areas.without_formulas.extend(areas.top.clone());
+        areas.parsed = areas.hidden.len();
+        areas.add_latex(text);
         areas
+    }
+
+    /// Formulas as LaTeX writes them, which the parser does not know.
+    fn add_latex(&mut self, text: &str) {
+        if formulas::may_have(text) {
+            for block in formulas::find(text, &self.without_formulas) {
+                match (block.kind, block.is_closed) {
+                    (Formula::Dollars, _) => {}
+                    (_, true) => self.hidden.push(block.whole),
+                    (_, false) => self.doubtful.push(block.whole),
+                }
+            }
+        }
+        for (range, reading) in formulas::within(text) {
+            let is_formula = reading == Reading::Formula
+                || macros::is_defined_before(text, range.start, &text[range.clone()]);
+            if is_formula && !self.is_code(&range) {
+                self.hidden.push(range);
+            }
+        }
+    }
+
+    /// In a block of code, or in `code`.
+    pub(super) fn is_in_code(&self, at: usize) -> bool {
+        let mut code = self.code.iter().chain(&self.inline_code);
+        code.any(|area| area.contains(&at))
+    }
+
+    /// In code, or in a formula between dollars.
+    pub(super) fn is_code(&self, range: &Range<usize>) -> bool {
+        let mut parsed = self.hidden[..self.parsed].iter();
+        parsed.any(|area| area.contains(&range.start))
     }
 
     /// Neither code, a formula, HTML nor an address.
@@ -488,6 +525,39 @@ mod tests {
         assert_eq!(&text[found.links[2].goal()], "A#One#Two");
         assert_eq!(&text[found.links[1].goal()], "#Two");
         assert!(found.unsure.is_empty(), "{:?}", found.unsure);
+    }
+
+    #[test]
+    fn links_between_lines_of_dashes_count() {
+        assert_eq!(targets("a\n\n---\n[[one]]\n---\n\n[[two]]"), ["one", "two"]);
+        assert_eq!(targets("---\nIntro words [[n1]].\n---"), ["n1"]);
+        assert_eq!(
+            targets("---\nup: \"[[one]]\"\nno: [[no]]\n---\n[[two]]"),
+            ["one", "two"]
+        );
+    }
+
+    #[test]
+    fn formulas_of_a_paper_are_not_links() {
+        let text = "\\begin{align}\n[[a]] @b\n\n[[c]]\n\\end{align} [[one]]\n\n\\(\\det [[1,2],[3]]\\) \\(n_1 [[d]]\\) \
+                    \\(see [[two]]\\) `\\(` [[three]] `\\)`\n\n\\[1\\] [[four]]\n\n\\begin{align} is [[five]]";
+        assert_eq!(targets(text), ["one", "two", "three", "four", "five"]);
+    }
+
+    #[test]
+    fn a_text_between_two_rules_is_a_text() {
+        for text in [
+            "# T\n\n---\nSee [[Old]] today.\n---\nand [[Old]], [x](Old.md)\n",
+            "---\nA day with [[Old]].\n---\n[[Old]] [x](Old.md)\n",
+            "---\nup: \"[[Old]]\"\n---\n\n---\nSee [[Old]] or [x](Old.md)\n---\n",
+        ] {
+            let found = find(text);
+            assert_eq!(found.links.len(), 3, "{text}");
+            assert!(found.unsure.is_empty(), "{text}");
+        }
+        let text = "# T\n\n---\n## Loss\nas [@key]\n---\n";
+        assert_eq!(targets(text), ["key"]);
+        assert_eq!(super::super::headings::read(text).len(), 2);
     }
 
     #[test]

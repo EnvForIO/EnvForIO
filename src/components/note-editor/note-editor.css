@@ -11,6 +11,7 @@
     var(--note-text) * 14 / 17
   ); /* code, and what is like it */
   --note-step: 1.6em; /* one level of a list or quote */
+  color: var(--note-ink);
 }
 
 .note-editor .cm-editor {
@@ -24,6 +25,7 @@
   overflow-x: hidden;
 }
 .note-editor .cm-content {
+  min-width: 0; /* else a wide formula would make all of the note as wide */
   /* As many characters as chosen; the sides leave room for the hanging # marks. */
   max-width: var(--note-width, 44rem);
   margin-inline: auto;
@@ -70,6 +72,7 @@
 .note-editor .note-heading {
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--foreground);
 }
 .note-editor .note-h1 {
   font-size: var(--note-h1, 1.5rem);
@@ -187,8 +190,11 @@
 .note-editor .note-table mark {
   padding-block: 2px;
   border-radius: 2px;
-  color: inherit;
   background: var(--note-marker);
+}
+/* The pen's colour is made for this ink; a link in it keeps its own. */
+:where(.note-editor) :is(.note-marked, mark) {
+  color: var(--foreground);
 }
 
 /* Code ------------------------------------------------------------------- */
@@ -197,6 +203,7 @@
 .note-editor .note-table code {
   font-family: var(--font-mono);
   font-size: 0.875em;
+  font-variant-ligatures: none; /* every sign as it was typed */
   line-height: 1; /* or the line would grow by 2px */
   padding: 2px 4px;
   border-radius: 4px;
@@ -204,6 +211,7 @@
 }
 .note-editor .note-code-line {
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   font-size: var(--note-small);
   background: var(--muted);
 }
@@ -218,21 +226,25 @@
   color: var(--muted-foreground);
 }
 
-/* "Copy", at the end of a block's first line. */
-.note-editor .note-copy {
+/* "Save as picture" and "Copy", at the end of a block's first line. */
+.note-editor .note-code-tools {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 12px;
+  display: flex;
+  gap: 12px;
+}
+.note-editor .note-code-tools button {
   font-family: var(--font-sans);
   font-size: 0.75rem;
   color: var(--link);
   opacity: 0;
 }
-.note-editor .note-copy:hover {
+.note-editor .note-code-tools button:hover {
   color: var(--foreground);
 }
-.note-editor .cm-content:hover .note-copy,
-.note-editor .note-copy:is(:focus-visible, .note-copied) {
+.note-editor .cm-content:hover .note-code-tools button,
+.note-editor .note-code-tools button:is(:focus-visible, .note-copied) {
   opacity: 1;
 }
 
@@ -256,7 +268,7 @@
 .note-peek .note-link {
   pointer-events: none;
 }
-.note-peek .note-copy {
+.note-peek .note-code-tools {
   display: none;
 }
 
@@ -280,8 +292,17 @@
 }
 .note-editor .note-formula-block {
   padding-block: 6px;
+  font-size: var(--note-text); /* also in a list, where the line is small */
   text-align: center;
   cursor: text;
+}
+/* In a list or quote it stands within the line, which would break before and
+   behind a block. */
+.note-editor .cm-line > .note-formula-block {
+  display: inline-block;
+  width: calc(100% - 1px);
+  text-indent: 0;
+  vertical-align: top;
 }
 .note-editor .note-formula-block .katex-display,
 .note-live .katex-display {
@@ -296,6 +317,15 @@
   text-align: start;
   text-decoration: underline dotted var(--destructive);
   text-underline-offset: 4px;
+}
+.note-editor .note-formula-block .note-live-note {
+  text-align: start;
+}
+.note-editor .note-formula-source {
+  font-family: var(--font-mono);
+  font-size: var(--note-small);
+  white-space: pre-wrap;
+  text-align: start;
 }
 .note-live {
   color: var(--foreground);
@@ -787,7 +817,7 @@
   margin-inline: 0 auto;
   padding-block: 0;
 }
-.note-reading .note-copy {
+.note-reading .note-code-tools {
   display: none;
 }
 .note-reading :is(.cm-content, .cm-line, .cm-line *) {

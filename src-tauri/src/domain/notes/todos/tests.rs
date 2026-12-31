@@ -127,6 +127,9 @@ fn only_the_day_changes() {
     assert_eq!(moved("a  due 2027-01-02"), "a  due 2027-01-03");
     assert_eq!(moved("a"), "a 2027-01-03");
     assert_eq!(with_day("a  due 2027-01-02", None), "a");
+    // Obsidian's sign stays before the day, and goes with it.
+    assert_eq!(moved("a 📅  2027-01-02"), "a 📅  2027-01-03");
+    assert_eq!(with_day("a 📅  2027-01-02", None), "a");
     let text = "x\n  *  [ ]  a **b** 2027-01-02  \ny";
     let todo = &find(text)[0];
     let done = Said {
@@ -219,5 +222,23 @@ fn of_two_that_say_the_same_it_is_the_nearest() {
     assert_eq!(
         locate_words(&open("a 2027-01-02"), 5, old),
         Found::Same(find(old)[1].clone())
+    );
+}
+
+#[test]
+fn a_to_do_between_two_rules_counts() {
+    let text =
+        "---\na: b\n---\n# T\n\n---\n## Next\n- [ ] do 2027-01-02\n---\n\n- [ ] later 2027-01-03\n";
+    let todos = planned(text);
+    let said: Vec<_> = todos
+        .iter()
+        .map(|todo| (todo.line, &text[todo.words.clone()], todo.section.as_str()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (7, "do 2027-01-02", "Next"),
+            (10, "later 2027-01-03", "Next")
+        ]
     );
 }

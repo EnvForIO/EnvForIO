@@ -3,6 +3,9 @@
  * `[@a; see @b, p. 4]`, `[-@a]`, `@a [p. 4]` and `@eq:limit`. The same rules
  * as `domain/notes/cites.rs`, which says where they differ from Pandoc's;
  * both are tested with `cite_cases.json`.
+ *
+ * Also LaTeX's `\eqref{eq:limit}` and `\ref{eq:limit}`, which refer to an
+ * equation by any name it has.
  */
 import type { InlineContext, MarkdownConfig } from '@lezer/markdown'
 
@@ -14,6 +17,8 @@ export interface CitePart {
   before: string // "see"
   after: string // "p. 4"
   isYearOnly: boolean
+  /** Not Pandoc's, but LaTeX's: then `key` is the name in it. */
+  command?: 'eqref' | 'ref'
 }
 
 export interface Cite {
@@ -46,6 +51,20 @@ const JOINED = new RegExp(`(?:(?![${HAN}])[\\p{L}\\p{N}_]|[@./\\\\])$`, 'u')
 export const isLabel = (key: string) => /^(?:eq|fig|tbl|sec|lst):/i.test(key)
 export const isEquation = (key: string) => /^eq:/i.test(key)
 
+const REFERENCE = /^\\(eqref|ref)\{\s*([^{}\n]*[^{}\s])\s*\}/
+
+/** `\eqref{eq:limit}` at `at`. */
+function referenceAt(text: string, at: number): Cite | null {
+  const found = REFERENCE.exec(text.slice(at, at + LONGEST))
+  const key = found?.[2]
+  if (!found || key === undefined) return null
+  const to = at + found[0].length
+  const command = found[1] === 'ref' ? 'ref' : 'eqref'
+  const said = { before: '', after: '', isYearOnly: false }
+  const part = { key, from: at, to, ...said, command } as const
+  return { from: at, to, isBracketed: false, parts: [part] }
+}
+
 function mayBegin(text: string, at: number): boolean {
   const before = text.slice(Math.max(0, at - 3), at)
   return !JOINED.test(before.replace(/-$/, ''))
@@ -54,11 +73,14 @@ function mayBegin(text: string, at: number): boolean {
 const isInAddress = (text: string, at: number) =>
   /:\/\/\S*$/.test(text.slice(Math.max(0, at - LONGEST), at))
 
+/** "2027-01-03": a day behind an `@`, as some write it in a to-do. */
+const DAY = /^\d{4}-\d{1,2}-\d{1,2}$/
+
 function keyAt(text: string, at: number, how: RegExp) {
   how.lastIndex = at + 1
   const found = how.exec(text)
   const key = found?.[1] ?? found?.[2]
-  return key === undefined ? null : { key, to: how.lastIndex }
+  return key === undefined || DAY.test(key) ? null : { key, to: how.lastIndex }
 }
 
 /** `@key` as it has to be written for this key. */
@@ -97,6 +119,7 @@ export function writtenBetween(
 
 /** Whether only EnvForIO reads this as a citation: "正如@li2020指出". */
 export function runsOn(text: string, cite: Cite, part: CitePart): boolean {
+  if (part.command) return false
   const start = part.isYearOnly ? part.from - 1 : part.from
   if (LETTER_BEFORE.test(text.slice(Math.max(0, start - 2), start))) return true
   if (cite.isBracketed || text[part.from + 1] === '{') return false
@@ -166,8 +189,9 @@ export function citeInBrackets(text: string, at: number): Cite | null {
   return { from: at, to: at + inner.length + 2, isBracketed: true, parts }
 }
 
-/** The citation that begins at `at`, with a `[`, a `-` or an `@`. */
+/** The citation that begins at `at`, with a `[`, a `-`, an `@` or a `\`. */
 export function citeAt(text: string, at: number): Cite | null {
+  if (text[at] === '\\') return referenceAt(text, at)
   if (text[at] === '[') return citeInBrackets(text, at)
   const sign = text[at] === '-' ? at + 1 : at
   return text[sign] === '@' ? citeInText(text, sign) : null
@@ -177,6 +201,7 @@ function parseCite(cx: InlineContext, next: number, pos: number): number {
   const isStart =
     next === 91 /* [ */ ||
     next === 64 /* @ */ ||
+    (next === 92 /* \ */ && /[er]/.test(cx.slice(pos + 1, pos + 2))) ||
     (next === 45 /* - */ && cx.char(pos + 1) === 64)
   if (!isStart) return -1
   const cite = citeAt(cx.slice(cx.offset, cx.end), pos - cx.offset)

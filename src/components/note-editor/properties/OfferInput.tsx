@@ -1,13 +1,13 @@
 /**
  * A field that looks like text and offers what is in use while one types:
- * values, tags, names of properties, and notes behind `[[`. Nothing is picked
- * until an arrow or the mouse does, so Enter keeps what was typed; only a
- * link has its first one lit, as in the text.
+ * values, tags, names of properties, and notes behind `[[`. They come with the
+ * first letter, or with Alt+Down. Nothing is picked until an arrow or the mouse
+ * does, so Enter and Tab keep what was typed.
  *
  * What an input method is still making is not reported: `onType` comes when
  * the word is there.
  */
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { redo, undo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
 import { Floating } from '@/components/ui/floating'
@@ -15,6 +15,8 @@ import { isEnter } from '@/lib/keys'
 import { cn } from '@/lib/utils'
 import { host, type LinkSuggestion } from '../host'
 import { step } from './keys'
+import { placeIn } from './merge'
+import { afterClick } from './press'
 
 const MOST = 8
 
@@ -35,7 +37,9 @@ export interface OfferInputProps {
   className?: string
   /** With the arrows one gets here from the other rows. */
   isStop?: boolean
-  onType: (text: string) => void
+  /** `before`: what the field said when this was begun, for an input method
+   *  some time ago. */
+  onType: (text: string, before: string) => void
   /** Enter, or one was picked: `text` is all there is now. */
   onEnter: (text: string, isPicked: boolean) => void
   onEscape: () => void
@@ -66,17 +70,32 @@ export function OfferInput(props: OfferInputProps) {
   const [links, setLinks] = useState<Offer[]>([])
   const [made, setMade] = useState<string | null>(null) // by an input method
   const asked = useRef('')
+  const began = useRef('') // what was there before an input method's word
+  const [isWriting, setIsWriting] = useState(false)
 
   const text = made ?? value
   const search = hasLinks ? /^\[\[([^\]|]*)$/.exec(text)?.[1] : undefined
   const isLink = search !== undefined
   const offers = !isOpen ? [] : isLink ? links : fits(text, props.offers)
-  const lit = moved ?? (isLink && offers.length > 0 ? 0 : -1)
+  const lit = moved ?? -1
 
-  const type = (next: string) => {
+  // Another value from outside: the cursor stays at its letters.
+  const shown = useRef({ text, from: text.length, to: text.length })
+  useLayoutEffect(() => {
+    const last = shown.current
+    if (last.text === text) return
+    shown.current = { ...last, text }
+    if (!box || document.activeElement !== box) return
+    box.setSelectionRange(
+      placeIn(last.from, last.text, text),
+      placeIn(last.to, last.text, text)
+    )
+  }, [text, box])
+
+  const type = (next: string, before = value) => {
     setIsOpen(true)
     setMoved(null)
-    props.onType(next)
+    props.onType(next, before)
     const query = hasLinks ? /^\[\[([^\]|]*)$/.exec(next)?.[1] : undefined
     asked.current = next
     if (query === undefined) return
@@ -124,11 +143,15 @@ export function OfferInput(props: OfferInputProps) {
       else props.onEscape()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const by = e.key === 'ArrowDown' ? 1 : -1
-      if (offers.length > 0) {
+      if (e.altKey && by > 0) {
         e.preventDefault()
-        const next = lit < 0 && by < 0 ? offers.length - 1 : lit + by
-        setMoved((next + offers.length) % offers.length)
-        return
+        setIsOpen(true)
+        return setMoved(0)
+      }
+      if (offers.length > 0 && (by > 0 || lit >= 0)) {
+        e.preventDefault()
+        // Up from the first one is back in the field.
+        return setMoved(lit + by < 0 ? null : (lit + by) % offers.length)
       }
       // A long value has lines of its own to go through.
       const { selectionStart, scrollHeight, clientHeight } = e.currentTarget
@@ -158,28 +181,53 @@ export function OfferInput(props: OfferInputProps) {
         placeholder={placeholder}
         value={text}
         spellCheck={false}
-        className={cn('note-property-input', props.className)}
+        className={cn(
+          'note-property-input',
+          isWriting && 'note-property-writing',
+          props.className
+        )}
         onChange={e => {
           const next = e.target.value.replace(/\s*\n\s*/g, ' ')
+          shown.current = {
+            text: next,
+            from: e.target.selectionStart,
+            to: e.target.selectionEnd,
+          }
           if ((e.nativeEvent as InputEvent).isComposing) setMade(next)
           else {
             setMade(null)
             type(next)
           }
         }}
+        onSelect={e => {
+          const { value, selectionStart, selectionEnd } = e.currentTarget
+          if (value === shown.current.text)
+            shown.current = {
+              text: value,
+              from: selectionStart,
+              to: selectionEnd,
+            }
+        }}
+        onCompositionStart={() => {
+          began.current = value
+        }}
         onCompositionEnd={e => {
           setMade(null)
-          type(e.currentTarget.value)
+          type(e.currentTarget.value.replace(/\s*\n\s*/g, ' '), began.current)
         }}
         onKeyDown={onKeyDown}
         onFocus={() => {
-          setIsOpen(value === '')
-          props.onFocus?.()
+          setIsWriting(true)
+          if (!isWriting) props.onFocus?.()
         }}
         onBlur={() => {
           setIsOpen(false)
           setMoved(null)
-          props.onBlur?.()
+          afterClick(() => {
+            if (box !== null && document.activeElement === box) return
+            setIsWriting(false)
+            props.onBlur?.()
+          })
         }}
       />
       {box && offers.length > 0 && (

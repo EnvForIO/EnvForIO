@@ -17,8 +17,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::top_end;
 use crate::domain::notes::links::{find, Kind, Link};
+use crate::domain::notes::properties;
 
 /// A link that says something of the whole note.
 struct Fact<'a> {
@@ -30,7 +30,7 @@ struct Fact<'a> {
 /// Where the first part of a text ends: at its second heading, or the first
 /// one that is not the title.
 fn head_end(text: &str) -> usize {
-    let mut at = top_end(text);
+    let mut at = properties::end(text);
     let (mut has_title, mut in_code) = (false, false);
     for line in text[at..].split_inclusive('\n') {
         let start = line.trim_start();
@@ -57,7 +57,7 @@ static WORD: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn facts<'a>(text: &str, links: &'a [Link]) -> Vec<Fact<'a>> {
-    let (top, head) = (top_end(text), head_end(text));
+    let (top, head) = (properties::end(text), head_end(text));
     let is_thing = |link: &&Link| {
         let target = &link.target;
         let is_known = ["run:", "paper:", "idea:"].iter();
@@ -117,7 +117,7 @@ pub fn made_about(text: String, word: &str, insert: &str) -> String {
         );
     }
     // Below the title, above all else.
-    let start = top_end(&text);
+    let start = properties::end(&text);
     let below = &text[start..];
     let blank = below.len() - below.trim_start_matches('\n').len();
     let title = below[blank..].split_inclusive('\n').next();

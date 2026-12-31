@@ -41,7 +41,13 @@ export function setDay(
   const todo = todoOn(state, line)
   if (!todo) return
   const start = line.from + todo.from
-  const day = dayIn(todo.words) ?? wordsOn(state, line)?.day
+  const there = dayIn(todo.words)
+  // Only the day itself: what stands before it stays, as in Rust.
+  if (there && date !== null)
+    return change(view, [
+      { from: start + there.from, to: start + there.to, insert: date },
+    ])
+  const day = there ?? wordsOn(state, line)?.day
   const insert = date === null ? '' : written(date, day?.isDue ?? false)
   const from = start + (day ? day.title : todo.words.length)
   change(view, [{ from, to: line.from + todo.to, insert }])

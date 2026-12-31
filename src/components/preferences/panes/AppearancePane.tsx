@@ -10,7 +10,6 @@ import { Switch } from '@/components/ui/switch'
 import { useThemeChoice } from '@/hooks/use-theme-choice'
 import { SettingsField, SettingsSection } from '../shared/SettingsComponents'
 import { usePreferences, useSavePreferences } from '@/services/preferences'
-import { offered } from '@/i18n'
 import { NoteTextSettings } from '../look/NoteTextSettings'
 import { OwnCssSettings } from '../look/OwnCssSettings'
 import { PaletteChoice } from '../look/PaletteChoice'
@@ -26,41 +25,9 @@ export function AppearancePane() {
   const { data: preferences } = usePreferences()
   const savePreferences = useSavePreferences()
 
-  // Every window, this one too, changes once it is saved (`i18n/start.ts`).
-  const chooseLanguage = (value: string) => {
-    if (!preferences) return
-    const language = value === 'system' ? null : value
-    savePreferences.mutate({ ...preferences, language })
-  }
-
-  const language = offered.some(({ tag }) => tag === preferences?.language)
-    ? (preferences?.language ?? 'system')
-    : 'system'
-
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection>
-        <SettingsField label={t('preferences.appearance.language')}>
-          <Select
-            value={language}
-            onValueChange={chooseLanguage}
-            disabled={savePreferences.isPending}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="system">
-                {t('preferences.appearance.language.system')}
-              </SelectItem>
-              {offered.map(({ tag, name }) => (
-                <SelectItem key={tag} value={tag} lang={tag}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsField>
         <SettingsField label={t('preferences.appearance.colorTheme')}>
           <Select
             value={theme}

@@ -61,12 +61,12 @@ export function citeOf(state: EditorState, node: SyntaxNode): Cite | null {
   }
 }
 
-// Only what has an @ is looked at in the tree: this runs on every key.
+// Only what has an @ or a \ref is looked at in the tree: this runs on every key.
 function find(state: EditorState, tree: Tree): Cite[] {
   const text = state.doc.toString()
   const found: Cite[] = []
   let done = -1
-  for (let at = -1; (at = text.indexOf('@', at + 1)) >= 0;) {
+  for (const { index: at } of text.matchAll(/@|\\(?:eq)?ref\{/g)) {
     if (at < done) continue
     let node: SyntaxNode | null = tree.resolveInner(at, 1)
     while (node && node.name !== 'Citation') node = node.parent
@@ -84,6 +84,7 @@ const LOOKS_LIKE_KEY = /^\p{L}[\p{L}_-]*(?:19|20)\d\d\p{L}{3,}/u
 /** Whether a key without brackets is one: a name after an @ is not. */
 export function isMeant(cite: Cite, library: Library): boolean {
   const key = cite.parts[0]?.key ?? ''
+  if (cite.parts[0]?.command) return true
   if (cite.isBracketed || isLabel(key)) return true
   const known = library.get(key)
   return (
@@ -100,7 +101,11 @@ function withPapers(
   library: Library
 ): Pick<Cites, 'papers' | 'lost' | 'letters'> {
   const meant = new Set(
-    all.filter(c => isMeant(c, library)).flatMap(c => c.parts.map(p => p.key))
+    all
+      .filter(cite => isMeant(cite, library))
+      .flatMap(cite => cite.parts)
+      .filter(part => !part.command)
+      .map(part => part.key)
   )
   const papers = new Map<string, CitedPaper>()
   const lost: string[] = []
@@ -121,7 +126,8 @@ function withPapers(
 function read(state: EditorState, before: Cites | null): Cites {
   const tree = syntaxTree(state)
   const all = find(state, tree)
-  const found = new Set(all.flatMap(cite => cite.parts.map(part => part.key)))
+  const cited = all.flatMap(cite => cite.parts).filter(part => !part.command)
+  const found = new Set(cited.map(part => part.key))
   let keys: readonly string[] = [...found].filter(key => !isLabel(key))
   const library = before?.library ?? new Map<string, Citation>()
   if (before && isSame(keys, before.keys)) keys = before.keys

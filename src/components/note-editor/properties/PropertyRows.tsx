@@ -12,6 +12,7 @@ import { useWatched } from '../watched'
 import { type Chosen, editAsText, isTagsName, startAdding } from './change'
 import { NewRow } from './NewRow'
 import type { Offer } from './OfferInput'
+import type { Property } from './read'
 import { Row } from './Row'
 import { boxOf, rowsOf, type Shown } from './state'
 
@@ -24,7 +25,7 @@ export function PropertyRows({ view }: { view: EditorView }) {
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /** What the other notes have, read again for each new row. */
-function useInUse(view: EditorView, isAdding: boolean) {
+function useInUse(view: EditorView, isAdding: Shown['isAdding']) {
   const [uses, setUses] = useState<PropertyUse[]>([])
   const [tags, setTags] = useState<TagUse[]>([])
   useEffect(() => {
@@ -43,6 +44,20 @@ function Rows({ view, top, isAdding }: Shown & { view: EditorView }) {
   /** What an empty property is to be, by its name: YAML cannot say it. */
   const [kinds, setKinds] = useState<ReadonlyMap<string, Chosen>>(new Map())
   const properties = top?.properties ?? []
+  /** The one somebody writes in, as it was then. */
+  const [held, setHeld] = useState<{ row: Property; index: number } | null>(
+    null
+  )
+  const isGone =
+    held !== null &&
+    !properties.some(({ name }) => name.text === held.row.name.text)
+  const rows = isGone
+    ? [
+        ...properties.slice(0, held.index),
+        held.row,
+        ...properties.slice(held.index),
+      ]
+    : properties
 
   const inUse = (name: string) => uses.find(use => same(use.name, name))
   const wanted = (name: string): Chosen =>
@@ -71,22 +86,30 @@ function Rows({ view, top, isAdding }: Shown & { view: EditorView }) {
           event.preventDefault()
       }}
     >
-      {properties.map(property => {
+      {rows.map((property, index) => {
         const name = property.name.text
         return (
           <div key={name} data-property={name}>
             <Row
               view={view}
               property={property}
+              index={index}
+              isGone={isGone && property === held.row}
               wanted={wanted(name)}
               offers={offers(name)}
               onKind={kind => setKinds(new Map(kinds).set(name, kind))}
               onNamed={goTo}
+              onEditing={isIt =>
+                setHeld(last => {
+                  if (isIt) return { row: property, index }
+                  return last?.row.name.text === name ? null : last
+                })
+              }
             />
           </div>
         )
       })}
-      {isAdding ? (
+      {isAdding !== false ? (
         <NewRow
           view={view}
           uses={uses.filter(

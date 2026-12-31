@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use chrono::NaiveDate;
 
 use super::{Notes, State};
+use crate::domain::notes::templates::is_template;
 use crate::domain::notes::{daily, last_words};
 use crate::domain::use_times::WEEK;
 use crate::entity::note::LastNote;
@@ -34,7 +35,8 @@ impl State {
 impl Notes {
     /// The note changed last, if that was in the week before `began`. None
     /// when one was changed since: the user has gone on already. The note of
-    /// `today` does not count for that: opening it makes it.
+    /// `today` does not count for that: opening it makes it. A template is
+    /// for notes to come, never where one stopped.
     pub fn left(&self, began: i64, today: NaiveDate) -> Option<LastNote> {
         let state = self.state();
         let folder = state.folder.as_ref()?;
@@ -43,7 +45,7 @@ impl Notes {
         let (path, entry) = folder
             .notes
             .iter()
-            .filter(|(path, _)| **path != daily)
+            .filter(|(path, _)| **path != daily && !is_template(path))
             .max_by_key(|(_, entry)| entry.stat.modified)?;
         let at = ms(entry.stat.modified?);
         if at >= began || at < began - WEEK {

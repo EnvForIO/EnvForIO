@@ -101,6 +101,19 @@
   min-width: 0;
   padding-inline-start: 0.5rem;
 }
+/* As high as the field that comes in its place: the lines break alike, for
+   the pencil takes no room of its own. */
+.note-editor .note-property-linked {
+  flex-wrap: nowrap;
+  padding-inline-end: 0.5rem;
+}
+.note-editor .note-property-linked .note-link {
+  padding-block: calc((var(--row) - 1lh) / 2);
+}
+.note-editor .note-property-linked .note-property-edit {
+  flex: none;
+  margin-inline-end: -1.625rem;
+}
 .note-editor .note-property-list {
   column-gap: 0.5rem;
   cursor: text;
@@ -172,7 +185,9 @@
   margin-inline-start: -0.5rem;
 }
 /* Not a line of its own until one writes in it. */
-.note-editor .note-property-list .note-property-more:not(:focus) {
+.note-editor
+  .note-property-list
+  .note-property-more:not(.note-property-writing) {
   min-width: 1rem;
 }
 .note-editor .note-property-more::placeholder {

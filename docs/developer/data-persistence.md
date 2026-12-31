@@ -15,6 +15,8 @@
 
 All of it but the notes is in the app data folder, `%APPDATA%\io.github.envforio\` on Windows. The database keeps its old name `envio.db` so data from before the rename to EnvForIO still opens.
 
+`preferences.json` is read piece by piece (`domain/saved_preferences.rs`): a value another version wrote that is not known here costs only itself, and it and unknown settings stay in the file when another one is saved. So a new value of an enum there needs nothing more. A damaged file reads as the defaults, the main window says so, and the first save copies it to `preferences_old_<date>.json`. One that cannot be read just now (held by another program) is an error: the settings cannot be changed then, or the defaults would be written over it.
+
 ## SQLite
 
 ```

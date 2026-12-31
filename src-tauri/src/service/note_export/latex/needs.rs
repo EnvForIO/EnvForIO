@@ -20,6 +20,8 @@ pub enum Package {
     Stmaryrd,
     Mathrsfs,
     Bm,
+    Bbm,
+    Dsfont,
     Cancel,
     Mhchem,
     Xcolor,
@@ -39,6 +41,8 @@ impl Package {
             Self::Stmaryrd => r"\usepackage{stmaryrd}",
             Self::Mathrsfs => r"\usepackage{mathrsfs}",
             Self::Bm => r"\usepackage{bm}",
+            Self::Bbm => r"\usepackage{bbm}",
+            Self::Dsfont => r"\usepackage{dsfont}",
             Self::Cancel => r"\usepackage{cancel}",
             Self::Mhchem => r"\usepackage[version=4]{mhchem}",
             Self::Xcolor => r"\usepackage{xcolor}",
@@ -54,6 +58,8 @@ impl Package {
 /// Commands and the package they are in.
 const COMMANDS: &[(&str, Package)] = &[
     ("bm", Package::Bm),
+    ("mathbbm", Package::Bbm),
+    ("mathds", Package::Dsfont),
     ("mathscr", Package::Mathrsfs),
     ("cancel", Package::Cancel),
     ("bcancel", Package::Cancel),
@@ -89,6 +95,10 @@ const AMSMATH: &[&str] = &[
     "\\begin{gather",
     "\\begin{multline",
     "\\begin{split",
+    "\\begin{subequations",
+    "\\begin{alignat",
+    "\\operatorname",
+    "\\tag",
     "\\begin{equation*",
     "\\begin{cases",
     "matrix}",
@@ -135,6 +145,10 @@ const KATEX: &[(&str, &str)] = &[
     ("ket", r"|#1\rangle"),
     ("braket", r"\langle #1\rangle"),
 ];
+
+pub fn is_of_katex(command: &str) -> bool {
+    KATEX.iter().any(|(name, _)| *name == command)
+}
 
 #[derive(Debug, Default)]
 pub struct Needs {

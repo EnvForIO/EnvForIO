@@ -357,3 +357,19 @@ fn linking_while_another_program_writes_loses_nothing() {
         assert_eq!(bench.read("x.md"), text(39));
     }
 }
+
+#[test]
+fn a_rename_reaches_links_between_two_rules() {
+    let bench = Bench::new(&[
+        ("Old.md", "x"),
+        (
+            "n.md",
+            "# T\n\n---\nSee [[Old]] today.\n---\nafter [[Old]]\n",
+        ),
+    ]);
+    bench.notes.rename("Old.md", "New").unwrap();
+    assert_eq!(
+        bench.read("n.md"),
+        "# T\n\n---\nSee [[New]] today.\n---\nafter [[New]]\n"
+    );
+}

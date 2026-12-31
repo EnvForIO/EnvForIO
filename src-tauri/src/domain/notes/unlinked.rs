@@ -160,7 +160,7 @@ pub fn mentions(
             && !cites.iter().any(|cite| touches(&cite.whole, at))
     });
     // One that is never closed goes on to the end, as in the editor.
-    let formulas = equations::blocks(text, &areas.code);
+    let formulas = equations::blocks(text, &areas.without_formulas);
     found.retain(|at| !formulas.iter().any(|(formula, _)| touches(formula, at)));
     let headings = read_in(text, &areas);
     found.retain(|at| {

@@ -31,15 +31,18 @@ import {
   bracketsAround,
   type How,
   insertKey,
+  insertReference,
   offerHere,
   settle,
 } from './change'
 import { shortNames } from './names'
 import { citesOf } from './state'
+import { asEquation } from './draw'
+import { isEquation } from './syntax'
 
 type Offer =
   | { type: 'paper'; paper: CitedPaper }
-  | { type: 'equation'; key: string; number: number }
+  | { type: 'equation'; key: string; sign: string }
 
 interface Asked {
   from: number // of the @
@@ -78,7 +81,7 @@ function askedAt(state: EditorState): Asked | null {
   let node = syntaxTree(state).resolveInner(from, 1)
   for (; ; node = node.parent) {
     if (
-      /^(?:URL|Autolink|WikiLink|BlockMath|InlineMath|HTML|Comment)/.test(
+      /^(?:URL|Autolink|WikiLink|BlockMath|OpenMath|InlineMath|HTML|Comment)/.test(
         node.name
       )
     )
@@ -100,14 +103,21 @@ const close = StateEffect.define<null>()
 function equations(state: EditorState, query: string): Offer[] {
   const search = query.toLowerCase()
   const isAsked = /^eq/.test(search)
-  const fits = (key: string) =>
-    isAsked
-      ? key.toLowerCase().startsWith(search) || 'equation'.startsWith(search)
-      : search !== '' && key.slice(3).toLowerCase().startsWith(search)
+  // A `\label` of LaTeX need not begin with "eq:".
+  const name = search.replace(/^eq(?:uation)?:?/, '')
+  const fits = (label: string) => {
+    const key = label.toLowerCase()
+    const short = key.replace(/^eq:/, '')
+    return isAsked
+      ? key.startsWith(search) ||
+          'equation'.startsWith(search) ||
+          (name !== '' && short.startsWith(name))
+      : search !== '' && short.startsWith(search)
+  }
   return [...equationsOf(state)]
     .filter(([key]) => fits(key))
     .slice(0, MOST_EQUATIONS)
-    .map(([key, { number }]) => ({ type: 'equation', key, number }))
+    .map(([key, { sign }]) => ({ type: 'equation', key, sign }))
 }
 
 const isPaper = (offer: Offer) => offer.type === 'paper'
@@ -209,10 +219,7 @@ function box(name: string, ...content: (string | Node)[]): HTMLElement {
 function row(offer: Offer, query: string): HTMLElement[] {
   if (offer.type === 'equation')
     return [
-      box(
-        'note-cite-title',
-        i18n.t('cite.asEquation', { number: offer.number })
-      ),
+      box('note-cite-title', asEquation(offer.sign)),
       box('note-cite-key', offer.key),
     ]
   const { paper } = offer
@@ -304,7 +311,8 @@ function pick(view: EditorView, how: How, place?: number): boolean {
   const offer = list.offers[place ?? list.at]
   if (!offer) return false
   if (offer.type === 'equation') {
-    insertKey(view, list, offer.key, 'inText')
+    if (isEquation(offer.key)) insertKey(view, list, offer.key, 'inText')
+    else insertReference(view, list, offer.key)
     return true
   }
   insertKey(view, list, offer.paper.key, how)

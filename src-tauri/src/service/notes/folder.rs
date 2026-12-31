@@ -11,8 +11,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use super::clock;
 use super::config::Written;
 use super::files::{self, inside, shown, Listing, Stat};
 use super::heard::{By, Heard};
@@ -362,7 +363,7 @@ impl Notes {
             true => LOOK_EVERY,
             false => LOOK_SELDOM,
         };
-        state.look_at = Instant::now() + every.max(took * SHARE_OF_TIME);
+        state.look_at = clock::now() + every.max(took * SHARE_OF_TIME);
         drop(state);
         if news {
             (self.tell)(News::Changed);
@@ -387,9 +388,9 @@ impl Notes {
             }
             drop(state);
 
-            let started = Instant::now();
+            let started = clock::now();
             let listing = files::list(&root);
-            *took = started.elapsed();
+            *took = clock::now().duration_since(started);
             if let Ok(listing) = &listing {
                 read_new(&root, listing, &mut known);
             }

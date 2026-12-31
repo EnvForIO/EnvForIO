@@ -29,11 +29,13 @@ function EquationCard({ view, label }: { view: EditorView; label: string }) {
       <>
         <p className="text-ui font-medium">{t('cite.noEquation')}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {t('cite.nameEquation', { label: `{#${label}}` })}
+          {isEquation(label)
+            ? t('cite.nameEquation', { label: `{#${label}}` })
+            : t('math.nameEquation', { label: `\\label{${label}}` })}
         </p>
       </>
     )
-  const { html, error } = renderMath(found.tex, true)
+  const { html, error } = renderMath(found.tex, true, found.macros)
   return (
     <>
       {error === null ? (
@@ -45,7 +47,7 @@ function EquationCard({ view, label }: { view: EditorView; label: string }) {
         <p className="font-mono text-xs break-words">{found.tex}</p>
       )}
       <p className="mt-1 text-xs text-muted-foreground">
-        {t('cite.equation', { number: found.number, label })}
+        {t('math.equation', { number: found.sign, label })}
       </p>
     </>
   )
@@ -244,7 +246,8 @@ export function CitePreview({
           {...card.onCard}
           className="w-90 empty:hidden"
         >
-          {isEquation(open.id) ? (
+          {isEquation(open.id) ||
+          (open.anchor as HTMLElement).dataset['equation'] !== undefined ? (
             <EquationCard view={view} label={open.id} />
           ) : (
             <PaperCard

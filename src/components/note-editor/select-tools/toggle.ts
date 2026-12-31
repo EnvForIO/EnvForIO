@@ -184,6 +184,10 @@ export function toggled(
   )
 }
 
+/** `$$`, `\(` and `\[` are two signs, `$` is one. */
+const markSize = (text: string, at: number) =>
+  /^(?:\$\$|\\)/.test(text.slice(at, at + 2)) ? 2 : 1
+
 /** The dollars of a formula around the text, or away from it. */
 export function toggledFormula(text: string, range: Range): TextEdit[] | null {
   const looks = looksOf(text)
@@ -195,7 +199,7 @@ export function toggledFormula(text: string, range: Range): TextEdit[] | null {
   )
   if (inside) {
     const { from, to } = inside
-    const size = text.startsWith('$$', from) ? 2 : 1
+    const size = markSize(text, from)
     return [
       { from, to: from + size, insert: '' },
       { from: to - size, to, insert: '' },
@@ -216,7 +220,7 @@ export function toggledFormula(text: string, range: Range): TextEdit[] | null {
     ...formulas
       .filter(f => f.from >= from && f.to <= to)
       .flatMap(f => {
-        const size = text.startsWith('$$', f.from) ? 2 : 1
+        const size = markSize(text, f.from)
         return [
           { from: f.from, to: f.from + size, insert: '' },
           { from: f.to - size, to: f.to, insert: '' },

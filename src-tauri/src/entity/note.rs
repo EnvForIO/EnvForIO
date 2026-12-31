@@ -82,6 +82,8 @@ pub struct NotePeek {
     pub text: String,
     /// The heading it is from; None: from the top, there is no such heading.
     pub heading: Option<String>,
+    /// What the formulas in it need from above: `\newcommand{\R}{…}`.
+    pub definitions: String,
     /// The day it was last changed, 'YYYY-MM-DD'.
     pub changed_on: Option<String>,
 }

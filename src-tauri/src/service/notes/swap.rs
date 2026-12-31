@@ -26,12 +26,12 @@ use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::thread;
 use std::time::Duration;
 
 use chrono::Local;
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
+use super::clock;
 use super::files::{rename_new, sync_folder};
 use super::saving;
 use crate::domain::notes::name::of_version;
@@ -72,6 +72,18 @@ thread_local! {
 /// Puts `bytes` in the file at `path`, which held `old` when it was read.
 /// `safety` is the folder for what must survive a crash.
 pub fn replace(path: &Path, old: &[u8], bytes: &[u8], safety: &Path) -> io::Result<Swapped> {
+    let swapped = replace_now(path, old, bytes, safety);
+    #[cfg(test)]
+    if swapped
+        .as_ref()
+        .is_ok_and(|swapped| *swapped != Swapped::Changed)
+    {
+        clock::wrote(path);
+    }
+    swapped
+}
+
+fn replace_now(path: &Path, old: &[u8], bytes: &[u8], safety: &Path) -> io::Result<Swapped> {
     let meta = fs::metadata(path)?;
     if meta.permissions().readonly() {
         // Linux would replace it all the same.
@@ -125,7 +137,7 @@ fn patiently(
     let mut last = io::ErrorKind::ResourceBusy.into();
     for attempt in 0..ATTEMPTS {
         if attempt > 0 {
-            thread::sleep(PAUSE); // a virus scanner, or another editor saving
+            clock::sleep(PAUSE); // a virus scanner, or another editor saving
         }
         let result = match fs::read(path) {
             Ok(now) if now == old => {

@@ -16,7 +16,7 @@ import { type Extension, Prec } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
 import type { TagUse } from '@/lib/tauri-bindings'
 import { host } from '../host'
-import { formulaAt, inCode } from '../math/context'
+import { inCode, inTex } from '../math/context'
 import { topOf } from '../properties/top'
 import { REST, tagKey, TYPED } from './syntax'
 
@@ -66,7 +66,7 @@ export async function suggestTags(
   if (typed === '' && /^[\s>]*#$/.test(before)) return null // a heading
   if (/(?:\[\[|\{\{)[^\]}]*$/.test(before)) return null // in a link or a field
   if (pos <= (topOf(state.doc)?.to ?? -1)) return null
-  if (formulaAt(state, pos) || inCode(state, pos)) return null
+  if (inTex(state, pos) || inCode(state, pos)) return null
   try {
     const fits = fitting(typed, await tagsInUse())
     // The only one there is, and written already.

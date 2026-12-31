@@ -21,6 +21,8 @@ import { hostFacet, type NoteEditorProps } from './host'
 import { footnotesToRead } from './footnotes'
 import { noteHighlight } from './markdown/highlight'
 import { noteLanguage } from './markdown/language'
+import { defined, noMacros, takeDefinitions } from './math/macros'
+import { macrosAround } from './math/numbers'
 import { blockPreview } from './preview/blocks'
 import { inlineHtml } from './preview/inline-dom'
 import { inlinePreview } from './preview/inline'
@@ -30,6 +32,20 @@ export interface MarkedProps {
   parts: readonly PagePart[]
   /** Turns a path written in the note into an address an <img> can load. */
   imageUrl(path: string): string
+}
+
+type Macros = typeof noMacros
+
+/** The commands of the note: a definition is seldom in the part that uses it. */
+function macrosOf(parts: readonly PagePart[]): Macros {
+  const text = parts
+    .map(part => {
+      if (part.type === 'Text')
+        return part.pieces.map(piece => piece.text).join('')
+      return part.type === 'Table' ? '' : part.text
+    })
+    .join('\n')
+  return defined(noMacros, takeDefinitions(text).definitions)
 }
 
 const TAG = { Added: 'ins', Removed: 'del' } as const
@@ -57,9 +73,11 @@ function markedText(pieces: readonly Piece[]) {
 function Text({
   pieces,
   showsFirst = false,
+  macros,
   imageUrl,
 }: {
   pieces: readonly Piece[]
+  macros: Macros
   showsFirst?: boolean // scroll to its first mark
   imageUrl: MarkedProps['imageUrl']
 }) {
@@ -93,6 +111,7 @@ function Text({
           inlinePreview,
           blockPreview,
           citesToRead,
+          macrosAround.of(macros),
           footnotesToRead,
         ],
       }),
@@ -108,7 +127,7 @@ function Text({
       cancelAnimationFrame(drawn)
       view.destroy()
     }
-  }, [pieces, showsFirst])
+  }, [pieces, showsFirst, macros])
   return <div ref={box} />
 }
 
@@ -157,6 +176,8 @@ const isChanged = (part: PagePart) =>
 export default function Marked({ parts, imageUrl }: MarkedProps) {
   const first = parts.findIndex(isChanged)
   const box = useRef<HTMLDivElement>(null)
+  // One for these parts, or the editors would be made anew each time.
+  const [macros] = useState(() => macrosOf(parts))
   useEffect(() => {
     // Words within a text are scrolled to by their own editor.
     if (first < 0 || parts[first]?.type === 'Text') return
@@ -174,6 +195,7 @@ export default function Marked({ parts, imageUrl }: MarkedProps) {
               key={i}
               pieces={part.pieces}
               showsFirst={i === first}
+              macros={macros}
               imageUrl={imageUrl}
             />
           )
@@ -186,7 +208,12 @@ export default function Marked({ parts, imageUrl }: MarkedProps) {
         const Mark = part.how === 'Added' ? 'ins' : 'del'
         return (
           <Mark key={i} className={cn('note-part', 'note-part-marked')}>
-            <Block key={part.text} text={part.text} imageUrl={imageUrl} />
+            <Block
+              key={part.text}
+              text={part.text}
+              macros={macros}
+              imageUrl={imageUrl}
+            />
           </Mark>
         )
       })}
@@ -196,12 +223,14 @@ export default function Marked({ parts, imageUrl }: MarkedProps) {
 
 function Block({
   text,
+  macros,
   imageUrl,
 }: {
   text: string
+  macros: Macros
   imageUrl: MarkedProps['imageUrl']
 }) {
   // One list for one text, or the editor would be made anew each time.
   const [pieces] = useState<Piece[]>(() => [{ how: 'Same', text }])
-  return <Text pieces={pieces} imageUrl={imageUrl} />
+  return <Text pieces={pieces} macros={macros} imageUrl={imageUrl} />
 }

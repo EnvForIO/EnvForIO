@@ -26,6 +26,7 @@ use regex::Regex;
 use serde::Deserialize;
 
 use super::places::folded;
+use super::properties;
 
 pub use escape::{in_text, link_label};
 pub use fill::{fill, fill_name};
@@ -133,23 +134,6 @@ pub struct Template {
 static SAID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(name|folder)[ \t]*[:：][ \t]*(.*?)[ \t]*$").unwrap());
 
-/// The end of the properties between `---` lines at the start of a text, or
-/// 0 when it has none.
-pub(super) fn top_end(text: &str) -> usize {
-    let mut at = 0;
-    for (i, line) in text.split_inclusive('\n').enumerate() {
-        let said = line.trim_end();
-        match i {
-            0 if said != "---" => return 0,
-            0 => {}
-            _ if said == "---" || said == "..." => return at + line.len(),
-            _ => {}
-        }
-        at += line.len();
-    }
-    0
-}
-
 /// Takes the lines `Name:` and `Folder:` off the start of `text`, and one
 /// empty line after them. Both empty, they are the text of somebody's own
 /// template (a form for people, say) and stay.
@@ -180,7 +164,7 @@ fn take_said<'a>(template: &mut Template, text: &'a str) -> &'a str {
 pub fn read(text: &str) -> Template {
     let mut template = Template::default();
     let rest = take_said(&mut template, text);
-    let end = top_end(rest);
+    let end = properties::end(rest);
     if rest.len() < text.len() || end == 0 {
         template.body = rest.to_string();
         return template;

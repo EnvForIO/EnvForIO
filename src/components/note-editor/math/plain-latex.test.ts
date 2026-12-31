@@ -152,6 +152,27 @@ describe('plain LaTeX', () => {
     expect(note.read()).toBe('$x_ij|$')
   })
 
+  it.each([
+    'so $a \\\nb$ and more words',
+    'so $x\ny$ and $z$ more',
+    'so $x\ny\nz$, and',
+    'so $$x\ny$$ more',
+    'so $a \\\nsee $x$ and',
+  ])('leaves no dollar behind when a line breaks a formula: %j', text => {
+    const note = openNote('')
+    for (const key of text)
+      if (key === '\n') {
+        if (!note.press('Enter')) note.type('\n')
+      } else note.type(key)
+    expect(note.read()).toBe(`${text}|`)
+  })
+
+  it('writes a dollar before a formula that follows', () => {
+    const note = openNote('so $a \\\nb|$x$ more')
+    note.type('$')
+    expect(note.read()).toBe('so $a \\\nb$|$x$ more')
+  })
+
   it('closes a formula with one or two dollars', () => {
     expect(typed('a $$x$$ b')).toBe('a $$x$$ b')
     expect(typed('$$ E = mc^2 $$')).toBe('$$\n E = mc^2 \n$$')

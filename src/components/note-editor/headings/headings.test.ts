@@ -242,12 +242,12 @@ it('keeps the words of a link whose heading is chosen anew', async () => {
 
 it('draws the way to a heading as words', () => {
   const { view } = openNote('|\n\n[[Plan#A#Loss]], [[#Data]], [[Plan#A|x#y]]')
-  expect(view.contentDOM.textContent).toContain('Plan, A, Loss, Data, x#y')
+  expect(view.contentDOM.textContent).toContain('Plan › A › Loss, Data, x#y')
   view.focus()
   vi.runAllTimers()
   view.dispatch({ selection: { anchor: 6 } })
   expect(view.contentDOM.textContent).toContain('[[Plan#A#Loss]]')
   const table = openNote('|\n\n| a |\n| - |\n| [[Plan#A]] |\n')
   const cell = table.view.contentDOM.querySelector('.note-link')
-  expect(cell?.textContent).toBe('Plan, A')
+  expect(cell?.textContent).toBe('Plan › A')
 })

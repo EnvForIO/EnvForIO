@@ -14,6 +14,7 @@ import {
 } from '@codemirror/view'
 import { areSameNumbers, equationsOf } from '../math/numbers'
 import { activeOf, activeRanges, isActive } from '../preview/active'
+import { drawnInLines } from '../preview/safe'
 import { bracketsAround } from './change'
 import { drawInto, fillBoxes, shownOf, type Shown } from './draw'
 import { library } from './library'
@@ -83,7 +84,7 @@ function build(view: EditorView): DecorationSet {
         return false
       },
     })
-  return Decoration.set(found, true)
+  return drawnInLines(state.doc, found)
 }
 
 const drawn = ViewPlugin.fromClass(

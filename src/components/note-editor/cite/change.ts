@@ -88,6 +88,21 @@ export function insertKey(
   })
 }
 
+/** An equation whose name no `@` can have: "limit" of `\label{limit}`. */
+export function insertReference(
+  view: EditorView,
+  { from, to }: { from: number; to: number },
+  label: string
+): void {
+  const insert = `\\eqref{${label}}`
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length },
+    scrollIntoView: true,
+    ...step('input.complete'),
+  })
+}
+
 /** What is left when no other paper or page came after all. */
 const UNFINISHED = /(?:\s*;\s*@?\s*|\s*,\s*(?:pp?\.?)?\s*)$/
 
@@ -178,7 +193,7 @@ export function startCiting(view: EditorView): void {
 
 /** Nothing can be put into these: a formula goes below them. */
 const WHOLE =
-  /^(?:Table|FencedCode|CodeBlock|BlockMath|HTMLBlock|CommentBlock|Footnote)$/
+  /^(?:Table|FencedCode|CodeBlock|BlockMath|OpenMath|HTMLBlock|CommentBlock|Footnote)$/
 
 /** The line after which a block can stand, for the cursor at `pos`, and what
  *  its own lines begin with to stay in the same item or quote. */

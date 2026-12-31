@@ -167,6 +167,14 @@ fn formulas_and_code_are_shown_whole() {
 }
 
 #[test]
+fn a_formula_of_a_paper_is_one_piece() {
+    let old = "A\n\n\\begin{align}\na\n\nb % \\end{align}\n\\end{align}\n\n\\[\nc\n\\]\n\\begin{align} is one";
+    let change = compare(old, &old.replace("\nb", "\nx").replace("\nc", "\ny"));
+    assert_eq!(change.summary.formulas, 2);
+    assert_eq!(change.summary.words_added, 0);
+}
+
+#[test]
 fn nothing_changed() {
     let change = compare(TABLE, TABLE);
     assert_eq!(change.summary, Summary::default());

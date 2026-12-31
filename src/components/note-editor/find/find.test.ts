@@ -185,6 +185,88 @@ it('leaves addresses in HTML, tags and fields', () => {
   expect(toast.mock.calls.at(-1)?.[1].description).toMatch(/^6 were left/)
 })
 
+it('leaves the names of equations in LaTeX, too', () => {
+  const note = [
+    '\\begin{align}',
+    'net &= 1 \\label{eq:net} \\\\',
+    '#net',
+    '\\end{align}',
+    '',
+    'see \\eqref{eq:net} and $\\ref{eq:net} net$',
+  ].join('\n')
+  const { view } = start(note, 'net')
+  replaceAll(view, 'NN')
+  expect(text(view)).toBe(
+    note
+      .replace('net &=', 'NN &=')
+      .replace('#net', '#NN')
+      .replace(' net$', ' NN$')
+  )
+})
+
+it('leaves the commands and environments of formulas', () => {
+  const note = [
+    'in $x \\in A, \\sin t_{in} \\text{in}$ and \\(\\min_{in} \\inn\\) `\\in`',
+    '',
+    '\\newcommand{\\inn}{\\sin in}',
+    '',
+    '\\begin{align}',
+    'in \\\\in',
+    '\\end{align}',
+    '',
+    '\\begin{gather}',
+    'in',
+  ].join('\n')
+  const { view } = start(note, 'in')
+  replaceAll(view, 'NN')
+  expect(text(view)).toBe(
+    [
+      'NN $x \\in A, \\sin t_{NN} \\text{NN}$ and \\(\\min_{NN} \\inn\\) `\\NN`',
+      '',
+      '\\newcommand{\\inn}{\\sin NN}',
+      '',
+      '\\begin{align}',
+      'NN \\\\NN',
+      '\\end{align}',
+      '',
+      '\\begin{gather}',
+      'NN',
+    ].join('\n')
+  )
+  expect(toast.mock.calls.at(-1)?.[1].description).toMatch(/^8 were left/)
+  change(view, { text: 'align' })
+  replaceAll(view, 'gather')
+  expect(text(view)).toContain('\\begin{align}')
+  expect(toast.mock.calls.at(-1)?.[0]).toBe('Nothing replaced')
+})
+
+it('replaces whole commands when they are asked for', () => {
+  const all = (note: string, words: string, by: string) => {
+    const { view } = start(note, words)
+    replaceAll(view, by)
+    return text(view)
+  }
+  expect(all('$\\alpha_1 + \\alpha$', '\\alpha', '\\beta')).toBe(
+    '$\\beta_1 + \\beta$'
+  )
+  expect(all('$\\in \\int \\infty$', '\\in', '\\ni')).toBe(
+    '$\\ni \\int \\infty$'
+  )
+  // Another command, though the case of letters does not count.
+  expect(all('$\\delta \\Delta$', '\\delta', '\\eta')).toBe('$\\eta \\Delta$')
+  expect(all('$\\alpha x \\alpha y$', '\\alpha x', 'z')).toBe('$z \\alpha y$')
+  const own = '\\begin{align}\na \\\\\n\\end{align}'
+  expect(all(own, '\\begin', '\\x')).toBe(own)
+  expect(all(own, '\\', '/')).toBe(own)
+  expect(all(own, '\\begin{align}', '\\begin{gather}')).toContain('{gather}\na')
+})
+
+it('replaces a part of a command by hand', () => {
+  const { view } = start('$\\sin x$', 'in')
+  replaceOne(view, 'inh')
+  expect(text(view)).toBe('$\\sinh x$')
+})
+
 it('says so when only names have it', () => {
   const { view } = start('[[net]]', 'net')
   replaceAll(view, 'NN')

@@ -24,8 +24,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import { inRow } from '@/i18n/words'
-import { noteName } from '@/lib/note-path'
+import { noteName, sectionPath } from '@/lib/note-path'
 import type { NoteTodo, TodoChange } from '@/lib/tauri-bindings'
 import { tip } from '@/lib/tip'
 import { cn } from '@/lib/utils'
@@ -141,7 +140,7 @@ export function TodoRow({
             <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <FileTextIcon className="size-3 shrink-0" />
               <span className="truncate" {...tip(place.path)}>
-                {inRow(noteName(place.path), section)}
+                {sectionPath(noteName(place.path), section)}
               </span>
             </div>
           </div>

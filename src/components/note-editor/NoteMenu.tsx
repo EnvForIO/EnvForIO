@@ -7,6 +7,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { selectAll, undo } from '@codemirror/commands'
+import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
@@ -14,6 +15,7 @@ import {
   ClipboardPasteIcon,
   Columns2Icon,
   CopyIcon,
+  ImageIcon,
   ScissorsIcon,
   TextSelectIcon,
   Undo2Icon,
@@ -27,6 +29,8 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { formatShortcutForDisplay } from '@/lib/shortcut'
+import { blockAt } from './code/coloured'
+import { askPicture } from './code/open'
 import { host } from './host'
 import { isOutside, linkOf, openLink } from './links'
 import { menuOpen } from './preview/active'
@@ -56,6 +60,11 @@ export function NoteMenu({
     element: HTMLElement
   } | null>(null)
 
+  // The code block under the pointer, in the note as it was then.
+  const [code, setCode] = useState<{ state: EditorState; pos: number } | null>(
+    null
+  )
+
   const follows = useRef(false)
   const act = (action: (view: EditorView) => unknown) => () => {
     if (!view.current) return
@@ -69,8 +78,16 @@ export function NoteMenu({
     current.dispatch({ effects: menuOpen.of(open) })
   }
 
+  const codeAt = ({ target, clientX: x, clientY: y }: React.MouseEvent) => {
+    const editor = view.current
+    if (!editor || !(target as Element).closest('.note-code-line')) return null
+    const pos = editor.posAtCoords({ x, y }, false)
+    return blockAt(editor.state, pos) ? { state: editor.state, pos } : null
+  }
+
   /** The link under the pointer, if the page can open it here. */
   const onContextMenu = (e: React.MouseEvent) => {
+    setCode(codeAt(e))
     const at = e.target as Element
     const element = at.closest<HTMLElement>('.note-link')
     const found =
@@ -147,6 +164,19 @@ export function NoteMenu({
           <TextSelectIcon />
           {t('editMenu.selectAll')}
         </ContextMenuItem>
+        {code && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onSelect={() => {
+                if (view.current) askPicture(view.current, code.state, code.pos)
+              }}
+            >
+              <ImageIcon />
+              {t('code.picture.openThis')}
+            </ContextMenuItem>
+          </>
+        )}
         <TableMenuItems view={view} />
       </ContextMenuContent>
     </ContextMenu>

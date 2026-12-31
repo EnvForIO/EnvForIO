@@ -19,5 +19,10 @@
   ["{{ #a }} {{a #b}} #c", ["c"]],
   ["| a | #b |\n| - | - |\n| #c | d |", ["b", "c"]],
   ["#Same #same #SAME", ["Same"]],
-  ["text[^1] #a\n\n[^1]: with #b", ["a", "b"]]
+  ["text[^1] #a\n\n[^1]: with #b", ["a", "b"]],
+  ["\\begin{align}\n a &= b \\\\ #no\n\n #no\n\\end{align} #yes", ["yes"]],
+  ["#a\n\n\\[\n x = #b y\n\\]\n\nand \\(x = #c y\\) #d", ["a", "d"]],
+  ["\\begin{align}\n #no\n\n#yes", ["yes"]],
+  ["#a\n\n$$\nx #no", ["a"]],
+  ["---\nk: a\n---\n---\nx: #b\n---\n#c", ["b", "c"]]
 ]

@@ -22,7 +22,10 @@
   --font-title:
     var(--marks), 'Segoe UI Variable Display', 'Segoe UI', -apple-system,
     var(--han), sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
+  /* Hack where it is installed, under any of the names it goes by. */
+  --font-mono:
+    'Hack Nerd Font Mono', 'Hack Nerd Font', 'Hack NFM', 'Hack NF', Hack,
+    ui-monospace, 'Cascadia Code', Consolas, var(--han), monospace;
   --color-frame: var(--frame);
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
@@ -174,12 +177,15 @@
   --marks: 'Marks zh-Hans';
 }
 /* A little room between Chinese or Japanese and Latin words or numbers, as in
-   print. Not in an editor: there what is typed is what is seen. */
+   print, and no sign alone on the last line, as a line can end after any. Not
+   in an editor: there what is typed is what is seen, and lines stay. */
 :root:is(:lang(zh), :lang(ja)) {
   text-autospace: normal;
+  text-wrap-style: pretty;
 }
 :is(.cm-editor, textarea, input) {
   text-autospace: no-autospace;
+  text-wrap-style: auto;
 }
 :root:lang(zh-Hant) {
   --marks: 'Marks zh-Hant';
@@ -220,7 +226,8 @@
    chosen and what is the user's own. Late, due soon and finished also serve
    the Monitor; a word always stands beside them. An element with data-palette
    has all of them anew: a sample of a palette, and what the user's own CSS must
-   not change (lib/own-css). */
+   not change (lib/own-css). With the class light or dark it is that, whatever
+   the page is. */
 :root,
 [data-palette] {
   --radius: 0.5rem;
@@ -322,11 +329,16 @@
   --code-string: #1f6b41;
   --code-number: #8d4e10;
   --code-function: #015f98;
+  --code-property: var(--code-function);
+  --code-type: var(--note-ink);
+  --code-operator: var(--note-ink);
+  --code-comment: var(--muted-foreground);
+  --note-ink: var(--foreground); /* what one reads long in: notes, code */
   --note-marker: #fdf0a6;
 }
 
 .dark,
-:where(.dark) [data-palette] {
+:where(.dark) [data-palette]:where(:not(.light)) {
   --frame: #0d1213;
   --background: #1e2628;
   --foreground: #dee4e6;

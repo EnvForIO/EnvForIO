@@ -1,25 +1,164 @@
 [
   {
     "text": "$$\nx\n$$ {#eq:a}\n\ntext\n\n$$ y $$ {#eq:b}",
-    "labels": ["eq:a", "eq:b"]
+    "labels": ["eq:a", "eq:b"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)"]
   },
-  { "text": "$$\nx\n$$\n\n$$\ny\n$$ {#eq:only}", "labels": ["eq:only"] },
+  {
+    "text": "$$\nx\n$$\n\n$$\ny\n$$ {#eq:only}",
+    "labels": ["eq:only"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
   {
     "text": "$$\nx\n$$ {#eq:a}\n\n$$\ny\n$$ {#eq:a}\n\n$$\nz\n$$ {#eq:b}",
-    "labels": ["eq:a", "eq:b"]
+    "labels": ["eq:a", "eq:b"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)"]
   },
   {
     "text": "```\n$$\nx\n$$ {#eq:code}\n```\n\n$$\ny\n$$ {#eq:real}",
-    "labels": ["eq:real"]
+    "labels": ["eq:real"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
   },
   {
     "text": "> $$\n> x\n> $$ {#eq:quoted}\n\n- $$ y $$ {#eq:listed}",
-    "labels": ["eq:quoted", "eq:listed"]
+    "labels": ["eq:quoted", "eq:listed"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)"]
   },
-  { "text": "$$\na\n\nb\n$$ {#eq:gap}", "labels": ["eq:gap"] },
+  {
+    "text": "$$\na\n\nb\n$$ {#eq:gap}",
+    "labels": ["eq:gap"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
   {
     "text": "$$x$$ in text {#eq:no}\n\n$$\ny\n$$ {#eq:能量}",
-    "labels": ["eq:能量"]
+    "labels": ["eq:能量"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
   },
-  { "text": "$$\nx\n$$ {#eq:a .wide}", "labels": ["eq:a"] }
+  {
+    "text": "$$\nx\n$$ {#eq:a .wide}",
+    "labels": ["eq:a"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
+  {
+    "text": "\\begin{equation}\\label{eq:a}\nx\n\\end{equation}\n\n$$ y $$ {#eq:b}\n\n\\begin{equation} z \\end{equation}",
+    "labels": ["eq:a", "eq:b"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "\\begin{align}\na &= b \\label{one} \\\\\nc &= d \\nonumber \\\\[2pt]\ne &= f \\label{eq:three}\n\\end{align}",
+    "labels": ["one", "eq:three"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)"]
+  },
+  {
+    "text": "\\begin{align*}\na \\label{no} \\\\ b \\tag{A} \\label{yes}\n\\end{align*}\n\\begin{equation} x \\notag \\end{equation}\n\\begin{gather} y \\end{gather}",
+    "labels": ["yes"],
+    "numbers": ["A"],
+    "shown": ["(A)", "(1)"]
+  },
+  {
+    "text": "\\begin{align} a \\\\ b \\\\ \\end{align}\n\n$$ c $$ {#eq:c}",
+    "labels": ["eq:c"],
+    "numbers": ["4"],
+    "shown": ["(1)", "(2)", "(3)", "(4)"]
+  },
+  {
+    "text": "\\begin{equation} a \\tag{$\\star$} \\label{s} \\end{equation}\n\n\\begin{equation} b \\tag*{Law} \\label{l} \\end{equation}\n\n\\begin{equation} c \\label{c} \\end{equation}",
+    "labels": ["s", "l", "c"],
+    "numbers": ["$\\star$", "Law", "1"],
+    "shown": ["($\\star$)", "Law", "(1)"]
+  },
+  {
+    "text": "\\begin{align} f &= \\begin{cases} a & b \\\\ c & d \\end{cases} \\\\ g &= {x \\\\ y} \\label{g} \\end{align}",
+    "labels": ["g"],
+    "numbers": ["2"],
+    "shown": ["(1)", "(2)"]
+  },
+  {
+    "text": "\\begin{align} a % no \\\\ \\label{no}\n\\\\ b \\% c \\label{b} \\end{align}",
+    "labels": ["b"],
+    "numbers": ["2"],
+    "shown": ["(1)", "(2)"]
+  },
+  {
+    "text": "\\begin{subequations}\\label{all}\n\\begin{align} a \\label{a} \\\\ b \\label{b} \\end{align}\nand so\n\\begin{equation} c \\label{c} \\end{equation}\n\\end{subequations}\n\n\\begin{equation} d \\label{d} \\end{equation}",
+    "labels": ["all", "a", "b", "c", "d"],
+    "numbers": ["1", "1a", "1b", "1c", "2"],
+    "shown": ["(1a)", "(1b)", "(1c)", "(2)"]
+  },
+  {
+    "text": "\\begin{multline} a \\\\ b \\\\ c \\label{m} \\end{multline}\n\\begin{eqnarray} a &=& b \\\\ c &=& d \\label{n} \\end{eqnarray}",
+    "labels": ["m", "n"],
+    "numbers": ["1", "3"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "$$ a \\label{eq:in} $$\n\n\\[ b \\label{eq:br} \\]\n\n\\[ c \\]\n\n$$\\begin{align} d \\\\ e \\label{eq:row} \\end{align}$$",
+    "labels": ["eq:in", "eq:br", "eq:row"],
+    "numbers": ["1", "2", "3"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "$$\\begin{align} d \\label{x} \\\\ e \\end{align}$$ {#eq:whole}",
+    "labels": ["eq:whole"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
+  {
+    "text": "\\begin{equation} a \\label{twice} \\end{equation}\n\n\\begin{equation} b \\label{twice} \\end{equation}\n\n$$ c \\label{twice} $$\n\n\\begin{equation} d \\label{d} \\end{equation}",
+    "labels": ["twice", "d"],
+    "numbers": ["1", "3"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "\\begin{flalign} a \\label{f} \\end{flalign}\n\\begin{alignat}{2} a & b \\\\ c \\label{g} \\end{alignat}",
+    "labels": ["f", "g"],
+    "numbers": ["1", "3"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "\\begin{align} a \\\\ \\intertext{and \\\\ so} b \\label{b} \\end{align}",
+    "labels": ["b"],
+    "numbers": ["2"],
+    "shown": ["(1)", "(2)"]
+  },
+  {
+    "text": "> \\begin{align}\n> a \\\\\n> b \\label{q}\n> \\end{align}\n\n- one\n\n  \\begin{equation}\n  c \\label{l}\n  \\end{equation}",
+    "labels": ["q", "l"],
+    "numbers": ["2", "3"],
+    "shown": ["(1)", "(2)", "(3)"]
+  },
+  {
+    "text": "`\\begin{equation}\\label{no}` and text \\begin{equation} x \\label{mid} \\end{equation}\n\n```tex\n\\begin{equation} x \\label{no} \\end{equation}\n```",
+    "labels": ["mid"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
+  {
+    "text": "\\begin{equation} a \\label{ x y } \\label{second} \\end{equation}",
+    "labels": ["x y"],
+    "numbers": ["1"],
+    "shown": ["(1)"]
+  },
+  {
+    "text": "\\begin{equation} a \\label{} \\end{equation}\n\n\\begin{equation}\nnever closed \\label{no}",
+    "labels": [],
+    "numbers": [],
+    "shown": ["(1)"]
+  },
+  {
+    "text": "The loss \\begin{equation} L = 1 \\label{M} \\end{equation} is here.\n\n\\begin{equation} a \\label{A} \\end{equation}",
+    "labels": ["M", "A"],
+    "numbers": ["1", "2"],
+    "shown": ["(1)", "(2)"]
+  }
 ]

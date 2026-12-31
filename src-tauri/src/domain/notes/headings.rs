@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::equations;
+use super::formulas;
 use super::links::{touches, Areas};
 use super::places::folded;
 
@@ -46,15 +47,15 @@ pub fn read(text: &str) -> Vec<(Heading, Range<usize>)> {
 }
 
 pub(super) fn read_in(text: &str, areas: &Areas) -> Vec<(Heading, Range<usize>)> {
-    let formulas = match text.contains("$$") {
-        true => equations::blocks(text, &areas.code),
+    let hidden = match formulas::may_have(text) {
+        true => equations::blocks(text, &areas.without_formulas),
         false => Vec::new(),
     };
     let mut found = Vec::new();
     for (level, range) in &areas.headings {
         let line = text[range.clone()].trim_end();
         let at = range.start..range.start + line.len();
-        if formulas.iter().any(|(formula, _)| touches(formula, &at)) {
+        if hidden.iter().any(|(formula, _)| touches(formula, &at)) {
             continue;
         }
         let words = words(line);

@@ -19,11 +19,23 @@ use regex::Regex;
 
 use super::compare::runs::runs;
 use super::context::readable;
+use super::formulas;
 use super::links;
+use super::properties;
 
+/// What Obsidian's Tasks writes before a day: that it is due, planned, the
+/// start, done, made or given up. It belongs to the day, not to the words.
+const SIGN: &str = "[📅📆🗓⏳⌛🛫✅➕❌]\u{fe0f}?";
 /// A day and, before it, where the words of the to-do end.
-static DAY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(.*?\S)\s+(?:((?i)due)\s+)?(\d{4}-\d{2}-\d{2})$").unwrap());
+static DAY: LazyLock<Regex> = LazyLock::new(|| {
+    let day = r"(\d{4}-\d{2}-\d{2})";
+    Regex::new(&format!(
+        r"^(.*?\S)\s+(?:((?i)due)\s+)?(?:{SIGN}\s+)?{day}$"
+    ))
+    .unwrap()
+});
+static ONLY_SIGN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!("^(?:(?i)due|{SIGN})$")).unwrap());
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)%%.*?%%").unwrap());
 static FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\^[^\]\s]+\]").unwrap());
 static MARKED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"==([^=]+)==").unwrap());
@@ -59,7 +71,7 @@ pub struct Todo {
 fn day_in(words: &str) -> Option<(Range<usize>, Range<usize>, Day)> {
     let found = DAY.captures(words)?;
     let (title, date) = (found.get(1)?, found.get(3)?);
-    if title.as_str().eq_ignore_ascii_case("due") {
+    if ONLY_SIGN.is_match(title.as_str()) {
         return None; // a day and nothing to do
     }
     let day = Day {
@@ -123,21 +135,27 @@ pub fn find(text: &str) -> Vec<Todo> {
     if !["[ ]", "[x]", "[X]"].iter().any(|box_| text.contains(box_)) {
         return Vec::new();
     }
-    // Those of `links::Areas`, or the two would not agree on what is code.
+    // Those of `links::Areas`, or the two would not agree on what is code. The
+    // properties come from `properties`, never from the parser.
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_MATH
-        | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
+        | Options::ENABLE_MATH;
+    let parsed = properties::for_parser(text);
+    let top = properties::end(text);
+    // Only what is closed: a `$$` that is just being typed takes no to-do away.
+    let mut formulas = match formulas::may_have(text) {
+        true => formulas::find(text, &links::Areas::of(text).without_formulas),
+        false => Vec::new(),
+    };
+    formulas.retain(|formula| formula.is_closed);
     let comments: Vec<_> = COMMENT.find_iter(text).map(|m| m.range()).collect();
     let mut todos = Vec::new();
     let mut section = String::new();
-    let mut top = 0; // where the properties end
     let (mut line, mut counted) = (0, 0);
-    for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
+    for (event, range) in Parser::new_ext(&parsed, options).into_offset_iter() {
         match event {
-            Event::Start(Tag::MetadataBlock(_)) => top = range.end,
             Event::Start(Tag::Heading { .. }) => {
                 let first = text[range.clone()].lines().next().unwrap_or_default();
                 let is_title = text[top..range.start].trim().is_empty();
@@ -147,7 +165,9 @@ pub fn find(text: &str) -> Vec<Todo> {
                 };
             }
             Event::TaskListMarker(is_done) => {
-                if comments.iter().any(|c| c.contains(&range.start)) {
+                let is_hidden = comments.iter().any(|c| c.contains(&range.start))
+                    || formulas.iter().any(|f| f.whole.contains(&range.start));
+                if is_hidden {
                     continue;
                 }
                 line += text[counted..range.start].matches('\n').count();

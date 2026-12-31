@@ -1,6 +1,6 @@
 /** What a link node points to and which part of it is its visible text. */
 import type { SyntaxNode } from '@lezer/common'
-import { inRow } from '@/i18n/words'
+import { sectionPath } from '@/lib/note-path'
 
 export interface LinkTarget {
   target: string
@@ -9,10 +9,10 @@ export interface LinkTarget {
   to: number
 }
 
-/** How `Note#Part#Below` reads in a link without words of its own: "Note,
- *  Part, Below", as `with_section` in `domain/notes/context.rs` says it. */
+/** How `Note#Part#Below` reads in a link without words of its own: "Note ›
+ *  Part › Below". */
 export const spoken = (target: string): string =>
-  inRow(...target.split('#').map(part => part.trim()))
+  sectionPath(...target.split('#'))
 
 /** Whether a link shows its target, for want of other words. */
 export const showsTarget = ({ from }: LinkTarget, node: SyntaxNode): boolean =>

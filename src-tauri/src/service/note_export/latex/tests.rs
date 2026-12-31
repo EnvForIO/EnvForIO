@@ -47,6 +47,14 @@ fn kinds(note: &str) -> Vec<(DifferenceKind, u32)> {
 }
 
 #[test]
+fn what_is_between_two_rules_is_text() {
+    let note = "---\ntitle: A\n---\n\nOne\n\n---\nSee **two** and $x$.\n---\n\nThree\n";
+    let tex = text(note);
+    assert!(tex.contains(r"See \textbf{two} and"), "{tex}");
+    assert!(tex.contains("Three") && !tex.contains("title: A"), "{tex}");
+}
+
+#[test]
 fn paragraphs_and_what_is_in_them() {
     assert_eq!(
         text("A *b* **c _d_** ~~e~~ `f_g` H~2~O\nsame, 5 %  \nnew\n\nnext"),
@@ -214,6 +222,172 @@ fn formulas_and_their_numbers() {
 }
 
 #[test]
+fn formulas_of_a_paper_go_out_as_they_are() {
+    let align =
+        "\\begin{align}\na &= b % why\n\\label{one} \\\\[2pt]\nc &= d \\nonumber\n\\end{align}";
+    assert_eq!(text(align), align);
+    // Empty lines, which LaTeX does not allow, and the marks of a quote.
+    let quoted = "> \\begin{gather}\n> a\n>\n> \\end{gather} so\n\n\\eqref{one}";
+    assert_eq!(
+        text(quoted),
+        "\\begin{quote}\n\\begin{gather}\na\n\\end{gather}\nso\n\\end{quote}\n\n\\eqref{one}"
+    );
+    assert_eq!(
+        text("    \\begin{equation}\n    a\n    \\end{equation}\n\n    code"),
+        "\\begin{equation}\n    a\n    \\end{equation}\n\n\\begin{verbatim}\ncode\n\\end{verbatim}"
+    );
+    assert_eq!(text("\\[\na\n\\]\n\nso \\(b\\)"), "\\[\na\n\\]\n\nso $b$");
+    // The second of a name would be the one that LaTeX refers to.
+    assert_eq!(
+        text("\\begin{equation}\na \\label{x}\n\\end{equation}\n\n\\begin{equation}\nb \\label{x}\n\\end{equation}"),
+        "\\begin{equation}\na \\label{x}\n\\end{equation}\n\\begin{equation}\nb\n\\end{equation}"
+    );
+}
+
+#[test]
+fn in_dollars_only_what_has_a_name_has_a_number() {
+    assert_eq!(
+        text("$$\\begin{align} a \\\\ b \\end{align}$$"),
+        "\\begin{align*} a \\\\ b \\end{align*}"
+    );
+    assert_eq!(
+        text("$$\\begin{align} a \\\\ b \\label{b} \\end{align}$$"),
+        "\\begin{align} a \\nonumber \\\\ b \\label{b} \\end{align}"
+    );
+    assert_eq!(
+        text("$$ a \\label{eq:a} $$\n\n\\[ b \\tag{B} \\]"),
+        "\\begin{equation}\\label{eq:a}\na\n\\end{equation}\n\\[\nb \\tag{B}\n\\]"
+    );
+    assert_eq!(
+        text("$$\\begin{align} a \\label{x} \\\\ b \\end{align}$$ {#eq:能}\n\n\\eqref{eq:能} \\eqref{x}"),
+        "\\begin{equation}\\label{eq:no-1}\n\\begin{aligned} a   \\\\ b \\end{aligned}\n\\end{equation}\n\n\\eqref{eq:no-1} \\eqref{x}"
+    );
+    assert_eq!(
+        kinds("\\eqref{x} \\ref{fig:a}"),
+        [(DifferenceKind::MissingEquations, 1)]
+    );
+}
+
+#[test]
+fn definitions_hold_for_all_that_follows() {
+    assert_eq!(
+        text("a\n\n- $\\newcommand{\\x}[1]{#1}\\x{b}$\n\n\\DeclareMathOperator*{\\y}{y}"),
+        "a\n\n\\newcommand{\\x}[1]{#1}\n\n\\begin{itemize}\n\\item $\\x{b}$\n\\end{itemize}\n\n\
+         \\providecommand{\\y}{}\\renewcommand{\\y}{\\operatorname*{y}}"
+    );
+    // Twice, or one that LaTeX has already.
+    assert_eq!(
+        text("\\newcommand{\\x}{1}\n\\newcommand{\\x}{2}\n\\newcommand{\\P}{3}\n\\def\\z{4}"),
+        "\\newcommand{\\x}{1}\n\\def\\z{4}\n\n\\providecommand{\\x}{}\\renewcommand{\\x}{2}\n\
+         \\providecommand{\\P}{}\\renewcommand{\\P}{3}"
+    );
+    assert_eq!(
+        kinds("\\def\\x{\\input{a}}"),
+        [(DifferenceKind::FileCommands, 1)]
+    );
+}
+
+#[test]
+fn brackets_around_words_stay() {
+    assert_eq!(
+        text("\\[n = 20\\] people, \\[--name=VALUE\\], Tel \\(030\\) 1, a\\(\\d+\\)"),
+        "[n = 20] people, [--name=VALUE], Tel (030) 1, a(\\textbackslash{}d+)"
+    );
+    assert_eq!(
+        text("\\[\\sum x\\] so \\(a\\)"),
+        "$\\displaystyle \\sum x$ so $a$"
+    );
+    assert_eq!(
+        text("\\newcommand{\\own}{x}\n\n\\(\\own\\) \\(\\other\\)"),
+        "\\newcommand{\\own}{x}\n\n$\\own$ (\\textbackslash{}other)"
+    );
+    assert_eq!(text("| \\(\\|x\\|\\) |\n| - |").matches("$|x|$").count(), 1);
+}
+
+#[test]
+fn a_command_means_what_it_does_in_the_editor() {
+    assert_eq!(
+        text("$\\newcommand{\\x}{A}\\x$ and $\\renewcommand{\\x}{B}\\x$ end.\n\n$\\x$"),
+        "\\newcommand{\\x}{A}\n\n$\\x$ and \
+         $\\providecommand{\\x}{}\\renewcommand{\\x}{B} \\x$ end.\n\n\
+         \\providecommand{\\x}{}\\renewcommand{\\x}{B}\n\n$\\x$"
+    );
+    assert_eq!(
+        text("\\def\\x{A}\n\n- $\\x$\n- b\n\n  \\def\\x{B}\n\n  \\begin{align}\n  \\x\n  \\end{align}"),
+        "\\def\\x{A}\n\n\\begin{itemize}\n\\item $\\x$\n\\item b\n\n\
+         {\\def\\x{B}\n\\begin{align}\n\\x\n\\end{align}}\n\\end{itemize}\n\n\\def\\x{B}"
+    );
+}
+
+#[test]
+fn an_environment_that_is_text_in_the_editor_is_text() {
+    let one = "The loss \\begin{equation} L \\label{m} \\end{equation} is here.";
+    assert_eq!(
+        text(one),
+        "The loss\n\\begin{equation} L \\label{m} \\end{equation}\nis here."
+    );
+    let named = text("\\begin{align} and \\end{align} name it");
+    assert!(named.starts_with("\\textbackslash{}begin"), "{named}");
+    let open = text("\\begin{align}\na\n\n# Rest\n\nb");
+    assert!(
+        open.contains("\\section{Rest}") && open.ends_with('b'),
+        "{open}"
+    );
+}
+
+#[test]
+fn names_for_begin_and_end_go_through() {
+    let note = "\\def\\be{\\begin{equation}}\n\\def\\ee{\\end{equation}}\n\n\\be a_1 = b \\ee so";
+    assert_eq!(text(note), note.replace("\\ee so", "\\ee{} so"));
+    assert_eq!(kinds(note), [(DifferenceKind::HiddenNumbers, 2)]);
+    assert_eq!(kinds("\\def\\m#1{\\begin{pmatrix}#1\\end{pmatrix}}"), []);
+    assert!(text("\\def\\be{\\begin{equation}}\n\n\\be a").contains("textbackslash{}be a"));
+}
+
+#[test]
+fn properties_that_are_left_out_are_told() {
+    let told = [(DifferenceKind::Properties, 3)];
+    assert_eq!(kinds("---\ntitle: x\n---\nText"), told);
+    for is_whole in [true, false] {
+        let made = latex("---\ntitle: x\n---\nText", &asked(is_whole, &found));
+        assert_eq!(made.differences[0].count, 3);
+    }
+    let told = [(DifferenceKind::Properties, 4)];
+    assert_eq!(kinds("---\n# Heading\nNote: x\n---"), told);
+    assert_eq!(kinds("---\nWords\n---"), []);
+}
+
+#[test]
+fn text_between_lines_of_dashes_is_not_lost() {
+    let made = text("Up\n\n---\nkept *words*\n---\n\ndown");
+    assert!(made.contains("kept \\emph{words}"), "{made}");
+    assert_eq!(made.matches("\\rule").count(), 2);
+    assert_eq!(
+        text("---\ntitle: x\n---\n\n---\na: b\n---\nc")
+            .matches("a: b")
+            .count(),
+        1
+    );
+    // At the very top too, when it does not read as properties.
+    for note in [
+        "---\nIntro words [[n1]].\n---",
+        "---\nNote to self: call Ann\nBuy milk\n---\n",
+    ] {
+        let made = text(note);
+        assert!(
+            made.contains("words n1") || made.contains("Buy milk"),
+            "{made}"
+        );
+        assert_eq!(made.matches("\\rule").count(), 2, "{made}");
+    }
+    let made = latex("--- \n\ntitle: A title\n...\nText", &asked(true, &found)).tex;
+    assert!(
+        made.contains("\\title{A title}") && !made.contains("title: "),
+        "{made}"
+    );
+}
+
+#[test]
 fn citations() {
     assert_eq!(
         text("A [@a; @b] and [see @c, pp. 4-6; @d]. @e [p. 1] too."),
@@ -317,6 +491,19 @@ fn the_diagrams_of_a_note_each_once_and_only_those_that_show() {
                 [^2]: z\n\n    ```mermaid\n    F\n    ```\n\n```\nmermaid\n```\n";
     assert_eq!(diagrams(note), ["A-->B\n  C", "D", "E"]);
     assert_eq!(diagrams(&note.replace('\n', "\r\n")), diagrams(note));
+}
+
+#[test]
+fn a_diagram_in_a_footnote_of_a_heading_takes_nothing_with_it() {
+    let tex = text(
+        "# T\n\n## One[^1] more\n\n[^1]: Words\n\n    ```mermaid\n    a\n    ```\n\n    100 %",
+    );
+    assert!(!tex.contains("Drawn from"), "{tex}");
+    assert!(
+        tex.contains("diagram-1.png") && tex.contains("100 \\%}"),
+        "{tex}"
+    );
+    assert_eq!(is_balanced(&tex), Ok(()));
 }
 
 #[test]
@@ -502,6 +689,16 @@ pub const PARTS: &[&str] = &[
     "\\begin{align}",
     "\\end{align}",
     "\\begin{align}a&b\\\\c\\end{align}",
+    "\n\\begin{align}\n",
+    "\\label{eq:a}",
+    "\\eqref{eq:a}",
+    "\\nonumber",
+    "\\tag{b}",
+    "\n\\begin{subequations}\n",
+    "\n\\end{subequations}\n",
+    "\n\\newcommand{\\x}{y}\n",
+    "\\newcommand{\\x}{",
+    "$\\def\\x{y}\\x$",
     "\n\\begin{table}\nx\n\\end{table}\n",
     "\\end{document}",
     "\\begin{verbatim}",

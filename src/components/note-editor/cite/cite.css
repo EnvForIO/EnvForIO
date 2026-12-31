@@ -43,16 +43,16 @@
 }
 
 /* The number of an equation: at the right, the formula stays in the middle. */
-.note-editor .note-formula-numbered {
+.note-formula-numbered {
   display: flex;
   align-items: center;
 }
-.note-editor .note-formula-numbered > :first-child {
+.note-formula-numbered > :first-child {
   flex: 1;
   min-width: 0;
-  padding-inline-start: 3rem;
+  padding-inline-start: min(3rem, 8%); /* beside another note it is narrow */
 }
-.note-editor .note-formula-number {
+.note-formula-number {
   flex: none;
   min-width: 3rem;
   font-family: var(
@@ -62,6 +62,32 @@
   font-size: var(--note-text);
   text-align: end;
   color: var(--muted-foreground);
+}
+
+/* Rows with a number each: KaTeX sets those, at the same place. */
+.note-editor .katex-display:has(.katex-tag) > .katex {
+  width: max-content;
+  min-width: 100%;
+}
+.note-editor .katex-display > .katex > .katex-html:has(> .katex-tag) {
+  padding-inline: 3rem;
+}
+.note-editor .katex-display > .katex > .katex-html > .katex-tag {
+  right: 2px; /* KaTeX's own is wider by this and would make it scroll */
+  color: var(--muted-foreground);
+}
+.note-editor .katex-tag .text {
+  font-family: var(--note-font, var(--font-sans));
+  font-size: 0.926em; /* the 1.08 of formulas, taken back */
+}
+/* Never the count of KaTeX: it knows nothing of the rest of the note. */
+.katex .eqn-num::before,
+.katex .mml-eqn-num::before {
+  counter-increment: none;
+  content: none;
+}
+.note-formula-words {
+  text-align: start;
 }
 
 /* The list after @ ------------------------------------------------------- */

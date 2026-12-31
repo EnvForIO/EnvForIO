@@ -59,7 +59,8 @@ fn blocks_of_formulas() {
         "$$ a $$ {#eq:x}\n\n$$ b $$ {#eq:x}",
         &mut Differences::default(),
     );
-    assert_eq!(twice.equations(), ["eq:x"]);
+    let names: Vec<_> = twice.equations().iter().map(|e| &e.label).collect();
+    assert_eq!(names, ["eq:x"]);
 }
 
 #[test]

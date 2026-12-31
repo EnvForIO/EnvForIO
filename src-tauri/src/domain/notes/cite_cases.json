@@ -46,6 +46,18 @@
   },
   { "text": "\\@a2020 and @ alone and a@", "cites": [], "keys": [] },
   { "text": "[@a and more; nothing here]", "cites": ["@a"], "keys": ["a"] },
+  { "text": "- [ ] text @2027-01-03", "cites": [], "keys": [] },
+  {
+    "text": "[@2027-01-03] @{2027-01-03} -@2027-1-3",
+    "cites": [],
+    "keys": []
+  },
+  { "text": "[@a; @2027-01-03]", "cites": ["@a"], "keys": ["a"] },
+  {
+    "text": "@2027-01-03b and @li2027-01-03",
+    "cites": ["@2027-01-03b", "@li2027-01-03"],
+    "keys": ["2027-01-03b", "li2027-01-03"]
+  },
   { "text": "- [ ] ask @a2020", "cites": ["@a2020"], "keys": ["a2020"] },
   { "text": "@a2020 [web](x.md)", "cites": ["@a2020"], "keys": ["a2020"] },
   {

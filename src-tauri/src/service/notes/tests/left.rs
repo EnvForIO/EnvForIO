@@ -58,6 +58,14 @@ fn where_typing_stopped_also_after_a_restart() {
 }
 
 #[test]
+fn a_template_is_not_gone_on_with() {
+    let bench = Bench::new(&[("Draft.md", "One"), ("Templates/Run.md", "{{date}}")]);
+    bench.age("Draft.md", 2 * DAY);
+    bench.age("Templates/Run.md", DAY);
+    assert_eq!(bench.left(), Some(("Draft.md".into(), "One".into())));
+}
+
+#[test]
 fn another_programs_change_counts_with_the_end_of_the_note() {
     let bench = Bench::new(&[("Draft.md", "One"), ("Obsidian.md", "First\n\n- last\n")]);
     bench.age("Draft.md", 2 * DAY);
@@ -77,4 +85,29 @@ fn nothing_from_more_than_a_week_ago() {
     let bench = Bench::new(&[("Draft.md", "One")]);
     bench.age("Draft.md", 8 * DAY);
     assert_eq!(bench.left(), None);
+}
+
+#[test]
+fn a_template_is_no_place_to_go_back_to() {
+    let bench = Bench::new(&[
+        ("Draft.md", "One"),
+        ("Templates/Run.md", "What the run {{run}} showed"),
+    ]);
+    bench.age("Draft.md", 2 * DAY);
+    bench.age("Templates/Run.md", DAY);
+    assert_eq!(bench.left(), Some(("Draft.md".into(), "One".into())));
+    // Nor is changing one going on with the work.
+    bench.age("Templates/Run.md", Duration::ZERO);
+    assert_eq!(bench.left(), Some(("Draft.md".into(), "One".into())));
+}
+
+#[test]
+fn a_template_has_no_sentences_of_the_user() {
+    let bench = Bench::new(&[
+        ("Draft.md", "the threshold"),
+        ("Templates/Run.md", "the threshold of {{run}}"),
+    ]);
+    let found = bench.notes.texts_with(|text| text.contains("threshold"));
+    let paths: Vec<_> = found.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(paths, ["Draft.md"]);
 }

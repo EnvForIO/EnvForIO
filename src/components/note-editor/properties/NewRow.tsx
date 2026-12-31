@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { EditorView } from '@codemirror/view'
 import type { PropertyUse } from '@/lib/tauri-bindings'
-import { addProperty, stopAdding } from './change'
+import { addProperty, editAsText, stopAdding } from './change'
 import { OfferInput } from './OfferInput'
 
 export function NewRow({
@@ -65,7 +65,8 @@ export function NewRow({
           const name = add(said)
           if (name === null) {
             stopAdding(view)
-            return view.focus()
+            // Among properties that are only text it is a new line of these.
+            return said.trim() === '' ? view.focus() : editAsText(view)
           }
           stopAdding(view)
           onAdded(name)

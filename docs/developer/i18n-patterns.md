@@ -21,7 +21,7 @@ A language is offered once its entry in `locales/languages.json` says `"ready": 
 | `src/lib/read-day/`                 | Reads typed days: `english.ts`, `han.ts` (Chinese and Japanese)                  |
 | `src/pages/tasks/read-han-title.ts` | The strict rule for a day in a Chinese or Japanese title                         |
 
-Every window asks Rust with `get_language`: the choice in Settings, else the system's language (`zh-CN` and `zh-SG` are Simplified; `zh-TW`, `zh-HK` and `zh-MO` Traditional; a script in the tag counts first), else English. Saved preferences send `preferences-changed`, and every window asks again.
+Every window asks Rust with `get_language`: the choice in Settings, else the system's language (`zh-CN` and `zh-SG` are Simplified; `zh-TW`, `zh-HK` and `zh-MO` Traditional; a script in the tag counts first), else English. So an update can change the language by itself: the choice is the first thing in Settings, with the word "Language" beside the translated one (`LanguageChoice.tsx`). Saved preferences send `preferences-changed`, and every window asks again.
 
 ## Writing a Text
 
@@ -48,6 +48,8 @@ A text that goes to other people or into a file is not in the interface's langua
 - copied replies to reviewers: their headings and "Please see the reply to …" (`submissions/paper/replies.ts`)
 - a copied citation of a found sentence (`command-palette/sentence.ts`, which takes its words from `getFixedT('en')`)
 - exports, week notes and templates (Rust)
+
+What is drawn inside a note does not go by the language either: a link to a heading reads "Plan › Method" everywhere (`sectionPath`).
 
 What the user takes over as their own is the other way round: the usual steps of an idea are offered in the language and then saved as they are, also when the language changes. Code that compares such saved words has to know the English ones too (`isStep`), or those of all languages (`submissions/event-names.ts`: "海报" and "ポスター" are on their day, not due by it).
 
@@ -93,7 +95,7 @@ While an input method composes a word, Enter, Escape and the arrows belong to it
 
 ## Fonts
 
-In Chinese “ and ” are as wide as a sign, but Segoe UI has narrow ones and stands first. `--marks` puts those of YaHei or JhengHei before it, by a font face for these two signs only. The text of notes has `--note-sans` without it, as it may be in any language. `text-autospace` leaves a little room between Chinese or Japanese and Latin words, outside editors.
+In Chinese “ and ” are as wide as a sign, but Segoe UI has narrow ones and stands first. `--marks` puts those of YaHei or JhengHei before it, by a font face for these two signs only. The text of notes has `--note-sans` without it, as it may be in any language. `text-autospace` leaves a little room between Chinese or Japanese and Latin words, and `text-wrap-style: pretty` leaves no sign alone on a last line, both outside editors.
 
 `lang` on the document picks the shape of a sign, and `--han` in `theme-variables.css` the font for it: YaHei, JhengHei or Yu Gothic behind Segoe UI. A new font list ends with `var(--han)`.
 

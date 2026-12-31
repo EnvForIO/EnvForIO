@@ -10,6 +10,7 @@
 
 mod blocks;
 mod cite;
+mod formulas;
 mod inline;
 mod patch;
 
@@ -18,8 +19,10 @@ use std::ops::Range;
 use pulldown_cmark::{Event, Options, Parser};
 
 pub use self::cite::{Cited, Part};
+pub use self::formulas::Named;
 use self::patch::Patched;
 use super::differences::{DifferenceKind, Differences};
+use crate::domain::notes::equations;
 
 pub fn options() -> Options {
     Options::ENABLE_TABLES
@@ -37,6 +40,13 @@ pub enum Thing {
         /// "eq:limit" of `{#eq:limit}`; only the first of that name has it.
         label: Option<String>,
     },
+    /// `\eqref{eq:limit}` or `\ref{…}`, to an equation there is.
+    Reference {
+        command: &'static str,
+        label: String,
+    },
+    /// `\newcommand{\R}{…}`: holds for all that comes after it.
+    Definition(String),
     /// LaTeX that goes through as it is.
     Latex {
         tex: String,
@@ -87,6 +97,7 @@ pub struct Source {
     pub top: Option<String>,
     things: Vec<Thing>,
     signs: Signs,
+    names: Vec<Named>,
     first: Patched,
     second: Patched,
 }
@@ -100,10 +111,9 @@ pub enum Piece<'a> {
 impl Source {
     pub fn read(note: &str, differences: &mut Differences) -> Self {
         let signs = Signs::not_in(note);
-        let found = blocks::find(note, differences);
+        let (found, names) = blocks::find(note, differences);
         let mut things = Vec::new();
-        let mut labels = Vec::new();
-        let mut take = |found: Vec<(Range<usize>, Found)>, labels: &mut Vec<String>| {
+        let mut take = |found: Vec<(Range<usize>, Found)>| {
             let mut parts = Vec::new();
             for (range, found) in found {
                 let thing = match found {
@@ -117,10 +127,6 @@ impl Source {
                     }
                     Found::Thing(thing) => thing,
                 };
-                labels.extend(match &thing {
-                    Thing::Formula { label, .. } => label.clone(),
-                    _ => None,
-                });
                 parts.push((
                     range,
                     format!("{}{}{}", signs.open, things.len(), signs.close),
@@ -129,17 +135,32 @@ impl Source {
             }
             parts
         };
-        let first = Patched::new(note, &take(found, &mut labels));
-        let found = inline::find(&first.text, &labels, &mut |kind, word, range| {
+        let first = Patched::new(note, &take(found));
+        let labels: Vec<_> = names.iter().map(|name| name.label.clone()).collect();
+        let definitions = equations::definitions(note);
+        for definition in &definitions {
+            if let Some(name) = formulas::hides_numbers(definition) {
+                let at = note.find(definition.as_str()).unwrap_or(0);
+                let word = format!("\\{name}");
+                let kind = DifferenceKind::HiddenNumbers;
+                differences.add(kind, &word, at, at + definition.len());
+            }
+        }
+        let known = inline::Known {
+            labels: &labels,
+            definitions: &definitions,
+        };
+        let found = inline::find(&first.text, &known, &mut |kind, word, range| {
             let (from, to) = (first.before(range.start), first.before(range.end));
             differences.add(kind, word, from, to);
         });
-        let second = Patched::new(&first.text, &take(found, &mut labels));
+        let second = Patched::new(&first.text, &take(found));
         let mut source = Self {
             text: second.text.clone(),
             top: None,
             things,
             signs,
+            names,
             first,
             second,
         };
@@ -205,18 +226,15 @@ impl Source {
             Piece::Thing(Thing::Words(words) | Thing::Address(words)) => words.clone(),
             Piece::Thing(Thing::Image { alt, .. }) => alt.clone(),
             Piece::Thing(Thing::Cited(cited)) => cited.written.clone(),
-            Piece::Thing(Thing::Mark) => String::new(),
+            Piece::Thing(Thing::Reference { command, label }) => format!("\\{command}{{{label}}}"),
+            Piece::Thing(Thing::Mark | Thing::Definition(_)) => String::new(),
         };
         self.pieces(text).into_iter().map(words).collect()
     }
 
     /// The names of the equations that have a number.
-    pub fn equations(&self) -> Vec<String> {
-        let labels = self.things.iter().filter_map(|thing| match thing {
-            Thing::Formula { label, .. } => label.clone(),
-            _ => None,
-        });
-        labels.collect()
+    pub fn equations(&self) -> &[Named] {
+        &self.names
     }
 }
 

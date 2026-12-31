@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::domain::notes::formulas::lines::{self, Kind as Formula, Opener};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Line,
@@ -81,6 +83,9 @@ fn block<'a>(first: &str, line: impl Fn(usize) -> Option<&'a str>) -> (Kind, usi
             }
         }
     }
+    if let Some(count) = lines::opener(start).and_then(|opener| formula(&opener, start, &line)) {
+        return (Kind::Formula, count);
+    }
     let is_delimiter = |next: &str| next.contains('|') && DELIMITER.is_match(next);
     if first.contains('|') && line(1).is_some_and(is_delimiter) {
         let mut count = 2;
@@ -90,4 +95,36 @@ fn block<'a>(first: &str, line: impl Fn(usize) -> Option<&'a str>) -> (Kind, usi
         return (Kind::Table, count);
     }
     (Kind::Line, 1)
+}
+
+/// How many lines a formula of LaTeX takes. None when it does not end, or has
+/// words before it on its only line.
+fn formula<'a>(
+    opener: &Opener,
+    first: &str,
+    line: impl Fn(usize) -> Option<&'a str>,
+) -> Option<usize> {
+    let close = match &opener.kind {
+        Formula::Environment(name) => format!("\\end{{{name}}}"),
+        Formula::Brackets => "\\]".to_string(),
+        _ => return None,
+    };
+    if opener.is_all {
+        return (opener.before == 0).then_some(1);
+    }
+    debug_assert!(lines::sign_at(&first[opener.before + opener.size..], &close).is_none());
+    let mut count = 1;
+    while let Some(next) = line(count) {
+        count += 1;
+        let may_be_blank = opener.before == 0 && opener.kind != Formula::Brackets;
+        if next.trim().is_empty() && !may_be_blank
+            || lines::begins_again(&opener.kind, next.trim_start())
+        {
+            return None;
+        }
+        if lines::sign_at(next, &close).is_some() {
+            return Some(count);
+        }
+    }
+    None
 }

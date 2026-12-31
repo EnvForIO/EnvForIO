@@ -15,6 +15,7 @@ import {
 } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import i18n from '@/i18n/config'
+import { drawnInLines } from '../preview/safe'
 import { activeOf, isActive } from '../preview/active'
 import { drawMark } from './draw-mark'
 import { type Footnotes, footnoteField, footnotesOf } from './find'
@@ -166,7 +167,7 @@ function build(view: EditorView): DecorationSet {
         else if (name === 'Footnote') drawText(node, from, to)
       },
     })
-  return Decoration.set(found, true)
+  return drawnInLines(view.state.doc, found)
 }
 
 const plugin = ViewPlugin.fromClass(

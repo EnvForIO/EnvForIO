@@ -6,12 +6,13 @@ use std::ops::Range;
 
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 
+use super::diagrams::on_one_line;
 use super::footnotes::Footnotes;
 use super::needs::Needs;
 use super::signs::Quotes;
 use super::Asked;
 use crate::service::note_export::differences::{DifferenceKind, Differences};
-use crate::service::note_export::source::{options, Source};
+use crate::service::note_export::source::{options, Named, Source};
 
 pub struct Writer<'a> {
     pub source: &'a Source,
@@ -36,7 +37,15 @@ pub struct Writer<'a> {
 
     /// The highest level of heading that is used.
     pub top_level: usize,
-    equations: Vec<String>,
+    equations: Vec<Named>,
+    /// Commands defined in what is written now, as LaTeX, and all so far.
+    pub definitions: Vec<String>,
+    pub defined: Vec<String>,
+    /// Those that mean something else from here on: for each formula by
+    /// itself, and after the block for all.
+    pub changed: Vec<(String, String)>,
+    pub bodies: String,
+    nesting: usize, // of `blocks`
     pub footnotes: Footnotes,
 }
 
@@ -98,7 +107,12 @@ impl<'a> Writer<'a> {
             numbers: 0,
             deep: 0,
             top_level: 1,
-            equations: source.equations(),
+            equations: source.equations().to_vec(),
+            definitions: Vec::new(),
+            defined: Vec::new(),
+            changed: Vec::new(),
+            bodies: String::new(),
+            nesting: 0,
             footnotes,
         };
         writer.find_top_level();
@@ -130,7 +144,13 @@ impl<'a> Writer<'a> {
 
     /// The name of an equation as LaTeX can read it; None when there is none.
     pub fn equation(&self, label: &str) -> Option<String> {
-        let at = self.equations.iter().position(|known| known == label)?;
+        let at = self
+            .equations
+            .iter()
+            .position(|known| known.label == label)?;
+        if self.equations[at].is_latex {
+            return Some(label.to_string());
+        }
         let is_easy = |c: char| c.is_ascii_alphanumeric() || ":_-.+/".contains(c);
         Some(match label.chars().all(is_easy) {
             true => label.to_string(),
@@ -201,11 +221,12 @@ impl<'a> Writer<'a> {
             }
         }
         words.retain(|part| !part.is_empty());
-        words.join(" ").replace('\n', " ")
+        on_one_line(&words.join(" "))
     }
 
     /// The blocks up to the end of what they are in.
     pub fn blocks(&mut self) -> String {
+        self.nesting += 1;
         let mut out = String::new();
         while let Some((event, _)) = self.peek() {
             if matches!(event, Event::End(_)) {
@@ -214,7 +235,23 @@ impl<'a> Writer<'a> {
             let start = self.at;
             let block = self.block();
             debug_assert!(self.at > start, "a block takes at least one event");
+            // A list or quote would keep them to itself.
+            if self.nesting == 1 && !self.definitions.is_empty() {
+                if !out.is_empty() {
+                    out.push_str("\n\n");
+                }
+                out.push_str(&std::mem::take(&mut self.definitions).join("\n"));
+            }
+            let after = match self.nesting {
+                1 => std::mem::take(&mut self.changed),
+                _ => Vec::new(),
+            };
+            let after: Vec<_> = after.into_iter().map(|(_, tex)| tex).collect();
             if block.is_empty() {
+                if !after.is_empty() {
+                    out.push_str(if out.is_empty() { "" } else { "\n\n" });
+                    out.push_str(&after.join("\n"));
+                }
                 continue;
             }
             if !out.is_empty() {
@@ -224,13 +261,22 @@ impl<'a> Writer<'a> {
                     "\\begin{equation}",
                     "\\begin{align",
                     "\\begin{gather",
+                    "\\begin{flalign",
+                    "\\begin{multline",
+                    "\\begin{eqnarray",
+                    "\\begin{subequations}",
                 ]
                 .iter()
                 .any(|start| block.starts_with(start));
                 out.push_str(if is_formula { "\n" } else { "\n\n" });
             }
             out.push_str(&block);
+            if !after.is_empty() {
+                out.push_str("\n\n");
+                out.push_str(&after.join("\n"));
+            }
         }
+        self.nesting -= 1;
         out
     }
 

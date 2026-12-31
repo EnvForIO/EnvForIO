@@ -6,6 +6,7 @@ import { undo } from '@codemirror/commands'
 import { EditorView, runScopeHandlers } from '@codemirror/view'
 import { afterEach } from 'vitest'
 import type { NoteEditorProps } from './host'
+import { inPlace } from './properties/steps'
 import { createState } from './setup'
 import './test-parser'
 
@@ -30,6 +31,8 @@ export function openNote(text: string, props: Partial<NoteEditorProps> = {}) {
   }
   const view = new EditorView({
     parent: document.body,
+    dispatchTransactions: (transactions, view) =>
+      view.update(inPlace(transactions)),
     state: createState(at < 0 ? text : text.replace('|', ''), () => host),
   })
   open.push(view)

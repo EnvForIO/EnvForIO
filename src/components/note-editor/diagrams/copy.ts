@@ -1,9 +1,6 @@
 /** A drawing on the clipboard: as SVG text, or as a picture for Word, slides
  *  and chats. */
-import { toast } from 'sonner'
-import { errorText } from '@/api/error-text'
-import i18n from '@/i18n/config'
-import { copyText } from '@/lib/copy'
+import { copyPicture, copyText } from '@/lib/copy'
 import type { Picture } from './safe-svg'
 import { addressOf } from './show'
 import { themeNow } from './theme'
@@ -37,14 +34,4 @@ async function png(picture: Picture): Promise<Blob> {
 }
 
 /** Resolves to whether it worked; the user is told if not. */
-export async function copyPng(picture: Picture): Promise<boolean> {
-  try {
-    await navigator.clipboard.write([
-      new ClipboardItem({ 'image/png': png(picture) }),
-    ])
-    return true
-  } catch (error) {
-    toast.error(i18n.t('copy.failed', { why: errorText(error) }))
-    return false
-  }
-}
+export const copyPng = (picture: Picture) => copyPicture(png(picture))

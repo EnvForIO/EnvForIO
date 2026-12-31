@@ -17,7 +17,7 @@ use super::escape::{
 };
 use super::fields::{normal, Value, Values};
 use super::names::file_name;
-use super::top_end;
+use crate::domain::notes::properties;
 
 pub(super) static FIELD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{\{[ \t]*([^{}\n]*?)[ \t]*\}\}").unwrap());
@@ -191,7 +191,7 @@ fn fill_property(line: &str, values: &Values, at: NaiveDateTime) -> String {
 
 /// The text of a new note. `at` is now, with EnvForIO's day.
 pub fn fill(body: &str, values: &Values, at: NaiveDateTime) -> String {
-    let (top, below) = body.split_at(top_end(body));
+    let (top, below) = body.split_at(properties::end(body));
     let top = top.split('\n').map(|line| fill_property(line, values, at));
     let mut out = top.collect::<Vec<_>>().join("\n");
 

@@ -40,7 +40,7 @@ const dashes = EditorView.inputHandler.of((view, from, to, text) => {
   view.dispatch({
     changes: { from, insert: '-' },
     selection: { anchor: 3 },
-    effects: setAdding.of(true),
+    effects: setAdding.of('dashes'),
     userEvent: 'input.type',
   })
   return true

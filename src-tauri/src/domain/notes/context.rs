@@ -43,7 +43,7 @@ pub fn sentence_around(text: &str, whole: &Range<usize>) -> Range<usize> {
 }
 
 /// What a reader sees of a link: its label, else the target's last part, and
-/// the heading: "Plan, Method".
+/// the heading: "Plan › Method".
 fn shown<'a>(text: &'a str, link: &Link) -> Cow<'a, str> {
     let label = &text[link.label.clone()];
     if link.label != link.at {
@@ -51,17 +51,22 @@ fn shown<'a>(text: &'a str, link: &Link) -> Cow<'a, str> {
     }
     let name = label.rsplit('/').next().unwrap_or(label);
     match link.section(text).filter(|_| link.kind == Kind::Wiki) {
-        Some(section) => with_section(name, &section).into(),
+        Some(section) => joined(name, &section, " › ").into(),
         None => name.into(),
     }
 }
 
-/// How a link to a heading reads that has no words of its own. The editor
-/// does the same (`preview/link-target.ts`).
+/// How a link to a heading reads in an exported file: "Plan, Method". In the
+/// app it is "Plan › Method" in every language, which no comma of a sentence
+/// can be taken for (`sectionPath` in lib/note-path.ts).
 pub fn with_section(name: &str, section: &str) -> String {
+    joined(name, section, ", ")
+}
+
+fn joined(name: &str, section: &str, sign: &str) -> String {
     let parts = std::iter::once(name).chain(section.split('#'));
     let parts: Vec<&str> = parts.map(str::trim).filter(|p| !p.is_empty()).collect();
-    parts.join(", ")
+    parts.join(sign)
 }
 
 /// `text` as a reader sees it: `links`, all of its links, by their label.
@@ -198,8 +203,9 @@ mod tests {
         assert_eq!(around("## 2. [[Plan]]", 0), "<Plan>");
         assert_eq!(
             around("As [[a/Plan#Method#Loss]] and [[#Data]] say", 0),
-            "As <Plan, Method, Loss> and Data say"
+            "As <Plan › Method › Loss> and Data say"
         );
+        assert_eq!(with_section("Plan", "Method#Loss"), "Plan, Method, Loss");
     }
 
     #[test]

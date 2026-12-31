@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Tag};
 
-use super::diagrams::is_diagram;
+use super::diagrams::{is_diagram, on_one_line};
 use super::needs::Package;
 use super::signs;
 use super::writer::Writer;
@@ -37,7 +37,7 @@ impl Writer<'_> {
     pub fn heading(&mut self, level: usize) -> String {
         let start = self.at;
         self.in_line += 1;
-        let words = self.inlines().replace('\n', " ");
+        let words = on_one_line(&self.inlines());
         self.in_line -= 1;
         let command = HEADINGS[(level - self.top_level.min(level)).min(5)];
         if words.is_empty() {

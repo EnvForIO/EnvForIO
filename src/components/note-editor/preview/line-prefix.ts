@@ -47,14 +47,23 @@ export class LinePrefixes {
   }
 
   quote(node: SyntaxNode, from: number, to: number): void {
+    let depth = 1
+    for (let up = node.parent; up; up = up.parent)
+      if (up.name === 'Blockquote') depth++
+    const code = node.getChildren('FencedCode')
     for (const line of this.each(node, from, to)) {
-      const signs = /^[\s>]*/.exec(line.text)?.[0] ?? ''
-      this.grow(line.from, line.from + signs.length, { level: 1, quotes: 1 })
-      if (this.lines.get(line.from)?.quotes !== 1) continue
-      for (const sign of signs.matchAll(/>/g)) {
-        const at = line.from + sign.index
-        this.marks.push(faded.range(at, at + 1))
-      }
+      const signs =
+        new RegExp(`^(?:\\s*>){0,${depth}}`).exec(line.text)?.[0] ?? ''
+      // Further signs and spaces are the code's own: "> >>> f(1)".
+      const isCode = code.some(c => c.from < line.from && line.from <= c.to)
+      const rest = line.text.slice(signs.length)
+      const spaces = (isCode ? /^ ?/ : /^\s*/).exec(rest)?.[0].length ?? 0
+      const end = line.from + signs.length + spaces
+      this.grow(line.from, end, { level: 1, quotes: 1 })
+      // Each quote fades its own; a line may go on without all of them.
+      if (signs.split('>').length <= depth) continue
+      const at = line.from + signs.length - 1
+      this.marks.push(faded.range(at, at + 1))
     }
   }
 

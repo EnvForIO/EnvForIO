@@ -44,10 +44,12 @@ function About({
   title,
   facts,
   text = '',
+  definitions,
 }: {
   title: string
   facts: (string | number | null | false | undefined)[]
   text?: string
+  definitions?: string | undefined
 }) {
   const line = inRow(...facts)
   return (
@@ -56,7 +58,7 @@ function About({
       {line && <Quiet>{line}</Quiet>}
       {text.trim() && (
         <div className="mt-2">
-          <NotePeek text={text} />
+          <NotePeek text={text} definitions={definitions} />
         </div>
       )}
     </div>
@@ -161,6 +163,7 @@ function Note({
         note.changedOn && shortDate(note.changedOn, today),
       ]}
       text={isTwice ? note.text.replace(/^\s*#+[ \t].*\n?/, '') : note.text}
+      definitions={note.definitions}
     />
   )
 }

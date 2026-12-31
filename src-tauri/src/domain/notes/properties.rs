@@ -1,10 +1,23 @@
-//! The properties at the top of a note, YAML between `---` lines, as Obsidian
-//! writes them: for the names and values that are offered elsewhere, and for
-//! the tags in them. The editor reads and changes them by itself, line by line
-//! (`note-editor/properties/`); nothing here ever writes one.
+//! The properties at the top of a note, YAML between two lines of `---`, as
+//! Obsidian writes them. Two such lines are also how one sets off a few words,
+//! so what is between them has to read as properties: `key: value`, what
+//! belongs to a key below it, comments. Else it is a text like any other, also
+//! where there is nothing between them, and further down in a note always.
 //!
-//! What a YAML parser cannot read has no properties, as in Obsidian.
+//! This is the one rule (`at_top`) for the app: for links, tags, templates,
+//! the export. The Markdown parser has another one, so it is given a text
+//! without them (`for_parser`). The page has the same rule
+//! (`src/lib/note-properties.ts`); both are tested with
+//! `properties_cases.json`.
+//!
+//! `read` gives the values, for the names and values that are offered
+//! elsewhere and for the tags in them. The editor reads and changes them by
+//! itself, line by line (`note-editor/properties/`); nothing here ever writes
+//! one. Properties that a YAML parser cannot read have no values, as in
+//! Obsidian: the editor shows them as they stand.
 
+use std::borrow::Cow;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use chrono::NaiveDate;
@@ -13,7 +26,99 @@ use serde::Serialize;
 use serde_yaml_ng::Value;
 use specta::Type;
 
-use super::templates::top_end;
+/// Only these are spaces to YAML, and to the page.
+const SPACES: [char; 3] = [' ', '\t', '\r'];
+
+/// `name: value`. A colon with no space behind it belongs to the name, and a
+/// `#` with one before it begins a comment.
+static KEY: LazyLock<Regex> = LazyLock::new(|| {
+    let double = r#""(?:[^"\\]|\\[\s\S])*"[ \t]*"#;
+    let single = "'(?:[^']|'')*'[ \\t]*";
+    let plain = r#"[^ \t#:"'\[\]{}|>&*!%@`,-](?:[^ \t]|[ \t]+[^ \t#])*?[ \t]*"#;
+    Regex::new(&format!("^(?:{double}|{single}|{plain}):(?:[ \\t]|$)")).unwrap()
+});
+/// Below a key: indented, one of a list, or the end of a bracket.
+static BELOW: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:[ \t]|-(?:[ \t]|$)|[\]}],?$)").unwrap());
+
+/// From the first `---` to the end of the last.
+pub fn at_top(text: &str) -> Option<Range<usize>> {
+    let mut at = 0;
+    let mut has_key = false;
+    for (n, line) in text.split_inclusive('\n').enumerate() {
+        at += line.len();
+        let line = line.trim_end_matches('\n').trim_end_matches(SPACES);
+        match (n, line) {
+            (0, line) if line.strip_prefix('\u{feff}').unwrap_or(line) == "---" => {}
+            (0, _) => return None,
+            (_, "---" | "...") => return has_key.then_some(0..at),
+            (_, line) if KEY.is_match(line) => has_key = true,
+            (_, line) if line.is_empty() || line.starts_with('#') => {}
+            (_, line) if has_key && BELOW.is_match(line) => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Where they end, behind their last line; 0 without any.
+pub fn end(text: &str) -> usize {
+    at_top(text).map_or(0, |top| top.end)
+}
+
+/// The lines of dashes below the properties, without their spaces.
+pub fn rules(text: &str) -> Vec<Range<usize>> {
+    let mut at = at_top(text).map_or(0, |top| top.end);
+    let mut found = Vec::new();
+    for line in text[at..].split_inclusive('\n') {
+        let dashes = line.trim_start_matches([' ', '\t', '>']);
+        let start = at + line.len() - dashes.len();
+        let dashes = dashes.trim_end();
+        if dashes.len() > 2 && dashes.bytes().all(|b| b == b'-') {
+            found.push(start..start + dashes.len());
+        }
+        at += line.len();
+    }
+    found
+}
+
+/// The text for the parser, as long as it was: `***` is a line, too, and the
+/// properties are left out.
+pub fn for_parser(text: &str) -> Cow<'_, str> {
+    let top = at_top(text);
+    let rules = rules(text);
+    if rules.is_empty() && top.is_none() {
+        return Cow::Borrowed(text);
+    }
+    let mut out = text.to_string();
+    if let Some(top) = top {
+        let line = |line: &str| {
+            let end = line.trim_end_matches(['\r', '\n']);
+            " ".repeat(end.len()) + &line[end.len()..]
+        };
+        let empty: String = text[top.clone()].split_inclusive('\n').map(line).collect();
+        out.replace_range(top, &empty);
+    }
+    for rule in rules {
+        let stars = "*".repeat(rule.len());
+        out.replace_range(rule, &stars);
+    }
+    Cow::Owned(out)
+}
+
+/// The properties as every parser knows them: no space behind the dashes, no
+/// empty line first.
+pub fn plain(top: &str) -> String {
+    let lines: Vec<&str> = top.lines().map(str::trim_end).collect();
+    let inner = &lines[1..lines.len() - 1];
+    let inner = inner.iter().skip_while(|line| line.is_empty());
+    let inner: Vec<&str> = inner.copied().collect();
+    let end = if top.ends_with('\n') { "\n" } else { "" };
+    format!("---\n{}\n---{end}", inner.join("\n"))
+}
+
+// ---------------------------------------------------------------------------
+// Their values
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Type)]
 pub enum PropertyKind {
@@ -30,22 +135,6 @@ pub struct Property {
     /// None: without a value, so it may be of any kind.
     pub kind: Option<PropertyKind>,
     pub values: Vec<String>,
-}
-
-/// How the first line with anything in it begins, if they are properties and
-/// not a text between two rules. The editor has the same (`read.ts`).
-static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[^\s#\-].*?:(?:\s|$)").unwrap());
-
-/// The end of the properties with their `---` lines, 0 when there are none.
-pub fn end(text: &str) -> usize {
-    let end = top_end(text);
-    let mut lines = text[..end].lines().skip(1);
-    let first = lines.find(|line| !line.trim().is_empty() && !line.starts_with('#'));
-    match first {
-        Some(line) if line.starts_with("---") || line.starts_with("...") => end,
-        Some(line) if !FIRST.is_match(line) => 0,
-        _ => end,
-    }
 }
 
 fn one(value: &Value) -> Option<(PropertyKind, String)> {
@@ -96,6 +185,34 @@ mod tests {
     use super::*;
     use serde::Deserialize;
 
+    #[derive(Deserialize)]
+    struct Place {
+        text: String,
+        properties: Option<String>,
+    }
+
+    #[test]
+    fn the_cases_the_page_is_tested_with() {
+        let cases: Vec<Place> =
+            serde_json::from_str(include_str!("properties_cases.json")).unwrap();
+        for Place { text, properties } in cases {
+            let found = at_top(&text).map(|top| text[top].to_string());
+            assert_eq!(found, properties, "{text}");
+            assert_eq!(for_parser(&text).len(), text.len());
+            let windows = text.replace('\n', "\r\n");
+            assert_eq!(at_top(&windows).is_some(), properties.is_some(), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_at_the_top() {
+        let text = "---\na: 1\n---\n\n---\nb\n> ----\n";
+        assert_eq!(for_parser(text), "   \n    \n   \n\n***\nb\n> ****\n");
+        assert_eq!(for_parser("a\n\n---\nb\n---\n"), "a\n\n***\nb\n***\n");
+        assert_eq!(for_parser("---\nWords\n---\n"), "***\nWords\n***\n");
+        assert_eq!(plain("--- \n\na: 1 \n..."), "---\na: 1\n---");
+    }
+
     #[test]
     fn reads_what_obsidian_writes() {
         let text = "---\nstatus: draft\nseeds: 5\ndone: true\non: 2026-12-31\nempty:\n\
@@ -121,7 +238,7 @@ mod tests {
     #[test]
     fn a_text_between_rules_is_none() {
         for (text, has) in [
-            ("---\n---\n", true),
+            ("---\n---\n", false),
             ("---\na: b\n---", true),
             ("---\n# why\n\na: b\n...\nx", true),
             ("---\nA quiet day.\n---\n", false),

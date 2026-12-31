@@ -9,7 +9,7 @@
 //! - `folder.rs`   what is in the folder, kept up to date by looking often
 //! - `desk.rs`     what is being typed, and its drafts
 //! - `editing.rs`  text on its way to a file: saving, conflicts
-//! - `last_save.rs` what we wrote just now, and who did not know of it
+//! - `watch.rs`    what we wrote just now, and who missed it
 //! - `arrange.rs`  create, rename, move, delete
 //! - `relink.rs`   the links after a rename; `record.rs` for after a crash
 //! - `todo_line.rs` one to-do changed from outside the editor
@@ -30,6 +30,7 @@
 //! Lock order: never hold the database while calling anything here.
 
 mod arrange;
+mod clock;
 mod config;
 mod desk;
 mod editing;
@@ -40,7 +41,6 @@ mod for_templates;
 pub mod graph;
 pub mod heard;
 mod images;
-mod last_save;
 mod left;
 pub mod mentions;
 mod query;
@@ -55,6 +55,7 @@ mod swap;
 mod tagged;
 mod todo_line;
 mod unlinked;
+mod watch;
 
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -66,10 +67,10 @@ use self::desk::Desk;
 use self::editing::Session;
 use self::folder::Folder;
 use self::heard::Heard;
-use self::last_save::Saves;
 use self::saving::To;
 use self::signal::Signal;
 use self::todo_line::TodoLines;
+use self::watch::Watched;
 use crate::entity::note::{NotesFolder, NotesNotice, NotesState};
 use crate::errors::{AppError, AppResult};
 
@@ -113,7 +114,7 @@ struct State {
     sessions: Vec<Session>,
     last_session: u32,
     page_open: bool,
-    saves: Saves,
+    watched: Watched,
     todos: TodoLines,
     look_at: Instant, // when to look at the folder again
 }
@@ -141,9 +142,9 @@ impl Notes {
             sessions: Vec::new(),
             last_session: 0,
             page_open: false,
-            saves: Saves::default(),
+            watched: Watched::default(),
             todos: TodoLines::default(),
-            look_at: Instant::now(),
+            look_at: clock::now(),
         };
         Self {
             desk: Desk::new(app_data.clone()),
@@ -224,7 +225,7 @@ impl Notes {
         let mut state = self.state();
         state.page_open = open;
         if open {
-            state.look_at = Instant::now();
+            state.look_at = clock::now();
         }
         drop(state);
         self.wake.give();
@@ -237,21 +238,21 @@ impl Notes {
 
     /// The window was brought to the front: maybe from another editor.
     pub fn look_soon(&self) {
-        self.state().look_at = Instant::now();
+        self.state().look_at = clock::now();
         self.wake.give();
     }
 
     /// One round of the background thread: saves what is due, and looks at
     /// the folder when it is time and `visible`. Then waits for the next.
     pub fn work(&self, visible: bool) {
-        self.save_due(Instant::now());
-        if visible && Instant::now() >= self.state().look_at {
+        self.save_due(clock::now());
+        if visible && clock::now() >= self.state().look_at {
             self.look();
         }
         let state = self.state();
         // Being shown, being typed in and all else that matters wakes it.
         let look = match visible && !state.config.folders.is_empty() {
-            true => state.look_at.saturating_duration_since(Instant::now()),
+            true => state.look_at.saturating_duration_since(clock::now()),
             false => LONGEST_REST,
         };
         let save = state.next_save().unwrap_or(LONGEST_REST);
@@ -287,7 +288,7 @@ impl Notes {
 impl State {
     fn take(&mut self, mut folder: Folder, app_data: &Path, desk: &Desk) {
         self.sessions.clear();
-        self.saves.clear();
+        self.watched.clear();
         self.todos.clear();
         desk.clear();
         self.root = folder.shown.clone();
@@ -307,7 +308,7 @@ impl State {
         self.finish_move(app_data, desk);
         self.remember(app_data);
         self.problem = None;
-        self.look_at = Instant::now();
+        self.look_at = clock::now();
     }
 
     fn open_folder(&self) -> AppResult<&Folder> {

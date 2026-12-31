@@ -10,6 +10,7 @@ import { openCssFolder, useOwnCss, useTurnOwnCss } from '@/api/own-css'
 import { Banner } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { gap } from '@/i18n/words'
 import { useIsWindows } from '@/hooks/use-platform'
 import { clock } from '@/lib/day-label'
 import type { OwnCss } from '@/lib/tauri-bindings'
@@ -32,7 +33,10 @@ function State({ css, onLeave }: { css: OwnCss; onLeave: () => void }) {
       >
         <p>
           {!isWithout && (
-            <span className="font-medium">{t('look.css.off')} </span>
+            <span className="font-medium">
+              {t('look.css.off')}
+              {gap()}
+            </span>
           )}
           {saidText(trouble)}
         </p>

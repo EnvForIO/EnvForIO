@@ -23,6 +23,9 @@ const HEAD: usize = 33; // bytes of the signature and the first chunk, IHDR
 const OURS: &[u8; 4] = b"enVF";
 const DOTS_PER_METRE: f64 = 96.0 / 0.0254; // of a px in CSS
 const MOST: usize = 10_000; // names to try
+/// Px of CSS a side. LaTeX stops at a picture of 16,384 pt, 21,845 px, also
+/// when it is to be drawn smaller; so a longer one says that it is this long.
+const LONGEST: f64 = 13_000.0;
 
 /// A diagram that could be drawn.
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -62,7 +65,9 @@ fn signed(png: &[u8], width: u32, tex: &str) -> Option<Vec<u8>> {
     }
     let dots = u32_at(png, 16).filter(|dots| *dots > 0)?;
     let (head, rest) = png.split_at_checked(HEAD)?;
-    let per_metre = f64::from(dots) / f64::from(width.max(1)) * DOTS_PER_METRE;
+    let a_px = f64::from(dots) / f64::from(width.max(1));
+    let longest = f64::from(dots.max(u32_at(png, 20)?)) / a_px;
+    let per_metre = a_px * (longest / LONGEST).max(1.0) * DOTS_PER_METRE;
     let mut size = (per_metre.round() as u32).to_be_bytes().repeat(2);
     size.push(1); // the unit is the metre
     let rest = [chunk(b"pHYs", &size), rest.to_vec()].concat();
@@ -196,6 +201,11 @@ pub mod tests {
         // 2 dots a px are 192 an inch.
         let at = ours.windows(4).position(|w| w == b"pHYs").unwrap();
         assert_eq!(u32_at(&ours, at + 4), Some(7559));
+        // 4 dots for 26,000 px: LaTeX could not hold it, so half as long.
+        let long = signed(&some_png(), 26_000, "a.tex").unwrap();
+        let size = f64::from(u32_at(&long, at + 4).unwrap());
+        let exact = 4.0 / LONGEST * DOTS_PER_METRE;
+        assert!((size - exact).abs() <= 0.5, "{size} {exact}");
         for at in 0..ours.len() {
             let mut changed = ours.clone();
             changed[at] ^= 1;

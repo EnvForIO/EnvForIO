@@ -7,6 +7,7 @@
 //! is and is named to the user.
 
 use std::fs;
+use std::mem;
 use std::path::Path;
 use std::thread;
 
@@ -19,6 +20,7 @@ use super::heard::Event;
 use super::record::MoveRecord;
 use super::saving::{self, To};
 use super::swap::{self, Swapped};
+use super::watch::Ours;
 use super::{no_folder, State};
 use crate::domain::notes::links::find;
 use crate::domain::notes::moves::{relink, swap_targets, Move};
@@ -147,7 +149,9 @@ impl State {
                 session.path = path;
             }
         }
-        self.saves.moved(&moved);
+        let watched = mem::take(&mut self.watched).into_iter();
+        let watched = watched.map(|(path, watch)| (moved.apply(&path), watch));
+        self.watched = watched.collect();
         self.todos.moved(moved);
         let (count, failed) = self.update_links(updates, desk);
         #[cfg(test)]
@@ -247,7 +251,7 @@ impl State {
                 continue;
             };
             if let Some((before, text)) = &texts {
-                self.wrote(&update.path, before, text);
+                self.wrote(&update.path, before, text, Ours::Mark);
             }
             for session in self.sessions.iter_mut().filter(|s| s.path == update.path) {
                 session.relinked(desk, update.before, now, &update.text, &update.swaps);

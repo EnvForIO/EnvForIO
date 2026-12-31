@@ -3,7 +3,7 @@ import { Transaction } from '@codemirror/state'
 import cases from '../../../../src-tauri/src/domain/notes/todo_cases.json'
 import { openNote } from '../test-editor'
 import { dayIn, dayInWords } from './read'
-import { writeTypedDays } from './write'
+import { setDay, writeTypedDays } from './write'
 
 const TODAY = '2026-12-30' // a Wednesday
 
@@ -153,4 +153,15 @@ it('shows a day in words of the app, late ones in red', () => {
     'Add a day',
   ])
   expect(shown(note, '.todo-late')).toEqual(['Due Dec 28'])
+})
+
+it('draws the day of Obsidian without its sign, which stays in the text', () => {
+  const note = open('|\n- [ ] pay rent 📅 2027-01-01\n')
+  const line = () => [...note.view.dom.querySelectorAll('.cm-line')][1]
+  expect(line()?.textContent).toMatch(/^[^📅]*pay rent[^📅]*$/u)
+  expect(shown(note, '.todo-day')).toHaveLength(1)
+  setDay(note.view, 1, '2027-02-03')
+  expect(text(note)).toBe('\n- [ ] pay rent 📅 2027-02-03\n')
+  setDay(note.view, 1, null)
+  expect(text(note)).toBe('\n- [ ] pay rent\n')
 })

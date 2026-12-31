@@ -36,6 +36,10 @@ Outside TanStack Query, check `status`. See [error-handling.md](./error-handling
 5. Call it from a hook in `src/api/<resource>.ts`.
 6. Commit the Rust changes and the regenerated `bindings.ts` together.
 
+## Many Bytes
+
+A `Vec<u8>` argument travels as a list of numbers, which stops the window for about a second at some megabytes. `save_image` takes them bare: `invoke('save_image', bytes, { headers })` in `src/api/export.ts`, `tauri::ipc::Request` in `api/export.rs`. tauri-specta has no type for that, so it is not in `collect_commands!` but in `answer` in `bindings.rs`. What it throws is still an `AppError`.
+
 ## Notes
 
 - `i64` values export as plain `number` (`BigIntExportBehavior::Number` in `bindings.rs`); ids and counts never get near 2^53.

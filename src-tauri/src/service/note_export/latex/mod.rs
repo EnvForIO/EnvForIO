@@ -3,7 +3,7 @@
 //!
 //! - `acting.rs`   LaTeX that reads or writes files
 //! - `signs.rs`    text, so that every sign prints
-//! - `math.rs`     formulas
+//! - `math.rs`     formulas; `defining.rs` commands of the note for them
 //! - `needs.rs`    packages and fonts
 //! - `writer.rs`   goes through the note; `blocks.rs` paragraphs, headings,
 //!   lists and code
@@ -19,6 +19,7 @@
 mod acting;
 mod blocks;
 mod citing;
+mod defining;
 mod diagrams;
 mod document;
 mod footnotes;

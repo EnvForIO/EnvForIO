@@ -60,6 +60,7 @@ describe('a value', () => {
     expect(turned('a: True', false)).toBe('a: False')
     expect(turned('a: FALSE', true)).toBe('a: TRUE')
     expect(turned('a:', true)).toBe('a: true')
+    expect(turned('a: # x', false)).toBe('a: false # x')
   })
 })
 
@@ -77,6 +78,7 @@ describe('a list', () => {
       'a:\n    -  b # x\n    -  d\n# y\nz: 1'
     )
     expect(add('a:\n- b\nz: 1', '[[N]]')).toBe('a:\n- b\n- "[[N]]"\nz: 1')
+    expect(add('a: [] # see [1]', 'd')).toBe('a: [d] # see [1]')
     expect(add('a: # x\nz: 1', 'd')).toBe('a: # x\n  - d\nz: 1')
   })
 
@@ -84,10 +86,25 @@ describe('a list', () => {
     expect(remove('a: [b, "c",  d]', 1)).toBe('a: [b, d]')
     expect(remove('a: [b, c]', 1)).toBe('a: [b]')
     expect(remove('a: [b]', 0)).toBe('a: []')
+    expect(remove('a: [b,] # [1]', 0)).toBe('a: [] # [1]')
+    expect(remove('a: [ b , ]', 0)).toBe('a: [  ]')
+    expect(remove('a: [b, c,]', 1)).toBe('a: [b,]')
     expect(remove('a:\n  # x\n  - b\n  - c # y\n  - d', 1)).toBe(
       'a:\n  # x\n  - b\n  - d'
     )
     expect(remove('a:\n  - b\nz: 1', 0)).toBe('a:\nz: 1')
+  })
+})
+
+describe('a list of one that becomes a value', () => {
+  it('keeps its comments', () => {
+    const out = (yaml: string) =>
+      after(yaml, (doc, p) => write.takeOut(doc, p) as unknown as ChangeSpec)
+    expect(out('a: [b] # x')).toBe('a: b # x')
+    expect(out('a :\n  - b\nz: 1')).toBe('a : b\nz: 1')
+    expect(out('a: # x\n  # y\n  - b # c\n  # d')).toBe(
+      'a: b # x\n  # y\n  # c\n  # d'
+    )
   })
 })
 
@@ -108,9 +125,10 @@ describe('whole properties', () => {
   })
 
   it('comes below the others, or with the dashes', () => {
-    const add = (text: string, name: string) => {
+    const add = (text: string, name: string, isTyped = false) => {
       const doc = Text.of(text.split('\n'))
-      return apply(doc, write.add(doc, propertiesOf(doc), name)).toString()
+      const change = write.add(doc, propertiesOf(doc), name, '', isTyped)
+      return apply(doc, change).toString()
     }
     expect(add('---\na: b\n# x\n---\nT', 'c')).toBe(
       '---\na: b\nc:\n# x\n---\nT'
@@ -118,8 +136,12 @@ describe('whole properties', () => {
     expect(add('---\n---\nT', 'c: d')).toBe('---\n"c: d":\n---\nT')
     expect(add('# T', 'c')).toBe('---\nc:\n---\n# T')
     expect(add('', 'c')).toBe('---\nc:\n---\n')
-    expect(add('---', 'c')).toBe('---\nc:\n---\n')
-    expect(add('---\nT', 'c')).toBe('---\nc:\n---\nT')
+    expect(add('---', 'c', true)).toBe('---\nc:\n---\n')
+    expect(add('---\nT', 'c', true)).toBe('---\nc:\n---\nT')
+    // A rule that was there before stays one.
+    expect(add('---\nA day.\n---\nT', 'c')).toBe(
+      '---\nc:\n---\n---\nA day.\n---\nT'
+    )
   })
 
   it('has another name in the same quotes', () => {

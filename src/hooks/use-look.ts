@@ -1,11 +1,11 @@
 /**
- * The palette and the text of notes, and changing them: at once on the page,
+ * The palettes and the text of notes, and changing them: at once on the page,
  * and kept in Preferences when the hands rest, as a step of a size is one of
  * several.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { NORMAL, rememberNoteText, SIZES } from '@/lib/note-text'
-import { rememberPalette } from '@/lib/palette'
+import { palettesOf, rememberPalettes, type Side } from '@/lib/palette'
 import type { AppPreferences, NoteText, Palette } from '@/lib/tauri-bindings'
 import {
   preferencesQueryKeys,
@@ -36,11 +36,12 @@ export function useLook() {
   }
 
   return {
-    palette: data?.palette ?? 'petrol',
+    palettes: palettesOf(data),
     noteText: { ...NORMAL, ...data?.note_text },
-    choosePalette: (palette: Palette) => {
-      rememberPalette(palette)
-      change({ palette })
+    choosePalette: (side: Side, palette: Palette) => {
+      const next = { ...palettesOf(known()), [side]: palette }
+      rememberPalettes(next)
+      change({ palette: next.light, dark_palette: next.dark })
     },
     changeNoteText: (what: Partial<NoteText>) => {
       const look = { ...NORMAL, ...known()?.note_text, ...what }

@@ -430,7 +430,11 @@ fn ticking_while_another_program_changes_the_file() {
                     // Of theirs only that sign is another one.
                     let theirs = late.unwrap_or(before);
                     let changed = theirs.bytes().zip(after.bytes()).filter(|(a, b)| a != b);
-                    assert_eq!((theirs.len(), changed.count()), (after.len(), 1));
+                    assert_eq!(
+                        (theirs.len(), changed.count()),
+                        (after.len(), 1),
+                        "{seed}/{step}\n{theirs:?}\n{after:?}"
+                    );
                     if play.dice.roll(4) == 0 {
                         bench.notes.put_back(&edit, today()).unwrap();
                         meant.remove(&at.said.words);

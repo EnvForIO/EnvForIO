@@ -9,7 +9,8 @@
 //! ```
 //!
 //! They may have empty lines in them, which ends a block for a Markdown
-//! parser, so they are found line by line, before it.
+//! parser, so they are found line by line, before it: formulas by
+//! `domain::notes::formulas`, as in the editor.
 
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -17,29 +18,64 @@ use std::sync::LazyLock;
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use regex::Regex;
 
+use super::formulas::{self, Named};
 use super::{options, Found, Thing};
-use crate::domain::notes::equations::numbered;
+use crate::domain::notes::equations::{self, Formula};
+use crate::domain::notes::formulas::Kind;
+use crate::domain::notes::properties;
 use crate::service::note_export::differences::{DifferenceKind, Differences};
 use crate::service::note_export::tex;
 
 /// The marks of quotes and lists before the first word of a line.
 static PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[ \t]*(?:(?:>|[-*+][ \t]|\d{1,9}[.)][ \t])[ \t]*)*").unwrap());
-/// The end of a formula, with its name, which `equations` reads.
-static CLOSE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(.*?)\$\$(?:[ \t]*\{#eq:[^\s{}]+[^{}\n]*\})?\s*$").unwrap());
-
-pub fn find(note: &str, differences: &mut Differences) -> Vec<(Range<usize>, Found)> {
-    let areas = Areas::of(note);
+/// Also gives the names of the equations there are.
+pub fn find(note: &str, differences: &mut Differences) -> (Vec<(Range<usize>, Found)>, Vec<Named>) {
+    let mut areas = Areas::of(&properties::for_parser(note));
+    areas.skipped.extend(properties::at_top(note));
     let mut found: Vec<(Range<usize>, Found)> = Vec::new();
-    let equations = numbered(note);
+    let mut names: Vec<Named> = Vec::new();
+    let all = equations::read(note);
+    let mut formulas = all.iter().peekable();
     let mut at = 0;
     while at < note.len() {
         let end = line_end(note, at);
+        while formulas.next_if(|f| f.block.whole.start < at).is_some() {}
+        // `\\begin{theorem}` with an equation on the same line goes first.
+        let begins = &note[at..end];
+        let begins = begins[PREFIX.find(begins).map_or(0, |m| m.end())..].trim_end();
+        let is_around = begins.starts_with("\\begin{") && !formulas::is_own(begins);
+        let is_here = |f: &&Formula| f.block.whole.start < end && !is_around;
+        if let Some(formula) = formulas.next_if(is_here) {
+            let whole = formula.block.whole.clone();
+            at = line_end(note, whole.end);
+            let Some(written) = formulas::written(formula) else {
+                let kind = match formula.block.kind {
+                    Kind::Dollars | Kind::Brackets => DifferenceKind::BadFormulas,
+                    _ => DifferenceKind::BadLatex,
+                };
+                differences.add(kind, "", whole.start, whole.end);
+                continue;
+            };
+            names.extend(formulas::names(formula));
+            // Indented by four spaces it would be code for the parser.
+            let is_code = areas.skipped.iter().any(|area| area.contains(&whole.start));
+            let start = if is_code {
+                formula.block.line
+            } else {
+                whole.start
+            };
+            let mut written = written.into_iter().rev();
+            let last = written.next().unwrap_or(Found::Text(String::new()));
+            found.extend(written.rev().map(|thing| (start..start, thing)));
+            found.push((start..whole.end, last));
+            continue;
+        }
         if let Some(area) = areas.skipped.iter().find(|area| area.contains(&at)) {
+            // Line by line: a formula can begin in indented code.
             at = match note[..area.end].ends_with('\n') {
-                true => area.end,
-                false => line_end(note, area.end),
+                true => area.end.min(end),
+                false => line_end(note, area.end).min(end),
             };
             continue;
         }
@@ -48,30 +84,13 @@ pub fn find(note: &str, differences: &mut Differences) -> Vec<(Range<usize>, Fou
         let start = at + prefix.len();
         at = end;
         if note[start..].starts_with("$$") {
-            let Some(block) = formula(note, start, prefix) else {
-                if !note[start + 2..end].contains("$$") {
-                    differences.add(DifferenceKind::BadFormulas, "", start, end);
-                }
-                continue;
-            };
-            if !tex::is_whole(&block.tex) || block.tex.contains('$') && !is_inner(&block.tex) {
-                differences.add(DifferenceKind::BadFormulas, "", start, block.end);
-                continue;
+            // Never closed, or a part of a line of text.
+            if !note[start + 2..end].contains("$$") {
+                differences.add(DifferenceKind::BadFormulas, "", start, end);
             }
-            if block.tex.is_empty() {
-                at = line_end(note, block.end);
-                found.push((start..block.end, Found::Text(String::new())));
-                continue;
-            }
-            let known = equations.iter().find(|e| e.whole.contains(&start));
-            let label = known.map(|equation| equation.label.clone());
-            at = line_end(note, block.end);
-            let thing = Thing::Formula {
-                tex: block.tex,
-                is_block: true,
-                label,
-            };
-            found.push((start..block.end, Found::Thing(thing)));
+        } else if formulas::is_own(&note[start..]) {
+            // Never closed, or only named: the editor shows it as it is.
+            differences.add(DifferenceKind::BadLatex, "", start, end);
         } else if note[start..].starts_with("\\begin{") {
             // Only when nothing else is on its last line.
             let whole = tex::raw_environment(&note[start..]).map(|length| start + length);
@@ -82,6 +101,15 @@ pub fn find(note: &str, differences: &mut Differences) -> Vec<(Range<usize>, Fou
                 continue;
             };
             at = line_end(note, last);
+            // `\begin{theorem}` with equations in it.
+            let inside = all
+                .iter()
+                .filter(|f| (start..last).contains(&f.block.whole.start));
+            names.extend(
+                inside
+                    .flat_map(formulas::names)
+                    .filter(|name| name.is_latex),
+            );
             let thing = Thing::Latex {
                 tex: note[start..last].to_string(),
                 is_block: true,
@@ -89,7 +117,21 @@ pub fn find(note: &str, differences: &mut Differences) -> Vec<(Range<usize>, Fou
             found.push((start..last, Found::Thing(thing)));
         }
     }
-    // In the editor a line of --- under a text is a line, not a heading.
+    if let Some(top) = properties::at_top(note) {
+        let plain = properties::plain(&note[top.clone()]);
+        for _ in note[top.clone()].lines() {
+            differences.add(DifferenceKind::Properties, "", 0, top.end);
+        }
+        found.push((top, Found::Text(plain)));
+    }
+    // Dashes are a line, and never the beginning of more properties.
+    for rule in properties::rules(note) {
+        let is_code = areas.skipped.iter().any(|area| area.contains(&rule.start));
+        if !is_code && !found.iter().any(|(range, _)| range.contains(&rule.start)) {
+            found.push((rule, Found::Text("***".to_string())));
+        }
+    }
+    // So is what is under a text, not a heading.
     for underline in areas.underlines {
         if found.iter().any(|(range, _)| range.contains(&underline)) {
             continue;
@@ -109,80 +151,12 @@ pub fn find(note: &str, differences: &mut Differences) -> Vec<(Range<usize>, Fou
         }
     }
     found.sort_by_key(|(range, _)| (range.start, range.end));
-    found
+    (found, names)
 }
 
 /// After the line that `at` is in.
 fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |n| at + n + 1)
-}
-
-/// `$` only within the words of a formula, as in `\text{if $x$}`.
-fn is_inner(tex: &str) -> bool {
-    let mut depth = 0;
-    let mut signs = tex.chars();
-    while let Some(c) = signs.next() {
-        match c {
-            '\\' => drop(signs.next()),
-            '{' => depth += 1,
-            '}' => depth -= 1,
-            '$' if depth == 0 => return false,
-            _ => {}
-        }
-    }
-    true
-}
-
-struct Block {
-    tex: String,
-    end: usize,
-}
-
-/// The formula that begins with the `$$` at `start`. None when it is part of
-/// a line of text, or never ends.
-fn formula(note: &str, start: usize, prefix: &str) -> Option<Block> {
-    let quotes = prefix.matches('>').count();
-    let mut lines: Vec<String> = Vec::new();
-    let mut at = start + 2;
-    loop {
-        let end = line_end(note, at);
-        let mut line = note[at..end].trim_end_matches(['\n', '\r']);
-        let is_first = lines.is_empty();
-        if !is_first {
-            for _ in 0..quotes {
-                line = line.trim_start().strip_prefix('>')?;
-            }
-            line = line.trim_start();
-        }
-        if let Some(close) = CLOSE.captures(line) {
-            let last = close.get(1).map_or("", |m| m.as_str());
-            if is_first && last.trim().is_empty() {
-                return None; // $$$$
-            }
-            lines.push(last.trim_end().to_string());
-            let written = note[at..end].trim_end().len();
-            return Some(Block {
-                tex: joined(&lines),
-                end: at + written,
-            });
-        }
-        if is_first && line.contains("$$") || end == note.len() {
-            return None;
-        }
-        lines.push(line.trim_end().to_string());
-        at = end;
-    }
-}
-
-/// Without empty lines, which LaTeX does not allow in a formula.
-fn joined(lines: &[String]) -> String {
-    let text = match lines {
-        [one] => one.clone(), // its last word would be in a comment, too
-        lines => tex::without_comments(&lines.join("\n")),
-    };
-    let lines = text.lines().map(str::trim_end);
-    let lines: Vec<_> = lines.filter(|line| !line.is_empty()).collect();
-    tex::as_signs(lines.join("\n").trim())
 }
 
 /// A row can have more cells than the head, and the editor shows them; a
@@ -250,8 +224,7 @@ impl Areas {
                 Event::Start(
                     Tag::CodeBlock(CodeBlockKind::Fenced(_))
                     | Tag::CodeBlock(CodeBlockKind::Indented)
-                    | Tag::HtmlBlock
-                    | Tag::MetadataBlock(_),
+                    | Tag::HtmlBlock,
                 ) => areas.skipped.push(range),
                 Event::Start(Tag::Table(_)) => areas.tables.push(range),
                 Event::Start(Tag::Heading { .. })

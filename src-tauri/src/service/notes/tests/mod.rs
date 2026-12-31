@@ -8,6 +8,7 @@ mod harm;
 mod left;
 mod links;
 mod random;
+mod schedules;
 mod several;
 mod speed;
 mod tagged;

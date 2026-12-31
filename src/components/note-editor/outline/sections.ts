@@ -11,6 +11,7 @@
  * - texts of footnotes at the end belong to the note, not to the last section
  */
 import type { Text } from '@codemirror/state'
+import { openerOf, signAt } from '../markdown/math-lines'
 import { topOf } from '../properties/top'
 
 export interface Section {
@@ -64,25 +65,51 @@ function asRead(source: string): string {
 }
 
 /** What the lines are in that hide a heading: code, a formula, a comment. */
-type Inside = null | { until: RegExp; isQuoted: boolean }
+interface Hiding {
+  isEnd: (line: string) => boolean
+  isQuoted: boolean
+}
+type Inside = Hiding | null
 
-function insideFrom(line: string): Inside {
-  if (!/```|~~~|\$\$|<!--/.test(line)) return null
+/**
+ * `\begin{align}` at the start of a line, if it has its end further down: one
+ * without ends before the next heading. Nor does another kind of LaTeX hide
+ * one, as in `markdown/block-math.ts`.
+ */
+function environmentFrom(text: string, isQuoted: boolean, below: Below) {
+  const opener = openerOf(text)
+  if (opener?.kind !== 'environment' || opener.before > 0 || opener.isAll)
+    return null
+  const isEnd = (line: string) => signAt(line, `\\end{${opener.name}}`) >= 0
+  const begin = `\\begin{${opener.name}}`
+  for (const line of below()) {
+    const words = line.replace(/^[\s>]+/, '')
+    if ((isQuoted && !/^\s*>/.test(line)) || words.startsWith(begin))
+      return null
+    if (isEnd(line)) return { isEnd, isQuoted }
+  }
+  return null
+}
+/** The lines after the one that is read. */
+type Below = () => Iterable<string>
+
+function insideFrom(line: string, below: Below): Inside {
+  if (!/```|~~~|\$\$|<!--|\\begin\{/.test(line)) return null
   const isQuoted = /^\s*>/.test(line)
   const fence = FENCE.exec(line)?.[1]
   if (fence) {
     const until = new RegExp(`^[\\s>]*${fence[0]}{${fence.length},}\\s*$`)
-    return { until, isQuoted }
+    return { isEnd: line => until.test(line), isQuoted }
   }
   const text = line.replace(/^[\s>]+/, '').trimEnd()
   if (text.startsWith('$$') && !text.includes('$$', 2))
-    return { until: FORMULA_END, isQuoted }
+    return { isEnd: line => FORMULA_END.test(line), isQuoted }
   if (text.startsWith('<!--') && !text.includes('-->'))
-    return { until: /-->/, isQuoted }
-  return null
+    return { isEnd: line => line.includes('-->'), isQuoted }
+  return text.startsWith('\\begin{')
+    ? environmentFrom(text, isQuoted, below)
+    : null
 }
-
-const PROPERTIES_END = /^(?:---|\.\.\.)\s*$/
 
 interface End {
   to: number
@@ -96,9 +123,8 @@ function readSections(doc: Text): readonly Section[] {
   let own = last
   /** What is before each heading; `to` with the empty lines there. */
   const ends: End[] = []
-  let inside: Inside = topOf(doc)
-    ? { until: PROPERTIES_END, isQuoted: false }
-    : null
+  let inside: Inside = null
+  const top = topOf(doc)
   let isFirst = true // no line with a text yet
   let titled = false
   let inFootnote = false
@@ -109,11 +135,15 @@ function readSections(doc: Text): readonly Section[] {
     const to = from + line.length
     const start = from
     from = to + 1
-    if (number === 1 && inside) continue
+    if (top && start < top.to) {
+      if (start < top.close) continue
+      last = own = { to, number }
+      continue
+    }
     if (line === '' || line.trim() === '') continue
     if (inside) {
       if (!inside.isQuoted || /^\s*>/.test(line)) {
-        if (inside.until.test(line.trimEnd())) inside = null
+        if (inside.isEnd(line.trimEnd())) inside = null
         last = { to, number }
         if (!inFootnote) own = last
         continue
@@ -140,7 +170,10 @@ function readSections(doc: Text): readonly Section[] {
         FOOTNOTE.test(line) || (inFootnote && /^(?: {4}|\t)/.test(line))
       const at = found.at(-1)
       if (at && line.includes('[ ]') && TODO.test(line)) at.todos++
-      inside = insideFrom(line)
+      const next = number + 1
+      inside = insideFrom(line, () =>
+        next > doc.lines ? [] : doc.iterLines(next)
+      )
     }
     last = { to, number }
     if (!inFootnote) own = last

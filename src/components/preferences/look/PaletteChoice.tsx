@@ -1,79 +1,89 @@
 /**
- * The palettes as cards, each with a small piece of the app in its colours: a
- * note with a mark, a link, code and a diagram. `data-palette` gives a card
- * all tokens of its own, light or dark as the app is.
+ * The palettes as cards, a row for light and one for dark, the one in use
+ * first. Each is a small picture of the app: the open page in the sidebar, a
+ * title, text, code and a button. `data-palette` gives a card all tokens of its own, and its class
+ * makes it light or dark whatever the app is.
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckIcon } from '@/components/marks'
 import { useLook } from '@/hooks/use-look'
-import { PALETTES } from '@/lib/palette'
+import { useShownSide } from '@/hooks/use-shown-look'
+import { PALETTES, type Side } from '@/lib/palette'
 import './look.css'
 
 function Piece() {
-  const { t } = useTranslation()
   return (
     <>
       <span className="look-side">
         <i />
         <i className="is-on" />
         <i />
-        <i />
       </span>
       <span className="look-block">
-        <b>{t('look.preview.title')}</b>
-        <span className="look-line">
-          {t('look.preview.before')} <mark>{t('look.preview.marked')}</mark>{' '}
-          {t('look.preview.after')} <span className="look-link">(Rivera)</span>
+        <b />
+        <u />
+        <span className="look-code">
+          <i style={{ background: 'var(--code-keyword)' }} />
+          <i style={{ background: 'var(--code-function)' }} />
+          <i style={{ background: 'var(--code-string)' }} />
         </span>
-        <code>
-          <span style={{ color: 'var(--code-keyword)' }}>def</span>{' '}
-          <span style={{ color: 'var(--code-function)' }}>keep</span>(n=
-          <span style={{ color: 'var(--code-number)' }}>8</span>):{' '}
-          <span style={{ color: 'var(--code-string)' }}>&quot;ok&quot;</span>
-        </code>
-        <span className="look-boxes">
-          <span>{t('look.preview.box1')}</span>
-          <u />
-          <span>{t('look.preview.box2')}</span>
-          <u />
-          <span>{t('look.preview.box3')}</span>
-        </span>
+        <em />
       </span>
     </>
   )
 }
 
-export function PaletteChoice() {
+function Cards({ side, isShown }: { side: Side; isShown: boolean }) {
   const { t } = useTranslation()
-  const { palette, choosePalette } = useLook()
-  const name = useId()
+  const { palettes, choosePalette } = useLook()
+  const palette = palettes[side]
+  const id = useId()
   return (
     <div
       role="radiogroup"
-      aria-label={t('look.colors')}
+      aria-labelledby={id}
+      aria-describedby={isShown ? `${id}-now` : undefined}
       className="look-palettes"
     >
-      {PALETTES.map(one => (
+      <div className="look-head">
+        <h4 id={id}>{t(`preferences.appearance.theme.${side}`)}</h4>
+        {isShown && <span id={`${id}-now`}>{t('look.shownNow')}</span>}
+      </div>
+      {PALETTES[side].map(one => (
         <label key={one}>
           <input
             type="radio"
             className="sr-only"
-            name={name}
+            name={`palette-${side}`}
             value={one}
             checked={one === palette}
-            onChange={() => choosePalette(one)}
+            onChange={() => choosePalette(side, one)}
             aria-label={t(`look.palette.${one}`)}
           />
-          <span className="look-piece" data-palette={one} aria-hidden="true">
+          <span
+            className={`look-piece ${side}`}
+            data-palette={one}
+            aria-hidden="true"
+          >
             <Piece />
           </span>
-          <span className="look-name">
-            {t(`look.palette.${one}`)}
-            {one === palette && <CheckIcon className="ms-auto size-4" />}
-          </span>
+          {one === palette && (
+            <span className="look-chosen">
+              <CheckIcon className="size-3.5" />
+            </span>
+          )}
+          <span className="look-name">{t(`look.palette.${one}`)}</span>
         </label>
       ))}
     </div>
   )
+}
+
+export function PaletteChoice() {
+  const shown = useShownSide()
+  const sides: Side[] = shown === 'dark' ? ['dark', 'light'] : ['light', 'dark']
+  return sides.map(side => (
+    <Cards key={side} side={side} isShown={side === shown} />
+  ))
 }

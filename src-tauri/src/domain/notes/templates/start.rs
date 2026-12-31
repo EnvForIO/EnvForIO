@@ -1,12 +1,12 @@
 //! Where one goes on in a new note: its first empty part.
 
-use super::top_end;
+use crate::domain::notes::properties;
 
 /// The text up to the first empty part: an empty line under a heading with
 /// nothing else, else behind a word and colon with nothing after it, else the
 /// end.
 pub fn first_empty(text: &str) -> &str {
-    let mut at = top_end(text);
+    let mut at = properties::end(text);
     let mut lines: Vec<(usize, &str)> = Vec::new(); // where each starts
     let mut in_code = false;
     let mut code: Vec<bool> = Vec::new();

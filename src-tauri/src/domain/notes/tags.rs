@@ -1,8 +1,9 @@
 //! Tags as Obsidian has them: `#method` in the text and `tags:` in the
 //! properties. `#method/loss` is one below `#method`.
 //!
-//! - letters of any language, digits, `_`, `-`, `/` and emoji; not digits
-//!   alone, so "#12" is the number of an issue
+//! - letters of any language, digits, `_`, `-`, `/`, emoji and other symbols
+//!   that are not on every keyboard, such as `°`; not digits alone, so "#12"
+//!   is the number of an issue
 //! - at the start of a line or behind a space, also in marks: `**#method**`
 //! - none in code, formulas, comments, links, addresses and `{{fields}}`
 //! - in another case it is the same one
@@ -15,6 +16,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::equations;
+use super::formulas;
 use super::links::{touches, Areas, Found};
 use super::places::folded;
 use super::properties;
@@ -26,7 +29,8 @@ pub struct Tag {
     pub key: String,
 }
 
-const SIGN: &str = r"[\p{L}\p{M}\p{N}_\-\p{Extended_Pictographic}\x{200D}\x{FE0F}]";
+const SIGN: &str =
+    r"[\p{L}\p{M}\p{N}_\-\p{Extended_Pictographic}\x{200D}\x{FE0F}[\p{S}&&[^\x00-\x7F]]]";
 static IN_TEXT: LazyLock<Regex> = LazyLock::new(|| {
     let marks = r"(?:\*{1,3}|_{1,3}|~~|==)?";
     Regex::new(&format!(
@@ -81,17 +85,22 @@ pub fn find(text: &str, links: &Found, properties: &[properties::Property]) -> V
     if !body.contains('#') || !IN_TEXT.is_match(body) {
         return tags;
     }
-    let areas = Areas::below_top(body);
-    let fields: Vec<_> = FIELD.find_iter(body).map(|m| m.range()).collect();
+    let areas = Areas::of(text);
+    // One that is never closed goes on to the end, as in the editor.
+    let formulas = match formulas::may_have(text) {
+        true => equations::blocks(text, &areas.without_formulas),
+        false => Vec::new(),
+    };
+    let fields: Vec<_> = FIELD.find_iter(text).map(|m| m.range()).collect();
     let links = links.links.iter().chain(&links.unsure);
     let links: Vec<Range<usize>> = links.map(|link| link.whole.clone()).collect();
     for found in IN_TEXT.captures_iter(body) {
         let name = found.get(1).expect("a tag has a name");
-        let at = name.start() - 1..name.end();
-        let whole = start + at.start..start + at.end;
+        let at = start + name.start() - 1..start + name.end();
         let is_free = areas.is_text(&at)
+            && !formulas.iter().any(|(formula, _)| touches(formula, &at))
             && !areas.links.iter().chain(&fields).any(|a| touches(a, &at))
-            && !links.iter().any(|link| touches(link, &whole));
+            && !links.iter().any(|link| touches(link, &at));
         if is_free {
             add(Tag::new(name.as_str()));
         }

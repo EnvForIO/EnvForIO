@@ -1,5 +1,5 @@
 /** One property: its name, which has a menu, and its value. */
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CalendarIcon,
@@ -12,6 +12,7 @@ import {
   TypeIcon,
 } from 'lucide-react'
 import type { EditorView } from '@codemirror/view'
+import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DatePicker } from '@/components/ui/date-picker'
 import {
@@ -32,6 +33,7 @@ import {
   goToText,
   isListName,
   isTagsName,
+  propertyOf,
   removeProperty,
   renameProperty,
   setChecked,
@@ -39,6 +41,7 @@ import {
   stepOn,
 } from './change'
 import { ListValue } from './ListValue'
+import { regain, tellMine, tellTheirs } from './meanwhile'
 import { type Offer, OfferInput } from './OfferInput'
 import type { Property } from './read'
 import { TextValue } from './TextValue'
@@ -51,32 +54,70 @@ const KINDS = [
   { kind: 'list', Icon: ListIcon },
 ] as const satisfies { kind: Chosen; Icon: unknown }[]
 
+const isNowhere = (at: Element | null) => !at || at === document.body
+
 export function Row({
   view,
   property,
+  index,
+  isGone,
   wanted,
   offers,
   onKind,
   onNamed,
+  onEditing,
 }: {
   view: EditorView
   property: Property
+  index: number
+  /** Another program took it out. The row stays while one writes in it. */
+  isGone: boolean
   /** What an empty one is to be. */
   wanted: Chosen
   offers: readonly Offer[]
   onKind: (kind: Chosen) => void
   onNamed: (name: string) => void
+  onEditing: (isEditing: boolean) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const [isEditing, setIsEditing] = useState(false)
+  const [editing, setEditing] = useState<'text' | 'list' | null>(null)
   const [isNaming, setIsNaming] = useState(false)
+  const isDone = useRef(false) // something in the menu was chosen that leads on
   const name = property.name.text
   const { kind, value } = property
 
   let shown = kind === 'empty' ? wanted : kind
   if (kind !== 'source' && isListName(name)) shown = 'list'
-  if (isEditing && (shown === 'date' || shown === 'checkbox')) shown = 'text'
+  if (editing === 'text' && (shown === 'date' || shown === 'checkbox'))
+    shown = 'text'
+  if (isGone && editing) shown = editing
+  const edit = (what: 'text' | 'list') => (isIt: boolean) => {
+    setEditing(isIt ? what : null)
+    onEditing(isIt)
+  }
+
+  // Where the cursor is when its control goes: the browser drops it then, and
+  // tells nobody.
+  const hasFocus = useRef(false)
+  const isLeft = () => hasFocus.current && isNowhere(document.activeElement)
+  useLayoutEffect(() => {
+    if (isLeft()) regain(view, name, index)
+  }, [view, name, index, shown])
+  const at = useRef(index)
+  useLayoutEffect(() => {
+    at.current = index
+  })
+  useLayoutEffect(
+    () => () => {
+      if (!hasFocus.current) return
+      queueMicrotask(() => {
+        if (view.dom.isConnected && isNowhere(document.activeElement))
+          regain(view, name, at.current)
+      })
+    },
+    [view, name]
+  )
 
   const values = {
     source: () => <Source view={view} property={property} />,
@@ -86,6 +127,8 @@ export function Row({
         property={property}
         offers={offers}
         isTags={isTagsName(name)}
+        isGone={isGone}
+        onEditing={edit('list')}
       />
     ),
     checkbox: () => (
@@ -103,24 +146,40 @@ export function Row({
     number: () => null,
   }
   return (
-    <div role="group" aria-labelledby={id} className="note-property">
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="note-property"
+      onFocus={() => (hasFocus.current = true)}
+      onBlur={() => (hasFocus.current = false)}
+    >
       {isNaming ? (
         <NameField
           view={view}
           name={name}
-          onDone={next => {
+          onDone={(next, isLeaving) => {
             setIsNaming(false)
-            if (next !== name && renameProperty(view, name, next)) onNamed(next)
+            onEditing(false)
+            const how = renameProperty(view, name, next)
+            if (how === 'gone') return tellMine(view, name, next)
+            if (how === 'taken')
+              toast(t('properties.nameTaken', { name: next.trim() }))
+            const now = how === 'done' ? next.trim() || name : name
+            if (!isLeaving) onNamed(now)
           }}
         />
       ) : (
-        <DropdownMenu modal={false}>
+        <DropdownMenu
+          modal={false}
+          onOpenChange={() => (isDone.current = false)}
+        >
           <DropdownMenuTrigger id={id} className="note-property-name">
             {name}
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            onCloseAutoFocus={event => event.preventDefault()}
+            // Back to the name, unless the choice leads elsewhere.
+            onCloseAutoFocus={event => isDone.current && event.preventDefault()}
           >
             {kind !== 'source' && !isListName(name) && (
               <>
@@ -145,18 +204,28 @@ export function Row({
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem onSelect={() => setIsNaming(true)}>
+            <DropdownMenuItem
+              onSelect={() => {
+                isDone.current = true
+                setIsNaming(true)
+                onEditing(true)
+              }}
+            >
               <PencilIcon />
               {t('properties.rename')}
             </DropdownMenuItem>
             <DropdownMenuItem
-              onSelect={() => setTimeout(() => editAsText(view, name))}
+              onSelect={() => {
+                isDone.current = true
+                setTimeout(() => editAsText(view, name))
+              }}
             >
               <FileCodeIcon />
               {t('properties.asText')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
+                isDone.current = true
                 removeProperty(view, name)
                 setTimeout(() => goToText(view))
               }}
@@ -174,7 +243,8 @@ export function Row({
             property={property}
             offers={shown === 'number' ? [] : offers}
             isNumber={shown === 'number'}
-            onEditing={setIsEditing}
+            isGone={isGone}
+            onEditing={edit('text')}
           />
         ) : (
           values[shown]()
@@ -191,10 +261,16 @@ function NameField({
 }: {
   view: EditorView
   name: string
-  onDone: (name: string) => void
+  /** `isLeaving`: the cursor is somewhere else already. */
+  onDone: (name: string, isLeaving: boolean) => void
 }) {
   const { t } = useTranslation()
   const [text, setText] = useState(name)
+  const isOver = useRef(false)
+  const end = (name: string, isLeaving = false) => {
+    if (!isOver.current) onDone(name, isLeaving)
+    isOver.current = true
+  }
   return (
     <span
       className="note-property-naming"
@@ -212,9 +288,9 @@ function NameField({
         offers={[]}
         label={t('properties.rename')}
         onType={setText}
-        onEnter={next => onDone(next)}
-        onBlur={() => onDone(text)}
-        onEscape={() => onDone(name)}
+        onEnter={next => end(next)}
+        onBlur={() => document.hasFocus() && end(text, true)}
+        onEscape={() => end(name)}
       />
     </span>
   )
@@ -225,16 +301,23 @@ function Day({ view, property }: { view: EditorView; property: Property }) {
   const name = property.name.text
   const { text } = property.value
   const date = text === '' ? undefined : parseDate(text)
+  const seen = useRef(text)
   return (
     <DatePicker
       value={date}
-      onChange={day => setValue(view, name, day ? formatDate(day) : '')}
+      onChange={day => {
+        const now = propertyOf(view, name)?.value.text ?? ''
+        setValue(view, name, day ? formatDate(day) : '')
+        // Written while the calendar was open.
+        if (now !== '' && now !== seen.current) tellTheirs(view, name, now)
+      }}
     >
       <button
         type="button"
         data-stop
         className="note-property-day"
         data-tip={date && fullDay(date)}
+        onFocus={() => (seen.current = text)}
         onKeyDown={e => stepOn(view, e)}
       >
         {date ? (

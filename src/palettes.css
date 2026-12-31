@@ -8,7 +8,8 @@
  * text can be read, in light and dark, and that no accent looks like a warning.
  *
  * NOTE: every selector here counts as one class, so the order decides: light,
- * then dark, which has to set again all that light sets.
+ * then dark, which has to set again all that light sets. A palette that is only
+ * for dark has no first part (lib/palette.ts).
  */
 
 /* Cobalt: a clear blue on a cool ground. */
@@ -30,7 +31,7 @@
   --code-number: #8d4e10;
   --code-function: #015f98;
 }
-[data-palette='cobalt']:where(.dark, .dark *) {
+[data-palette='cobalt']:where(.dark, .dark *:not(.light)) {
   --frame: #0f1115;
   --background: #21252b;
   --foreground: #e0e3e8;
@@ -73,7 +74,7 @@
   --code-number: #8d4e10;
   --code-function: #015f98;
 }
-[data-palette='linen']:where(.dark, .dark *) {
+[data-palette='linen']:where(.dark, .dark *:not(.light)) {
   --frame: #13110c;
   --background: #27241d;
   --foreground: #e5e2dd;
@@ -116,7 +117,7 @@
   --code-number: #8d4e10;
   --code-function: #015f98;
 }
-[data-palette='plum']:where(.dark, .dark *) {
+[data-palette='plum']:where(.dark, .dark *:not(.light)) {
   --frame: #131012;
   --background: #282326;
   --foreground: #e6e1e4;
@@ -159,7 +160,7 @@
   --code-number: #8d4e10;
   --code-function: #015f98;
 }
-[data-palette='cocoa']:where(.dark, .dark *) {
+[data-palette='cocoa']:where(.dark, .dark *:not(.light)) {
   --frame: #14100e;
   --background: #292320;
   --foreground: #e7e2df;
@@ -202,7 +203,7 @@
   --code-number: #725b4b;
   --code-function: #475e71;
 }
-[data-palette='graphite']:where(.dark, .dark *) {
+[data-palette='graphite']:where(.dark, .dark *:not(.light)) {
   --frame: #101112;
   --background: #232426;
   --foreground: #e2e3e4;
@@ -224,4 +225,47 @@
   --code-string: #b3cbba;
   --code-number: #d8bfac;
   --code-function: #b6c7d5;
+}
+
+/* Atom One Dark, for dark only: the colours of Atom's "One Dark" (MIT, see
+   THIRD_PARTY_NOTICES.md). The ground is that of its editor, the frame that of
+   its side bar, and code and fields lie deeper, as they do there. Texts of the
+   app have the brighter ink of its interface, notes and code that of its
+   editor. Three are lifted to be read on it: comments from #5c6370, red from
+   #e06c75, quiet text from #9da5b4. */
+[data-palette='onedark']:where(.dark, .dark *:not(.light)) {
+  --frame: #21252b;
+  --background: #282c34;
+  --foreground: #d7dae0;
+  --note-ink: #abb2bf;
+  --card: #282c34;
+  --popover: #2f343d;
+  --muted: #21252b;
+  --muted-foreground: #a0a8b7;
+  --neutral: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --field: color-mix(in srgb, #0d0f12 32%, transparent);
+  --border: #3b4048;
+  --border-strong: #4b5263;
+  --input: #7a828f;
+  --primary: #61afef;
+  --primary-foreground: #1b1e23;
+  --selected: #313d4f;
+  --selected-text: #dbe9f9;
+  --selected-ground: #313d4f; /* the same blue in the sidebar and in lists */
+  --inverted: #d7dae0;
+  --inverted-foreground: #282c34;
+  --inverted-link: #1d4f86;
+  --code-keyword: #c678dd;
+  --code-string: #98c379;
+  --code-number: #d19a66;
+  --code-function: #61afef;
+  --code-property: #e17078;
+  --code-type: #e5c07b;
+  --code-operator: #56b6c2;
+  --code-comment: #8c93a0;
+  /* What a search finds, in the yellow and orange of its code. */
+  --found: #ebcf93;
+  --found-now: #d19a66;
+  --found-text: #21252b;
+  --found-edge: var(--soon);
 }

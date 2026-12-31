@@ -29,10 +29,15 @@ pub enum DifferenceKind {
     Html,
     /// A footnote no text refers to.
     LostFootnotes,
+    /// Those at the top of the note, YAML; counted in lines.
+    Properties,
     /// A formula with a bracket too many or too few stays as its text.
     BadFormulas,
     /// LaTeX in the note that is not complete.
     BadLatex,
+    /// `\def\be{\begin{equation}}`: LaTeX gives a number to what is written
+    /// with it, and the editor does not.
+    HiddenNumbers,
     WebImages,
     MissingImages,
     /// Of a kind or name LaTeX cannot read.

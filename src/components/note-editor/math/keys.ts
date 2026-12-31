@@ -5,7 +5,8 @@
 import { type EditorView, keymap } from '@codemirror/view'
 import { insertTemplate } from './apply'
 import { CLOSER } from './brackets'
-import { formulaAt, type Formula } from './context'
+import { formulaAt, type Formula, inQuote } from './context'
+import { newLine } from './own'
 import { memory } from './places'
 import { rowBreak } from './rows'
 
@@ -57,7 +58,8 @@ function newRow(view: EditorView): boolean {
   if (fresh && formula.block && (before + after).trim() === '') return true
   const row = rowBreak(before, after, formula.block)
   if (!row) return false
-  insertTemplate(view, head - row.before, head + row.after, row.insert)
+  const insert = formula.block ? inQuote(state, head, row.insert) : row.insert
+  insertTemplate(view, head - row.before, head + row.after, insert)
   return true
 }
 
@@ -80,6 +82,6 @@ function deletePair(view: EditorView): boolean {
 
 export const mathKeys = keymap.of([
   { key: 'Tab', run: nextPlace, shift: previousPlace },
-  { key: 'Enter', run: newRow },
+  { key: 'Enter', run: view => newLine(view) || newRow(view) },
   { key: 'Backspace', run: deletePair },
 ])

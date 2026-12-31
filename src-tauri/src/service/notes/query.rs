@@ -7,7 +7,7 @@ use chrono::{DateTime, Local};
 use super::{refs, Notes, State};
 use crate::domain::notes::context::sentence;
 use crate::domain::notes::links::Link;
-use crate::domain::notes::peek::beginning;
+use crate::domain::notes::peek::{beginning, definitions};
 use crate::domain::notes::places::{folded, Places};
 use crate::domain::notes::search::Query;
 use crate::domain::notes::templates::is_template;
@@ -46,8 +46,10 @@ impl Notes {
         let changed = entry.stat.modified.map(DateTime::<Local>::from);
         // A heading just typed is not in the file yet.
         let typed = heading.and_then(|_| self.desk.unsaved_at(path));
-        let (text, heading) = beginning(typed.as_ref().unwrap_or(&body.text), heading);
+        let whole = typed.as_ref().unwrap_or(&body.text);
+        let (text, heading) = beginning(whole, heading);
         Ok(NotePeek {
+            definitions: definitions(whole, &text),
             text,
             heading,
             changed_on: changed.map(|at| at.format("%Y-%m-%d").to_string()),
@@ -61,6 +63,7 @@ impl Notes {
             let state = self.state();
             let folder = state.folder.iter().flat_map(|f| &f.notes);
             folder
+                .filter(|(path, _)| !is_template(path))
                 .filter_map(|(path, entry)| {
                     Some((entry.stat.modified, path.clone(), entry.body.clone()?))
                 })

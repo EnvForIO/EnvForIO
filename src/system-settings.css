@@ -71,7 +71,7 @@
     --map-lines: 0.9;
   }
   .dark,
-  :where(.dark) [data-palette] {
+  :where(.dark) [data-palette]:where(:not(.light)) {
     --frame: #000000;
     --background: #0d1213;
     --foreground: #ffffff;

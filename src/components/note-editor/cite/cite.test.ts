@@ -236,6 +236,35 @@ it('offers the equations of the note after @eq', async () => {
   expect(commands.citePaper).not.toHaveBeenCalled()
 })
 
+it('refers with \\ref and \\eqref, too', async () => {
+  const { view } = openNote(
+    '\\begin{align} a \\label{one} \\\\ b \\label{eq:two} \\end{align}\n\n' +
+      'By \\eqref{one}, \\ref{eq:two} and @eq:two; \\eqref{no}, \\ref{fig:a}, `\\ref{one}`.\n\n' +
+      '\\begin{equation} c \\tag{$x$} \\label{three} \\end{equation}\n\n\\eqref{three}'
+  )
+  await settled()
+  expect(drawn(view.dom)).toEqual([
+    '(1),',
+    '2',
+    'Equation (2);',
+    'no,',
+    expect.stringMatching(/^\(.*x.*\)$/),
+  ])
+  expect(view.dom.querySelectorAll('.note-cited-lost')).toHaveLength(1)
+  expect(view.dom.textContent).toContain('\\ref{fig:a}')
+})
+
+it('offers a \\label that no @ can name', async () => {
+  const note = openNote(
+    '\\begin{equation} y \\label{limit} \\end{equation}\n\nIn |'
+  )
+  note.type('@eq:li')
+  await settled()
+  expect(rows()).toEqual(['Equation (1)limit'])
+  note.press('Enter')
+  expect(note.read()).toContain('In \\eqref{limit}|')
+})
+
 it('lists the references below, never in the text', async () => {
   const onChange = vi.fn()
   const text = 'A [@rivera2025silence] [@gone] [@rivera2025silence]'

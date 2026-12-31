@@ -8,12 +8,13 @@
 //! @eq:limit            a numbered equation, see `equations`
 //! ```
 //!
-//! Two differences, for text without spaces between words: a key that is not
-//! in brackets may stand right behind a Chinese character, and ends before
-//! one. The editor reads them with `note-editor/cite/syntax.ts`; both are
-//! tested with `cite_cases.json`.
+//! Three differences. A key that is only a day, `@2027-01-03`, is none. And
+//! for text without spaces between words: a key that is not in brackets may
+//! stand right behind a Chinese character, and ends before one. The editor
+//! reads them with `note-editor/cite/syntax.ts`; both are tested with
+//! `cite_cases.json`.
 
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use crate::domain::find::words::is_unspaced;
 
@@ -87,8 +88,22 @@ fn is_in_address(text: &str, at: usize) -> bool {
     word.is_some_and(|word| word.contains("://"))
 }
 
-/// The key behind the `@` at `at`, and where it ends.
+/// "2027-01-03": a day behind an `@`, as some write it in a to-do.
+fn is_day(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('-').collect();
+    let is_number = |part: &str, sizes: RangeInclusive<usize>| {
+        sizes.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
+    };
+    matches!(parts[..], [year, month, day]
+        if is_number(year, 4..=4) && is_number(month, 1..=2) && is_number(day, 1..=2))
+}
+
+/// The key behind the `@` at `at`, and where it ends. A day is none.
 fn key(text: &str, at: usize, ends_at_han: bool) -> Option<(String, usize)> {
+    word(text, at, ends_at_han).filter(|(key, _)| !is_day(key))
+}
+
+fn word(text: &str, at: usize, ends_at_han: bool) -> Option<(String, usize)> {
     let rest = &text[at + 1..];
     if let Some(inner) = rest.strip_prefix('{') {
         let end = inner.find(['}', '{', '\n'])?;

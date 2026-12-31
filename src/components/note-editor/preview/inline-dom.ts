@@ -41,8 +41,9 @@ function drawNode(into: Node, node: SyntaxNode, text: string): void {
     into.appendChild(document.createElement('br'))
   else if (node.name === 'Citation') into.appendChild(citeBox(source))
   else if (node.name === 'InlineMath') {
-    const mark = source.startsWith('$$') ? 2 : 1
-    const { html, error } = renderMath(source.slice(mark, -mark), mark === 2)
+    const mark = /^(?:\$\$|\\)/.test(source) ? 2 : 1
+    const tex = source.slice(mark, -mark)
+    const { html, error } = renderMath(tex, mark === 2 && source[1] !== '(')
     const span = document.createElement('span')
     if (error === null)
       span.innerHTML = html // KaTeX's own output

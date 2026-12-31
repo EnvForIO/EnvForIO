@@ -25,6 +25,7 @@ import {
   WidgetType,
 } from '@codemirror/view'
 import { activeOf, hasCursor } from '../preview/active'
+import { drawnInLines } from '../preview/safe'
 import { unwritten } from './below'
 import { type Block, cursorPlace, selectedCells } from './cursor'
 import type { Align } from './rows'
@@ -260,8 +261,8 @@ function build(view: EditorView): Shown {
   }
 
   return {
-    cells: Decoration.set(found, true),
-    signs: Decoration.set(signs, true),
+    cells: drawnInLines(state.doc, found),
+    signs: drawnInLines(state.doc, signs),
     atoms: Decoration.set(atoms, true),
   }
 }

@@ -176,12 +176,13 @@ export function replaceOne(view: EditorView, insert: string): boolean {
   return true
 }
 
-/** All but names that lead somewhere, as one step for Undo. False when nothing
+/** All but names that lead somewhere and commands of formulas, as one step for Undo. False when nothing
  *  was replaced. */
 export function replaceAll(view: EditorView, insert: string): boolean {
   if (!isReadyToChange(view)) return false
   const { state } = view
-  const { free, left } = replaceable(state, findingOf(view).hits)
+  const { hits, query } = findingOf(view)
+  const { free, left } = replaceable(state, hits, query.text)
   const others = left > 0 ? i18n.t('find.left', { count: left }) : undefined
   const changes = free
     .filter(({ from, to }) => state.sliceDoc(from, to) !== insert)

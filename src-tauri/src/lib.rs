@@ -252,7 +252,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(builder.invoke_handler())
+        .invoke_handler(bindings::answer(builder.invoke_handler()))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| match &event {

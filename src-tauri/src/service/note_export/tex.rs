@@ -1,6 +1,8 @@
 //! LaTeX as text: whether a piece of it is complete, so that it can stand in
 //! a document without breaking what comes after it.
 
+use crate::domain::notes::formulas::macros::definition_at;
+
 /// Environments whose inside is not LaTeX.
 const VERBATIM: &[&str] = &[
     "verbatim",
@@ -145,9 +147,10 @@ fn environment<'a>(command: &str, rest: &'a str, open: &mut Vec<Open<'a>>) -> Op
 /// Whether it can only stand on lines of its own: code, or what LaTeX moves
 /// to another place of the page.
 pub fn is_for_a_block(tex: &str) -> bool {
-    let mut names = VERBATIM
-        .iter()
-        .chain(&["table", "table*", "figure", "figure*"]);
+    let mut names =
+        VERBATIM
+            .iter()
+            .chain(&["table", "table*", "figure", "figure*", "subequations"]);
     names.any(|name| tex.contains(&format!("\\begin{{{name}}}")))
 }
 
@@ -195,7 +198,12 @@ fn group(text: &str) -> Option<usize> {
 /// included. None when it is no command, or not complete.
 pub fn raw_command(text: &str) -> Option<usize> {
     let name = command(text)?;
-    if NEVER.contains(&name) || name.starts_with("if") {
+    // A `\tag` is only for formulas, and half a definition for nothing.
+    let is_definition = name.ends_with("command") || name.starts_with("DeclareMath");
+    if is_definition && definition_at(text, 0).is_none() {
+        return None;
+    }
+    if NEVER.contains(&name) || name.starts_with("if") || name == "tag" {
         return None;
     }
     let mut end = 1 + name.len();
@@ -257,6 +265,40 @@ pub fn without_comments(tex: &str) -> String {
         if !in_comment {
             out.push(c);
         }
+    }
+    out
+}
+
+/// A formula without `\label`, `\tag` and `\nonumber`, for where it has the
+/// number of another one, or can have none.
+pub fn without_names(tex: &str) -> String {
+    let mut out = String::with_capacity(tex.len());
+    let mut at = 0;
+    while let Some(c) = tex[at..].chars().next() {
+        let rest = &tex[at..];
+        let mut length = c.len_utf8();
+        if c == '%' {
+            length = rest.find('\n').unwrap_or(rest.len());
+        } else if let Some(name) = command(rest) {
+            let behind = 1 + name.len();
+            let star = usize::from(rest[behind..].starts_with('*'));
+            let taken = match name {
+                "label" => group(&rest[behind..]).map(|end| behind + end),
+                "tag" => group(&rest[behind + star..]).map(|end| behind + star + end),
+                "nonumber" | "notag" => Some(behind),
+                _ => None,
+            };
+            if let Some(taken) = taken {
+                out.push(' ');
+                at += taken;
+                continue;
+            }
+            length = behind;
+        } else if c == '\\' {
+            length += rest[1..].chars().next().map_or(0, char::len_utf8);
+        }
+        out.push_str(&rest[..length]);
+        at += length;
     }
     out
 }

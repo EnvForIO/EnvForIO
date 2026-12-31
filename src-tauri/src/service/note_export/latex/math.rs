@@ -55,6 +55,11 @@ pub fn inner(tex: &str) -> String {
     }
 }
 
+/// Whether LaTeX of the note is a formula of its own.
+pub fn is_formula(tex: &str) -> bool {
+    whole(tex).is_some() || tex.starts_with("\\begin{subequations}")
+}
+
 /// Commands that are only in formulas. Texts from elsewhere often have them
 /// without the `$` around.
 const ONLY_IN_FORMULAS: &[&str] = &[
@@ -84,7 +89,10 @@ pub fn alone(tex: &str, is_in_line: bool) -> Option<String> {
         return Some(format!("${tex}$"));
     }
     let is_one = is_in_line && whole(tex).is_some();
-    is_one.then(|| format!("$\\displaystyle {}$", inner(tex).replace('\n', " ")))
+    is_one.then(|| {
+        let tex = tex::without_comments(&tex::without_names(tex));
+        format!("$\\displaystyle {}$", inner(&tex).replace('\n', " "))
+    })
 }
 
 /// Whether there is a `\\`, and a `&`, outside of every bracket and

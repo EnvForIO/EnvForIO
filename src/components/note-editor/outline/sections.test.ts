@@ -57,6 +57,39 @@ it('is not taken in by code, formulas, comments and properties', () => {
   expect(read(text).map(([name]) => name)).toEqual(['A', 'After an open quote'])
 })
 
+it('is not taken in by LaTeX that has its end', () => {
+  const text = [
+    '## A',
+    '\\begin{align}',
+    'a &= b \\\\',
+    '',
+    '# x',
+    '- [ ] y',
+    '\\end{align}',
+    '## B',
+    '\\begin{align}',
+    'a',
+    '## C',
+    '> \\begin{align}',
+    '# D',
+    '\\end{align}',
+    'the \\begin{align}',
+  ].join('\n')
+  expect(read(text).map(([name, , , todos]) => [name, todos])).toEqual([
+    ['A', 0],
+    ['B', 0],
+    ['C', 0],
+    ['D', 0],
+  ])
+})
+
+it('takes words between two rules for a text', () => {
+  expect(read('---\n## A\nwords\n---\n## B\ny').map(([name]) => name)).toEqual([
+    'A',
+    'B',
+  ])
+})
+
 it('reads on when what looks like properties never ends', () => {
   expect(read('---\n## A\nx\n## B\ny').map(([name]) => name)).toEqual([
     'A',

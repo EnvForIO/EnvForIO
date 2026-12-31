@@ -1,3 +1,4 @@
+use tauri::ipc::Invoke;
 use tauri_specta::{collect_commands, Builder};
 
 pub fn generate_bindings() -> Builder<tauri::Wry> {
@@ -86,7 +87,6 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         export::get_export,
         export::export_csv,
         export::export_ics,
-        export::save_image,
         export::export_research_json,
         research::get_research_overview,
         monitor::monitor_watch,
@@ -324,6 +324,22 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         papers::get_last_paper,
         notes::get_last_note,
     ])
+}
+
+/// Takes bare bytes, for which tauri-specta has no type.
+fn bare() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![crate::api::export::save_image]
+}
+
+/// Answers every command, the `typed` ones and that one.
+pub fn answer(
+    typed: impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
+) -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    let bare = bare();
+    move |invoke| match invoke.message.command() {
+        "save_image" => bare(invoke),
+        _ => typed(invoke),
+    }
 }
 
 /// Export TypeScript bindings to the frontend.

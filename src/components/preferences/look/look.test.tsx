@@ -1,10 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import '@/i18n'
 import { NoteTextFields } from '@/components/note-look/NoteTextFields'
 import { NORMAL } from '@/lib/note-text'
+import { applyTheme } from '@/lib/theme-class'
 import {
   commands,
   type AppPreferences,
@@ -33,13 +41,57 @@ beforeEach(() => {
 })
 
 it('shows a chosen palette at once and keeps it', async () => {
+  applyTheme('light')
   show(<PaletteChoice />)
-  const plum = screen.getByRole('radio', { name: 'Plum' })
-  await waitFor(() => expect(plum).toBeChecked())
-  fireEvent.click(screen.getByRole('radio', { name: 'Linen' }))
+  const [light, dark] = screen
+    .getAllByRole('radiogroup')
+    .map(group => within(group))
+  if (!light || !dark) throw Error('two sides')
+  const checked = (side: typeof light) =>
+    side.getByRole('radio', { checked: true })
+  await waitFor(() => expect(checked(light)).toHaveAccessibleName('Plum'))
+  expect(checked(dark)).toHaveAccessibleName('Plum') // from settings with one
+  fireEvent.click(light.getByRole('radio', { name: 'Linen' }))
+  expect(document.documentElement.dataset.palette).toBe('linen')
+  fireEvent.click(dark.getByRole('radio', { name: 'Atom One Dark' }))
   expect(document.documentElement.dataset.palette).toBe('linen')
   await waitFor(() => expect(saved()).toHaveLength(1))
-  expect(saved()[0]?.[0]).toMatchObject({ palette: 'linen', theme: 'light' })
+  expect(saved()[0]?.[0]).toMatchObject({
+    palette: 'linen',
+    dark_palette: 'onedark',
+    theme: 'light',
+  })
+  applyTheme('dark')
+  expect(document.documentElement.dataset.palette).toBe('onedark')
+  applyTheme('light')
+})
+
+it.each([
+  ['light', ['Light', 'Dark']],
+  ['dark', ['Dark', 'Light']],
+] as const)('has the side in use first and says so: %s', (now, sides) => {
+  // Also with the theme System: it goes by what is on the page.
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    query =>
+      ({
+        matches: now === 'dark' && query.includes('dark'),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList
+  )
+  applyTheme('system')
+  show(<PaletteChoice />)
+  const groups = screen.getAllByRole('radiogroup')
+  sides.forEach((side, i) => expect(groups[i]).toHaveAccessibleName(side))
+  expect(groups[0]).toHaveAccessibleDescription('In use now')
+  expect(groups[1]).not.toHaveAccessibleDescription()
+  // What is only for dark is not offered for light.
+  const offered = screen.getAllByRole('radio', { name: 'Atom One Dark' })
+  expect(offered).toHaveLength(1)
+  expect(groups[now === 'dark' ? 0 : 1]).toContainElement(offered[0] ?? null)
+  cleanup()
+  vi.restoreAllMocks()
+  applyTheme('light')
 })
 
 it('counts every quick step of the size, and saves once', async () => {

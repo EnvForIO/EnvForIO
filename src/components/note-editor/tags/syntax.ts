@@ -1,13 +1,13 @@
 /**
  * `#tags` as Obsidian has them, and the parser's part of it: letters of any
- * language, digits, `_`, `-`, `/` and emoji, not digits alone, at the start of
+ * language, digits, `_`, `-`, `/`, emoji and symbols such as `°`, not digits alone, at the start of
  * a line or behind a space. The rules are those of `domain/notes/tags.rs`;
  * both are tested with `tag_cases.json`.
  */
 import type { InlineContext, MarkdownConfig } from '@lezer/markdown'
 
 const HASH = 35
-const SIGN = String.raw`(?:[\p{L}\p{M}\p{N}_\-\p{Extended_Pictographic}]|\u200d|\ufe0f)`
+const SIGN = String.raw`(?:[\p{L}\p{M}\p{N}_\-\p{Extended_Pictographic}]|\u200d|\ufe0f|(?![\0-\x7f])\p{S})`
 const NAME = `${SIGN}+(?:/${SIGN}+)*`
 const NAME_AT = new RegExp(NAME, 'uy')
 const WHOLE = new RegExp(`^${NAME}$`, 'u')

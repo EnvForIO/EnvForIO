@@ -1,5 +1,5 @@
 /**
- * Blocks drawn in place of their source: $$...$$ formulas, and the
+ * Blocks drawn in place of their source: formulas on lines of their own, and the
  * picture above an image's line. Being taller than a line, they have to come
  * from a state field rather than from the view plugin in `inline.ts`.
  *
@@ -22,11 +22,11 @@ import {
 import type { Tree } from '@lezer/common'
 import { hiddenBy } from '../folding/folds'
 import { diagramOf, DiagramPreview, DiagramWidget } from '../diagrams'
-import { formulaOf, formulaTex } from '../math/context'
-import { equationNumbers, numberAt } from '../math/numbers'
+import { isBlankScan } from '../math/drawable'
+import { drawnAt, equationNumbers, isDefining } from '../math/numbers'
 import { activeOf, activeRanges, isActive } from './active'
 import { ImageWidget, imageSource } from './image-widget'
-import { FormulaPreview, FormulaWidget } from './math-widget'
+import { FormulaBlockWidget, FormulaPreview } from './math-widget'
 import { tablePreview } from '../table/show'
 
 /** A drawn block: `closed` in place of its source, `open` beside it. */
@@ -48,7 +48,7 @@ interface Blocks {
 /** What may hold a block, and what its text has if it does. */
 const CONTAINERS =
   /^(Blockquote|BulletList|OrderedList|ListItem|Footnote|Paragraph)$/
-const BLOCK_SIGNS = /\$\$|!\[|mermaid/i
+const BLOCK_SIGNS = /\$\$|\\\[|\\begin\{|!\[|mermaid/i
 
 function findBlocks(state: EditorState, tree: Tree): Block[] {
   const { doc } = state
@@ -58,7 +58,7 @@ function findBlocks(state: EditorState, tree: Tree): Block[] {
   const drawn = (
     from: number,
     to: number,
-    widget: FormulaWidget | DiagramWidget
+    widget: FormulaBlockWidget | DiagramWidget
   ) => {
     const whole = doc.lineAt(from).from === from && doc.lineAt(to).to === to
     return Decoration.replace({ widget, block: whole }).range(from, to)
@@ -67,18 +67,17 @@ function findBlocks(state: EditorState, tree: Tree): Block[] {
     enter: ref => {
       const { name, from, to } = ref
       if (name === 'BlockMath') {
-        const formula = formulaOf(ref.node)
-        if (formula) {
-          const tex = formulaTex(state, formula)
-          const preview = new FormulaPreview(tex)
+        const formula = drawnAt(state, from)
+        // One with nothing but definitions stays as it is written.
+        if (
+          formula &&
+          !(isBlankScan(formula.scan) && isDefining(state, from))
+        ) {
+          const preview = new FormulaPreview(formula)
           blocks.push({
             from,
             to,
-            closed: drawn(
-              from,
-              to,
-              new FormulaWidget(tex, true, numberAt(state, ref.node))
-            ),
+            closed: drawn(from, to, new FormulaBlockWidget(formula)),
             open: Decoration.widget({
               widget: preview,
               block: true,

@@ -31,13 +31,14 @@ import { propertiesOf, type Top } from './read'
 
 /** Shows the text of the properties, or the rows again. */
 export const showText = StateEffect.define<boolean>()
-/** The row for a new property is there; false when that is over. */
-export const setAdding = StateEffect.define<boolean>()
+/** The row for a new property is there, asked for in a menu or by typing `---`
+ *  in the first line; false when that is over. */
+export const setAdding = StateEffect.define<false | 'menu' | 'dashes'>()
 
 export interface Shown {
   /** None: the note has no properties, or shows them as text. */
   top: Top | null
-  isAdding: boolean
+  isAdding: false | 'menu' | 'dashes'
 }
 
 interface Value extends Shown {
@@ -167,15 +168,16 @@ function next(
     if (effect.is(showText)) [isAsked, isBack] = [effect.value, !effect.value]
     if (effect.is(setAdding)) isAdding = effect.value
   }
-  if (!all) isAsked = false
+  // Half a line typed, and they are no properties for a moment: still a text
+  // that somebody writes, and no rows under the cursor with the next letter.
+  const isBegun = state.doc.line(1).text.trimEnd() === '---'
+  if (!all && !isBegun) isAsked = false
   const isIn = all !== null && isActive(state, 0, all.to)
   const isFound = isIn && !hasCursorTo(state, all.to)
-  const isText =
-    all !== null &&
-    (isAsked ||
-      !all.isSure ||
-      isFound ||
-      (last?.isText === true && isIn && !isBack))
+  const wasText = last?.isText === true && !isBack
+  const isText = all
+    ? isAsked || !all.isSure || isFound || (wasText && isIn)
+    : wasText && isBegun
   const value = { all, top: isText ? null : all, isAdding, isAsked, isText }
   const isSame =
     last !== null &&

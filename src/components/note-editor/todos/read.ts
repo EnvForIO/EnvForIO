@@ -10,7 +10,13 @@ import { treeAt } from '../markdown/reading'
 import { readTitle } from '@/pages/tasks/read-title'
 
 const LINE = /^([\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)+\[([ xX])\]\s+)(.*)$/
-const DAY = /^(.*?\S)\s+(?:(due)\s+)?(\d{4})-(\d{2})-(\d{2})$/i
+/** What Obsidian's Tasks writes before a day: it belongs to that. */
+const SIGN = '(?:📅|📆|🗓|⏳|⌛|🛫|✅|➕|❌)\\u{fe0f}?'
+const DAY = new RegExp(
+  String.raw`^(.*?\S)\s+(?:(due)\s+)?(?:${SIGN}\s+)?(\d{4})-(\d{2})-(\d{2})$`,
+  'iu'
+)
+const ONLY_SIGN = new RegExp(`^(?:due|${SIGN})$`, 'iu')
 
 export interface TodoDay {
   date: string // 'YYYY-MM-DD'
@@ -59,7 +65,7 @@ function isDay(year: number, month: number, day: number): boolean {
 /** The day that is written out, by its place in `words`. */
 export function dayIn(words: string): TodoDay | null {
   const [, title, due, year = '', month = '', day = ''] = DAY.exec(words) ?? []
-  if (title === undefined || title.toLowerCase() === 'due') return null
+  if (title === undefined || ONLY_SIGN.test(title)) return null
   if (!isDay(Number(year), Number(month), Number(day))) return null
   const date = `${year}-${month}-${day}`
   const to = words.length

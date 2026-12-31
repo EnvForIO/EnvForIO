@@ -24,6 +24,9 @@ describe('formulas', () => {
     ['$a\nb$', []],
     ['$a \\$ now', ['$a \\$']], // about to type a command
     ['$a \\$ b$', ['$a \\$ b$']],
+    ['so \\(x_1 * y * z\\) holds', ['\\(x_1 * y * z\\)']],
+    ['so \\[ \\pi = y \\] and a\\[1\\], \\[note\\]', ['\\[ \\pi = y \\]']],
+    ['a \\(see below\\) \\\\(b\\)', []],
   ])('finds the inline ones in %s', (text, result) => {
     expect(nodes(text, 'InlineMath')).toEqual(result)
     expect(nodes(text, 'Emphasis')).toEqual([])
@@ -38,6 +41,12 @@ describe('formulas', () => {
     expect(nodes('> $$\n> x\n> $$\n\nend', 'BlockMath')).toEqual([
       '$$\n> x\n> $$',
     ])
+  })
+
+  it('leaves code below a \\begin without its \\end alone', () => {
+    const text = '\\begin{align}\n```py\na\n```\nb'
+    expect(nodes(text, 'OpenMath')).toEqual(['\\begin{align}'])
+    expect(nodes(text, 'FencedCode')).toEqual(['```py\na\n```'])
   })
 
   it('keeps code and quotes around a block apart', () => {

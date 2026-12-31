@@ -18,7 +18,11 @@ import {
   WidgetType,
 } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+import { diagramOf } from '../diagrams'
 import { formulaOf, formulaTex } from '../math/context'
+import { DEFINES, takeDefinitions } from '../math/macros'
+import { commandsIn } from '../markdown/is-formula'
+import { equationNumbers, macrosAt } from '../math/numbers'
 import { activeOf, activeRanges, isActive } from './active'
 import { CheckboxWidget } from './checkbox-widget'
 import { CopyWidget, codeOf } from './copy-widget'
@@ -26,7 +30,8 @@ import { LinePrefixes } from './line-prefix'
 import { linkTarget, showsTarget } from './link-target'
 import { tableAt } from '../table/tables'
 import { FormulaWidget } from './math-widget'
-import i18n from '@/i18n/config'
+import { drawnInLines } from './safe'
+import { SECTION } from '@/lib/note-path'
 
 const hidden = Decoration.replace({})
 const mark = (name: string) => Decoration.mark({ class: name })
@@ -50,17 +55,17 @@ const ruleLine = line('note-rule')
 const propertyLine = line('note-property-line')
 
 /** Between a note and its heading, in place of the `#`. */
-class Comma extends WidgetType {
+class Sign extends WidgetType {
   override eq(): boolean {
     return true
   }
   toDOM(): HTMLElement {
     const element = document.createElement('span')
-    element.textContent = i18n.t('list.separator')
+    element.textContent = SECTION
     return element
   }
 }
-const comma = Decoration.replace({ widget: new Comma() })
+const between = Decoration.replace({ widget: new Sign() })
 
 class Builder {
   readonly found: Range<Decoration>[] = []
@@ -158,8 +163,12 @@ class Builder {
       case 'CodeBlock':
         this.lines(codeLine, from, to)
         return false
+      case 'MaybeMath':
+        return !this.maybeFormula(node)
+      case 'OpenMath':
       case 'BlockMath':
-        this.lines(texLine, from, to)
+      case 'MathDefinitions':
+        this.texLines(from, to)
         return false
       case 'Table':
         if (tableAt(state, from)) return true // drawn: its cells are text
@@ -185,13 +194,47 @@ class Builder {
     )
   }
 
+  /** `\\(\\own{x}\\)`: a formula where the note has defined `\\own`. */
+  maybeFormula({ from, to }: SyntaxNodeRef): boolean {
+    const { state } = this
+    const macros = macrosAt(state, from)
+    const source = state.sliceDoc(from + 2, to - 2)
+    if (!commandsIn(source).some(name => macros.has(`\\${name}`))) return false
+    if (isActive(state, from, to)) this.add(tex, from, to)
+    else {
+      const display = state.sliceDoc(from, from + 2) === '\\['
+      const widget = new FormulaWidget(source.trim(), display, macros)
+      this.add(Decoration.replace({ widget }), from, to)
+    }
+    return true
+  }
+
+  /** Words behind `\end{align}` on its line are text. */
+  texLines(from: number, to: number): void {
+    const { doc } = this.state
+    const last = doc.lineAt(to)
+    const isShared = last.text.slice(to - last.from).trim() !== ''
+    // Drawn, all of it is one line with them.
+    if (isShared && !isActive(this.state, from, to)) return
+    if (isShared) {
+      this.add(tex, Math.max(from, last.from), to)
+      if (last.from <= from) return
+    }
+    this.lines(texLine, from, isShared ? last.from - 1 : to)
+  }
+
   formula(node: SyntaxNodeRef): void {
     const formula = formulaOf(node.node)
     if (!formula) return
     const { from, to, display } = formula
-    if (isActive(this.state, from, to)) this.add(tex, from, to)
+    // Only definitions: there is nothing to draw.
+    const source = formulaTex(this.state, formula)
+    const isEmpty =
+      DEFINES.test(source) && takeDefinitions(source).tex.trim() === ''
+    if (isEmpty || isActive(this.state, from, to)) this.add(tex, from, to)
     else {
-      const widget = new FormulaWidget(formulaTex(this.state, formula), display)
+      const macros = macrosAt(this.state, from)
+      const widget = new FormulaWidget(source, display, macros)
       this.add(Decoration.replace({ widget }), from, to)
     }
   }
@@ -210,8 +253,16 @@ class Builder {
     const { state } = this
     const text = codeOf(state, node.node)
     if (text.trim() === '') return
-    const widget = Decoration.widget({ widget: new CopyWidget(text), side: 1 })
+    const widget = Decoration.widget({
+      widget: new CopyWidget(text, diagramOf(state, node.node) === null),
+      side: 1,
+    })
     this.found.push(widget.range(state.doc.lineAt(node.from).to))
+  }
+
+  /** An address over two lines cannot be hidden: then all of it shows. */
+  isBroken(from: number, to: number): boolean {
+    return this.state.doc.lineAt(from).to < to
   }
 
   link(node: SyntaxNodeRef): boolean {
@@ -220,20 +271,20 @@ class Builder {
     const found = linkTarget(node.node, (a, b) => state.sliceDoc(a, b))
     if (!found) return true
     this.add(link(found.target), found.from, found.to)
-    if (isActive(state, from, to)) return false
+    if (isActive(state, from, to) || this.isBroken(found.to, to)) return false
     this.add(hidden, from, found.from)
     this.add(hidden, found.to, to)
     if (showsTarget(found, node.node)) this.headingSigns(found.from, found.to)
     return false
   }
 
-  /** "Note#Part" reads "Note, Part", and "#Part" is "Part" (`spoken`). */
+  /** "Note#Part" reads "Note › Part", and "#Part" is "Part" (`spoken`). */
   headingSigns(from: number, to: number): void {
     const words = this.state.sliceDoc(from, to)
     for (const { 0: sign, index } of words.matchAll(/\s*#[\s#]*/g)) {
       const end = index + sign.length
       const isBetween = index > 0 && end < words.length
-      this.add(isBetween ? comma : hidden, from + index, from + end)
+      this.add(isBetween ? between : hidden, from + index, from + end)
     }
   }
 
@@ -242,7 +293,7 @@ class Builder {
     const close = node.node.getChildren('LinkMark')[1]
     if (!close || !node.node.getChild('URL')) return
     this.add(caption, from + 2, close.from)
-    if (isActive(this.state, from, to)) return
+    if (isActive(this.state, from, to) || this.isBroken(close.from, to)) return
     this.add(hidden, from, from + 2)
     this.add(hidden, close.from, to)
   }
@@ -267,7 +318,7 @@ function build(view: EditorView): DecorationSet {
     tree.iterate({ from, to, enter: builder.enter })
     found.push(...builder.found, ...builder.prefixes.decorations())
   }
-  return Decoration.set(found, true)
+  return drawnInLines(view.state.doc, found)
 }
 
 const plugin = ViewPlugin.fromClass(
@@ -291,4 +342,4 @@ const plugin = ViewPlugin.fromClass(
   { decorations: value => value.decorations }
 )
 
-export const inlinePreview: Extension = [activeRanges, plugin]
+export const inlinePreview: Extension = [activeRanges, equationNumbers, plugin]

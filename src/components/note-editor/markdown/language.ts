@@ -25,7 +25,16 @@ const codeLanguages = [
   LanguageDescription.of({
     name: 'python',
     alias: ['py', 'python3'],
-    load: async () => (await import('@codemirror/lang-python')).python(),
+    load: async () => (await import('../code/python')).python(),
+  }),
+  LanguageDescription.of({
+    name: 'matlab',
+    alias: ['m'],
+    load: async () => legacy((await import('../code/matlab')).matlab),
+  }),
+  LanguageDescription.of({
+    name: 'octave',
+    load: async () => legacy((await import('../code/matlab')).octaveCode),
   }),
   LanguageDescription.of({
     name: 'bash',

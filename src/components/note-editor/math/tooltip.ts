@@ -4,10 +4,13 @@ import { showTooltip, type Tooltip, type TooltipView } from '@codemirror/view'
 import { activeRanges, isActive } from '../preview/active'
 import { formulaAt, formulaTex } from './context'
 import { showLive } from './live-preview'
+import { macrosAt } from './numbers'
 
 function draw(dom: HTMLElement, state: EditorState): void {
   const formula = formulaAt(state, state.selection.main.head)
-  if (formula) showLive(dom, formulaTex(state, formula), formula.display)
+  if (!formula) return
+  const macros = macrosAt(state, formula.from)
+  showLive(dom, formulaTex(state, formula), formula.display, macros)
 }
 
 // One function for all, so that CodeMirror keeps the box while one types.

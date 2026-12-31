@@ -53,6 +53,10 @@ pub struct AppPreferences {
     /// The colours of every window. Missing in files saved before it existed.
     #[serde(default)]
     pub palette: Palette,
+    /// The colours in dark. None, as in files saved before it existed: `palette`, which is
+    /// for light alone once this is set.
+    #[serde(default)]
+    pub dark_palette: Option<Palette>,
     /// The look of the text of notes. Missing in files saved before it existed.
     #[serde(default)]
     pub note_text: NoteText,
@@ -82,6 +86,7 @@ pub enum Palette {
     Plum,
     Cocoa,
     Graphite,
+    OneDark, // for dark only
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -193,6 +198,7 @@ impl Default for AppPreferences {
             text_size: TextSize::default(),
             select_tools: true,
             palette: Palette::default(),
+            dark_palette: None,
             note_text: NoteText::default(),
         }
     }
@@ -277,8 +283,20 @@ mod tests {
         assert_eq!(prefs.start_page, StartPage::MyDay);
         assert_eq!(prefs.text_size, TextSize::Default);
         assert!(prefs.select_tools);
-        assert_eq!(prefs.palette, Palette::Petrol);
+        assert_eq!((prefs.palette, prefs.dark_palette), (Palette::Petrol, None));
         assert_eq!(prefs.note_text, NoteText::default());
+    }
+
+    #[test]
+    fn one_palette_for_both_loads_as_it_was_and_two_are_kept() {
+        let one = r#"{"theme":"dark","palette":"plum"}"#;
+        let mut prefs: AppPreferences = serde_json::from_str(one).unwrap();
+        assert_eq!((prefs.palette, prefs.dark_palette), (Palette::Plum, None));
+        prefs.dark_palette = Some(Palette::OneDark);
+        let json = serde_json::to_string(&prefs).unwrap();
+        assert!(json.contains(r#""palette":"plum","dark_palette":"onedark""#));
+        let again: AppPreferences = serde_json::from_str(&json).unwrap();
+        assert_eq!(again.dark_palette, Some(Palette::OneDark));
     }
 
     #[test]

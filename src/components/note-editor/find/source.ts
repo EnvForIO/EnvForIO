@@ -36,6 +36,7 @@ function drawnAs(
       const cite = citeOf(state, node.node)
       return cite && { from: cite.from, to: cite.to + 1 }
     }
+    case 'MaybeMath': // drawn where the note has its command
     case 'Properties': // shown as rows
     case 'InlineFootnote':
     case 'HorizontalRule':
@@ -116,12 +117,16 @@ const PICTURE = /!\[\[[^\]\n]*\]\]/g
  *  in code or a formula: there they are something else. */
 const TAG_OR_FIELD =
   /(?<![\p{L}\p{N}_&/#])#(?=[\p{N}_/-]*\p{L})[\p{L}\p{M}\p{N}_/-]+|\{\{[^{}\n]*\}\}/gu
+/** What a formula refers to; the name itself is an `EquationLabel`. */
+const REFERENCE = /\\(?:eq)?ref\s*\{[^{}\n]*\}/g
 const OTHER_TEXT =
-  /^(?:FencedCode|CodeBlock|InlineCode|InlineMath|BlockMath|HTMLBlock|HTMLTag)$/
+  /^(?:FencedCode|CodeBlock|InlineCode|InlineMath|BlockMath|OpenMath|MathDefinitions|HTMLBlock|HTMLTag)$/
 
 function* otherNames(text: string, tree: Tree): Generator<Range> {
   const at = (from: number, { length }: string) => ({ from, to: from + length })
   for (const { 0: found, index } of text.matchAll(PICTURE))
+    yield at(index, found)
+  for (const { 0: found, index } of text.matchAll(REFERENCE))
     yield at(index, found)
   for (const { 0: tag, index } of text.matchAll(HTML_TAG))
     for (const { 0: found, index: inTag } of tag.matchAll(HTML_NAME))
@@ -133,11 +138,20 @@ function* otherNames(text: string, tree: Tree): Generator<Range> {
   }
 }
 
+/** `\sin`, `\,` and `\begin{align}` as a whole. */
+const COMMAND = /\\(?:(?:begin|end)\s*\{[^{}\n]*\}|[a-zA-Z@]+|[^\n])/g
+
+interface Name extends Range {
+  /** A command, which may be replaced as a whole. */
+  command?: string
+}
+
 /** The parts of the note that lead somewhere or stand for something: names of
- *  linked notes, addresses, keys of papers, labels, tags and fields. */
-function names(state: EditorState): Range[] {
+ *  linked notes, addresses, keys of papers, labels, tags and fields, and the
+ *  commands in formulas. */
+function names(state: EditorState): Name[] {
   const tree = syntaxTree(state)
-  const found = [...otherNames(state.doc.toString(), tree)]
+  const found: Name[] = [...otherNames(state.doc.toString(), tree)]
   tree.iterate({
     enter: node => {
       const { name, from, to } = node
@@ -151,6 +165,18 @@ function names(state: EditorState): Range[] {
           for (const part of citeOf(state, node.node)?.parts ?? [])
             found.push(around(part))
           return false
+        case 'InlineMath':
+        case 'MaybeMath':
+        case 'BlockMath':
+        case 'OpenMath':
+        case 'MathDefinitions':
+          for (const { 0: command, index } of state
+            .sliceDoc(from, to)
+            .matchAll(COMMAND)) {
+            const at = from + index
+            found.push({ from: at, to: at + command.length, command })
+          }
+          return true
         case 'URL':
         case 'Autolink':
         case 'LinkLabel':
@@ -167,15 +193,28 @@ function names(state: EditorState): Range[] {
   return found.sort((a, b) => a.from - b.from)
 }
 
-/** The hits that "Replace all" may change, and how many it may not. The note
- *  has to be read (`isReadyToChange`), or a link could break. */
-export function replaceable(state: EditorState, hits: readonly Range[]) {
+/** The hits of `words` that "Replace all" may change, and how many it may not.
+ *  The note has to be read (`isReadyToChange`), or a link could break. */
+export function replaceable(
+  state: EditorState,
+  hits: readonly Range[],
+  words: string
+) {
   const kept = names(state)
+  // Written with its backslash, a command is meant itself: `\alpha`, but not
+  // `\alphabet`, nor `\Alpha` when the case of letters does not count.
+  const isMeant = ({ from, command }: Name, hit: Range) =>
+    command !== undefined &&
+    from >= hit.from &&
+    words.startsWith(command, from - hit.from)
   let at = 0
   const free = hits.filter(hit => {
     while ((kept[at]?.to ?? Infinity) <= hit.from) at++
-    const name = kept[at]
-    return !name || !overlap(hit, name)
+    for (let i = at; (kept[i]?.from ?? Infinity) < hit.to; i++) {
+      const name = kept[i]
+      if (name && overlap(hit, name) && !isMeant(name, hit)) return false
+    }
+    return true
   })
   return { free, left: hits.length - free.length }
 }

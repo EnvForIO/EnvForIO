@@ -4,9 +4,14 @@
 //! - a link to a heading shows what is below it, up to the next one that is
 //!   not; when there is no such heading, the note from the top
 //! - the properties some editors keep between `---` at the top are left out
-//! - cut where a paragraph ends, or a line or word, and never inside `$$`
+//! - cut where a paragraph ends, or a line or word, and never inside `$$` or
+//!   `\begin{align}`
 
+use super::equations;
+use super::formulas::{self, telling::commands, Block};
 use super::headings::{find, read, section, Heading};
+use super::links::Areas;
+use super::properties;
 
 const LONGEST: usize = 600; // characters
 
@@ -25,19 +30,32 @@ pub fn beginning(text: &str, heading: Option<&str>) -> (String, Option<String>) 
     (cut(text.trim_start_matches(['\r', '\n'])), heading)
 }
 
-fn without_properties(text: &str) -> &str {
-    let mut lines = text.split_inclusive('\n');
-    if lines.next().map(str::trim_end) != Some("---") {
-        return text;
+/// The commands that `shown`, a part of the note, needs from above it.
+pub fn definitions(text: &str, shown: &str) -> String {
+    let mut found: Vec<String> = Vec::new();
+    if !shown.contains('\\') {
+        return String::new();
     }
-    let mut at = text.find('\n').map_or(text.len(), |end| end + 1);
-    for line in lines {
-        at += line.len();
-        if line.trim_end() == "---" {
-            return &text[at..];
+    let above = text.find(shown).unwrap_or(0);
+    let mut used: Vec<String> = commands(shown).into_iter().map(str::to_string).collect();
+    let all = equations::definitions(&text[..above]);
+    // From the last one up: one can need another that stands before it.
+    for definition in all.iter().rev() {
+        let names = commands(definition);
+        if names
+            .get(1)
+            .is_some_and(|name| used.iter().any(|u| u == name))
+        {
+            used.extend(names.into_iter().skip(2).map(str::to_string));
+            found.push(definition.clone());
         }
     }
-    text
+    found.reverse();
+    found.join("\n")
+}
+
+fn without_properties(text: &str) -> &str {
+    &text[properties::end(text)..]
 }
 
 fn cut(text: &str) -> String {
@@ -57,6 +75,12 @@ fn cut(text: &str) -> String {
         1 => &start[..start.rfind("$$").unwrap_or(end)],
         _ => start,
     };
+    let formulas = formulas::find(text, &Areas::of(text).without_formulas);
+    let is_cut = |f: &&Block| f.whole.contains(&(start.len().saturating_sub(1)));
+    let cut = formulas
+        .iter()
+        .find(|f| f.whole.end > start.len() && is_cut(f));
+    let start = cut.map_or(start, |formula| &start[..formula.whole.start]);
     start.trim_end().to_string()
 }
 
@@ -79,6 +103,17 @@ mod tests {
     }
 
     #[test]
+    fn what_a_part_needs_from_above() {
+        let text = "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\RR}{\\R^2}\n\\def\\no{x}\n\n$\\def\\y{y}$\n\n# Two\n\n$\\RR \\y$";
+        let (shown, _) = beginning(text, Some("Two"));
+        assert_eq!(
+            definitions(text, &shown),
+            "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\RR}{\\R^2}\n\\def\\y{y}"
+        );
+        assert_eq!(definitions(text, "word"), "");
+    }
+
+    #[test]
     fn leaves_out_the_properties() {
         assert_eq!(top("---\ntags: a\n---\n\nText"), "Text");
         assert_eq!(top("---\nno end"), "---\nno end");
@@ -92,6 +127,8 @@ mod tests {
         let formula = format!("{paragraph}\n\n$$\n{}\n$$", "x + ".repeat(100));
         assert_eq!(top(&formula), paragraph.trim_end());
         let open = format!("a $$ {}", "x+ ".repeat(400));
+        assert_eq!(top(&open), "a");
+        let open = format!("a\n\n\\begin{{align}}\n{}", "x+ ".repeat(400));
         assert_eq!(top(&open), "a");
     }
 }

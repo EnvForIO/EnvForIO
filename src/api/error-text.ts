@@ -17,6 +17,10 @@ export const isNotFound = (error: unknown): boolean =>
 const isSaid = (error: unknown): error is { said: Said } =>
   typeof error === 'object' && error !== null && 'said' in error
 
+/** Rust's error with this text. */
+export const isError = (error: unknown, key: string): boolean =>
+  isSaid(error) && error.said.key === key
+
 /** A text that Rust names. */
 export function saidText({ key, values, words, days }: Said): string {
   const all: Record<string, string | undefined> = { ...values }

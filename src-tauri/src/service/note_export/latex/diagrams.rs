@@ -32,6 +32,27 @@ pub fn is_diagram(name: &str) -> bool {
     first.eq_ignore_ascii_case("mermaid")
 }
 
+const FROM: &str = "% Drawn from this source, in Mermaid:";
+const LINE: &str = "%| ";
+
+/// All of it on one line, as in a heading: without the sources of diagrams in
+/// a footnote there, as a comment would take what comes behind it.
+pub fn on_one_line(tex: &str) -> String {
+    let mut lines: Vec<&str> = Vec::new();
+    let mut is_source = false;
+    for line in tex.split('\n') {
+        // Its own lines only: a "%" of the text has a backslash.
+        is_source &= line.starts_with(LINE.trim_end());
+        if let Some(before) = line.strip_suffix(FROM) {
+            is_source = true;
+            lines.extend(Some(before).filter(|before| !before.is_empty()));
+        } else if !is_source {
+            lines.push(line);
+        }
+    }
+    lines.join(" ")
+}
+
 impl Writer<'_> {
     /// None, with the reason told, when there is no drawing of it.
     pub fn diagram(&mut self, source: &str, range: &Range<usize>) -> Option<String> {
@@ -54,10 +75,10 @@ impl Writer<'_> {
         // taking a line for a comment that is meant for them.
         let lines = source.trim_end().split(['\n', '\r']);
         let lines: String = lines
-            .map(|line| format!("%| {line}").trim_end().to_string() + "\n")
+            .map(|line| format!("{LINE}{line}").trim_end().to_string() + "\n")
             .collect();
         Some(format!(
-            "% Drawn from this source, in Mermaid:\n{lines}\\begin{{center}}\n\
+            "{FROM}\n{lines}\\begin{{center}}\n\
              \\includegraphics[width=\\ifdim {wide}pt<\\linewidth {wide}pt\\else\\linewidth\\fi,\
              height={HIGHEST}\\textheight,keepaspectratio]{{{file}}}\n\\end{{center}}"
         ))

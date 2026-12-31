@@ -1,6 +1,7 @@
 /** A citation as a reader sees it: "(Rivera et al., 2025; Li, 2024, p. 4)". */
 import type { EditorState } from '@codemirror/state'
 import { equationsOf, isPiece } from '../math/numbers'
+import { renderMath } from '../math/render'
 import { shortNames, yearOf } from './names'
 import { citeAt, isEquation, isLabel, type Cite, type CitePart } from './syntax'
 import { citesOf, isMeant } from './state'
@@ -10,6 +11,10 @@ import i18n from '@/i18n/config'
 export interface Shown {
   text: string
   key?: string
+  /** The number has a formula in it, the word of its `\tag`. */
+  hasTex?: true
+  /** What a reference leads to, an equation: any name can be one. */
+  isReference?: true
   place?: string // "p. 4"
   /** Nothing has this key, or it is not certain which paper is meant. */
   how?: 'lost' | 'unsure'
@@ -17,18 +22,45 @@ export interface Shown {
 
 /** The equation of "eq:limit"; at the start of a sentence "Eq:limit". */
 export const equationAt = (state: EditorState, key: string) =>
-  equationsOf(state).get(key.replace(/^E/, 'e')) ?? null
+  equationsOf(state).get(key) ??
+  equationsOf(state).get(key.replace(/^E/, 'e')) ??
+  null
+
+const TEX = /[\\${}^_]/
+
+/** "Equation (3)" for its sign "(3)"; a `\tag*{Bayes}` has no brackets. */
+export function asEquation(sign: string): string {
+  const number = /^\((.*)\)$/.exec(sign)?.[1]
+  return number === undefined
+    ? i18n.t('cite.asNamedEquation', { name: sign })
+    : i18n.t('cite.asEquation', { number })
+}
+
+/** `\eqref{limit}`, `\ref{limit}`; null for `\ref{fig:one}`, no equation. */
+function reference(state: EditorState, part: CitePart): Shown[] | null {
+  const { key, command } = part
+  const found = equationsOf(state).get(key)
+  const isReference = true
+  if (found) {
+    const text = command === 'ref' ? found.number : found.sign
+    const hasTex = TEX.test(text) ? ({ hasTex: true } as const) : {}
+    return [{ key, text, isReference, ...hasTex }]
+  }
+  const isOther =
+    command === 'ref' && !/^(?:eqn?|equation)?:|^[^:]*$/i.test(key)
+  if (isOther) return null
+  if (state.facet(isPiece)) return [{ key, text: key, isReference }]
+  return [{ key, text: key, isReference, how: 'lost' }]
+}
 
 function equation(state: EditorState, part: CitePart, isBare: boolean): Shown {
   const { key } = part
   const found = equationAt(state, key)
-  if (found)
-    return {
-      key,
-      text: isBare
-        ? `(${found.number})`
-        : i18n.t('cite.asEquation', { number: found.number }),
-    }
+  if (found) {
+    const hasTex = TEX.test(found.sign) ? ({ hasTex: true } as const) : {}
+    const text = isBare ? found.sign : asEquation(found.sign)
+    return { key, text, ...hasTex }
+  }
   return state.facet(isPiece)
     ? { key, text: key }
     : { key, text: key, how: 'lost' }
@@ -63,6 +95,7 @@ function paper(
 /** Null for what is no citation after all: a name, or a figure's label. */
 export function shownOf(state: EditorState, cite: Cite): Shown[] | null {
   const { parts, isBracketed } = cite
+  if (parts[0]?.command) return reference(state, parts[0])
   if (parts.some(({ key }) => isLabel(key) && !isEquation(key))) return null
   if (!isMeant(cite, citesOf(state).library)) return null
   const areEquations = parts.every(({ key }) => isEquation(key))
@@ -83,13 +116,17 @@ export function shownOf(state: EditorState, cite: Cite): Shown[] | null {
 
 export function drawInto(box: HTMLElement, shown: readonly Shown[]): void {
   box.replaceChildren(
-    ...shown.map(({ text, key, how, place }) => {
+    ...shown.map(({ text, key, how, place, hasTex, isReference }) => {
       if (key === undefined) return text
       const span = document.createElement('span')
       span.className = how ? `note-cited note-cited-${how}` : 'note-cited'
       span.dataset['key'] = key
       if (place) span.dataset['place'] = place
-      span.textContent = text
+      if (isReference) span.dataset['equation'] = ''
+      const drawn = hasTex ? renderMath(`\\text{${text}}`, false) : null
+      if (drawn?.error === null)
+        span.innerHTML = drawn.html // KaTeX's own output
+      else span.textContent = text
       return span
     })
   )

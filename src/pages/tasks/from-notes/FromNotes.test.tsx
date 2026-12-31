@@ -91,7 +91,7 @@ it('folds those left over, and moves one to today', async () => {
     )
   )
   expect(screen.getByText('Due Dec 28').className).toContain('destructive')
-  expect(screen.getAllByText('Checklist, Form')).toHaveLength(1)
+  expect(screen.getAllByText('Checklist › Form')).toHaveLength(1)
   fireEvent.click(screen.getByText('Earlier, not done (1)'))
   expect(rows()).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Today' }))

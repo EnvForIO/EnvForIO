@@ -8,6 +8,7 @@ import { EditorView } from '@codemirror/view'
 import 'katex/dist/katex.min.css'
 import { aroundNoteText } from '@/lib/note-text'
 import { CitePreview } from './cite/CitePreview'
+import { PictureDialog } from './code/PictureDialog'
 import { openFind, stepOrAsk } from './find'
 import { openWith } from './find/actions'
 import { FindField } from './find/FindField'
@@ -20,13 +21,14 @@ import { addEditor } from './open-editors'
 import { outlineOf } from './outline/watch'
 import { applyOutside } from './outside'
 import { openEditor } from './replace'
-import { createState } from './setup'
+import { createState, wholeText } from './setup'
 import { SelectTools } from './select-tools/SelectTools'
 import { TableTools } from './table/TableTools'
 import { dayBegan, writeTypedDays } from './todos'
 import { DayMenu } from './todos/DayMenu'
 import { keepCursorInPlace } from './preview/steady'
 import { PropertyRows } from './properties/PropertyRows'
+import { inPlace } from './properties/steps'
 import { widthKeeper } from './preview/width'
 import { wordsOf } from './words/watch'
 import './note-editor.css'
@@ -36,6 +38,9 @@ export default function Editor(props: NoteEditorProps) {
   const latest = useRef(props)
   const view = useRef<EditorView | null>(null)
   const [drawn, setDrawn] = useState<EditorView | null>(null)
+  /** While drawing: then `PlainNote` shows the text, and the page stays. */
+  const [failure, setFailure] = useState<Error | null>(null)
+  if (failure) throw failure
   // Kept over an unmount, as React may run an effect twice for one note.
   const state = useRef<EditorState | null>(null)
 
@@ -74,7 +79,18 @@ export default function Editor(props: NoteEditorProps) {
       parent: box.current,
       state: last?.state ?? fresh,
       scrollTo: last?.scrollTo,
-      dispatchTransactions: keepCursorInPlace,
+      dispatchTransactions: (given, view) => {
+        const transactions = inPlace(given)
+        try {
+          keepCursorInPlace(transactions, view)
+        } catch (error) {
+          // What was typed last is in the text, though not on the page.
+          const last = transactions.at(-1)
+          if (last && transactions.some(tr => tr.docChanged))
+            latest.current.onChange(wholeText(last.state))
+          setFailure(error instanceof Error ? error : new Error(String(error)))
+        }
+      },
     })
     view.current = editor
     setDrawn(editor)
@@ -153,6 +169,7 @@ export default function Editor(props: NoteEditorProps) {
       {drawn && <TableTools view={drawn} />}
       {drawn && <SelectTools view={drawn} />}
       {drawn && <DayMenu view={drawn} />}
+      {drawn && <PictureDialog view={drawn} />}
     </LinkPreview>
   )
 }

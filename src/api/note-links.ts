@@ -13,7 +13,7 @@ import {
   type MentionPlace,
 } from '@/lib/tauri-bindings'
 import { afterTyping, unlinkedKey } from './notes'
-import { inRow } from '@/i18n/words'
+import { sectionPath } from '@/lib/note-path'
 
 /** What to offer for `[[Name#part`; null when the name is none of a note. */
 export async function suggestHeadings(
@@ -29,7 +29,7 @@ export async function suggestHeadings(
     found &&
     found.map(({ words, level, above, insert }) => ({
       label: words,
-      about: inRow(...above.split('#')),
+      about: sectionPath(...above.split('#')),
       insert: `${name}#${insert}`,
       kind: 'heading',
       level,

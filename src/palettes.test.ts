@@ -5,12 +5,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import others from './palettes.css?raw'
+import { PALETTES } from './lib/palette'
 import petrol from './theme-variables.css?raw'
 
 type Tokens = Record<string, string>
 type Rgb = [number, number, number]
 
-const NAMES = ['petrol', 'cobalt', 'linen', 'plum', 'cocoa', 'graphite']
+const NAMES = PALETTES.light
+const FOR_DARK = PALETTES.dark
 
 /** The rules of a sheet that set tokens: the selectors, and what they set. */
 function rulesOf(css: string): { selectors: string; tokens: Tokens }[] {
@@ -36,14 +38,14 @@ const partsOf = (name: string) => ({
   dark: RULES.filter(
     ({ selectors }) =>
       selectors.startsWith('.dark,') ||
-      selectors === `[data-palette='${name}']:where(.dark, .dark *)`
+      selectors === `[data-palette='${name}']:where(.dark, .dark *:not(.light))`
   ),
 })
 
 /** All tokens of a palette, in the order the browser takes them. */
 function tokensOf(name: string, isDark: boolean): Tokens {
   const { light, dark } = partsOf(name)
-  const [ground, own] = light
+  const [ground, own] = light // none for a palette that is only for dark
   const [darkGround, darkOwn] = dark
   const parts = isDark ? [ground, darkGround, own, darkOwn] : [ground, own]
   return Object.assign({}, ...parts.map(part => part?.tokens)) as Tokens
@@ -109,7 +111,18 @@ const ON_A_PAGE = [
   '--soon',
   '--finished',
 ]
-const CODE = ['keyword', 'string', 'number', 'function'].map(k => `--code-${k}`)
+const CODE = [
+  'keyword',
+  'string',
+  'number',
+  'function',
+  'property',
+  'type',
+  'operator',
+  'comment',
+]
+  .map(kind => `--code-${kind}`)
+  .concat('--note-ink')
 
 /** Text, what it stands on, and what that lies on where it is see-through. */
 const TEXTS: [string[], string, string?][] = [
@@ -127,20 +140,21 @@ const TEXTS: [string[], string, string?][] = [
   [['--primary-foreground'], '--primary'],
   [['--mine-foreground'], '--mine'],
   [['--inverted-foreground', '--inverted-link'], '--inverted'],
+  [['--found-text'], '--found'],
+  [['--found-text'], '--found-now'],
 ]
 /** What has to be seen, but is not read. */
 const EDGES: [string[], string][] = [
   [['--input', '--ring', '--primary'], '--background'],
   [['--input', '--ring'], '--card'],
   [['--ring', '--primary'], '--frame'],
+  [['--found-edge'], '--background'],
+  [['--found-edge'], '--card'],
+  [['--found-edge'], '--muted'],
 ]
 
-const ALL = NAMES.flatMap(name =>
-  [false, true].map(isDark => ({
-    name,
-    mode: isDark ? 'dark' : 'light',
-    isDark,
-  }))
+const ALL = (['light', 'dark'] as const).flatMap(mode =>
+  PALETTES[mode].map(name => ({ name, mode, isDark: mode === 'dark' }))
 )
 
 describe.each(ALL)('$name, $mode', ({ name, isDark }) => {
@@ -173,11 +187,25 @@ describe.each(ALL)('$name, $mode', ({ name, isDark }) => {
   })
 })
 
-it('has only the six palettes, each in light and dark', () => {
+it('has one blue for what is chosen in One Dark, in the sidebar and in lists', () => {
+  // Its frame and its blocks are too near each other for two shades.
+  const tokens = tokensOf('onedark', true)
+  const at = (token: string, under?: Rgb) =>
+    seen(tokens, tokens[token] ?? '', under)
+  const inSidebar = at('--selected-ground', at('--frame'))
+  expect(inSidebar).toEqual(at('--selected'))
+})
+
+it('has only the palettes that can be chosen, for light and dark or for dark', () => {
   const found = RULES.flatMap(
     ({ selectors }) => /^\[data-palette='(\w+)'\]/.exec(selectors)?.[1] ?? []
   )
-  expect(found).toEqual(NAMES.slice(1).flatMap(name => [name, name]))
+  expect(found).toEqual([
+    ...NAMES.slice(1).flatMap(name => [name, name]),
+    ...FOR_DARK.filter(name => !NAMES.includes(name)),
+  ])
+  for (const name of FOR_DARK.slice(1))
+    expect(partsOf(name).dark, name).toHaveLength(2)
 })
 
 it.each(NAMES.slice(1))('sets again in dark %s all that light sets', name => {

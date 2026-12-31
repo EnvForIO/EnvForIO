@@ -38,13 +38,13 @@ export function rowBreak(
   const row = content.slice(content.lastIndexOf('\\\\') + 1).replace(/^\\/, '')
   const rest = /^[^\\\n]*/.exec(after)?.[0] ?? ''
 
-  const blank = /^[\s&=]*$/
-  const end = /^[\s&=]*\\end\{[a-zA-Z*]+\}/.exec(after)?.[0]
+  const blank = /^[\s>&=]*$/ // also the signs of a quote
+  const end = /^[\s>&=]*\\end\{[a-zA-Z*]+\}/.exec(after)?.[0]
   const byHand =
     /\\\\(?:\[[^\]]*\])?[ \t]*$/.test(before) && !rest.includes('&')
   if (byHand || (row + rest).trim() === '') return null
   if (end && content.includes('\\\\') && blank.test(row)) {
-    const tail = /\s*\\\\[\s&=]*$/.exec(before)?.[0] ?? ''
+    const tail = /\s*\\\\[\s>&=]*$/.exec(before)?.[0] ?? ''
     const close = end.slice(end.indexOf('\\end'))
     const gap = block && tail.includes('\n') ? '\n' : ' '
     return { before: tail.length, after: end.length, insert: `${gap}${close}□` }

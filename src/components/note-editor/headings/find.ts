@@ -9,6 +9,7 @@
  */
 import type { EditorState } from '@codemirror/state'
 import type { Tree } from '@lezer/common'
+import { propertiesEnd } from '@/lib/note-properties'
 import type { Heading } from '@/lib/tauri-bindings'
 import { wholeTree } from '../markdown/reading'
 
@@ -27,21 +28,16 @@ function wordsOf(line: string): string {
   return open === '' || /[ \t]$/.test(open) ? open.trimEnd() : words
 }
 
-/** Where the properties end that some editors keep between `---` at the top. */
-function endOfProperties(text: string): number {
-  return (
-    /^---[ \t]*\n(?:[^\n]*\n)*?---[ \t]*(?:\n|$)/.exec(text)?.[0].length ?? 0
-  )
-}
-
 export function headingsIn(text: string, tree: Tree): HeadingAt[] {
-  const start = endOfProperties(text)
+  const start = propertiesEnd(text)
   const found: HeadingAt[] = []
   tree.iterate({
     enter: ({ name, from, to }) => {
       const level = /^ATXHeading([1-6])$/.exec(name)?.[1]
       if (level === undefined)
-        return !/^(?:Paragraph|Table|FencedCode|BlockMath)$/.test(name)
+        return !/^(?:Paragraph|Table|FencedCode|BlockMath|OpenMath|MathDefinitions)$/.test(
+          name
+        )
       const words = wordsOf(text.slice(from, to))
       if (words !== '' && from >= start)
         found.push({ level: Number(level), words, from, to })

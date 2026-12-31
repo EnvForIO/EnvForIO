@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { save } from '@tauri-apps/plugin-dialog'
 import { commands } from '@/lib/tauri-bindings'
-import type { ExportPreview } from '@/lib/tauri-bindings'
+import type { Difference, ExportPreview } from '@/lib/tauri-bindings'
 import { editorAt } from '@/api/notes'
 import { fireEvent, render, screen, waitFor } from '@/test/test-utils'
 import { ExportDialog } from '.'
@@ -240,4 +240,14 @@ it('offers another name for a file that is open elsewhere', async () => {
     },
     []
   )
+})
+
+it('says that the properties at the top are left out', async () => {
+  const difference = { kind: 'Properties', count: 3, words: [], place: null }
+  vi.mocked(commands.previewNoteExport).mockResolvedValue(
+    ok({ ...preview, differences: [difference as Difference] })
+  )
+  show()
+  await screen.findByText('The properties at the top (3 lines) are left out')
+  expect(screen.queryByText(/Nothing is lost/)).toBeNull()
 })

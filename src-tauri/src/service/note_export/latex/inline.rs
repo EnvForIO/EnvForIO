@@ -188,16 +188,31 @@ impl Writer<'_> {
                 let tex = signs::formula(tex, self.needs);
                 if *is_block && self.in_line == 0 {
                     let label = label.as_deref().and_then(|label| self.equation(label));
-                    line.push_block(&math::block(&tex, label.as_deref()));
+                    let formula = math::block(&tex, label.as_deref());
+                    line.push_block(&self.as_defined_here(&formula, true));
                     return;
                 }
                 let style = if *is_block { "\\displaystyle " } else { "" };
-                line.push(&format!("${style}{}$", math::inner(&tex)));
+                let formula = format!("{style}{}", math::inner(&tex));
+                line.push(&format!("${}$", self.as_defined_here(&formula, false)));
             }
             Thing::Latex { tex, is_block }
                 if tex::is_for_a_block(tex) && (!is_block || self.in_line > 0) =>
             {
                 self.text(&mut line.tex, tex);
+            }
+            Thing::Reference { command, label } => {
+                self.needs.latex(&format!("\\{command}"));
+                let label = self.equation(label).unwrap_or_else(|| label.clone());
+                line.push(&format!("\\{command}{{{label}}}"));
+            }
+            Thing::Definition(tex) => self.define(tex),
+            Thing::Latex { tex, is_block } if *is_block && math::is_formula(tex) => {
+                let tex = signs::formula(tex, self.needs);
+                match self.in_line {
+                    0 => line.push_block(&self.as_defined_here(&tex, true)),
+                    _ => line.push(&math::alone(&tex, true).unwrap_or_default()),
+                }
             }
             Thing::Latex { tex, is_block } => {
                 self.needs.latex(tex);
@@ -211,7 +226,7 @@ impl Writer<'_> {
                     false => line.push(&tex::without_comments(tex)),
                 }
                 // `\LaTeX is` would lose its space.
-                if tex.ends_with(|c: char| c.is_ascii_alphabetic()) {
+                if tex.ends_with(|c: char| c.is_ascii_alphabetic()) && tex.len() < 30 {
                     line.push("{}");
                 }
             }

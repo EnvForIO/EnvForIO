@@ -6,14 +6,23 @@
  * - `top.ts`    where they are; `syntax.ts` the same for the Markdown parser
  * - `scalar.ts` one value; `read.ts` all of them; `write.ts` changes of text
  * - `state.ts`  rows or text; `guard.ts` keeps typing in the note out of them
+ * - `meanwhile.ts` another program changed what somebody writes in;
+ *   `merge.ts` both changes in one value; `press.ts` nothing moves in a click
+ * - `letters.ts` only what differs; `steps.ts` Undo after another program
  * - `change.ts` what the rows and the menu do; `keys.ts` in and out by key
  * - `PropertyRows.tsx` the rows, with `Row`, `TextValue`, `ListValue`,
  *   `Offers` (what is offered while typing) and `NewRow`
  */
 import type { Extension } from '@codemirror/state'
-import { topGuard } from './guard'
+import { guard } from './guard'
 import { propertyKeys } from './keys'
 import { propertyState } from './state'
+import { rowSteps } from './steps'
 import './properties.css'
 
-export const properties: Extension = [propertyState, topGuard, propertyKeys]
+export const properties: Extension = [
+  propertyState,
+  rowSteps,
+  guard,
+  propertyKeys,
+]

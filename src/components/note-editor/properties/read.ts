@@ -68,26 +68,28 @@ function isClosed(source: string): boolean {
   return false
 }
 
-/** `[a, "b, c"]`, on one line and without lists in it. */
-function flowItems(source: string, at: number): Scalar[] | null {
-  const inner = /^\[(.*)\](?=\s*$|\s+#)/.exec(source)?.[1]
-  if (inner === undefined) return null
+/** `[a, "b, c"]`, on one line and without lists in it, and where it ends. */
+function flowItems(source: string, at: number) {
   const items: Scalar[] = []
-  const piece = /\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]*?)\s*(,|$)/y
-  if (inner.trim() === '') return items
-  while (piece.lastIndex < inner.length) {
+  const piece = /\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,\]]*?)\s*([,\]])/y
+  piece.lastIndex = 1
+  for (;;) {
     const start = piece.lastIndex
-    const found = piece.exec(inner)
+    const found = piece.exec(source)
     if (!found) return null
-    const [whole, text = '', comma] = found
+    const [whole, text = '', sign] = found
     // One comma may stand at the end.
-    if (text === '' && comma === '' && items.length > 0) break
-    const from = at + 1 + start + whole.indexOf(text)
-    const item = readScalar(text, from, 'flow')
-    if (!item) return null
-    items.push(item)
+    if (text !== '' || sign === ',') {
+      const item = readScalar(text, at + start + whole.indexOf(text), 'flow')
+      if (!item) return null
+      items.push(item)
+    }
+    if (sign === ',') continue
+    const end = piece.lastIndex
+    return /^\s*$|^\s+#/.test(source.slice(end))
+      ? { items, to: at + end }
+      : null
   }
-  return items
 }
 
 /** The lines `- a` below a name. */
@@ -140,12 +142,16 @@ function readProperty(lines: readonly Line[]): Property | null {
   if (/^["'[{]/.test(source) && !isClosed(text)) return null
   if (!isAlone) return property
   if (source.startsWith('[')) {
-    const items = flowItems(source, at)
-    const to = at + (/^\[.*\]/.exec(source)?.[0].length ?? 0)
-    const value = { ...property.value, to }
-    return items
-      ? { ...property, kind: 'list', value, items, shape: 'flow' }
-      : property
+    const list = flowItems(source, at)
+    if (!list) return property
+    const value = { ...property.value, to: list.to }
+    return {
+      ...property,
+      kind: 'list',
+      value,
+      items: list.items,
+      shape: 'flow',
+    }
   }
   const value = firstScalar(source, at)
   const kind = value && kindOf(value)

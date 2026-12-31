@@ -12,22 +12,23 @@
 //!   another program was faster, the line is looked for once more. Nothing is
 //!   merged here, so there is never a second note
 //! - a program that looked at the file before and writes after it does not
-//!   know of the change. It is noticed a moment later (`LineSave`)
+//!   know of the change. It is noticed a moment later (`watch.rs`)
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::Duration;
 
 use chrono::NaiveDate;
 
+use super::clock;
 use super::desk::Desk;
 
 use super::files::{self, inside};
 use super::folder::{Body, Folder};
-use super::last_save::RACE;
 use super::swap::{self, Swapped};
+use super::watch::Ours;
 use super::{no_folder, News, Notes, State};
 use crate::domain::notes::moves::Move;
 use crate::domain::notes::templates::is_template;
@@ -40,7 +41,7 @@ use crate::errors::{AppError, AppResult};
 const TRIES: usize = 12; // while another program writes again and again
 const KEPT_TEXTS: usize = 1000; // that a window may still show lines of
 const KEPT_MOVES: usize = 200;
-const LOOK_AGAIN_AFTER: Duration = Duration::from_millis(1700); // RACE and a bit
+const JUST_NOW: Duration = Duration::from_secs(1);
 const MOST_REPEATS: u32 = 3;
 
 /// A to-do as the window has it.
@@ -84,24 +85,15 @@ pub(super) struct TodoLines {
     moves: Vec<Move>,
 }
 
-/// Lines of a file that were changed a moment ago. VS Code looks at a file,
-/// empties it and writes it: a change that falls in between is overwritten
-/// without a trace. The same is watched after a save (`last_save.rs`).
+/// Lines of a file that were changed while it is watched (`watch.rs`), for the
+/// case that another program has changed the very place.
 struct LineSave {
     path: String,
     changes: Vec<(usize, Said, Said)>, // the line, what it said and says
-    due: Instant,                      // for a look whether they are there
-    is_lost: bool,
     repeats: u32,
 }
 
 impl TodoLines {
-    /// When a file has to be looked at again.
-    pub fn next(&self) -> Option<Instant> {
-        let due = self.saves.iter().map(|save| save.due);
-        due.min()
-    }
-
     pub fn moved(&mut self, moved: Move) {
         for (_, path, _) in &mut self.ticked {
             *path = moved.apply(path);
@@ -115,17 +107,9 @@ impl TodoLines {
         }
     }
 
-    /// Another program knew of the changes until now: they are there for good.
+    /// The changes are in the file for good.
     pub fn known(&mut self, path: &str) {
-        self.saves.retain(|save| save.path != path || save.is_lost);
-    }
-
-    /// The file is another program's, and what we changed in it is not there.
-    pub fn lost(&mut self, path: &str) {
-        for save in self.saves.iter_mut().filter(|save| save.path == path) {
-            save.is_lost = true;
-            save.due = Instant::now();
-        }
+        self.saves.retain(|save| save.path != path);
     }
 
     /// Another folder is in use.
@@ -298,7 +282,7 @@ impl Notes {
         let mut state = self.state();
         let result = work(&mut state);
         // Whatever it found that was not known: the lists show it soon.
-        state.look_at = Instant::now();
+        state.look_at = clock::now();
         state.remember(&self.app_data);
         drop(state);
         self.wake.give();
@@ -309,8 +293,7 @@ impl Notes {
     /// As if a while had passed since the last change of a line.
     #[cfg(test)]
     pub(super) fn look_at_lines(&self) {
-        self.state()
-            .look_at_lines(&self.desk, Instant::now() + Duration::from_secs(60));
+        self.state().save_all(&self.desk);
     }
 }
 
@@ -370,7 +353,6 @@ impl State {
         to: &dyn Fn(&Said) -> Said,
     ) -> AppResult<LineChange> {
         self.save_typed(desk, path)?;
-        self.check_lines(path);
         let folder = self.folder.as_mut().ok_or_else(no_folder)?;
         if !folder.root.is_dir() {
             return Err(AppError::refused("error.notes.unreachable"));
@@ -452,91 +434,48 @@ impl State {
     /// fails, nothing else may be written either.
     fn save_typed(&mut self, desk: &Desk, path: &str) -> AppResult<()> {
         self.collect(desk);
-        self.check(path);
+        self.follow(path, desk);
         self.save_pending(path, desk)
     }
 
-    /// Before the next line of a note: the last ones, if they were lost.
-    fn check_lines(&mut self, path: &str) {
-        let mut saves = self.todos.saves.iter();
-        let Some(at) = saves.position(|save| save.path == path && save.is_lost) else {
-            return;
-        };
-        let save = self.todos.saves.swap_remove(at);
-        if let Err(e) = self.repeat(&save) {
-            log::warn!("a line of a note could not be changed again: {e}");
-        }
-    }
-
     fn line_saved(&mut self, path: &str, put: &Put, change: (usize, Said, Said), repeats: u32) {
-        self.wrote(path, &put.before, &put.body.text);
-        let due = Instant::now() + LOOK_AGAIN_AFTER;
+        self.wrote(path, &put.before, &put.body.text, Ours::Mark);
         let saves = &mut self.todos.saves;
         match saves.iter_mut().find(|save| save.path == path) {
-            Some(save) => {
-                save.changes.push(change);
-                save.due = due;
-            }
+            Some(save) => save.changes.push(change),
             None => saves.push(LineSave {
                 path: path.to_string(),
                 changes: vec![change],
-                due,
-                is_lost: false,
                 repeats,
             }),
         }
     }
 
-    /// Whether the last changes are there. A program that did not know of them
-    /// and changed the same place has the file now: then they are made again,
-    /// where the lines still say the same as before.
-    pub(super) fn look_at_lines(&mut self, desk: &Desk, now: Instant) -> bool {
-        let is_due = |save: &&LineSave| save.due <= now;
-        let due: Vec<String> = self
-            .todos
-            .saves
-            .iter()
-            .filter(is_due)
-            .map(|save| save.path.clone())
-            .collect();
-        let mut repeated = false;
-        for path in due {
-            if self.save_typed(desk, &path).is_err() {
-                let mut saves = self.todos.saves.iter_mut();
-                if let Some(save) = saves.find(|save| save.path == path) {
-                    save.due = Instant::now() + LOOK_AGAIN_AFTER; // held just now
-                }
-                continue;
-            }
-            let Some(at) = self.todos.saves.iter().position(|save| save.path == path) else {
-                continue;
-            };
-            let save = self.todos.saves.swap_remove(at);
-            if save.is_lost {
-                match self.repeat(&save) {
-                    Ok(done) => repeated |= done,
-                    Err(e) => log::warn!("a line of a note could not be changed again: {e}"),
-                }
+    /// A program that did not know of the last changes has the file now. They
+    /// are made again where the lines still say the same as before.
+    pub(super) fn repeat_lines(&mut self, path: &str) {
+        let Some(at) = self.todos.saves.iter().position(|save| save.path == path) else {
+            return;
+        };
+        let save = self.todos.saves.swap_remove(at);
+        if save.repeats < MOST_REPEATS {
+            if let Err(e) = self.repeat(&save) {
+                log::warn!("a line of a note could not be changed again: {e}");
             }
         }
-        repeated
     }
 
-    fn repeat(&mut self, save: &LineSave) -> AppResult<bool> {
-        let mut repeated = false;
-        if save.repeats >= MOST_REPEATS {
-            return Ok(false);
-        }
+    fn repeat(&mut self, save: &LineSave) -> AppResult<()> {
         for (line, was, now) in &save.changes {
             // Again when the file changes between the two steps.
             for _ in 0..TRIES {
                 let folder = self.folder.as_mut().ok_or_else(no_folder)?;
                 let full = inside(&folder.root, &save.path)?;
                 let Ok(bytes) = files::read_settled(&full) else {
-                    return Ok(repeated); // gone
+                    return Ok(()); // gone
                 };
                 let Some(text) = decode(&bytes) else {
-                    return Ok(repeated);
+                    return Ok(());
                 };
                 let Found::Same(todo) = locate_words(was, *line, &text) else {
                     break; // it says something else now: that is meant
@@ -550,20 +489,19 @@ impl State {
                     continue;
                 };
                 log::info!("a change of a line was overwritten, making it again");
-                repeated = true;
                 let change = (todo.line, was.clone(), now.clone());
                 self.line_saved(&save.path, &put, change, save.repeats + 1);
                 break;
             }
         }
-        Ok(repeated)
+        Ok(())
     }
 }
 
 fn is_new(path: &Path) -> bool {
     let modified = fs::metadata(path).and_then(|meta| meta.modified());
-    let age = modified.ok().and_then(|at: SystemTime| at.elapsed().ok());
-    age.is_none_or(|age| age < RACE)
+    let age = modified.ok().and_then(clock::age);
+    age.is_none_or(|age| age < JUST_NOW)
 }
 
 /// Puts the text of the note `other` in place of our `written`.

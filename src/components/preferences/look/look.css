@@ -1,15 +1,32 @@
 /* Settings, Appearance: the cards of the palettes and the sample of a note. */
 .look-palettes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
-  gap: 0.5rem 0.375rem;
+  /* Seven beside each other in the dialog. */
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: 0.25rem;
   margin-inline: -0.375rem;
-  padding-block: 0.5rem 0.25rem;
+  padding-block: 0.75rem 0.25rem;
+}
+.look-head {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-inline: 0.375rem;
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.look-head h4 {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--foreground);
 }
 .look-palettes label {
+  position: relative;
   min-width: 0;
   border-radius: 0.75rem;
-  padding: 0.375rem 0.375rem 0.4375rem;
+  padding: 0.375rem;
 }
 .look-palettes label:hover {
   background: var(--accent);
@@ -24,44 +41,52 @@
   outline-offset: 1px;
 }
 .look-name {
-  display: flex;
-  align-items: center;
-  padding: 0.375rem 0.25rem 0;
-  font-size: var(--text-ui);
-  line-height: 1.25rem;
+  display: block;
+  padding-block-start: 0.25rem;
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: 1.125rem;
+}
+.look-chosen {
+  position: absolute;
+  inset-block-start: 3rem;
+  inset-inline-end: 0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 99px;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
-/* A picture of the app, so its words are only to be seen. */
+/* A picture of the app, without words. */
 .look-piece {
   display: flex;
-  gap: 5px;
-  height: 6.125rem;
+  gap: 4px;
+  height: 3.5rem;
   overflow: hidden;
   border-radius: var(--radius);
-  padding: 6px;
+  padding: 4px;
   background: var(--frame);
-  color: var(--foreground);
-  font-size: 0.53125rem;
-  font-weight: 400;
-  line-height: 0.8125rem;
 }
 .look-side {
   display: flex;
-  width: 1.6875rem;
+  width: 0.75rem;
   flex: none;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   padding-block-start: 2px;
 }
 .look-side i {
-  height: 9px;
-  border-radius: 3px;
-  padding: 2.5px 3px;
+  height: 7px;
+  border-radius: 2px;
+  padding: 2px;
 }
 .look-side i::before {
   content: '';
   display: block;
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
   background: var(--muted-foreground);
   opacity: 0.55;
@@ -74,60 +99,44 @@
   opacity: 1;
 }
 .look-block {
+  display: flex;
   min-width: 0;
   flex: 1;
-  overflow: hidden;
-  border-radius: 6px;
-  padding: 6px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 5px;
+  padding: 6px;
   background: var(--background);
-  white-space: nowrap;
+}
+.look-block :is(b, u, em, .look-code i) {
+  height: 3px;
+  border-radius: 2px;
 }
 .look-block b {
-  display: block;
-  font-size: 0.65625rem;
-  font-weight: 600;
-  line-height: 0.9375rem;
+  width: 70%;
+  background: var(--foreground);
 }
-.look-line {
-  display: block;
-}
-.look-block mark {
-  background: var(--note-marker);
-  color: inherit;
-}
-.look-link {
-  color: var(--link);
-}
-.look-block code {
-  display: block;
-  overflow: hidden;
-  margin-block: 4px;
-  border-radius: 3px;
-  padding: 2px 5px;
-  background: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.46875rem;
-  line-height: 0.75rem;
-}
-.look-boxes {
-  display: flex;
-  align-items: center;
-}
-.look-boxes span {
-  border-radius: 3px;
-  padding-inline: 4px;
-  background: var(--selected);
-  color: var(--selected-text);
-}
-.look-boxes u {
-  flex: none;
-  width: 8px;
-  height: 1px;
+.look-block u {
+  width: 100%;
   background: var(--muted-foreground);
+  opacity: 0.55;
 }
-.look-boxes span:last-child {
+.look-code {
+  display: flex;
+  align-self: stretch;
+  gap: 2px;
+  border-radius: 3px;
+  padding: 3px;
+  background: var(--muted);
+}
+.look-code i {
+  flex: 1;
+}
+.look-block em {
+  width: 45%;
+  height: 7px;
   background: var(--primary);
-  color: var(--primary-foreground);
 }
 
 .look-sample {

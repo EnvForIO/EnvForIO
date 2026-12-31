@@ -10,6 +10,17 @@ export const folderOf = (path: string): string =>
 export const noteName = (path: string): string =>
   path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 
+/** A note and its headings, as a link without words of its own reads: "Plan ›
+ *  Method › Loss". The same in every language, as it stands in the notes.
+ *  Rust does it too (`shown` in domain/notes/context.rs); a file that is
+ *  exported has commas. */
+export const SECTION = ' › '
+export const sectionPath = (...parts: string[]): string =>
+  parts
+    .map(part => part.trim())
+    .filter(Boolean)
+    .join(SECTION)
+
 /** The heading a link leads to, "" when to the whole note: "Method" of
  *  `Note#Method`. Not `Note#^a1b2c3`, Obsidian's way to a paragraph. */
 export function headingOf(target: string): string {

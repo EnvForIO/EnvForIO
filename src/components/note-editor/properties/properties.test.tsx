@@ -9,7 +9,8 @@ import { applyOutside } from '../outside'
 import { openNote } from '../test-editor'
 import type { NoteEditorProps } from '../host'
 import { PropertyRows } from './PropertyRows'
-import { editAsText, startAdding } from './change'
+import { changeKind, editAsText, startAdding } from './change'
+import { propertiesOf } from './read'
 import { isShownAsText, showText, shownOf } from './state'
 
 const inUse = () =>
@@ -51,6 +52,35 @@ describe('the text below the rows', () => {
     const { type, read } = open('---\na: b\n---')
     type('Text')
     expect(read()).toBe('---\na: b\n---\nText|')
+  })
+
+  it('changes nothing that an input method writes', () => {
+    const { view, doc } = open('---\na: b\n---')
+    const { contentDOM } = view
+    act(() => {
+      contentDOM.dispatchEvent(new CompositionEvent('compositionstart'))
+    })
+    expect(doc()).toBe('---\na: b\n---\n')
+    const at = view.state.selection.main.head
+    for (const word of ['n', 'ni', '你好']) {
+      const { length } = view.state.doc
+      const spec = {
+        changes: { from: at, to: length, insert: word },
+        selection: { anchor: at + word.length },
+        userEvent: 'input.type.compose',
+      }
+      act(() => view.dispatch(spec))
+    }
+    expect(doc()).toBe('---\na: b\n---\n你好')
+  })
+
+  it('has no empty line after a word that was given up', async () => {
+    const { view, doc } = open('---\na: b\n---')
+    const say = (what: string) =>
+      act(() => void view.contentDOM.dispatchEvent(new CompositionEvent(what)))
+    say('compositionstart')
+    say('compositionend')
+    await waitFor(() => expect(doc()).toBe('---\na: b\n---'))
   })
 
   it('lets other programs and Undo change the rows', () => {
@@ -102,6 +132,17 @@ describe('rows or text', () => {
     expect(isShownAsText(other.view.state)).toBe(false)
   })
 
+  it('stays text while half a line makes it none for a moment', () => {
+    const { view, type, doc } = open(`${TOP}Text|`)
+    act(() => editAsText(view, 'status'))
+    type('\nta')
+    expect(doc()).toContain('\nta\n')
+    type('sk: x')
+    expect(propertiesOf(view.state.doc)?.isSure).toBe(true)
+    expect(isShownAsText(view.state)).toBe(true)
+    expect(shownOf(view.state).top).toBeNull()
+  })
+
   it('is text while the search shows something in it', () => {
     const { view } = open(`${TOP}Text|`)
     act(() => openWith(view, 'mine'))
@@ -116,6 +157,12 @@ describe('rows or text', () => {
     type('x')
     expect(read()).toBe('x|---\na: b\n---\nText')
   })
+})
+
+it('makes a check box of an empty list', () => {
+  const { view, doc } = open('---\na: [] # x\n---\n')
+  act(() => changeKind(view, 'a', 'checkbox'))
+  expect(doc()).toBe('---\na: false # x\n---\n')
 })
 
 describe('the rows', () => {
@@ -211,7 +258,7 @@ describe('the rows', () => {
     const user = userEvent.setup()
     const openLink = vi.fn()
     const { doc } = open('---\nup: "[[A/Plan#Loss]]"\n---\n', { openLink })
-    await user.click(screen.getByRole('button', { name: 'A/Plan, Loss' }))
+    await user.click(screen.getByRole('button', { name: 'A/Plan › Loss' }))
     expect(openLink).toHaveBeenCalledWith('A/Plan#Loss', expect.anything())
     await user.click(screen.getByRole('button', { name: 'Edit up' }))
     const field = await screen.findByRole('combobox', { name: 'up' })

@@ -10,8 +10,11 @@ use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
 
 use super::cite::Cited;
+use super::formulas;
 use super::{options, Found, Tell, Thing};
 use crate::domain::notes::context::with_section;
+use crate::domain::notes::formulas::macros::{definition_at, take_definitions};
+use crate::domain::notes::formulas::telling::{self, Reading};
 use crate::domain::notes::{links, without_md};
 use crate::service::note_export::differences::DifferenceKind;
 use crate::service::note_export::tex;
@@ -23,8 +26,14 @@ const IMAGES: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "pdf",
 ];
 
-/// `labels`: the names of the equations there are.
-pub fn find(text: &str, labels: &[String], tell: Tell) -> Vec<(Range<usize>, Found)> {
+/// What the note has elsewhere.
+pub struct Known<'a> {
+    /// The names of the equations there are.
+    pub labels: &'a [String],
+    pub definitions: &'a [String],
+}
+
+pub fn find(text: &str, known: &Known, tell: Tell) -> Vec<(Range<usize>, Found)> {
     let areas = Areas::of(text);
     let cites = links::cites(text);
     let mut found: Vec<(Range<usize>, Found)> = Vec::new();
@@ -48,7 +57,65 @@ pub fn find(text: &str, labels: &[String], tell: Tell) -> Vec<(Range<usize>, Fou
         let mut thing: Option<(usize, Thing)> = None; // and how long it is
         match c {
             '\\' => {
-                let length = tex::raw_command(rest).or_else(|| tex::raw_environment(rest));
+                if let Some(length) = brackets(text, at, known).filter(|n| *n <= rest.len()) {
+                    let mut inner = rest[2..length - 2].to_string();
+                    if areas.cells.iter().any(|cell| cell.contains(&at)) {
+                        inner = inner.replace("\\|", "|"); // a bar is written so there
+                    }
+                    let mut tex = tex::as_signs(inner.trim());
+                    if tex::is_whole(&tex) {
+                        if rest.starts_with("\\[") {
+                            tex = format!("\\displaystyle {tex}");
+                        }
+                        let (is_block, label) = (false, None);
+                        let thing = Thing::Formula {
+                            tex,
+                            is_block,
+                            label,
+                        };
+                        found.push((at..at + length, Found::Thing(thing)));
+                    } else {
+                        let written = &rest[..length];
+                        tell(DifferenceKind::BadFormulas, written, at..at + length);
+                    }
+                    at += length;
+                    continue;
+                }
+                if let Some(length) = framed(rest, known) {
+                    let tex = rest[..length].to_string();
+                    let is_block = false;
+                    found.push((
+                        at..at + length,
+                        Found::Thing(Thing::Latex { tex, is_block }),
+                    ));
+                    at += length;
+                    continue;
+                }
+                let definition = definition_at(rest, 0).map(|found| rest[..found.end].to_string());
+                if let Some(tex) = definition.filter(|tex| tex::is_whole(tex)) {
+                    let length = tex.len();
+                    found.push((at..at + length, Found::Thing(Thing::Definition(tex))));
+                    at += length;
+                    continue;
+                }
+                if let Some((command, label, length)) = reference(rest) {
+                    let is_known = known.labels.iter().any(|known| known == label);
+                    if !is_known && command == "eqref" {
+                        tell(DifferenceKind::MissingEquations, label, at..at + length);
+                    }
+                    if is_known {
+                        let label = label.to_string();
+                        let thing = Thing::Reference { command, label };
+                        found.push((at..at + length, Found::Thing(thing)));
+                        at += length;
+                        continue;
+                    }
+                }
+                // One that the editor shows as text would count in LaTeX.
+                let is_apart = areas.lines.iter().any(|line| line.contains(&at));
+                let environment = Some(rest).filter(|rest| is_apart || !formulas::is_own(rest));
+                let environment = environment.and_then(tex::raw_environment);
+                let length = tex::raw_command(rest).or(environment);
                 if let Some(length) = length {
                     let tex = rest[..length].to_string();
                     let is_block = false;
@@ -68,8 +135,15 @@ pub fn find(text: &str, labels: &[String], tell: Tell) -> Vec<(Range<usize>, Fou
                         in_cell = tex.replace("\\|", "|"); // a bar is written so there
                         tex = &in_cell;
                     }
+                    let (tex, definitions) = take_definitions(tex);
                     let tex = tex::as_signs(tex.trim());
-                    if tex::is_whole(&tex) {
+                    let mut all = definitions.iter().chain([&tex]);
+                    let is_whole = all.all(|tex| tex::is_whole(tex));
+                    drop(all);
+                    if is_whole {
+                        found.extend(definitions.into_iter().map(|definition| {
+                            (at..at, Found::Thing(Thing::Definition(definition)))
+                        }));
                         thing = Some((
                             length,
                             Thing::Formula {
@@ -102,7 +176,11 @@ pub fn find(text: &str, labels: &[String], tell: Tell) -> Vec<(Range<usize>, Fou
                 if let Some(cited) = cite.and_then(|cite| Cited::of(cite, text)) {
                     let length = cited.written.len();
                     for part in &cited.parts {
-                        if part.equation.as_ref().is_some_and(|e| !labels.contains(e)) {
+                        if part
+                            .equation
+                            .as_ref()
+                            .is_some_and(|e| !known.labels.contains(e))
+                        {
                             tell(DifferenceKind::MissingEquations, &part.key, at..at + length);
                         }
                     }
@@ -150,6 +228,42 @@ pub fn find(text: &str, labels: &[String], tell: Tell) -> Vec<(Range<usize>, Fou
     }
     found.sort_by_key(|(range, _)| range.start);
     found
+}
+
+/// `\eqref{eq:limit}` or `\ref{…}`: the command, the name, and its length.
+fn reference(text: &str) -> Option<(&'static str, &str, usize)> {
+    let name = tex::command(text)?;
+    let command = ["eqref", "ref"].into_iter().find(|known| *known == name)?;
+    let label = tex::braced(&text[1 + name.len()..])?;
+    let length = 1 + name.len() + label.len() + 2;
+    Some((command, label.trim(), length))
+}
+
+/// How long the formula in `\( \)` or `\[ \]` at `at` is.
+fn brackets(text: &str, at: usize, known: &Known) -> Option<usize> {
+    let (length, reading) = telling::brackets(text, at)?;
+    let used = telling::commands(&text[at..at + length]);
+    let is_defined = |tex: &String| definition_at(tex, 0).is_some_and(|d| used.contains(&d.name));
+    let is_formula = match reading {
+        Reading::Formula => true,
+        Reading::Maybe => known.definitions.iter().any(is_defined),
+        Reading::Text => false,
+    };
+    is_formula.then_some(length)
+}
+
+/// `\be a = b \ee`, where the note says that those are the `\begin` and `\end`
+/// of an equation: how long it is.
+fn framed(text: &str, known: &Known) -> Option<usize> {
+    let name = tex::command(text)?;
+    let frames = || known.definitions.iter().filter_map(|d| formulas::frame(d));
+    let (.., around) = frames().find(|(n, side, _)| *n == name && *side == "begin")?;
+    let (close, ..) = frames().find(|(_, side, of)| *side == "end" && *of == around)?;
+    let start = 1 + name.len();
+    let mut places = text[start..].match_indices('\\').map(|(at, _)| start + at);
+    let end = places.find(|at| tex::command(&text[*at..]) == Some(close))?;
+    let inner = &text[start..end];
+    (tex::is_whole(inner) && !inner.contains("\n\n")).then_some(end + 1 + close.len())
 }
 
 struct Mark {
@@ -251,6 +365,8 @@ fn address(text: &str) -> Option<usize> {
 struct Areas {
     skipped: Vec<Range<usize>>, // in order, none in another
     cells: Vec<Range<usize>>,
+    /// Cells and headings: a formula in one never has a number.
+    lines: Vec<Range<usize>>,
     /// Where paragraphs, items, cells and other blocks begin or end.
     edges: Vec<usize>,
 }
@@ -274,6 +390,9 @@ impl Areas {
                         Tag::CodeBlock(_) | Tag::HtmlBlock | Tag::MetadataBlock(_)
                     ) {
                         areas.skipped.push(range.clone());
+                    }
+                    if matches!(tag, Tag::TableCell | Tag::Heading { .. }) {
+                        areas.lines.push(range.clone());
                     }
                     if matches!(tag, Tag::TableCell) {
                         areas.cells.push(range.clone());

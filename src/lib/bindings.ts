@@ -18,7 +18,6 @@ async loadPreferences() : Promise<Result<AppPreferences, AppError>> {
 },
 /**
  * Saves user preferences to disk.
- * Uses atomic write (temp file + rename) to prevent corruption.
  */
 async savePreferences(preferences: AppPreferences) : Promise<Result<null, AppError>> {
     try {
@@ -701,17 +700,6 @@ async exportCsv(scope: ExportScope, path: string) : Promise<Result<null, AppErro
 async exportIcs(scope: ExportScope, path: string) : Promise<Result<null, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("export_ics", { scope, path }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Save bytes the UI produced (a PNG of the preview or the share card).
- */
-async saveImage(path: string, bytes: number[]) : Promise<Result<null, AppError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("save_image", { path, bytes }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -3024,6 +3012,11 @@ select_tools?: boolean;
  */
 palette?: Palette; 
 /**
+ * The colours in dark. None, as in files saved before it existed: `palette`, which is
+ * for light alone once this is set.
+ */
+dark_palette?: Palette | null; 
+/**
  * The look of the text of notes. Missing in files saved before it existed.
  */
 note_text?: NoteText }
@@ -3200,13 +3193,22 @@ export type DifferenceKind =
  */
 "LostFootnotes" | 
 /**
+ * Those at the top of the note, YAML; counted in lines.
+ */
+"Properties" | 
+/**
  * A formula with a bracket too many or too few stays as its text.
  */
 "BadFormulas" | 
 /**
  * LaTeX in the note that is not complete.
  */
-"BadLatex" | "WebImages" | "MissingImages" | 
+"BadLatex" | 
+/**
+ * `\def\be{\begin{equation}}`: LaTeX gives a number to what is written
+ * with it, and the editor does not.
+ */
+"HiddenNumbers" | "WebImages" | "MissingImages" | 
 /**
  * Of a kind or name LaTeX cannot read.
  */
@@ -3723,6 +3725,10 @@ export type NotePeek = { text: string;
  */
 heading: string | null; 
 /**
+ * What the formulas in it need from above: `\newcommand{\R}{…}`.
+ */
+definitions: string; 
+/**
  * The day it was last changed, 'YYYY-MM-DD'.
  */
 changedOn: string | null }
@@ -3925,7 +3931,7 @@ export type PagePart =
 /**
  * The palettes of `src/palettes.css`.
  */
-export type Palette = "petrol" | "cobalt" | "linen" | "plum" | "cocoa" | "graphite"
+export type Palette = "petrol" | "cobalt" | "linen" | "plum" | "cocoa" | "graphite" | "onedark"
 export type Paper = { id: number; title: string; authors: string[]; year: number | null; venue: string; kind: string; doi: string | null; arxivId: string | null; url: string; summary: string; status: ReadingStatus | null; notes: string; ideaCount: number; createdAt: string; 
 /**
  * The Zotero item it is; None when it is not in the library last read.

@@ -1,6 +1,6 @@
 /**
- * Puts a theme on the page as the class `light` or `dark`, and a palette as
- * `data-palette`, in every window (lib/palette.ts says which).
+ * Puts a theme on the page as the class `light` or `dark`, and the palette
+ * chosen for it as `data-palette`, in every window (lib/palette.ts says which).
  *
  * NOTE: with a Windows contrast theme the system says which it is, whatever
  * was chosen here: its background may be black under our light theme, and the
@@ -11,7 +11,7 @@
  * does; nothing else is moved this way for that reason.
  */
 import { isStill } from './motion'
-import type { Palette } from './tauri-bindings'
+import type { Palettes } from './palette'
 import type { Theme } from './theme-context'
 
 const DARK = '(prefers-color-scheme: dark)'
@@ -19,7 +19,10 @@ const CONTRAST_THEME = '(forced-colors: active)'
 
 // Also while a transition has yet to put them on.
 let wanted: 'light' | 'dark' | null = null
-let palette: Palette = 'petrol'
+let palettes: Palettes = { light: 'petrol', dark: 'petrol' }
+const palette = () => palettes[wanted ?? 'light']
+
+export const paletteFor = (side: keyof Palettes) => palettes[side]
 
 function putOn(): void {
   const root = document.documentElement
@@ -28,7 +31,7 @@ function putOn(): void {
     root.classList.remove('light', 'dark')
     root.classList.add(wanted)
   }
-  root.dataset.palette = palette
+  root.dataset.palette = palette()
   // Reading a style makes it so, without the fades of single controls.
   void getComputedStyle(document.body).color
   root.removeAttribute('data-new-theme')
@@ -43,10 +46,10 @@ function change(isFirst: boolean): void {
   ready.catch(() => undefined)
 }
 
-export function applyPalette(next: Palette): void {
+export function applyPalettes(next: Palettes): void {
   const { dataset, classList } = document.documentElement
-  palette = next
-  if (dataset.palette === next) return
+  palettes = next
+  if (dataset.palette === palette()) return
   change(!classList.contains('light') && !classList.contains('dark'))
 }
 

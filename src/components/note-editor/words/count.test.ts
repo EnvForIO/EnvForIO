@@ -54,6 +54,15 @@ it('counts a part of the text by what is around it', () => {
   expect(countWords(clean.slice(0))).toBe(3)
 })
 
+it('takes LaTeX for a formula, and words in brackets for words', () => {
+  expect(count('a\n\\begin{align}\nx &= y \\\\\n\nz\n\\end{align}\nb')).toBe(2)
+  expect(count('a \\(x = y\\) b \\[sic\\] c')).toBe(4)
+  expect(count('a\n\\[\nx = y\n\\]\nb')).toBe(2)
+  expect(count('\\newcommand{\\R}{\\mathbb{R}} % reals\na')).toBe(2)
+  expect(count('---\nTwo words\n---\na')).toBe(3)
+  expect(count('---\r\ntitle: x y\r\n---\r\na')).toBe(1)
+})
+
 it('is quick in a long note', () => {
   const text = 'Some words, **bold** and $x$ [[a|b]] 模型 `c`.\n\n'.repeat(4000)
   const start = performance.now()

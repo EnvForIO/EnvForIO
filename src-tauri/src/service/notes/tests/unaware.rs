@@ -108,7 +108,7 @@ fn a_program_that_knew_makes_no_copy() {
 
 const NOTE: &str = "The Teacher here, see [[Old]].\n\n- [ ] do it 2026-12-30\n\nmiddle\n\ntail\n";
 
-fn tick(bench: &Bench) -> bool {
+pub fn tick(bench: &Bench) -> bool {
     let day = "2026-12-30".parse().unwrap();
     let listed = bench.notes.planned(|_| true);
     let shown = listed.iter().map(|l| (l.path.as_str(), &l.body));
@@ -131,7 +131,7 @@ fn tick(bench: &Bench) -> bool {
     matches!(changed, LineChange::Done(_))
 }
 
-fn link(bench: &Bench) -> bool {
+pub fn link(bench: &Bench) -> bool {
     let found = bench.notes.unlinked("Teacher.md", 9);
     let of_a = found.notes.iter().find(|note| note.path == "a.md");
     let Some(mention) = of_a.and_then(|note| note.mentions.first()) else {
@@ -143,7 +143,7 @@ fn link(bench: &Bench) -> bool {
     linked.is_ok()
 }
 
-fn rename(bench: &Bench) {
+pub fn rename(bench: &Bench) {
     let is_old = bench.root().join("Old.md").exists();
     let (from, to) = if is_old {
         ("Old.md", "New")
