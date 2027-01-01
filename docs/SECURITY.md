@@ -19,12 +19,10 @@ Useful context when looking for problems:
 - **Remote machines**: the Monitor connects to servers you add through your system's `ssh` in batch mode, with your own SSH configuration and keys; it never asks for or stores a password.
 - **Tauri**: each window gets only the permissions listed in `src-tauri/capabilities/`, and the content security policy is set in `src-tauri/tauri.conf.json`.
 
-## Code signing policy
+## Release integrity
 
-Free Windows code signing for official releases is provided by [SignPath.io](https://signpath.io/), with a certificate issued by the [SignPath Foundation](https://signpath.org/).
+Official Windows installers are built only by GitHub Actions (`.github/workflows/release.yml`) from annotated `v*` tags on the protected `main` branch, with third-party actions pinned by commit SHA.
 
-- **Build origin**: official installers are built only by GitHub Actions (`.github/workflows/release.yml`) from annotated `v*` tags on the protected `main` branch.
-- **Team roles**:
-  - **Committers and reviewers**: maintainers in the `EnvForIO` GitHub organization. All changes reach `main` through pull requests checked by automated CI.
-  - **Approvers**: project owners who review release builds before signing and publishing.
+- **Checksums**: each release includes a `SHA256SUMS.txt` file so you can verify downloaded installers (`certutil -hashfile <file> SHA256` or `Get-FileHash <file> -Algorithm SHA256`).
+- **Code signing**: installers are currently unsigned; SmartScreen warnings are expected on first run until a trusted code-signing certificate is added.
 - **Privacy**: EnvForIO collects no telemetry, requires no account, and operates no servers. All network access is strictly local-user-initiated as documented in [What EnvForIO touches](#what-envforio-touches) above.

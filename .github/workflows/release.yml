@@ -78,3 +78,25 @@ jobs:
           prerelease: false
           uploadUpdaterJson: false
           args: --bundles msi,nsis
+
+      - name: Generate and upload SHA-256 checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No installers found to hash" >&2
+            exit 1
+          fi
+          rm -f SHA256SUMS.txt
+          for f in "${files[@]}"; do
+            hash=$(sha256sum "$f" | awk '{print $1}')
+            printf '%s  %s\n' "$hash" "$(basename "$f")" >> SHA256SUMS.txt
+          done
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
