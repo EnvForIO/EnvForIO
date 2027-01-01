@@ -26,7 +26,7 @@ EnvForIO is built and tested on Windows 11; Windows 10 should work but is not te
 
 The installers are not code-signed yet, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**. EnvForIO does not update itself: **Check for updates** (Settings → General) tells you when a newer release is out and links to it, and you install it over the old one. Your data (in `%APPDATA%\io.github.envforio`) is kept.
 
-See [docs/SECURITY.md](docs/SECURITY.md#code-signing-policy) for our security and code signing policy (free Windows code signing by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)).
+See [docs/SECURITY.md](docs/SECURITY.md#release-integrity) for security details and how to verify release checksums (`SHA256SUMS.txt`).
 
 ## Build from source
 
