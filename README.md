@@ -19,7 +19,15 @@ The [user guide](docs/userguide/userguide.md) explains every part.
 
 ## Install
 
-EnvForIO is built and tested on Windows 11; Windows 10 should work but is not tested. Download the latest installer from the Releases page:
+EnvForIO is built and tested on Windows 11; Windows 10 should work but is not tested.
+
+Install with Windows Package Manager (`winget`):
+
+```powershell
+winget install EnvForIO.EnvForIO
+```
+
+Or download the latest installer from the Releases page:
 
 - `EnvForIO_<version>_x64-setup.exe` installs for your account, without administrator rights.
 - `EnvForIO_<version>_x64_en-US.msi` installs for every user on the machine.
